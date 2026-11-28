@@ -10,17 +10,18 @@ import { kamaSanitize, kamaHesap, kamaRapor, KAMA_ORNEK, GOBEK, kamaOlcu } from 
 import { civataSanitize, civataHesap, civataRapor, CIVATA_ORNEK, DISLER, SINIF, YONTEM, SURTUNME } from './civata.js?v=20261128a';
 import { tolSanitize, tolHesap, tolRapor, TOL_ORNEK, SINIFLAR as TOL_SINIF, halkaYeni } from './tolerans.js?v=20261128a';
 import { kaynakSanitize, kaynakHesap, kaynakRapor, KAYNAK_ORNEK, CELIK, DESEN } from './kaynak.js?v=20261128a';
+import { pnoSanitize, pnoHesap, pnoRapor, PNO_ORNEK, silYeni, ROD as PNO_ROD, HORTUM } from './pnodevre.js?v=20261128a';
 import { kasnaktanMile, dislidenMile, uygula } from './aktarim.js?v=20261128a';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 const PI = Math.PI;
-export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak) }; }
+export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak', 'pno'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak), pno: pnoSanitize(x.pno) }; }
 
 export function createMekUI(h) {
   const { api, esc } = h;
   let aci = 30, hedefStrok = '', hedefPsi = '', hedefR = '';
-  const Q = () => { const P = h.getP(); if (!P.mek || !P.mek.malta || !P.mek.dort || !P.mek.disli || !P.mek.yay || !P.mek.kasnak || !P.mek.kama || !P.mek.civata || !P.mek.tol || !P.mek.kaynak) P.mek = mekSanitize(P.mek); return P.mek; };
+  const Q = () => { const P = h.getP(); if (!P.mek || !P.mek.malta || !P.mek.dort || !P.mek.disli || !P.mek.yay || !P.mek.kasnak || !P.mek.kama || !P.mek.civata || !P.mek.tol || !P.mek.kaynak || !P.mek.pno) P.mek = mekSanitize(P.mek); return P.mek; };
   const tr = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '—');
   const num = (attr, v, step = 'any') => `<input type="number" inputmode="decimal" step="${step}" data-mkm="${attr}" value="${Number.isFinite(v) ? v : ''}">`;
   const fld = (label, inner, birim = '') => `<label class="mk-f"><span>${esc(label)}</span>${inner}${birim ? `<i>${esc(birim)}</i>` : ''}</label>`;
@@ -363,6 +364,24 @@ export function createMekUI(h) {
     s += kont(r.kontroller) + '<div class="mk-btns">' + (r.S < 1 ? `<button data-act="mk-mnwa">Dikişi a = ${tr(r.aGer, 1)} mm yap</button>` : '') + '<button data-act="mk-mnwpdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">EN 1993-1-8 basit yöntem, statik yük. Titreşimli yükte yorulma ayrıca değerlendirilmeli.</div></div>';
     return s;
   }
+
+  /* ---------------- Makine elemanları: pnömatik devre ---------------- */
+  function pnoHtml(G) {
+    let s = '<div class="mk-card"><b>💨 Pnömatik devre</b> — Makinedeki bütün silindirler: toplam hava, valf debisi, hortum çapı ve kompresör büyüklüğü.<div class="mk-btns"><button data-act="mk-mnpornek">📋 Şablon: Poşet makinesi (4 silindir)</button><button data-act="mk-mnphes">＋ Hesaplar\'daki silindiri ekle</button></div></div>';
+    s += '<div class="mk-card"><b>Hava hattı</b><div class="mk-grid">' + fld('Çalışma basıncı', num('pno.p', G.p, 0.5), 'bar') + fld('Valfte izin verilen basınç düşümü', num('pno.dp', G.dp, 0.1), 'bar') + fld('Kaçak payı', num('pno.kacak', G.kacak, 1), '%') + fld('Yedek (ileride ekleme)', num('pno.yedek', G.yedek, 5), '%') + fld('Kompresör özgül gücü', num('pno.ozgul', G.ozgul, 0.5), 'kW/(m³/dk)') + '</div><div class="mk-n">Özgül güç katalogda yazar: vidalı kompresörde yaklaşık 6–7, pistonluda 8–10 kW/(m³/dk).</div></div>';
+    s += '<div class="mk-card"><b>Silindirler</b>';
+    G.silindirler.forEach((c, i) => {
+      s += `<div class="mk-card" style="margin:6px 0"><div class="mk-grid">${fld((i + 1) + '. ad', `<input type="text" data-mkm="pno.s.${i}.ad" value="${esc(c.ad)}">`)}${fld('Çap', sel(`pno.s.${i}.D`, c.D, Object.keys(PNO_ROD).map((k) => [k, 'Ø' + k + ' (mil Ø' + PNO_ROD[k] + ')'])))}${fld('Strok', num(`pno.s.${i}.strok`, c.strok, 5), 'mm')}${fld('Çevrim', num(`pno.s.${i}.cevrim`, c.cevrim, 1), '/dk')}${fld('Adet', num(`pno.s.${i}.adet`, c.adet, 1))}${fld('İtme süresi', num(`pno.s.${i}.t`, c.t, 0.05), 's')}${fld('Hortum', sel(`pno.s.${i}.hD`, c.hD, HORTUM.map((h) => [h, 'Ø' + h])))}${fld('Hortum boyu (valf–silindir)', num(`pno.s.${i}.hL`, c.hL, 0.1), 'm')}</div><div class="mk-btns"><button data-act="mk-mnpdel-${i}">🗑 Sil</button></div></div>`;
+    });
+    s += '<div class="mk-btns"><button data-act="mk-mnpadd">＋ Silindir ekle</button></div></div>';
+    const r = pnoHesap(G);
+    if (r.hata) return s + `<div class="mk-card"><div class="mk-c hata">✗ ${esc(r.hata)}</div></div>`;
+    s += `<div class="mk-card"><b>Sonuç</b> ${r.uygun ? '<span class="mk-c ok">✓ Uygun</span>' : '<span class="mk-c hata">✗ Düzeltilmeli</span>'}`;
+    s += `<div class="mk-s" style="font-size:1.1em">Kompresör en az <b>${tr(r.Qk, 0)} NL/dk</b> · motor ≈ <b>${tr(r.P, 1)} kW</b></div><div class="mk-n">Ortalama tüketim ${tr(r.Q, 0)} NL/dk; kaçak %${tr(G.kacak, 0)} ve yedek %${tr(G.yedek, 0)} eklendi.</div>`;
+    s += '<div class="mk-tbl"><table><tr><th>Silindir</th><th>NL/dk</th><th>Valf ≥</th><th>Hortum</th></tr>' + r.S.map((c) => `<tr><td>${esc(c.ad)} <i>Ø${c.D}×${c.strok}</i></td><td>${tr(c.q, 0)}</td><td>${tr(c.Qn, 0)} NL/dk</td><td class="${c.vH > 20 ? 'bad' : 'ok'}">Ø${c.hD} · ${tr(c.vH, 0)} m/s</td></tr>`).join('') + '</table></div>';
+    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mnppdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">Valf debisi katalogdaki anma debisiyle (6 → 5 bar) karşılaştırılır. Yaklaşık ön boyutlandırmadır; üreticinin debi verisiyle doğrula.</div></div>';
+    return s;
+  }
   function raporPdf(lines) {
     const doc = pdfDoc(), T = h.pdfText; let p = doc.page(210, 297), y = 283;
     for (const raw of lines) { const s = T(raw), size = /^[A-ZÇĞİÖŞÜ ()—–-]+$/.test(s.trim()) && s.trim() ? 10 : 8.5; for (let k = 0; k < Math.max(1, s.length); k += 120) { if (y < 16) { p = doc.page(210, 297); y = 283; } p.text(14, y, size, (k ? '     ' : '') + s.slice(k, k + 120)); y -= size * 0.5; } }
@@ -372,8 +391,8 @@ export function createMekUI(h) {
   function html() {
     const M = Q();
     const tb = (k, t) => `<button data-act="mk-mtur-${k}" class="${M.tur === k ? 'on' : ''}">${t}</button>`;
-    let s = `<div class="mk-tabs">${tb('malta', '✚ Malta haçı')}${tb('krank', '⟳ Krank–biyel')}${tb('dort', '⧖ Dört çubuk')}${tb('disli', '⚙ Dişli')}${tb('yay', '🌀 Yay')}</div><div class="mk-n">Makine elemanları:</div><div class="mk-tabs">${tb('kasnak', '➰ Kayış–kasnak')}${tb('kama', '🔑 Kama')}${tb('civata', '🔩 Cıvata')}${tb('tol', '📏 Tolerans zinciri')}${tb('kaynak', '🔥 Kaynak')}</div>`;
-    const H = { krank: () => krankHtml(M.krank), dort: () => dortHtml(M.dort), disli: () => disliHtml(M.disli), yay: () => yayHtml(M.yay), kasnak: () => kasnakHtml(M.kasnak), kama: () => kamaHtml(M.kama), civata: () => civataHtml(M.civata), tol: () => tolHtml(M.tol), kaynak: () => kaynakHtml(M.kaynak) };
+    let s = `<div class="mk-tabs">${tb('malta', '✚ Malta haçı')}${tb('krank', '⟳ Krank–biyel')}${tb('dort', '⧖ Dört çubuk')}${tb('disli', '⚙ Dişli')}${tb('yay', '🌀 Yay')}</div><div class="mk-n">Makine elemanları:</div><div class="mk-tabs">${tb('kasnak', '➰ Kayış–kasnak')}${tb('kama', '🔑 Kama')}${tb('civata', '🔩 Cıvata')}${tb('tol', '📏 Tolerans zinciri')}${tb('kaynak', '🔥 Kaynak')}${tb('pno', '💨 Pnömatik devre')}</div>`;
+    const H = { krank: () => krankHtml(M.krank), dort: () => dortHtml(M.dort), disli: () => disliHtml(M.disli), yay: () => yayHtml(M.yay), kasnak: () => kasnakHtml(M.kasnak), kama: () => kamaHtml(M.kama), civata: () => civataHtml(M.civata), tol: () => tolHtml(M.tol), kaynak: () => kaynakHtml(M.kaynak), pno: () => pnoHtml(M.pno) };
     return s + (H[M.tur] ? H[M.tur]() : maltaHtml(M.malta));
   }
   function input(el) {
@@ -384,6 +403,11 @@ export function createMekUI(h) {
     if (k === 'hedefR') { hedefR = el.value; return; }
     if (k === 'gucKW') { if (v > 0 && M.disli.n1 > 0) { M.disli.T1 = Math.round(v * 60000 / (2 * PI * M.disli.n1) * 100) / 100; h.changed(); } return; }
     let mt;
+    if ((mt = /^pno\.s\.(\d+)\.(ad|D|strok|cevrim|adet|t|hD|hL)$/.exec(k))) {
+      const c = M.pno.silindirler[+mt[1]]; if (!c) return;
+      if (mt[2] === 'ad') c.ad = el.value; else if (Number.isFinite(v)) c[mt[2]] = v;
+      M.pno = pnoSanitize(M.pno); h.changed(); return;
+    }
     if ((mt = /^tol\.h\.(\d+)\.(ad|N|u|l|sinif)$/.exec(k))) {
       const hh = M.tol.halkalar[+mt[1]]; if (!hh) return;
       if (mt[2] === 'ad' || mt[2] === 'sinif') hh[mt[2]] = el.value; else if (Number.isFinite(v)) hh[mt[2]] = v;
@@ -398,7 +422,7 @@ export function createMekUI(h) {
   function act(a) {
     let m;
     const M = Q(), ad = (x) => (api.name() || 'proje') + x;
-    if ((m = /^mk-mtur-(malta|krank|dort|disli|yay|kasnak|kama|civata|tol|kaynak)$/.exec(a))) { M.tur = m[1]; aci = 30; h.changed(); return true; }
+    if ((m = /^mk-mtur-(malta|krank|dort|disli|yay|kasnak|kama|civata|tol|kaynak|pno)$/.exec(a))) { M.tur = m[1]; aci = 30; h.changed(); return true; }
     if (a === 'mk-mornek') { M.malta = MALTA_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mkornek') { M.krank = KRANK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mstrok') {
@@ -406,6 +430,15 @@ export function createMekUI(h) {
       if (R == null) { api.toast('Bu biyel boyu ve kaçıklıkla bu strok olmaz: biyeli uzat'); return true; }
       M.krank.r = Math.round(R * 1000) / 1000; h.changed(); api.toast('Krank yarıçapı ' + tr(M.krank.r, 3) + ' mm'); return true;
     }
+    if (a === 'mk-mnpornek') { M.pno = PNO_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
+    if (a === 'mk-mnpadd') { M.pno.silindirler.push(silYeni({ ad: (M.pno.silindirler.length + 1) + '. silindir' })); h.changed(); return true; }
+    if ((m = /^mk-mnpdel-(\d+)$/.exec(a))) { M.pno.silindirler.splice(+m[1], 1); h.changed(); return true; }
+    if (a === 'mk-mnphes') {
+      const c = h.getP().calc && h.getP().calc.pnomatik; if (!c) { api.toast('Hesaplar sekmesinde silindir yok'); return true; }
+      M.pno.silindirler.push(silYeni({ ad: 'Hesaplar: Ø' + c.D, D: c.D, strok: c.strok, cevrim: c.cevrim })); if (c.p > 0) M.pno.p = c.p;
+      M.pno = pnoSanitize(M.pno); h.changed(); api.toast('Silindir eklendi; itme süresini ve hortumu gir'); return true;
+    }
+    if (a === 'mk-mnppdf') { const r = pnoHesap(M.pno); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(pnoRapor(r, api.name() || '')), ad('_pnomatik_devre.pdf')); api.toast('İndirildi'); return true; }
     if (a === 'mk-mnwornek') { M.kaynak = KAYNAK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mnwa') { const r = kaynakHesap(M.kaynak); if (!r.hata) { M.kaynak.a = r.aGer; h.changed(); api.toast('Dikiş a = ' + tr(r.aGer, 1) + ' mm'); } return true; }
     if (a === 'mk-mnwpdf') { const r = kaynakHesap(M.kaynak); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(kaynakRapor(r, api.name() || '')), ad('_kaynak.pdf')); api.toast('İndirildi'); return true; }
