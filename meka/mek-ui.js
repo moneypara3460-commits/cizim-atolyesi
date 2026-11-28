@@ -8,6 +8,7 @@ import { yaySanitize, yayHesap, yayRapor, YAY_ORNEK, MALZEME as YAY_MAT, UCLAR, 
 import { kasnakSanitize, kasnakHesap, kasnakRapor, KASNAK_ORNEK, SERVIS } from './kasnak.js?v=20261128a';
 import { kamaSanitize, kamaHesap, kamaRapor, KAMA_ORNEK, GOBEK, kamaOlcu } from './kama.js?v=20261128a';
 import { civataSanitize, civataHesap, civataRapor, CIVATA_ORNEK, DISLER, SINIF, YONTEM, SURTUNME } from './civata.js?v=20261128a';
+import { kasnaktanMile, dislidenMile, uygula } from './aktarim.js?v=20261128a';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -189,7 +190,7 @@ export function createMekUI(h) {
     s += bar('Yüzey ezilmesi (iki çark)', r.sH, r.Hlim, r.SH, G.SHmin) + bar('Diş kırılması — küçük çark', r.sF1, 2 * r.F1lim, r.SF1, G.SFmin) + bar('Diş kırılması — büyük çark', r.sF2, 2 * r.F2lim, r.SF2, G.SFmin);
     s += `<div class="mk-s">Güç <b>${tr(r.P, 2)} kW</b> · oran <b>1:${tr(r.u, 2)}</b> · çıkış <b>${tr(r.n2, 0)} d/dk, ${tr(r.T2, 1)} N·m</b> · çevre kuvveti <b>${tr(r.Ft, 0)} N</b> · çevre hızı <b>${tr(r.v, 2)} m/s</b> · kavrama oranı <b>${tr(r.ea, 2)}</b> · taşınabilecek tork <b>${tr(r.Tmax, 1)} N·m</b></div>`;
     s += kont(r.kontroller);
-    s += '<div class="mk-btns">' + (r.mOner != null && r.mOner !== G.m ? `<button data-act="mk-mgmod">Modülü ${tr(r.mOner, 2)} yap</button>` : '') + '<button data-act="mk-mgpdf">📄 Hesap raporu (PDF)</button></div>';
+    s += '<div class="mk-btns">' + (r.mOner != null && r.mOner !== G.m ? `<button data-act="mk-mgmod">Modülü ${tr(r.mOner, 2)} yap</button>` : '') + '<button data-act="mk-mgmil">→ Mil hesabına aktar (diş kuvveti, tork)</button><button data-act="mk-mgpdf">📄 Hesap raporu (PDF)</button></div>';
     s += '<div class="mk-n">Düz dişli, 20° basınç açısı, profil kaydırmasız, çelik–çelik; ISO 6336\'nın sadeleştirilmiş biçimi, uzun ömür için. Ön boyutlandırmadır: üretimden önce tam hesap ya da dişli üreticisinin onayı gerekir.</div></div>';
     return s;
   }
@@ -250,7 +251,7 @@ export function createMekUI(h) {
     if (r.hata) return s + `<div class="mk-card"><div class="mk-c hata">✗ ${esc(r.hata)}</div></div>`;
     s += `<div class="mk-card"><b>Sonuç</b> ${r.uygun ? '<span class="mk-c ok">✓ Uygun</span>' : '<span class="mk-c hata">✗ Düzeltilmeli</span>'}` + kasnakSvg(r);
     s += `<div class="mk-s">Oran <b>1:${tr(r.i, 2)}</b> · çıkış <b>${tr(r.n2, 0)} d/dk, ${tr(r.T2, 1)} N·m</b> · kayış boyu <b>${tr(r.L, 1)} mm</b>${r.dis != null ? ` (${tr(r.dis, 1)} diş)` : ''} · eksen <b>${tr(r.a, 1)} mm</b> · sarım <b>${tr(r.beta, 1)}°</b> · kayış hızı <b>${tr(r.v, 2)} m/s</b> · çevre kuvveti <b>${tr(r.Ft, 0)} N</b> · mile gelen yük <b>${tr(r.Fw, 0)} N</b></div>`;
-    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mnkpdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">Kayışın taşıdığı güç, boy katsayısı ve ön gerilme kayış üreticisinin kataloğundan alınmalı.</div></div>';
+    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mnkmil">→ Mil hesabına aktar (yük, tork)</button><button data-act="mk-mnkpdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">Kayışın taşıdığı güç, boy katsayısı ve ön gerilme kayış üreticisinin kataloğundan alınmalı.</div></div>';
     return s;
   }
   /* ---------------- Makine elemanları: kama ---------------- */
@@ -265,6 +266,7 @@ export function createMekUI(h) {
     let s = '<div class="mk-card"><b>🔑 Kama</b> — Mil–göbek bağlantısı (dişli, kasnak, kaplin): DIN 6885 paralel kama ölçüsü ve göbek ezilmesi.<div class="mk-btns"><button data-act="mk-mnaornek">📋 Şablon: Redüktör çıkışı – zincir dişlisi</button></div></div>';
     s += '<div class="mk-card"><b>Bağlantı</b><div class="mk-grid">' + fld('Mil çapı', num('kama.d', G.d, 1), 'mm') + fld('İletilen tork', num('kama.T', G.T, 1), 'N·m') + fld('Kama boyu', num('kama.L', G.L, 1), 'mm') + fld('Kama sayısı', sel('kama.adet', G.adet, [[1, '1 kama'], [2, '2 kama (karşılıklı)']]))
       + fld('Göbek malzemesi', sel('kama.gobek', G.gobek, Object.entries(GOBEK).map(([k, v]) => [k, v.ad + (v.p ? ` (${v.p} MPa)` : '')]))) + (G.gobek === 'ozel' ? fld('İzin verilen yüzey basıncı', num('kama.pizin', G.pizin, 5), 'MPa') : '') + fld('Çalışma şekli', sel('kama.KA', G.KA, SERVIS)) + '</div>';
+    if (G._kaynak) s += `<div class="mk-c i">↳ ${esc(G._kaynak)}</div>`;
     s += `<div class="mk-n">${o ? `Bu mil için kama: <b>${o.b} × ${o.h}</b>, mil kanalı derinliği <b>${tr(o.t1, 1)} mm</b> (DIN 6885-1).` : 'Mil çapı 6–150 mm arasında olmalı.'}</div></div>`;
     const r = kamaHesap(G);
     if (r.hata) return s + `<div class="mk-card"><div class="mk-c hata">✗ ${esc(r.hata)}</div></div>`;
@@ -326,6 +328,13 @@ export function createMekUI(h) {
       const H = Number(String(hedefStrok).replace(',', '.')), R = stroktanR(H, M.krank.l, M.krank.e);
       if (R == null) { api.toast('Bu biyel boyu ve kaçıklıkla bu strok olmaz: biyeli uzat'); return true; }
       M.krank.r = Math.round(R * 1000) / 1000; h.changed(); api.toast('Krank yarıçapı ' + tr(M.krank.r, 3) + ' mm'); return true;
+    }
+    if (a === 'mk-mnkmil' || a === 'mk-mgmil') {
+      const P = h.getP(), y = a === 'mk-mnkmil' ? kasnaktanMile(kasnakHesap(M.kasnak)) : dislidenMile(disliHesap(M.disli));
+      if (!y || !P.calc || !P.calc.mil) { api.toast('Önce hesabı düzelt'); return true; }
+      uygula(P.calc.mil, y.mil); uygula(P.calc.rulman, y.rulman);
+      P.calc.mil._kaynak = `Kuvvet (${tr(y.mil.F, 0)} N) ve tork (${tr(y.mil.T, 2)} N·m) ${y.kaynak.toLocaleLowerCase('tr')} hesabından aktarıldı; rulman devri ${tr(y.rulman.n, 0)} d/dk. Yatak aralığını ve ${y.kaynak === 'Dişli' ? 'dişlinin' : 'kasnağın'} mil üzerindeki yerini kendin gir.`;
+      P.calc.kart = 'mil'; if (h.toHesap) h.toHesap(); h.changed(); api.toast('Mil hesabına aktarıldı'); return true;
     }
     if (a === 'mk-mnkornek') { M.kasnak = KASNAK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mnaornek') { M.kama = KAMA_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }

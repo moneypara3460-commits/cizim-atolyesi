@@ -1102,6 +1102,26 @@ await T('Makine elemanları: kayış–kasnak (V şablonu, standart boydan eksen
   expect(/Sıkma torku 53,9 N·m/.test(await body(page)), 'yenileme sonrası cıvata açık');
 });
 
+await T('Hesap zinciri: kayış–kasnaktan mile (yük, tork, devir), milden rulmana (yatak yükü) ve kamaya (çap, tork); dişliden mile; aktarım notu ve raporda görünür', 'M-Aktarim', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-mek'); await act(page, 'mk-mtur-kasnak'); await act(page, 'mk-mnkornek');
+  await act(page, 'mk-mnkmil');
+  let b = await body(page);
+  expect(/Mil: eğilme, sehim/.test(b) && /kayış–kasnak hesabından aktarıldı/.test(b) && (await page.locator('#tabbody [data-mk="mil.F"]').inputValue()) === '307.3' && (await page.locator('#tabbody [data-mk="mil.T"]').inputValue()) === '20.46', 'kasnak → mil: ' + b.slice(0, 200));
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mk="${k}"]`); await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  await set('mil.L', 200); await set('mil.a', 50); await set('mil.d', 25);
+  expect(!/hesabından aktarıldı/.test(await body(page)), 'elle değişince not kalkar');
+  const pdf = await download(page, () => act(page, 'mk-pdf')); expect(/^%PDF/.test(pdf.text), 'mil raporu');
+  await act(page, 'mk-ak-rulman');
+  b = await body(page);
+  expect(/Rulman ömrü/.test(b) && /mil hesabındaki en çok yüklenen yataktan/.test(b) && (await page.locator('#tabbody [data-mk="rulman.Fr"]').inputValue()) === '230.5' && (await page.locator('#tabbody [data-mk="rulman.n"]').inputValue()) === '700', 'mil → rulman');
+  await act(page, 'mk-k-mil'); await act(page, 'mk-ak-kama');
+  b = await body(page);
+  expect(/Kama/.test(b) && /mil hesabından aktarıldı/.test(b) && (await page.locator('#tabbody [data-mkm="kama.d"]').inputValue()) === '25' && /Bu mil için kama: 8 × 7/.test(b), 'mil → kama');
+  await act(page, 'mk-mtur-disli'); await act(page, 'mk-mgornek'); await act(page, 'mk-mgmil');
+  expect(/dişli hesabından aktarıldı/.test(await body(page)) && (await page.locator('#tabbody [data-mk="mil.T"]').inputValue()) === '32.13', 'dişli → mil');
+});
+
 await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart sonucundan değerlendirilir; revizyon dört göz ile onaylanır; yenileme sonrası parmak izi aynı, değişiklik algılanır; matris CSV, PDF; STEP AP242 (gerçek OCCT, geri okuma)', 'M-Izlenebilirlik', async ({ page }) => {
   await act(page, 'add-box'); await page.waitForTimeout(400);
   await tab(page, 'meka');

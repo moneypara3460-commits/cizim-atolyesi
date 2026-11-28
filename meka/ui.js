@@ -1,7 +1,7 @@
 // Mekatronik Mühendisliği — sekme arayüzü (1. aşama: hesap ve seçim motoru).
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
-import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS } from './calc.js?v=20261118f';
+import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS } from './calc.js?v=20261128a';
 import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128b';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 import { createElekUI } from './elec-ui.js?v=20261118f';
@@ -13,7 +13,8 @@ import { createSimUI } from './sim-ui.js?v=20261119b';
 import { createKamUI } from './kam-ui.js?v=20261127c';
 import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
-import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128e';
+import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128f';
+import { midenRulmana, midenKamaya, uygula } from './aktarim.js?v=20261128a';
 import { kamSanitize } from './kam.js?v=20261127c';
 import { simSanitize, simule } from './sim.js?v=20261119b';
 import { createIzUI } from './iz-ui.js?v=20261119c';
@@ -131,7 +132,7 @@ export function createMekaUI(api) {
   });
   const iz = createIzUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, kaynak, kartlar: CARDS.map(([k, t]) => [k, t.replace(/^\S+\s/, '')]) });
   const kam = createKamUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
-  const mek = createMekUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
+  const mek = createMekUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toHesap: () => { view = 'hesap'; } });
   const cevrim = createCevrimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toKam: () => { view = 'kam'; } });
   const sim = createSimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, kart: (k) => run(k) });
   const guv = createGuvUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
@@ -192,7 +193,10 @@ export function createMekaUI(api) {
     h += `<div class="mk-card mk-t">${esc(BASLIK[k])}</div>`;
     if ((SLOTS[k] || []).length) h += slotsHtml(k);
     for (const [g, fs] of defs) h += `<div class="mk-g">${esc(g)}</div><div class="mk-grid">` + fs.map((f) => field(k, f, kaynak)).join('') + '</div>';
-    h += results(k, run(k));
+    if (C()[k]._kaynak) h += `<div class="mk-card mk-c i">↳ ${esc(C()[k]._kaynak)}</div>`;
+    const rk = run(k);
+    h += results(k, rk);
+    if (k === 'mil' && !rk.hata) h += '<div class="mk-g">Sonraki hesaplar</div><div class="mk-btns"><button data-act="mk-ak-rulman">→ Rulman ömrüne aktar (yatak yükü)</button><button data-act="mk-ak-kama">→ Kama hesabına aktar (çap, tork)</button></div>';
     h += `<div class="mk-btns"><button data-act="mk-pdf">📄 Hesap raporu (PDF)</button><button data-act="mk-ornek">↺ Örnek değerler (dolum ünitesi)</button></div>`;
     return h;
   }
@@ -256,7 +260,7 @@ export function createMekaUI(api) {
       if (!C()[k] || !(key in C()[k] || SEL[key])) return;
       if (SEL[key]) C()[k][key] = key === 'dinamik' ? el.value === '1' : ['D', 'guv'].includes(key) ? Number(el.value) : el.value;
       else { const v = Number(String(el.value).replace(',', '.')); C()[k][key] = el.value === '' ? NaN : v; }
-      changed(); return;
+      delete C()[k]._kaynak; changed(); return;
     }
     if (d.mkb) { const [k, slot] = d.mkb.split('.'); if (el.value) P.bag[k][slot] = Number(el.value); else delete P.bag[k][slot]; changed(); return; }
     if (d.mkl) { const x = lib[Number(el.value)]; if (x) { const it = addItem(P, x.kind, x); editId = it.id; view = 'agac'; api.toast('Kütüphaneden eklendi: ' + it.ad); changed(); } return; }
@@ -282,6 +286,16 @@ export function createMekaUI(api) {
     if (/^mk-t/.test(a) && cevrim.act(a)) return true;
     if (/^mk-m/.test(a) && mek.act(a)) return true;
     if ((m = /^mk-k-(\w+)$/.exec(a))) { C().kart = m[1]; changed(); return true; }
+    if (a === 'mk-ak-rulman') {
+      const y = midenRulmana(run('mil')); if (!y) { api.toast('Önce mil hesabını düzelt'); return true; }
+      uygula(C().rulman, y.rulman); C().rulman._kaynak = `Radyal yük (${Math.round(y.rulman.Fr)} N) mil hesabındaki en çok yüklenen yataktan aktarıldı. Rulmanın C değerini katalogdan gir.`;
+      C().kart = 'rulman'; changed(); api.toast('Yatak yükü rulman hesabına aktarıldı'); return true;
+    }
+    if (a === 'mk-ak-kama') {
+      const y = midenKamaya(linked('mil').giris); if (!y) { api.toast('Önce mil çapını gir'); return true; }
+      uygula(P.mek.kama, y.kama); P.mek.kama._kaynak = `Mil çapı (Ø${y.kama.d}) ve tork (${y.kama.T} N·m) mil hesabından aktarıldı.`;
+      P.mek.tur = 'kama'; view = 'mek'; changed(); api.toast('Mil çapı ve tork kama hesabına aktarıldı'); return true;
+    }
     if (a === 'mk-ornek') { const k = C().kart; C()[k] = { ...SAMPLE[k] }; changed(); api.toast('Örnek değerler yüklendi (temsilî)'); return true; }
     if ((m = /^mk-add-(\w+)$/.exec(a))) { const it = addItem(P, m[1]); editId = it.id; changed(); return true; }
     if ((m = /^mk-ed-(\d+)$/.exec(a))) { editId = Number(m[1]) || null; api.render(); return true; }
