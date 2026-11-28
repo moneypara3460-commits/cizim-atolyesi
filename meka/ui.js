@@ -2,7 +2,7 @@
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
 import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS } from './calc.js?v=20261128a';
-import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128c';
+import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128d';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 import { createElekUI } from './elec-ui.js?v=20261118f';
 import { createPlcUI } from './plc-ui.js?v=20261118g';
@@ -17,6 +17,8 @@ import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128h';
 import { midenRulmana, midenKamaya, uygula } from './aktarim.js?v=20261128a';
 import { createTeklifUI } from './teklif-ui.js?v=20261128a';
 import { teklifSanitize } from './teklif.js?v=20261128a';
+import { createDfaUI } from './dfa-ui.js?v=20261128a';
+import { dfaSanitize } from './dfa.js?v=20261128a';
 import { kamSanitize } from './kam.js?v=20261127c';
 import { simSanitize, simule } from './sim.js?v=20261119b';
 import { createIzUI } from './iz-ui.js?v=20261119c';
@@ -111,6 +113,7 @@ export function createMekaUI(api) {
     Q.cevrim = cevrimSanitize(Q.cevrim);
     Q.mek = mekSanitize(Q.mek);
     Q.teklif = teklifSanitize(Q.teklif);
+    Q.dfa = dfaSanitize(Q.dfa);
     return Q;
   }
   const C = () => P.calc;
@@ -137,6 +140,7 @@ export function createMekaUI(api) {
   const kam = createKamUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
   const mek = createMekUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toHesap: () => { view = 'hesap'; } });
   const teklif = createTeklifUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
+  const dfa = createDfaUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
   const cevrim = createCevrimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toKam: () => { view = 'kam'; } });
   const sim = createSimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, kart: (k) => run(k) });
   const guv = createGuvUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
@@ -244,8 +248,8 @@ export function createMekaUI(api) {
   }
   function html() {
     let h = '<style>' + CSS + '</style><div class="mk"><div class="lbl h">Mekatronik Mühendisliği</div>';
-    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-    h += view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
+    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
+    h += view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
     h += '<div class="mk-card mk-n">Ön tasarım hesabıdır. Motor, vida ve rulman değerlerini üreticinin güncel kataloğundan gir; seçim yetkili mühendis onayıyla kesinleşir. Örnek değerler temsilîdir, gerçek ürün değeri değildir.</div></div>';
     return h;
   }
@@ -260,6 +264,7 @@ export function createMekaUI(api) {
     if (d.mkt) { cevrim.input(el); return; }
     if (d.mkm) { mek.input(el); return; }
     if (d.mkf) { teklif.input(el); return; }
+    if (d.mkd) { dfa.input(el); return; }
     if (d.mk) {
       const [k, key] = d.mk.split('.');
       if (!C()[k] || !(key in C()[k] || SEL[key])) return;
@@ -291,6 +296,7 @@ export function createMekaUI(api) {
     if (/^mk-t/.test(a) && cevrim.act(a)) return true;
     if (/^mk-m/.test(a) && mek.act(a)) return true;
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
+    if (/^mk-d-/.test(a) && dfa.act(a)) return true;
     if ((m = /^mk-k-(\w+)$/.exec(a))) { C().kart = m[1]; changed(); return true; }
     if (a === 'mk-ak-rulman') {
       const y = midenRulmana(run('mil')); if (!y) { api.toast('Önce mil hesabını düzelt'); return true; }

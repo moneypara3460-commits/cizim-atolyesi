@@ -1176,6 +1176,26 @@ await T('Teklif: şablonda fiyatlar boş → eksik uyarısı; fiyat girince tam;
   expect((await page.locator('#tabbody [data-mkf="k.0.birim"]').inputValue()) === '40000', 'yenileme sonrası fiyatlar korunur');
 });
 
+await T('Montaj kolaylığı (DFA): şablonda 4 kural (birleştirme adayı, 16 bağlantı hareketi, yanlış takılma, 2 yön), üç soru düğmesi adayı gerekliye çevirir, iyileştirme tablosu, modelden alma, PDF; yenilemede korunur', 'M-DFA', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-dfa'); await act(page, 'mk-d-ornek');
+  let b = await body(page);
+  expect(/Montaj kolaylığı \(DFA\)/.test(b) && /21 parça \(en az 3 olabilir\)/.test(b) && /16 bağlantı elemanı = 16 ayrı montaj hareketi/.test(b) && /2 parça birleştirme adayı: Ara plaka, Kart tutucu braket/.test(b) && /2 farklı montaj yönü/.test(b), 'şablon: ' + b.slice(0, 200));
+  expect(/Dört kural uygulanırsa/.test(b) && /Montaj süresi193 s15 s|193 s/.test(b), 'iyileştirme tablosu');
+  await act(page, 'mk-d-q-3-malzeme');
+  b = await body(page);
+  expect(/1 parça birleştirme adayı: Kart tutucu braket/.test(b) && /en az 4 olabilir/.test(b), 'soru düğmesi');
+  for (const i of [1, 2]) { await act(page, 'mk-d-ac-' + i); const y = page.locator(`#tabbody [data-mkd="s.${i}.yon"]`); await y.selectOption('ust'); await y.dispatchEvent('change'); await page.waitForTimeout(150); }
+  expect(/Montaj tek yönden yapılıyor/.test(await body(page)), 'tek yön');
+  const pdf = await download(page, () => act(page, 'mk-d-pdf')); expect(/^%PDF/.test(pdf.text) && /_montaj_kolayligi\.pdf$/.test(pdf.name), 'DFA PDF');
+  await page.waitForTimeout(1500); await page.reload(); await waitReady(page);
+  await tab(page, 'meka'); await act(page, 'mk-v-dfa');
+  expect(/en az 4 olabilir/.test(await body(page)), 'yenileme sonrası korunur');
+  await act(page, 'mk-d-model');
+  const n = await page.locator('#tabbody [data-mkd$=".ad"]').count();
+  expect(n >= 1 || /parça yok/.test(await page.evaluate(() => document.body.innerText)), 'modelden alma: ' + n);
+});
+
 await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart sonucundan değerlendirilir; revizyon dört göz ile onaylanır; yenileme sonrası parmak izi aynı, değişiklik algılanır; matris CSV, PDF; STEP AP242 (gerçek OCCT, geri okuma)', 'M-Izlenebilirlik', async ({ page }) => {
   await act(page, 'add-box'); await page.waitForTimeout(400);
   await tab(page, 'meka');
