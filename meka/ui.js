@@ -1,7 +1,7 @@
 // Mekatronik Mühendisliği — sekme arayüzü (1. aşama: hesap ve seçim motoru).
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
-import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS } from './calc.js?v=20261128a';
+import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261128b';
 import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128d';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 import { createElekUI } from './elec-ui.js?v=20261118f';
@@ -64,6 +64,7 @@ const F_SHAFT = [
   ['Yükleme', [['durum', 'Yükleme durumu'], ['F', 'Kuvvet (bileşke)', 'N', 10], ['L', 'Yataklar arası / konsol boyu', 'mm', 1], ['a', 'Yükün sol yatağa uzaklığı', 'mm', 1], ['T', 'İletilen tork', 'N·m', 0.1]]],
   ['Mil ve malzeme', [['d', 'Mil çapı', 'mm', 0.5], ['E', 'Elastisite modülü (çelik 210 000)', 'MPa', 1000], ['Re', 'Akma dayanımı Re (malzeme)', 'MPa', 5], ['Sgerek', 'İstenen statik güvenlik', '', 0.1]]],
   ['Sınırlar', [['yIzin', 'İzin verilen sehim (0 = kontrol yok)', 'mm', 0.01], ['tIzin', 'İzin verilen yatak eğimi (0 = kontrol yok)', 'rad', 0.0001]]],
+  ['Yorulma (dönen mil)', [['donen', 'Mil dönüyor mu'], ['Rm', 'Çekme dayanımı Rm (S355 ~510, C45 ıslah ~700)', 'MPa', 10], ['yuzey', 'Yüzey'], ['centik', 'En kötü çentik (yük bölgesinde)'], ['guvY', 'Güvenilirlik'], ['nYor', 'İstenen yorulma güvenliği', '', 0.1]]],
 ];
 const F_PNEU = [['Silindir', [['D', 'İç çap (standart)'], ['strok', 'Strok', 'mm', 1], ['p', 'Çalışma basıncı', 'bar', 0.5], ['yuk', 'Yük', 'N', 10], ['yon', 'Kuvvet yönü'], ['dinamik', 'Yük tipi'], ['cevrim', 'Çevrim sayısı', '/dk', 1]]]];
 
@@ -76,6 +77,10 @@ const SEL = {
   yon: [['itme', 'İtme'], ['cekme', 'Çekme']],
   dinamik: [['1', 'Hareketli yük (%70 sınırı)'], ['0', 'Sıkma / statik (%85 sınırı)']],
   durum: [['iki-mesnet', 'İki yatak arası tekil yük'], ['konsol', 'Konsol (ankastre), uçta yük']],
+  donen: [['evet', 'Evet (yorulma hesapla)'], ['hayir', 'Hayır (sabit mil)']],
+  yuzey: Object.entries(YUZEY).map(([k, v]) => [k, v[0]]),
+  centik: Object.entries(CENTIK).map(([k, v]) => [k, v[0] + ' (Kt ' + v[1] + ')']),
+  guvY: Object.keys(GUV_KE).sort((a, b) => a - b).map((k) => [k, '%' + k]),
 };
 const SAMPLE = {   // test projesi: paketleme makinesi dolum ünitesi (temsilî değerler; gerçek katalogla değiştir)
   vida: { ...SCREW_DEFAULTS, m: 18, aci: 90, mu: 0.005, Fdis: 150, P: 10, d: 16, dr: 13.2, L: 450, mount: 'sabit-mesnetli', strok: 200, v: 0.3, ta: 0.12, td: 0.8, tutma: 'motor', i: 1, etaG: 1, Jm: 0.00012, Tn: 1.27, Tmax: 3.8, nmax: 3000 },
@@ -173,7 +178,7 @@ export function createMekaUI(api) {
       : k === 'reduktor'
         ? [['Gereken oran', nf(s.iGer, 2)], ['Giriş devri', nf(s.n1, 0) + ' dev/dk'], ['Sürekli tork × fs', nf(s.T2s, 1) + ' N·m'], ['Motordan istenen tepe tork', nf(s.T1) + ' N·m']]
       : k === 'mil'
-        ? [['Yatak tepkileri', nf(s.R1, 0) + (s.R2 != null ? ' / ' + nf(s.R2, 0) : '') + ' N'], ['En büyük moment', nf(s.M / 1000, 2) + ' N·m'], ['En büyük sehim', nf(s.y, 4) + ' mm'], ['Yatak / uç eğimi', nf(Math.max(s.t1, s.t2 ?? 0), 5) + ' rad'], ['Eğilme / burulma gerilmesi', nf(s.sb, 1) + ' / ' + nf(s.tau, 1) + ' MPa'], ['von Mises', nf(s.sv, 1) + ' MPa'], ['Statik güvenlik', nf(s.S, 2)]]
+        ? [...(s.yor ? [['Yorulma güvenliği / gereken çap', nf(s.yor.n, 2) + ' / Ø' + nf(s.yor.dGer, 1) + ' mm']] : []), ['Yatak tepkileri', nf(s.R1, 0) + (s.R2 != null ? ' / ' + nf(s.R2, 0) : '') + ' N'], ['En büyük moment', nf(s.M / 1000, 2) + ' N·m'], ['En büyük sehim', nf(s.y, 4) + ' mm'], ['Yatak / uç eğimi', nf(Math.max(s.t1, s.t2 ?? 0), 5) + ' rad'], ['Eğilme / burulma gerilmesi', nf(s.sb, 1) + ' / ' + nf(s.tau, 1) + ' MPa'], ['von Mises', nf(s.sv, 1) + ' MPa'], ['Statik güvenlik', nf(s.S, 2)]]
       : k === 'rulman'
         ? [['Eşdeğer yük P', nf(s.P, 0) + ' N'], ['L10', nf(s.L10, 1) + ' milyon devir'], ['L10h', nf(s.L10h, 0) + ' saat'], ['Güvenilirliğe göre (a1 = ' + s.a1 + ')', nf(s.Lnm, 0) + ' saat']]
         : [['İtme kuvveti (teorik)', nf(s.Fi, 0) + ' N'], ['Çekme kuvveti (teorik)', nf(s.Fc, 0) + ' N'], ['Yük oranı', '%' + nf(s.oran * 100, 0)], ['Hava (çevrim başına)', nf(s.Vcyc, 3) + ' NL'], ['Hava tüketimi', nf(s.Q, 1) + ' NL/dk']];
@@ -204,6 +209,7 @@ export function createMekaUI(api) {
     if (C()[k]._kaynak) h += `<div class="mk-card mk-c i">↳ ${esc(C()[k]._kaynak)}</div>`;
     const rk = run(k);
     h += results(k, rk);
+    if (k === 'mil' && !rk.hata && rk.sonuc.yor && rk.sonuc.yor.n < C().mil.nYor) h += `<div class="mk-btns"><button data-act="mk-ak-milcap">Mil çapını Ø${Math.ceil(rk.sonuc.yor.dGer)} mm yap (yorulma)</button></div>`;
     if (k === 'mil' && !rk.hata) h += '<div class="mk-g">Sonraki hesaplar</div><div class="mk-btns"><button data-act="mk-ak-rulman">→ Rulman ömrüne aktar (yatak yükü)</button><button data-act="mk-ak-kama">→ Kama hesabına aktar (çap, tork)</button></div>';
     h += `<div class="mk-btns"><button data-act="mk-pdf">📄 Hesap raporu (PDF)</button><button data-act="mk-ornek">↺ Örnek değerler (dolum ünitesi)</button></div>`;
     return h;
@@ -298,6 +304,7 @@ export function createMekaUI(api) {
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
     if (/^mk-d-/.test(a) && dfa.act(a)) return true;
     if ((m = /^mk-k-(\w+)$/.exec(a))) { C().kart = m[1]; changed(); return true; }
+    if (a === 'mk-ak-milcap') { const r = run('mil'); if (r.sonuc && r.sonuc.yor) { C().mil.d = Math.ceil(r.sonuc.yor.dGer); delete C().mil._kaynak; changed(); api.toast('Mil çapı Ø' + C().mil.d + ' mm'); } return true; }
     if (a === 'mk-ak-rulman') {
       const y = midenRulmana(run('mil')); if (!y) { api.toast('Önce mil hesabını düzelt'); return true; }
       uygula(C().rulman, y.rulman); C().rulman._kaynak = `Radyal yük (${Math.round(y.rulman.Fr)} N) mil hesabındaki en çok yüklenen yataktan aktarıldı. Rulmanın C değerini katalogdan gir.`;

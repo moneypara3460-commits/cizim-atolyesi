@@ -287,7 +287,21 @@ export function gearbox(input) {
 
 /* ---------- Mil: eğilme, sehim, yatak açısı, statik gerilme ---------- */
 // Dolu yuvarlak mil. Durum: 'iki-mesnet' (iki yatak arası, a mesafesinde tekil yük) | 'konsol' (ankastre, uçta tekil yük)
-export const SHAFT_DEFAULTS = { durum: 'iki-mesnet', F: 1000, L: 200, a: 100, d: 20, T: 20, E: 210000, Re: 355, Sgerek: 2, yIzin: 0, tIzin: 0.001 };
+export const SHAFT_DEFAULTS = { durum: 'iki-mesnet', F: 1000, L: 200, a: 100, d: 20, T: 20, E: 210000, Re: 355, Sgerek: 2, yIzin: 0, tIzin: 0.001, donen: 'evet', Rm: 510, yuzey: 'islenmis', centik: 'kama', guvY: '90', nYor: 1.5 };
+// Yorulma (dönen mil, Shigley bölüm 6–7): Se = ka·kb·kc·kd·ke·Se', Se' = 0,5·Rm (Rm ≤ 1400 MPa, üstü 700 MPa)
+//   yüzey ka = a·Rm^b (tablo 6-2), boyut kb = 1,24·d^−0,107 (2,79–51 mm) / 1,51·d^−0,157 (51–254 mm), güvenilirlik ke (tablo 6-5), kc = kd = 1.
+//   Çentik: ilk tasarım için Kf ≈ Kt, Kfs ≈ Kts (tablo 7-1; q ≤ 1 olduğundan güvenli taraf).
+//   Dönen milde eğilme tam değişken (Ma = M, Mm = 0), tork sabit (Tm = T, Ta = 0); değiştirilmiş Goodman (denklem 7-8):
+//   1/n = 16/(π·d³) · [ 2·Kf·M / Se + √3·Kfs·T / Rm ]
+export const YUZEY = { taslanmis: ['Taşlanmış', 1.58, -0.085], islenmis: ['Talaşlı işlenmiş / soğuk çekilmiş', 4.51, -0.265], haddelenmis: ['Sıcak haddelenmiş (işlenmemiş)', 57.7, -0.718], dovme: ['Dövme (işlenmemiş)', 272, -0.995] };
+export const CENTIK = { yok: ['Çentik yok (düz mil)', 1, 1], kama: ['Kama yuvası (parmak freze)', 2.14, 3.0], kademe: ['Kademe, keskin köşe (r/d ≈ 0,02)', 2.7, 2.2], kademeR: ['Kademe, yuvarlatılmış (r/d ≈ 0,1)', 1.7, 1.5], segman: ['Segman kanalı', 5.0, 3.0] };
+export const GUV_KE = { 50: 1, 90: 0.897, 95: 0.868, 99: 0.814, 99.9: 0.753 };
+export function yorulmaSe(Rm, d, yuzey, guvY) {
+  const Se0 = Rm <= 1400 ? 0.5 * Rm : 700, [, a, b] = YUZEY[yuzey] || YUZEY.islenmis, ka = a * Rm ** b;
+  const kb = d <= 2.79 ? 1 : d <= 51 ? 1.24 * d ** -0.107 : 1.51 * d ** -0.157, ke = GUV_KE[guvY] ?? 0.897;
+  return { Se0, ka, kb, ke, Se: ka * kb * ke * Se0 };
+}
+export function yorulmaN(d, M, T, Rm, Se, Kf, Kfs) { const k = 2 * Kf * M / Se + Math.sqrt(3) * Kfs * T * 1000 / Rm; return k > 0 ? Math.PI * d ** 3 / (16 * k) : Infinity; }
 export function shaft(input) {
   const x = { ...SHAFT_DEFAULTS, ...input };
   need(x, ['F', 'L', 'a', 'd', 'T', 'E', 'Re', 'Sgerek', 'yIzin', 'tIzin']);
@@ -323,14 +337,32 @@ export function shaft(input) {
   if (x.yIzin > 0) R.c(y <= x.yIzin, 'hata', `Sehim ${y.toFixed(4)} mm, izin verilen ${x.yIzin} mm`);
   const tmax = Math.max(t1, t2 ?? 0);
   if (x.tIzin > 0) R.c(tmax <= x.tIzin, 'hata', `${iki ? 'Yatakta' : 'Uçta'} eğim ${tmax.toFixed(5)} rad, izin verilen ${x.tIzin} rad (Shigley Tablo 7-2 yol gösterici değerler: sabit bilyalı rulman 0,001–0,003; silindirik makaralı 0,0008–0,0012; konik makaralı 0,0005–0,0012 rad)`);
-  R.c(true, 'bilgi', 'Statik kontroldür. Dönen milde eğilme gerilmesi değişkendir: yorulma (DIN 743 / Shigley, kama yuvası, kademe ve çentik etkileri) ayrıca kontrol edilmelidir. Kendi ağırlığı ve kayış / dişli kuvvetinin yönü kullanıcı girdisine bağlıdır.');
-  return { tur: 'mil', giris: x, sonuc: { I, Wb, Wt, R1, R2, M, y, t1, t2, sb, tau, sv, S }, adimlar: R.steps, kontroller: R.checks, uygun: R.checks.every((c) => c.ok || c.duzey !== 'hata') };
+  let yor = null;
+  if (x.donen !== 'hayir') {
+    need(x, ['Rm', 'nYor']); positive(x, ['Rm', 'nYor']);
+    const se = yorulmaSe(x.Rm, x.d, x.yuzey, x.guvY), [cad, Kf, Kfs] = CENTIK[x.centik] || CENTIK.kama;
+    R.s('Dayanım sınırı (deney çubuğu)', "Se' = 0,5·Rm", se.Se0, 'MPa', 'Yorulma');
+    R.s('Yüzey katsayısı', 'ka = a·Rm^b (' + (YUZEY[x.yuzey] || YUZEY.islenmis)[0].toLowerCase() + ')', se.ka, '—', 'Yorulma');
+    R.s('Boyut katsayısı', x.d <= 51 ? 'kb = 1,24·d^−0,107' : 'kb = 1,51·d^−0,157', se.kb, '—', 'Yorulma');
+    R.s('Güvenilirlik katsayısı (%' + x.guvY + ')', 'ke', se.ke, '—', 'Yorulma');
+    const Se = R.s('Mil dayanım sınırı', "Se = ka·kb·ke·Se'", se.Se, 'MPa', 'Yorulma');
+    R.s('Çentik katsayıları (' + cad.toLowerCase() + ')', 'Kf ≈ Kt, Kfs ≈ Kts', Kf, '— (Kfs ' + Kfs + ')', 'Yorulma');
+    const n = R.s('Yorulma güvenliği', '1/n = 16/(π·d³)·[2·Kf·M/Se + √3·Kfs·T/Rm]', yorulmaN(x.d, M, x.T, x.Rm, Se, Kf, Kfs), '—', 'Yorulma');
+    // gereken en küçük çap (kb çapa bağlı: yinelemeli)
+    let dg = x.d; for (let i = 0; i < 30; i++) { const s2 = yorulmaSe(x.Rm, dg, x.yuzey, x.guvY).Se, k = 2 * Kf * M / s2 + Math.sqrt(3) * Kfs * x.T * 1000 / x.Rm; dg = Math.cbrt(16 * x.nYor * k / Math.PI); }
+    const dGer = R.s('Yorulma için gereken en küçük çap', 'd = [16·n/π·(2·Kf·M/Se + √3·Kfs·T/Rm)]^(1/3)', dg, 'mm', 'Yorulma');
+    R.c(n >= x.nYor, 'hata', `Yorulma güvenliği ${Number.isFinite(n) ? n.toFixed(2) : '∞'}, istenen ≥ ${x.nYor} (${cad.toLowerCase()}); ${n >= x.nYor ? 'dönen mil kırılmaz' : `mil zamanla çatlayıp kırılır: çapı en az ${Math.ceil(dGer)} mm yap ya da çentiği yumuşat`}`);
+    yor = { Se, n, dGer, Kf, Kfs };
+  } else R.c(true, 'bilgi', 'Mil dönmüyor (sabit yük): yorulma kontrolü yapılmadı.');
+  R.c(true, 'bilgi', 'Yorulma hesabı Shigley yöntemiyle ilk tasarım içindir (Kf ≈ Kt, güvenli taraf). Kendi ağırlığı, kayış ön gerilmesi ve darbe yükü ayrıca eklenmelidir; kritik milde DIN 743 tam hesabı yapılmalıdır.');
+  return { tur: 'mil', giris: x, sonuc: { I, Wb, Wt, R1, R2, M, y, t1, t2, sb, tau, sv, S, yor }, adimlar: R.steps, kontroller: R.checks, uygun: R.checks.every((c) => c.ok || c.duzey !== 'hata') };
 }
 
 /* ======================= Rapor ======================= */
 export const KAYNAK = {
   Dinamik: 'Newton mekaniği ve dönen kütle eylemsizliği (genel mühendislik bilgisi)',
   THK: 'Bilyalı vida kritik devir ve burkulma formülleri (THK genel katalog; ISO 3408 ile uyumlu sık kullanılan biçim)',
+  Yorulma: 'Shigley, Mechanical Engineering Design: Marin katsayıları (tablo 6-2, 6-5), çentik ilk tahmini (tablo 7-1), değiştirilmiş Goodman (denklem 7-8)',
   'ISO 281': 'ISO 281:2007 Rulmanlar — Dinamik yük sayıları ve nominal ömür',
   Mukavemet: 'Mukavemet: kiriş eğilmesi, sehim ve eğim (Roark / Shigley), von Mises eşdeğer gerilmesi',
   Katalog: 'Üretici kataloğu değerleri (kullanıcı girdisi)',
@@ -347,7 +379,7 @@ export const GIRDI_ADI = {
   Dp: ['Kasnak / pinyon bölüm çapı', 'mm'], Jp: ['Kasnak / pinyon ataleti (her biri)', 'kg·m²'], mb: ['Kayış kütlesi', 'kg'], Fizin: ['İzin verilen kayış / dişli kuvveti', 'N'],
   M: ['Tabla kütlesi', 'kg'], Jek: ['Fikstür + parça ataleti', 'kg·m²'], tm: ['Hareket süresi', 's'], ka: ['Hızlanma payı', ''], Tsur: ['Tabla sürtünme torku', 'N·m'],
   T2rms: ['Sürekli (RMS) çıkış torku', 'N·m'], T2tepe: ['Tepe çıkış torku', 'N·m'], n2: ['Çıkış devri', 'dev/dk'], n1: ['Motor devri', 'dev/dk'], fs: ['Servis katsayısı fs', ''], T2N: ['Redüktör anma çıkış torku', 'N·m'], T2max: ['Redüktör en yüksek çıkış torku', 'N·m'], n1max: ['İzin verilen giriş devri', 'dev/dk'],
-  durum: ['Yükleme durumu', ''], F: ['Kuvvet', 'N'], a: ['Yükün sol yatağa uzaklığı', 'mm'], T: ['İletilen tork', 'N·m'], E: ['Elastisite modülü', 'MPa'], Re: ['Akma dayanımı Re', 'MPa'], Sgerek: ['İstenen statik güvenlik', ''], yIzin: ['İzin verilen sehim (0 = kontrol yok)', 'mm'], tIzin: ['İzin verilen eğim (0 = kontrol yok)', 'rad'],
+  durum: ['Yükleme durumu', ''], donen: ['Mil dönüyor mu', ''], Rm: ['Çekme dayanımı Rm', 'MPa'], yuzey: ['Yüzey', ''], centik: ['Çentik', ''], guvY: ['Güvenilirlik', '%'], nYor: ['İstenen yorulma güvenliği', ''], F: ['Kuvvet', 'N'], a: ['Yükün sol yatağa uzaklığı', 'mm'], T: ['İletilen tork', 'N·m'], E: ['Elastisite modülü', 'MPa'], Re: ['Akma dayanımı Re', 'MPa'], Sgerek: ['İstenen statik güvenlik', ''], yIzin: ['İzin verilen sehim (0 = kontrol yok)', 'mm'], tIzin: ['İzin verilen eğim (0 = kontrol yok)', 'rad'],
   D: ['Silindir iç çapı', 'mm'], Dt: ['Tabla çapı', 'mm'], p: ['Çalışma basıncı', 'bar'], yuk: ['Yük', 'N'], yon: ['Kuvvet yönü', ''], dinamik: ['Hareketli yük', ''], cevrim: ['Çevrim sayısı', '/dk'], eta: ['Kuvvet verimi', ''],
 };
 const num = (v) => (Math.abs(v) >= 1000 ? v.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : Math.abs(v) >= 1 ? v.toLocaleString('tr-TR', { maximumFractionDigits: 3 }) : v.toLocaleString('tr-TR', { maximumSignificantDigits: 4 }));
