@@ -1102,6 +1102,100 @@ await T('Makine elemanları: kayış–kasnak (V şablonu, standart boydan eksen
   expect(/Sıkma torku 53,9 N·m/.test(await body(page)), 'yenileme sonrası cıvata açık');
 });
 
+await T('Hesap zinciri: kayış–kasnaktan mile (yük, tork, devir), milden rulmana (yatak yükü) ve kamaya (çap, tork); dişliden mile; aktarım notu ve raporda görünür', 'M-Aktarim', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-mek'); await act(page, 'mk-mtur-kasnak'); await act(page, 'mk-mnkornek');
+  await act(page, 'mk-mnkmil');
+  let b = await body(page);
+  expect(/Mil: eğilme, sehim/.test(b) && /kayış–kasnak hesabından aktarıldı/.test(b) && (await page.locator('#tabbody [data-mk="mil.F"]').inputValue()) === '307.3' && (await page.locator('#tabbody [data-mk="mil.T"]').inputValue()) === '20.46', 'kasnak → mil: ' + b.slice(0, 200));
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mk="${k}"]`); await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  await set('mil.L', 200); await set('mil.a', 50); await set('mil.d', 25);
+  expect(!/hesabından aktarıldı/.test(await body(page)), 'elle değişince not kalkar');
+  const pdf = await download(page, () => act(page, 'mk-pdf')); expect(/^%PDF/.test(pdf.text), 'mil raporu');
+  await act(page, 'mk-ak-rulman');
+  b = await body(page);
+  expect(/Rulman ömrü/.test(b) && /mil hesabındaki en çok yüklenen yataktan/.test(b) && (await page.locator('#tabbody [data-mk="rulman.Fr"]').inputValue()) === '230.5' && (await page.locator('#tabbody [data-mk="rulman.n"]').inputValue()) === '700', 'mil → rulman');
+  await act(page, 'mk-k-mil'); await act(page, 'mk-ak-kama');
+  b = await body(page);
+  expect(/Kama/.test(b) && /mil hesabından aktarıldı/.test(b) && (await page.locator('#tabbody [data-mkm="kama.d"]').inputValue()) === '25' && /Bu mil için kama: 8 × 7/.test(b), 'mil → kama');
+  await act(page, 'mk-mtur-disli'); await act(page, 'mk-mgornek'); await act(page, 'mk-mgmil');
+  expect(/dişli hesabından aktarıldı/.test(await body(page)) && (await page.locator('#tabbody [data-mk="mil.T"]').inputValue()) === '32.13', 'dişli → mil');
+});
+
+await T('Tolerans zinciri, kaynak ve pnömatik devre: şablonlar, halka ekle / yön / sil, gereken dikiş uygulanır, Hesaplar\'daki silindir eklenir, PDF\'ler', 'M-Elemanlar2', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-mek');
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mkm="${k}"]`); const tg = await i.evaluate((e) => e.tagName); if (tg === 'SELECT') await i.selectOption(String(v)); else await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  await act(page, 'mk-mtur-tol'); await act(page, 'mk-mntornek');
+  let b = await body(page);
+  expect(/Tolerans zinciri/.test(b) && /en kötü durum 1,250 … 2,030 mm/.test(b) && /0,540 mm küçültecek/.test(b) && /Dişli göbeği \(değişimin %81/.test(b), 'tolerans şablonu: ' + b.slice(0, 200));
+  await set('tol.h.2.N', 20.5);
+  expect(/her zaman olur/.test(await body(page)), 'nominal değişince en kötü durum da tutar');
+  await act(page, 'mk-mntadd'); await set('tol.h.5.sinif', 'IT7'); await act(page, 'mk-mntyon-5');
+  expect(/＋ büyütür/.test(await body(page)), 'yön değişti'); await act(page, 'mk-mntdel-5');
+  const tp = await download(page, () => act(page, 'mk-mntpdf')); expect(/^%PDF/.test(tp.text), 'tolerans PDF');
+  await act(page, 'mk-mtur-kaynak'); await act(page, 'mk-mnwornek');
+  b = await body(page);
+  expect(/Köşe kaynağı/.test(b) && /✓ Uygun/.test(b) && /bileşke gerilme 84,9 MPa/.test(b), 'kaynak şablonu');
+  await set('kaynak.F', 15000); await set('kaynak.t1', 20); await set('kaynak.t2', 20);
+  expect(/kopar/.test(await body(page)), 'aşırı yük'); await act(page, 'mk-mnwa');
+  expect((await page.locator('#tabbody [data-mkm="kaynak.a"]').inputValue()) === '5' && /✓ Uygun/.test(await body(page)), 'gereken dikiş uygulandı');
+  const kp = await download(page, () => act(page, 'mk-mnwpdf')); expect(/^%PDF/.test(kp.text) && /_kaynak\.pdf$/.test(kp.name), 'kaynak PDF');
+  await act(page, 'mk-mtur-pno'); await act(page, 'mk-mnpornek');
+  b = await body(page);
+  expect(/Pnömatik devre/.test(b) && /Kompresör en az 255 NL\/dk/.test(b) && /Ürün itici \(Ø32\): hortumda hava hızı 32 m\/s/.test(b), 'pnömatik şablonu');
+  await set('pno.s.2.hD', 8);
+  expect(!/hortum dar/.test(await body(page)), 'hortum büyüyünce uyarı kalkar');
+  await act(page, 'mk-mnphes');
+  expect((await page.locator('#tabbody [data-mkm="pno.s.4.ad"]').inputValue()).startsWith('Hesaplar: Ø'), 'Hesaplar\'daki silindir eklendi');
+  const pp = await download(page, () => act(page, 'mk-mnppdf')); expect(/^%PDF/.test(pp.text) && /_pnomatik_devre\.pdf$/.test(pp.name), 'pnömatik PDF');
+});
+
+await T('Teklif: şablonda fiyatlar boş → eksik uyarısı; fiyat girince tam; ürün ağacından ekleme; imalat Maliyet sekmesinden; KDV\'li toplam; PDF; yenilemede korunur', 'M-Teklif', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-teklif'); await act(page, 'mk-f-ornek');
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mkf="${k}"]`); const tg = await i.evaluate((e) => e.tagName); if (tg === 'SELECT') await i.selectOption(String(v)); else await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(120); };
+  let b = await body(page);
+  expect(/Teklif/.test(b) && /⚠ Eksik/.test(b) && /Servo motor \+ sürücü: birim fiyat/.test(b), 'şablon eksik: ' + b.slice(0, 200));
+  const fiyat = [40000, 25000, 15000, 3000, 1200, 20000, 6000];
+  for (let i = 0; i < fiyat.length; i++) await set(`k.${i}.birim`, fiyat[i]);
+  await set('imalat', 60000); await set('saatUcret', 500);
+  b = await body(page);
+  // doğrudan = 40000+25000+15000+12000+7200+20000+6000 + 60000 + 48×500 = 209200; ×1,15 ×1,20 = 288696; KDV %20
+  expect(/✓ Tam/.test(b) && /Birim satış \(KDV hariç\) 288\.696,00 TL/.test(b) && /= 346\.435,20 TL/.test(b), 'tam teklif: ' + b.slice(b.indexOf('Teklif</b>'), b.indexOf('Teklif</b>') + 300));
+  await set('imalatKaynak', 'model');
+  expect(/Maliyet sekmesi/.test(await body(page)), 'imalat Maliyet sekmesinden');
+  await set('imalatKaynak', 'elle');
+  await act(page, 'mk-v-agac'); await act(page, 'mk-add-motor'); await act(page, 'mk-v-teklif');
+  await act(page, 'mk-f-agac');
+  expect((await page.locator('#tabbody [data-mkf="k.7.ad"]').count()) === 1, 'ürün ağacından eklendi');
+  await act(page, 'mk-f-agac'); expect((await page.locator('#tabbody [data-mkf="k.8.ad"]').count()) === 0, 'ikinci kez eklenmez');
+  const pdf = await download(page, () => act(page, 'mk-f-pdf')); expect(/^%PDF/.test(pdf.text) && /_teklif\.pdf$/.test(pdf.name), 'teklif PDF');
+  await page.waitForTimeout(1500); await page.reload(); await waitReady(page);
+  await tab(page, 'meka'); await act(page, 'mk-v-teklif');
+  expect((await page.locator('#tabbody [data-mkf="k.0.birim"]').inputValue()) === '40000', 'yenileme sonrası fiyatlar korunur');
+});
+
+await T('Montaj kolaylığı (DFA): şablonda 4 kural (birleştirme adayı, 16 bağlantı hareketi, yanlış takılma, 2 yön), üç soru düğmesi adayı gerekliye çevirir, iyileştirme tablosu, modelden alma, PDF; yenilemede korunur', 'M-DFA', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-dfa'); await act(page, 'mk-d-ornek');
+  let b = await body(page);
+  expect(/Montaj kolaylığı \(DFA\)/.test(b) && /21 parça \(en az 3 olabilir\)/.test(b) && /16 bağlantı elemanı = 16 ayrı montaj hareketi/.test(b) && /2 parça birleştirme adayı: Ara plaka, Kart tutucu braket/.test(b) && /2 farklı montaj yönü/.test(b), 'şablon: ' + b.slice(0, 200));
+  expect(/Dört kural uygulanırsa/.test(b) && /Montaj süresi193 s15 s|193 s/.test(b), 'iyileştirme tablosu');
+  await act(page, 'mk-d-q-3-malzeme');
+  b = await body(page);
+  expect(/1 parça birleştirme adayı: Kart tutucu braket/.test(b) && /en az 4 olabilir/.test(b), 'soru düğmesi');
+  for (const i of [1, 2]) { await act(page, 'mk-d-ac-' + i); const y = page.locator(`#tabbody [data-mkd="s.${i}.yon"]`); await y.selectOption('ust'); await y.dispatchEvent('change'); await page.waitForTimeout(150); }
+  expect(/Montaj tek yönden yapılıyor/.test(await body(page)), 'tek yön');
+  const pdf = await download(page, () => act(page, 'mk-d-pdf')); expect(/^%PDF/.test(pdf.text) && /_montaj_kolayligi\.pdf$/.test(pdf.name), 'DFA PDF');
+  await page.waitForTimeout(1500); await page.reload(); await waitReady(page);
+  await tab(page, 'meka'); await act(page, 'mk-v-dfa');
+  expect(/en az 4 olabilir/.test(await body(page)), 'yenileme sonrası korunur');
+  await act(page, 'mk-d-model');
+  const n = await page.locator('#tabbody [data-mkd$=".ad"]').count();
+  expect(n >= 1 || /parça yok/.test(await page.evaluate(() => document.body.innerText)), 'modelden alma: ' + n);
+});
+
 await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart sonucundan değerlendirilir; revizyon dört göz ile onaylanır; yenileme sonrası parmak izi aynı, değişiklik algılanır; matris CSV, PDF; STEP AP242 (gerçek OCCT, geri okuma)', 'M-Izlenebilirlik', async ({ page }) => {
   await act(page, 'add-box'); await page.waitForTimeout(400);
   await tab(page, 'meka');

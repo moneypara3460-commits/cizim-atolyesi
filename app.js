@@ -28,6 +28,8 @@ import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261112u'
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
+import { computeCost } from './cost.js?v=20261112u';
+import { analyzeAssembly } from './assembly.js?v=20261112u';
 import { planReport as weldReport } from './welds.js?v=20261112u';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261112u';
 import { groupKey } from './cutopt.js?v=20261112u';
@@ -47,7 +49,7 @@ import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261127f';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261118b';
-import { createMekaUI } from './meka/ui.js?v=20261128f';
+import { createMekaUI } from './meka/ui.js?v=20261128i';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -1976,6 +1978,8 @@ const mekaUI = createMekaUI({
   descs: () => parts.filter((q) => !q.hidden).map(occtDesc),   // STEP AP242 için B-Rep parça tanımları
   occt: (op, args) => occtUI.call(op, args),
   changed: () => scheduleSave(),
+  montaj: () => { const r = analyzeAssembly(asmModel(), { answers: asmAnswers }); return { steps: r.steps.map((x) => ({ ids: x.ids, names: x.names, base: x.base, ai: x.ai })), parts: r.parts.map((q) => ({ id: q.id, kind: q.kind })) }; },
+  maliyet: () => { const C = costUI.config, c = computeCost(costModel(), C, C.qty); return { unit: c.unit, total: c.total, adet: C.qty, complete: c.complete }; },
   focusPart: (id) => {
     const b = lastBrushes.find((x) => x.p.id === id);
     if (!b) { toast('Bağlı parça modelde yok (silinmiş ya da gizli)'); return; }
@@ -3368,7 +3372,7 @@ document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
-  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm)) { mekaUI.input(el); return; }
+  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd)) { mekaUI.input(el); return; }
   if (el.dataset && el.dataset.cf) { costUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.as) { asmUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.cs || el.dataset.cn || el.dataset.cq || el.dataset.ct || el.dataset.co || el.dataset.ckn || el.dataset.ckt)) { camUI.input(el, 'change'); return; }

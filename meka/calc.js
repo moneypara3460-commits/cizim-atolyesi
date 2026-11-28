@@ -358,7 +358,8 @@ export function reportLines(r, proje = '') {
   L.push('Sonuç: ' + (r.uygun ? 'UYGUN (sınır aşımı yok)' : 'UYGUN DEĞİL — aşağıdaki hatalara bak'));
   L.push('');
   L.push('GİRDİLER');
-  for (const [k, v] of Object.entries(r.giris)) if (v != null && typeof v !== 'object') { const [ad, br] = GIRDI_ADI[k] || [k, '']; L.push('  ' + ad + ' = ' + (typeof v === 'number' ? num(v) : typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : k === 'mount' && SCREW_MOUNT[v] ? SCREW_MOUNT[v].ad : v) + (br ? ' ' + br : '')); }
+  if (typeof r.giris._kaynak === 'string') L.push('  Aktarım: ' + r.giris._kaynak);
+  for (const [k, v] of Object.entries(r.giris)) if (v != null && typeof v !== 'object' && k[0] !== '_') { const [ad, br] = GIRDI_ADI[k] || [k, '']; L.push('  ' + ad + ' = ' + (typeof v === 'number' ? num(v) : typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : k === 'mount' && SCREW_MOUNT[v] ? SCREW_MOUNT[v].ad : v) + (br ? ' ' + br : '')); }
   L.push('');
   L.push('HESAP ADIMLARI');
   r.adimlar.forEach((s, i) => L.push(`  ${i + 1}. ${s.ad}: ${s.formul} = ${num(s.deger)} ${s.birim}  [${s.kaynak}]`));
