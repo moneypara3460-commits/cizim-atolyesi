@@ -29,7 +29,7 @@ export function textWidth(s, sizePt) { let w = 0; for (const ch of String(s)) w 
 
 const f2 = (v) => +(+v).toFixed(3);
 export function pdfDoc() {
-  const pages = [];
+  const pages = [], images = [];
   return {
     page(wmm, hmm) {
       const ops = [];
@@ -53,6 +53,13 @@ export function pdfDoc() {
           for (const sg of path.segs) s += sg.t === 'L' ? ' ' + P(...f(sg.b)) + ' l' : ' ' + P(...f(sg.c1)) + ' ' + P(...f(sg.c2)) + ' ' + P(...f(sg.b)) + ' c';
           ops.push(s + (path.closed ? ' h' : '') + (fill ? ' f' : ' S'));
         },
+        // JPEG resim: img = { jpeg: Uint8Array, w, h } (piksel); x, y sol alt köşe, w, h mm
+        image(img, x, y, w, h) {
+          let i = images.indexOf(img); if (i < 0) { images.push(img); i = images.length - 1; }
+          if (!pg.xobj.includes(i)) pg.xobj.push(i);
+          ops.push(`q ${f2(w * PT)} 0 0 ${f2(h * PT)} ${P(x, y)} cm /Im${i} Do Q`);
+        },
+        xobj: [],
         // x, y mm; size pt
         text(x, y, size, str, ang = 0, center = false) {
           const w = center ? textWidth(str, size) : 0;
@@ -69,11 +76,12 @@ export function pdfDoc() {
       const diffs = '/Differences [128 /gbreve /Gbreve /scedilla /Scedilla /dotlessi /Idotaccent /ellipsis]';
       const font = add(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding ${diffs} >> >>`);
       const pagesId = objs.length + 1; objs.push(null);
+      const imgIds = images.map((im) => { let bin = ''; for (let k = 0; k < im.jpeg.length; k += 8192) bin += String.fromCharCode.apply(null, im.jpeg.subarray(k, k + 8192)); return add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.length} >>\nstream\n${bin}\nendstream`); });
       const kids = [];
       for (const pg of pages) {
         const stream = pg.ops.join('\n');
         const cs = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-        kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${f2(pg.w * PT)} ${f2(pg.h * PT)}] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${cs} 0 R >>`));
+        kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${f2(pg.w * PT)} ${f2(pg.h * PT)}] /Resources << /Font << /F1 ${font} 0 R >>${pg.xobj.length ? ' /XObject << ' + pg.xobj.map((i) => `/Im${i} ${imgIds[i]} 0 R`).join(' ') + ' >>' : ''} >> /Contents ${cs} 0 R >>`));
       }
       objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
       const cat = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);

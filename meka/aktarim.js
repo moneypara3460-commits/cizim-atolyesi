@@ -14,6 +14,11 @@ export function dislidenMile(r) {
   if (!r || r.hata) return null;
   return { mil: { F: yuv(r.Ft / Math.cos(AL)), T: yuv(r.T2, 2) }, rulman: { n: yuv(r.n2, 0) }, kaynak: 'Dişli' };
 }
+// konveyör sonucu → tahrik tamburu mili: bant kollarından gelen yük, kalkış torku; rulmana tambur devri
+export function konveyordenMile(r) {
+  if (!r || r.hata) return null;
+  return { mil: { F: yuv(r.Fw), T: yuv(r.Mk, 2) }, rulman: { n: yuv(r.n, 0) }, kaynak: 'Konveyör' };
+}
 // mil sonucu → rulman: en çok yüklenen yatağın radyal yükü
 export function midenRulmana(r) {
   if (!r || r.hata || !r.sonuc) return null;

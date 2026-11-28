@@ -49,7 +49,7 @@ import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261127f';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261118b';
-import { createMekaUI } from './meka/ui.js?v=20261128k';
+import { createMekaUI } from './meka/ui.js?v=20261129a';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -1978,6 +1978,13 @@ const mekaUI = createMekaUI({
   descs: () => parts.filter((q) => !q.hidden).map(occtDesc),   // STEP AP242 için B-Rep parça tanımları
   occt: (op, args) => occtUI.call(op, args),
   changed: () => scheduleSave(),
+  modelVar: () => !!(lastClean && lastClean.boundingBox),
+  resim: () => {   // teknik resim JPEG (proje raporu / teknik dosya için)
+    const cv = sheetCanvas(); if (!cv) return null;
+    const b64 = cv.toDataURL('image/jpeg', 0.9).split(',')[1], bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return { jpeg: u, w: cv.width, h: cv.height };
+  },
   montaj: () => { const r = analyzeAssembly(asmModel(), { answers: asmAnswers }); return { steps: r.steps.map((x) => ({ ids: x.ids, names: x.names, base: x.base, ai: x.ai })), parts: r.parts.map((q) => ({ id: q.id, kind: q.kind })) }; },
   maliyet: () => { const C = costUI.config, c = computeCost(costModel(), C, C.qty); return { unit: c.unit, total: c.total, adet: C.qty, complete: c.complete }; },
   focusPart: (id) => {
@@ -3372,7 +3379,7 @@ document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
-  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd)) { mekaUI.input(el); return; }
+  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc)) { mekaUI.input(el); return; }
   if (el.dataset && el.dataset.cf) { costUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.as) { asmUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.cs || el.dataset.cn || el.dataset.cq || el.dataset.ct || el.dataset.co || el.dataset.ckn || el.dataset.ckt)) { camUI.input(el, 'change'); return; }
@@ -3988,6 +3995,12 @@ function hiddenLines(bvh, view, bb, box, s, eps) {
 
 function makeSheet(cut) {
   if (!lastClean || !lastClean.boundingBox) { toast('Önce bir model olmalı'); return; }
+  const cv = sheetCanvas(cut);
+  if (cv) showSheet(cv, sheetCut);
+}
+// teknik resim tuvali (ekranda göstermeden; proje raporu da kullanır)
+function sheetCanvas(cut) {
+  if (!lastClean || !lastClean.boundingBox) return null;
   if (typeof cut === 'boolean') sheetCut = cut;
   const bb = lastClean.boundingBox;
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
@@ -4263,8 +4276,7 @@ function makeSheet(cut) {
   try { drawSheetWelds(g, views, bb, L, K); } catch (err) { /* kaynak sembolü çizilemezse resim yine de gösterilir */ }
   try { drawSheetThreads(g, views, bb, L, K); } catch (err) { sheetInfo.thErr = String(err && err.message || err); }
   try { drawSheetNotes(g, L, K, tb, tables, tabY, bomAll); } catch (err) { sheetInfo.err = String(err && err.message || err); /* not ve tablolar çizilemezse resim yine de gösterilir */ }
-
-  showSheet(cv, sheetCut);
+  return cv;
 }
 let sheetInfo = null;   // son çizilen resmin yazıları (test ve hata ayıklama)
 // teknik resim: kozmetik dişler ISO 6410'a göre — dış diş: küçük çapta ince çizgi, diş sonunda kalın sınır çizgisi, uçtan bakışta
