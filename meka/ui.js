@@ -14,7 +14,7 @@ import { createKamUI } from './kam-ui.js?v=20261127c';
 import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
 import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128h';
-import { midenRulmana, midenKamaya, uygula } from './aktarim.js?v=20261128a';
+import { midenRulmana, midenKamaya, uygula, motordanYuk, yukAktar } from './aktarim.js?v=20261128b';
 import { createTeklifUI } from './teklif-ui.js?v=20261128a';
 import { teklifSanitize } from './teklif.js?v=20261128a';
 import { createDfaUI } from './dfa-ui.js?v=20261128a';
@@ -23,7 +23,7 @@ import { kamSanitize } from './kam.js?v=20261127c';
 import { simSanitize, simule } from './sim.js?v=20261119b';
 import { createIzUI } from './iz-ui.js?v=20261119c';
 import { izSanitize } from './iz.js?v=20261119c';
-import { elekSystem, bagliDeger } from './elec.js?v=20261118f';
+import { elekSystem, bagliDeger, yukEkle } from './elec.js?v=20261118f';
 import { plcCheck } from './plc.js?v=20261118g';
 import { guvOzet } from './guv.js?v=20261119a';
 import { elekSanitize } from './elec.js?v=20261118f';
@@ -209,6 +209,7 @@ export function createMekaUI(api) {
     if (C()[k]._kaynak) h += `<div class="mk-card mk-c i">↳ ${esc(C()[k]._kaynak)}</div>`;
     const rk = run(k);
     h += results(k, rk);
+    if (['vida', 'kayis', 'kremayer', 'tabla'].includes(k) && !rk.hata) { const y = motordanYuk(CARDS.find((c) => c[0] === k)[1].replace(/^\S+\s/, ''), linked(k).giris); h += `<div class="mk-g">Sonraki hesaplar</div><div class="mk-btns"><button data-act="mk-ak-elek">→ Elektrik yük listesine ekle${y ? ` (servo ≈ ${y.P} W)` : ''}</button></div>`; }
     if (k === 'mil' && !rk.hata && rk.sonuc.yor && rk.sonuc.yor.n < C().mil.nYor) h += `<div class="mk-btns"><button data-act="mk-ak-milcap">Mil çapını Ø${Math.ceil(rk.sonuc.yor.dGer)} mm yap (yorulma)</button></div>`;
     if (k === 'mil' && !rk.hata) h += '<div class="mk-g">Sonraki hesaplar</div><div class="mk-btns"><button data-act="mk-ak-rulman">→ Rulman ömrüne aktar (yatak yükü)</button><button data-act="mk-ak-kama">→ Kama hesabına aktar (çap, tork)</button></div>';
     h += `<div class="mk-btns"><button data-act="mk-pdf">📄 Hesap raporu (PDF)</button><button data-act="mk-ornek">↺ Örnek değerler (dolum ünitesi)</button></div>`;
@@ -304,6 +305,12 @@ export function createMekaUI(api) {
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
     if (/^mk-d-/.test(a) && dfa.act(a)) return true;
     if ((m = /^mk-k-(\w+)$/.exec(a))) { C().kart = m[1]; changed(); return true; }
+    if (a === 'mk-ak-elek') {
+      const k = C().kart, y = motordanYuk(CARDS.find((c) => c[0] === k)[1].replace(/^\S+\s/, ''), linked(k).giris);
+      if (!y) { api.toast('Motor anma torkunu ve devrini (katalog) gir'); return true; }
+      const r = yukAktar(P.elek, [y], yukEkle); view = 'elek'; changed();
+      api.toast((r.eklenen ? 'Elektrik yüküne eklendi: ' : 'Elektrik yükü güncellendi: ') + y.ad + ' ≈ ' + y.P + ' W (verim 0,85 varsayıldı; katalogla düzelt)'); return true;
+    }
     if (a === 'mk-ak-milcap') { const r = run('mil'); if (r.sonuc && r.sonuc.yor) { C().mil.d = Math.ceil(r.sonuc.yor.dGer); delete C().mil._kaynak; changed(); api.toast('Mil çapı Ø' + C().mil.d + ' mm'); } return true; }
     if (a === 'mk-ak-rulman') {
       const y = midenRulmana(run('mil')); if (!y) { api.toast('Önce mil hesabını düzelt'); return true; }

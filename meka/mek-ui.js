@@ -11,7 +11,8 @@ import { civataSanitize, civataHesap, civataRapor, CIVATA_ORNEK, DISLER, SINIF, 
 import { tolSanitize, tolHesap, tolRapor, TOL_ORNEK, SINIFLAR as TOL_SINIF, halkaYeni } from './tolerans.js?v=20261128a';
 import { kaynakSanitize, kaynakHesap, kaynakRapor, KAYNAK_ORNEK, CELIK, DESEN } from './kaynak.js?v=20261128a';
 import { pnoSanitize, pnoHesap, pnoRapor, PNO_ORNEK, silYeni, ROD as PNO_ROD, HORTUM } from './pnodevre.js?v=20261128a';
-import { kasnaktanMile, dislidenMile, uygula } from './aktarim.js?v=20261128a';
+import { kasnaktanMile, dislidenMile, uygula, valflerdenYukler, yukAktar } from './aktarim.js?v=20261128b';
+import { yukEkle, elekSanitize } from './elec.js?v=20261118f';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -379,7 +380,7 @@ export function createMekUI(h) {
     s += `<div class="mk-card"><b>Sonuç</b> ${r.uygun ? '<span class="mk-c ok">✓ Uygun</span>' : '<span class="mk-c hata">✗ Düzeltilmeli</span>'}`;
     s += `<div class="mk-s" style="font-size:1.1em">Kompresör en az <b>${tr(r.Qk, 0)} NL/dk</b> · motor ≈ <b>${tr(r.P, 1)} kW</b></div><div class="mk-n">Ortalama tüketim ${tr(r.Q, 0)} NL/dk; kaçak %${tr(G.kacak, 0)} ve yedek %${tr(G.yedek, 0)} eklendi.</div>`;
     s += '<div class="mk-tbl"><table><tr><th>Silindir</th><th>NL/dk</th><th>Valf ≥</th><th>Hortum</th></tr>' + r.S.map((c) => `<tr><td>${esc(c.ad)} <i>Ø${c.D}×${c.strok}</i></td><td>${tr(c.q, 0)}</td><td>${tr(c.Qn, 0)} NL/dk</td><td class="${c.vH > 20 ? 'bad' : 'ok'}">Ø${c.hD} · ${tr(c.vH, 0)} m/s</td></tr>`).join('') + '</table></div>';
-    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mnppdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">Valf debisi katalogdaki anma debisiyle (6 → 5 bar) karşılaştırılır. Yaklaşık ön boyutlandırmadır; üreticinin debi verisiyle doğrula.</div></div>';
+    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mnpelek">→ Valf bobinlerini Elektrik\'e ekle</button><button data-act="mk-mnppdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">Valf debisi katalogdaki anma debisiyle (6 → 5 bar) karşılaştırılır. Yaklaşık ön boyutlandırmadır; üreticinin debi verisiyle doğrula.</div></div>';
     return s;
   }
   function raporPdf(lines) {
@@ -437,6 +438,12 @@ export function createMekUI(h) {
       const c = h.getP().calc && h.getP().calc.pnomatik; if (!c) { api.toast('Hesaplar sekmesinde silindir yok'); return true; }
       M.pno.silindirler.push(silYeni({ ad: 'Hesaplar: Ø' + c.D, D: c.D, strok: c.strok, cevrim: c.cevrim })); if (c.p > 0) M.pno.p = c.p;
       M.pno = pnoSanitize(M.pno); h.changed(); api.toast('Silindir eklendi; itme süresini ve hortumu gir'); return true;
+    }
+    if (a === 'mk-mnpelek') {
+      const P = h.getP(), r = pnoHesap(M.pno); if (r.hata) { api.toast(r.hata); return true; }
+      if (!P.elek || !Array.isArray(P.elek.yukler)) P.elek = elekSanitize(P.elek);
+      const o = yukAktar(P.elek, valflerdenYukler(r), yukEkle); h.changed();
+      api.toast(`${o.eklenen} valf bobini Elektrik sekmesine eklendi${o.guncellenen ? ', ' + o.guncellenen + ' zaten vardı' : ''}; bobin gücünü katalogdan gir`); return true;
     }
     if (a === 'mk-mnppdf') { const r = pnoHesap(M.pno); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(pnoRapor(r, api.name() || '')), ad('_pnomatik_devre.pdf')); api.toast('İndirildi'); return true; }
     if (a === 'mk-mnwornek') { M.kaynak = KAYNAK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }

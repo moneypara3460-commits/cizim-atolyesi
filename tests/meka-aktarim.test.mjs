@@ -1,6 +1,8 @@
 // Çalıştır: node tests/meka-aktarim.test.mjs — hesaplar arası aktarım (kasnak / dişli → mil → rulman, kama)
 import assert from 'node:assert/strict';
-import { kasnaktanMile, dislidenMile, midenRulmana, midenKamaya, uygula } from '../meka/aktarim.js';
+import { kasnaktanMile, dislidenMile, midenRulmana, midenKamaya, uygula, motordanYuk, valflerdenYukler, yukAktar } from '../meka/aktarim.js';
+import { elekSanitize, yukEkle, elekSystem } from '../meka/elec.js';
+import { pnoHesap, PNO_ORNEK } from '../meka/pnodevre.js';
 import { kasnakHesap, KASNAK_ORNEK } from '../meka/kasnak.js';
 import { disliHesap, DISLI_ORNEK } from '../meka/disli.js';
 import { shaft, bearingLife, SHAFT_DEFAULTS, BEARING_DEFAULTS, reportLines } from '../meka/calc.js';
@@ -31,6 +33,18 @@ t('Zincir: kasnak → mil → rulman ve kama; değerler hesaplara doğru girer, 
   assert.ok(!kamaHesap(kama).hata);
   { const L = reportLines(rm).join('\n'); assert.ok(/Aktarım: Kayış–kasnaktan/.test(L) && !/_kaynak/.test(L)); }
   assert.deepEqual(uygula(mil, { F: NaN, T: mil.T }), [], 'geçersiz ya da aynı değer yazılmaz');
+});
+
+t('Elektriğe: motor anma tork × devirden güç, 1,5 kW altı 1 faz; valf bobinleri 24 V DC, gücü boş; aynı ad güncellenir, kullanıcı değeri korunur', () => {
+  const y = motordanYuk('Vidalı eksen', { Tn: 1.27, nmax: 3000 }); assert.equal(y.P, Math.round(1.27 * 2 * Math.PI * 3000 / 60)); assert.equal(y.tur, 'ac1'); assert.equal(y.ad, 'Servo: Vidalı eksen');
+  assert.equal(motordanYuk('X', { Tn: 10, nmax: 3000 }).tur, 'ac3'); assert.equal(motordanYuk('X', { Tn: 0, nmax: 3000 }), null);
+  const E = elekSanitize(null), v = valflerdenYukler(pnoHesap(PNO_ORNEK()));
+  assert.equal(v.length, 4); assert.ok(v.every((q) => q.tur === 'dc' && Number.isNaN(q.P)));
+  assert.deepEqual(yukAktar(E, [y, ...v], yukEkle), { eklenen: 5, guncellenen: 0 });
+  E.yukler.find((q) => q.ad === 'Valf bobini: Bıçak').P = 2.5;
+  assert.deepEqual(yukAktar(E, [{ ...y, P: 500 }, ...v], yukEkle), { eklenen: 0, guncellenen: 5 });
+  assert.equal(E.yukler.length, 5); assert.equal(E.yukler.find((q) => q.ad === 'Valf bobini: Bıçak').P, 2.5, 'katalog değeri silinmez'); assert.equal(E.yukler[0].P, 500);
+  assert.ok(elekSanitize(JSON.parse(JSON.stringify(E))).yukler.length === 5, 'kaydedilip yüklenebilir');
 });
 
 if (fail) { console.log(fail + ' test başarısız'); process.exit(1); }
