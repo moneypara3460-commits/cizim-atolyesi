@@ -2,7 +2,7 @@
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
 import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261128c';
-import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128f';
+import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128g';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 import { createElekUI } from './elec-ui.js?v=20261118f';
 import { createPlcUI } from './plc-ui.js?v=20261118g';
@@ -13,7 +13,7 @@ import { createSimUI } from './sim-ui.js?v=20261119b';
 import { createKamUI } from './kam-ui.js?v=20261127c';
 import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
-import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128i';
+import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128j';
 import { midenRulmana, midenKamaya, uygula, motordanYuk, yukAktar } from './aktarim.js?v=20261128c';
 import { createTeklifUI } from './teklif-ui.js?v=20261128b';
 import { teklifSanitize } from './teklif.js?v=20261128b';
@@ -35,6 +35,8 @@ import { simRapor } from './sim.js?v=20261119b';
 import { teklifHesap, teklifRapor } from './teklif.js?v=20261128b';
 import { dfaHesap, dfaRapor } from './dfa.js?v=20261128a';
 import { raporPDF } from './proje-rapor.js?v=20261128b';
+import { createBakimUI } from './bakim-ui.js?v=20261128a';
+import { bakimSanitize } from './bakim.js?v=20261128a';
 
 const KEY = 'cizim:meka';   // 1. aşamada girdiler burada tutuluyordu (geçiş için okunur)
 const LIB = 'cizim:meka-lib';   // bileşen kütüphanesi (bu cihazda)
@@ -127,6 +129,7 @@ export function createMekaUI(api) {
     Q.mek = mekSanitize(Q.mek);
     Q.teklif = teklifSanitize(Q.teklif);
     Q.dfa = dfaSanitize(Q.dfa);
+    Q.bakim = { ...bakimSanitize(Q.bakim), var: Q.bakim && typeof Q.bakim.var === 'object' && Q.bakim.var ? Object.fromEntries(Object.entries(Q.bakim.var).filter(([, v]) => typeof v === 'boolean')) : {} };
     Q.rapor = { secili: Array.isArray(Q.rapor?.secili) ? Q.rapor.secili.filter((x) => typeof x === 'string').slice(0, 100) : [] };
     return Q;
   }
@@ -155,6 +158,17 @@ export function createMekaUI(api) {
   const mek = createMekUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toHesap: () => { view = 'hesap'; } });
   const teklif = createTeklifUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
   const dfa = createDfaUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
+  // bakım planı için projeden kanıt: ürün ağacı türleri, bağlı hesaplar, elektrik yükleri, pnömatik devre, güvenlik işlevleri
+  const kanit = () => {
+    const kinds = new Set(P.items.map((i) => i.kind)), bag = (t) => Object.keys(P.bag[t] || {}).length > 0;
+    let rulmanSaat = NaN; try { const r = run('rulman'); if (!r.hata) rulmanSaat = Number.isFinite(r.sonuc.Lnm) ? r.sonuc.Lnm : r.sonuc.L10h; } catch (e) { /* */ }
+    return { rulmanSaat, guvFonk: P.guv.fonksiyonlar.map((f) => f.ad), var: {
+      rulman: kinds.has('rulman') || bag('rulman') || !!C().rulman._kaynak, vida: kinds.has('vida') || bag('vida'), reduktor: kinds.has('reduktor'),
+      motor: kinds.has('motor') || kinds.has('surucu') || P.elek.yukler.some((y) => /^Servo:/.test(y.ad)), kasnak: /kayış/i.test(C().mil._kaynak || ''),
+      pno: kinds.has('silindir') || kinds.has('valf') || !!(P.mek && P.mek.pno && P.mek.pno.silindirler.length),
+      konv: /konveyör/i.test(C().mil._kaynak || ''), elek: P.elek.yukler.length > 0, guv: P.guv.fonksiyonlar.length > 0 } };
+  };
+  const bakim = createBakimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, kanit });
   const cevrim = createCevrimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toKam: () => { view = 'kam'; } });
   const sim = createSimUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, kart: (k) => run(k) });
   const guv = createGuvUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
@@ -270,6 +284,7 @@ export function createMekaUI(api) {
     L.push({ id: 'plc', grup: D, ad: 'PLC', satir: guvenli(() => (P.plc.sinyaller.length ? plcRapor(P.plc, ad) : null)) });
     L.push({ id: 'guv', grup: D, ad: 'Güvenlik (risk ve PL)', satir: guvenli(() => (P.guv.tehlikeler.length ? guvRapor(P.guv, ad) : null)) });
     L.push({ id: 'sim', grup: D, ad: 'Benzetim (çevrim süresi)', satir: guvenli(() => (P.sim.hareketler.length ? simRapor(P.sim, ad) : null)) });
+    L.push({ id: 'bakim', grup: D, ad: 'Bakım planı', satir: guvenli(() => bakim.rapor()) });
     L.push({ id: 'dfa', grup: D, ad: 'Montaj kolaylığı (DFA)', satir: guvenli(() => (P.dfa.satirlar.length ? dfaRapor(dfaHesap(P.dfa), ad) : null)) });
     L.push({ id: 'teklif', grup: D, ad: 'Teklif', satir: guvenli(() => (P.teklif.kalemler.length ? teklifRapor(teklifHesap(P.teklif, api.maliyet ? guvenli(api.maliyet)() : null), ad) : null)) });
     return L;
@@ -294,8 +309,8 @@ export function createMekaUI(api) {
   }
   function html() {
     let h = '<style>' + CSS + '</style><div class="mk"><div class="lbl h">Mekatronik Mühendisliği</div>';
-    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['rapor', '📚 Proje raporu'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-    h += view === 'rapor' ? raporHtml() : view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
+    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['bakim', '🛠 Bakım planı'], ['rapor', '📚 Proje raporu'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
+    h += view === 'bakim' ? bakim.html() : view === 'rapor' ? raporHtml() : view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
     h += '<div class="mk-card mk-n">Ön tasarım hesabıdır. Motor, vida ve rulman değerlerini üreticinin güncel kataloğundan gir; seçim yetkili mühendis onayıyla kesinleşir. Örnek değerler temsilîdir, gerçek ürün değeri değildir.</div></div>';
     return h;
   }
@@ -311,6 +326,7 @@ export function createMekaUI(api) {
     if (d.mkm) { mek.input(el); return; }
     if (d.mkf) { teklif.input(el); return; }
     if (d.mkd) { dfa.input(el); return; }
+    if (d.mkh) { bakim.input(el); return; }
     if (d.mk) {
       const [k, key] = d.mk.split('.');
       if (!C()[k] || !(key in C()[k] || SEL[key])) return;
@@ -344,6 +360,7 @@ export function createMekaUI(api) {
     if (/^mk-m/.test(a) && mek.act(a)) return true;
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
     if (/^mk-d-/.test(a) && dfa.act(a)) return true;
+    if (/^mk-h-/.test(a) && bakim.act(a)) return true;
     if (a === 'mk-r-hepsi') { P.rapor.secili = bolumListesi().filter((b) => b.satir() != null).map((b) => b.id); changed(); return true; }
     if (a === 'mk-r-temizle') { P.rapor.secili = []; changed(); return true; }
     if ((m = /^mk-r-t-([\w-]+)$/.exec(a))) { const i = P.rapor.secili.indexOf(m[1]); if (i >= 0) P.rapor.secili.splice(i, 1); else P.rapor.secili.push(m[1]); changed(); return true; }
