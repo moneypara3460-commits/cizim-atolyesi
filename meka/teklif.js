@@ -30,10 +30,18 @@ export function agactanEkle(t, items) {
   let n = 0;
   for (const it of items || []) {
     if (t.kalemler.some((k) => k.itemId === it.id)) continue;
-    t.kalemler.push(kalemYeni({ ad: it.ad || 'Bileşen', kod: [it.uretici, it.kod].filter(Boolean).join(' '), adet: Number(it.adet) > 0 ? Number(it.adet) : 1, itemId: it.id })); n++;
+    t.kalemler.push(kalemYeni({ ad: it.ad || 'Bileşen', kod: [it.uretici, it.kod].filter(Boolean).join(' '), adet: Number(it.adet) > 0 ? Number(it.adet) : 1, birim: Number(it.fiyat) > 0 ? Number(it.fiyat) : 0, itemId: it.id })); n++;
   }
   return n;
 }
+// ürün ağacındaki fiyatları teklife al (bileşene bağlı kalemler); değişen kalem sayısı
+export function fiyatlariAl(t, items) {
+  let n = 0;
+  for (const k of t.kalemler) { const it = (items || []).find((i) => i.id === k.itemId); if (it && Number(it.fiyat) > 0 && it.fiyat !== k.birim) { k.birim = it.fiyat; n++; } }
+  return n;
+}
+// teklifte girilen fiyatı bileşene yaz (ürün ağacı ve oradan kütüphane aynı fiyatı kullanır)
+export function fiyatiYaz(kalem, items) { const it = (items || []).find((i) => i.id === kalem.itemId); if (it && kalem.birim > 0) { it.fiyat = kalem.birim; return true; } return false; }
 // imalat: { total, complete, eksik, adet } (Maliyet sekmesi) — model seçiliyse makine başına birim maliyet kullanılır
 export function teklifHesap(g0, imalatModel = null) {
   const g = teklifSanitize(g0), eksik = [];

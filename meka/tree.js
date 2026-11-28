@@ -42,7 +42,7 @@ export function sanitize(o) {
     if (!it || !KINDS[it.kind] || !fin(it.id) || ids.has(it.id)) continue;
     const deger = {};
     for (const [k] of KINDS[it.kind].alanlar) if (fin(it.deger?.[k])) deger[k] = it.deger[k];
-    P.items.push({ id: it.id, kind: it.kind, ad: str(it.ad) || KINDS[it.kind].ad, kod: str(it.kod), uretici: str(it.uretici), adet: fin(it.adet) && it.adet > 0 ? Math.round(it.adet) : 1, partId: fin(it.partId) ? it.partId : null, deger, not: str(it.not, 300) });
+    P.items.push({ id: it.id, kind: it.kind, ad: str(it.ad) || KINDS[it.kind].ad, kod: str(it.kod), uretici: str(it.uretici), adet: fin(it.adet) && it.adet > 0 ? Math.round(it.adet) : 1, partId: fin(it.partId) ? it.partId : null, deger, not: str(it.not, 300), fiyat: fin(it.fiyat) && it.fiyat >= 0 ? it.fiyat : null });
     ids.add(it.id);
   }
   for (const t of Object.keys(SLOTS)) for (const [slot] of SLOTS[t]) { const v = o.bag?.[t]?.[slot]; if (ids.has(v)) P.bag[t][slot] = v; }
@@ -55,7 +55,7 @@ export function sanitize(o) {
 
 export function addItem(P, kind, from = null) {
   if (!KINDS[kind]) throw new Error('Bilinmeyen bileşen türü');
-  const it = { id: P.nextId++, kind, ad: from?.ad || KINDS[kind].ad, kod: from?.kod || '', uretici: from?.uretici || '', adet: 1, partId: null, deger: { ...(from?.deger || {}) }, not: '' };
+  const it = { id: P.nextId++, kind, ad: from?.ad || KINDS[kind].ad, kod: from?.kod || '', uretici: from?.uretici || '', adet: 1, partId: null, deger: { ...(from?.deger || {}) }, not: '', fiyat: fin(from?.fiyat) && from.fiyat >= 0 ? from.fiyat : null };
   P.items.push(it);
   return it;
 }
@@ -131,7 +131,7 @@ export function bomRows(P, partName = () => '', calcStatus = {}) {
     const used = usedBy(it.id);
     const st = used.map((t) => calcStatus[t]).filter((v) => v != null);
     return {
-      no: i + 1, tur: KINDS[it.kind].ad, ad: it.ad, kod: it.kod, uretici: it.uretici, adet: it.adet,
+      no: i + 1, tur: KINDS[it.kind].ad, ad: it.ad, kod: it.kod, uretici: it.uretici, adet: it.adet, fiyat: it.fiyat ?? null, tutar: it.fiyat != null ? it.fiyat * it.adet : null,
       parca: it.partId != null ? partName(it.partId) || '(silinmiş parça)' : '',
       hesap: used.length ? used.map((t) => HESAP_ADI[t] || t).join(', ') : '',
       durum: !used.length ? '—' : st.includes(false) ? 'UYGUN DEĞİL' : st.length ? 'uygun' : '—',
@@ -140,14 +140,15 @@ export function bomRows(P, partName = () => '', calcStatus = {}) {
   });
 }
 export function bomCSV(rows) {
-  const head = ['No', 'Tür', 'Ad', 'Ürün kodu', 'Üretici', 'Adet', 'Model parçası', 'Hesap', 'Durum', 'Eksik katalog bilgisi'];
+  const head = ['No', 'Tür', 'Ad', 'Ürün kodu', 'Üretici', 'Adet', 'Birim fiyat (TL)', 'Tutar (TL)', 'Model parçası', 'Hesap', 'Durum', 'Eksik katalog bilgisi'];
+  const para = (v) => (v == null ? '' : String(Math.round(v * 100) / 100).replace('.', ','));
   const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  return '\ufeff' + [head, ...rows.map((r) => [r.no, r.tur, r.ad, r.kod, r.uretici, r.adet, r.parca, r.hesap, r.durum, r.eksik])].map((l) => l.map(q).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + [head, ...rows.map((r) => [r.no, r.tur, r.ad, r.kod, r.uretici, r.adet, para(r.fiyat), para(r.tutar), r.parca, r.hesap, r.durum, r.eksik])].map((l) => l.map(q).join(';')).join('\r\n') + '\r\n';
 }
 
 // Kütüphane (cihazda): aynı kod + tür tekrar eklenmez, günceller
 export function libAdd(lib, it) {
-  const e = { kind: it.kind, ad: it.ad, kod: it.kod, uretici: it.uretici, deger: { ...it.deger } };
+  const e = { kind: it.kind, ad: it.ad, kod: it.kod, uretici: it.uretici, deger: { ...it.deger }, fiyat: fin(it.fiyat) ? it.fiyat : null };
   const i = lib.findIndex((x) => x.kind === e.kind && ((e.kod && x.kod === e.kod) || (!e.kod && x.ad === e.ad)));
   if (i >= 0) lib[i] = e; else lib.push(e);
   return lib;

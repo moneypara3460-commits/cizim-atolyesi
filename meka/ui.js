@@ -2,7 +2,7 @@
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
 import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261128b';
-import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128d';
+import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128e';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 import { createElekUI } from './elec-ui.js?v=20261118f';
 import { createPlcUI } from './plc-ui.js?v=20261118g';
@@ -15,8 +15,8 @@ import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
 import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128h';
 import { midenRulmana, midenKamaya, uygula, motordanYuk, yukAktar } from './aktarim.js?v=20261128b';
-import { createTeklifUI } from './teklif-ui.js?v=20261128a';
-import { teklifSanitize } from './teklif.js?v=20261128a';
+import { createTeklifUI } from './teklif-ui.js?v=20261128b';
+import { teklifSanitize } from './teklif.js?v=20261128b';
 import { createDfaUI } from './dfa-ui.js?v=20261128a';
 import { dfaSanitize } from './dfa.js?v=20261128a';
 import { kamSanitize } from './kam.js?v=20261127c';
@@ -219,13 +219,13 @@ export function createMekaUI(api) {
     const K = KINDS[it.kind], miss = missing(it);
     if (editId !== it.id) {
       const used = Object.entries(P.bag).filter(([, sl]) => Object.values(sl).includes(it.id)).map(([t]) => HESAP_ADI[t] || t);
-      return `<div class="mk-card mk-it"><div class="mk-ih"><b>${esc(it.ad)}</b> <i>${esc(K.ad)}${it.kod ? ' · ' + esc(it.kod) : ''}${it.uretici ? ' · ' + esc(it.uretici) : ''} · ${it.adet} adet</i></div>` +
+      return `<div class="mk-card mk-it"><div class="mk-ih"><b>${esc(it.ad)}</b> <i>${esc(K.ad)}${it.kod ? ' · ' + esc(it.kod) : ''}${it.uretici ? ' · ' + esc(it.uretici) : ''} · ${it.adet} adet${it.fiyat != null ? ' · ' + esc(it.fiyat.toLocaleString('tr-TR')) + ' TL' : ''}</i></div>` +
         `<div class="mk-im">${it.partId != null ? '🔗 ' + esc(partName(it.partId) || '(silinmiş parça)') : 'Model parçasına bağlı değil'}${used.length ? ' · hesap: ' + esc(used.join(', ')) : ''}${miss.length ? ' · <span class="mk-c uyari">⚠ eksik: ' + esc(miss.join(', ')) + '</span>' : ''}</div>` +
         `<div class="mk-btns"><button data-act="mk-ed-${it.id}">✎ Düzenle</button>${it.partId != null ? `<button data-act="mk-go-${it.id}">◎ Parçayı göster</button>` : ''}<button data-act="mk-lib-${it.id}">⭳ Kütüphaneye kaydet</button><button data-act="mk-del-${it.id}" class="mk-dg">🗑 Sil</button></div></div>`;
     }
     const inp = (f, v, lab, type = 'text') => `<label class="mk-f"><span>${esc(lab)}</span><input ${type === 'number' ? 'type="number" inputmode="decimal" step="any"' : 'type="text" maxlength="80"'} data-mki="${it.id}.${f}" value="${esc(v ?? '')}"></label>`;
     let h = `<div class="mk-card mk-it on"><div class="mk-ih"><b>${esc(K.ad)}</b> — katalog bilgileri</div><div class="mk-grid">` +
-      inp('ad', it.ad, 'Ad') + inp('kod', it.kod, 'Ürün kodu') + inp('uretici', it.uretici, 'Üretici') + inp('adet', it.adet, 'Adet', 'number') +
+      inp('ad', it.ad, 'Ad') + inp('kod', it.kod, 'Ürün kodu') + inp('uretici', it.uretici, 'Üretici') + inp('adet', it.adet, 'Adet', 'number') + inp('fiyat', it.fiyat, 'Birim fiyat (TL, teklif için)', 'number') +
       `<label class="mk-f"><span>Model parçası</span><select data-mki="${it.id}.partId"><option value="">— bağlı değil —</option>${(api.parts ? api.parts() : []).map((q) => `<option value="${q.id}"${q.id === it.partId ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select></label></div>`;
     if (K.alanlar.length) h += '<div class="mk-g">Katalog değerleri (üreticiden)</div><div class="mk-grid">' + K.alanlar.map(([k, l, u, req]) => `<label class="mk-f"><span>${esc(l)}${u ? ' <i>(' + esc(u) + ')</i>' : ''}${req ? ' <b class="mk-req">*</b>' : ''}</span><input type="number" inputmode="decimal" step="any" data-mki="${it.id}.deger.${k}" value="${Number.isFinite(it.deger[k]) ? it.deger[k] : ''}"></label>`).join('') + '</div>';
     h += `<label class="mk-f"><span>Not</span><input type="text" maxlength="300" data-mki="${it.id}.not" value="${esc(it.not)}"></label>`;
@@ -251,7 +251,7 @@ export function createMekaUI(api) {
   }
   function kutHtml() {
     if (!lib.length) return '<div class="mk-card mk-n">Kütüphane boş. Ürün ağacındaki bir bileşende "Kütüphaneye kaydet" de: katalog bilgileri bu cihazda saklanır, sonraki projelerde tek dokunuşla eklenir.</div>';
-    return lib.map((x, i) => `<div class="mk-card mk-it"><div class="mk-ih"><b>${esc(x.ad)}</b> <i>${esc(KINDS[x.kind].ad)}${x.kod ? ' · ' + esc(x.kod) : ''}${x.uretici ? ' · ' + esc(x.uretici) : ''}</i></div><div class="mk-im">${KINDS[x.kind].alanlar.filter(([k]) => Number.isFinite(x.deger[k])).map(([k, l, u]) => esc(l) + ' ' + esc(nf(x.deger[k], 6)) + (u ? ' ' + esc(u) : '')).join(' · ') || '—'}</div><div class="mk-btns"><button data-act="mk-luse-${i}">+ Projeye ekle</button><button data-act="mk-ldel-${i}" class="mk-dg">🗑 Kütüphaneden sil</button></div></div>`).join('');
+    return lib.map((x, i) => `<div class="mk-card mk-it"><div class="mk-ih"><b>${esc(x.ad)}</b> <i>${esc(KINDS[x.kind].ad)}${x.kod ? ' · ' + esc(x.kod) : ''}${x.uretici ? ' · ' + esc(x.uretici) : ''}${x.fiyat != null ? ' · ' + esc(x.fiyat.toLocaleString('tr-TR')) + ' TL' : ''}</i></div><div class="mk-im">${KINDS[x.kind].alanlar.filter(([k]) => Number.isFinite(x.deger[k])).map(([k, l, u]) => esc(l) + ' ' + esc(nf(x.deger[k], 6)) + (u ? ' ' + esc(u) : '')).join(' · ') || '—'}</div><div class="mk-btns"><button data-act="mk-luse-${i}">+ Projeye ekle</button><button data-act="mk-ldel-${i}" class="mk-dg">🗑 Kütüphaneden sil</button></div></div>`).join('');
   }
   function html() {
     let h = '<style>' + CSS + '</style><div class="mk"><div class="lbl h">Mekatronik Mühendisliği</div>';
@@ -287,6 +287,7 @@ export function createMekaUI(api) {
       if (f === 'deger') { const v = Number(String(el.value).replace(',', '.')); if (el.value === '' || !Number.isFinite(v)) delete it.deger[sub]; else it.deger[sub] = v; }
       else if (f === 'adet') { const v = Math.round(Number(el.value)); it.adet = v > 0 ? v : 1; }
       else if (f === 'partId') it.partId = el.value === '' ? null : Number(el.value);
+      else if (f === 'fiyat') { const v = Number(String(el.value).replace(',', '.')); it.fiyat = el.value !== '' && Number.isFinite(v) && v >= 0 ? v : null; }
       else it[f] = String(el.value).slice(0, f === 'not' ? 300 : 80) || (f === 'ad' ? KINDS[it.kind].ad : '');
       changed();
     }
