@@ -31,3 +31,26 @@ export function uygula(hedef, yama) {
   for (const [k, v] of Object.entries(yama || {})) if (Number.isFinite(v) && hedef[k] !== v) { hedef[k] = v; deg.push(k); }
   return deg;
 }
+
+// Hesaplardan elektrik yük listesine (Elektrik sekmesi, P.elek). Güç, kullanıcının katalogdan girdiği motor anma torku ve devrinden
+// hesaplanır (P = Tn·2π·n/60, mil gücü); verim 0,85 varsayılır ve kullanıcı düzeltebilir. Değeri bilinmeyen alan boş bırakılır (uydurulmaz).
+export function motordanYuk(ad, g) {
+  if (!g || !(g.Tn > 0) || !(g.nmax > 0)) return null;
+  const P = Math.round(g.Tn * 2 * Math.PI * g.nmax / 60);
+  return { ad: ('Servo: ' + ad).slice(0, 60), tur: P <= 1500 ? 'ac1' : 'ac3', giris: 'P', P, eta: 0.85 };
+}
+// pnömatik devre → her silindir için bir valf bobini (24 V DC); bobin gücü katalogdan girilir
+export function valflerdenYukler(r) {
+  if (!r || r.hata || !r.S) return [];
+  return r.S.map((c) => ({ ad: ('Valf bobini: ' + c.ad).slice(0, 60), tur: 'dc', giris: 'P', P: NaN, eta: 1 }));
+}
+// aynı adlı yük varsa güncelle (yalnız bilinen değerler), yoksa ekle; { eklenen, guncellenen }
+export function yukAktar(E, yukler, yukEkle) {
+  let eklenen = 0, guncellenen = 0;
+  for (const y of yukler) {
+    const v = E.yukler.find((q) => q.ad === y.ad);
+    if (v) { for (const [k, x] of Object.entries(y)) if (k !== 'ad' && (typeof x === 'string' || Number.isFinite(x))) v[k] = x; guncellenen++; }
+    else { yukEkle(E, y.tur, y); eklenen++; }
+  }
+  return { eklenen, guncellenen };
+}

@@ -1,6 +1,7 @@
 // Çalıştır: node tests/meka-teklif.test.mjs — makine teklifi
 import assert from 'node:assert/strict';
-import { teklifHesap, teklifSanitize, agactanEkle, kalemYeni, TEKLIF_ORNEK, teklifRapor } from '../meka/teklif.js';
+import { teklifHesap, teklifSanitize, agactanEkle, kalemYeni, TEKLIF_ORNEK, teklifRapor, fiyatlariAl, fiyatiYaz } from '../meka/teklif.js';
+import { sanitize, addItem, libAdd, libSanitize, bomRows, bomCSV } from '../meka/tree.js';
 
 let fail = 0;
 const t = (name, fn) => { try { fn(); console.log('ok   ', name); } catch (e) { fail++; console.log('FAIL ', name, '\n     ', String(e.message).split('\n')[0].slice(0, 300)); } };
@@ -29,6 +30,19 @@ t('Ürün ağacından ekleme: üretici + kod, adet; aynı bileşen ikinci kez ek
   const z = teklifSanitize({ makine: 0, kalemler: [{ birim: -5, tur: 'x', itemId: 'a' }] }); assert.deepEqual([z.makine, z.kalemler[0].birim, z.kalemler[0].tur, z.kalemler[0].itemId], [1, 0, 'satin', null]);
   const L = teklifRapor(teklifHesap(TEKLIF_ORNEK()), 'Deneme', new Date(2026, 10, 28)).join('\n');
   assert.ok(/TEKLİF/.test(L) && /EKSİK/.test(L) && /28\.11\.2026/.test(L) && /piyasa fiyatı kullanmaz/.test(L));
+});
+
+t('Fiyat: bileşende saklanır, kütüphaneye gider ve geri gelir, parça listesi CSV\'de tutar; teklif ile iki yönlü', () => {
+  const P = sanitize(null), it = addItem(P, 'motor', { ad: 'Servo', fiyat: 12500 }); it.adet = 2;
+  assert.equal(it.fiyat, 12500);
+  const lib = libSanitize(libAdd([], it)); assert.equal(lib[0].fiyat, 12500);
+  const it2 = addItem(P, 'motor', lib[0]); assert.equal(it2.fiyat, 12500);
+  const P2 = sanitize(JSON.parse(JSON.stringify(P))); assert.equal(P2.items[0].fiyat, 12500); assert.equal(sanitize({ items: [{ id: 1, kind: 'motor', fiyat: -5 }] }).items[0].fiyat, null);
+  const csv = bomCSV(bomRows(P)); assert.ok(/Birim fiyat \(TL\);Tutar \(TL\)/.test(csv) && /;12500;25000;/.test(csv));
+  const T = teklifSanitize({}); agactanEkle(T, P.items); assert.equal(T.kalemler[0].birim, 12500); assert.equal(T.kalemler[0].adet, 2);
+  T.kalemler[0].birim = 13000; assert.ok(fiyatiYaz(T.kalemler[0], P.items)); assert.equal(P.items[0].fiyat, 13000);
+  P.items[1].fiyat = 9000; T.kalemler[1].birim = 0; assert.equal(fiyatlariAl(T, P.items), 1); assert.equal(T.kalemler[1].birim, 9000);
+  assert.ok(!fiyatiYaz(kalemYeni({ birim: 5 }), P.items), 'bileşene bağlı değilse yazılmaz');
 });
 
 if (fail) { console.log(fail + ' test başarısız'); process.exit(1); }

@@ -1,5 +1,5 @@
 // Mekatronik Mühendisliği — Teklif sekmesi (hesap: meka/teklif.js). Veri: P.teklif; giriş data-mkf, eylem mk-f-*.
-import { teklifSanitize, teklifHesap, teklifRapor, TEKLIF_ORNEK, kalemYeni, agactanEkle, TUR } from './teklif.js?v=20261128a';
+import { teklifSanitize, teklifHesap, teklifRapor, TEKLIF_ORNEK, kalemYeni, agactanEkle, fiyatlariAl, fiyatiYaz, TUR } from './teklif.js?v=20261128b';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 export function createTeklifUI(h) {
@@ -22,7 +22,7 @@ export function createTeklifUI(h) {
     s += '<div class="mk-card"><b>Satın alınan parçalar ve hizmetler</b>';
     G.kalemler.forEach((k, i) => {
       s += `<div class="mk-card" style="margin:6px 0"><div class="mk-grid">${fld((i + 1) + '. kalem', txt(`k.${i}.ad`, k.ad))}${fld('Kod / üretici', txt(`k.${i}.kod`, k.kod))}${fld('Adet', num(`k.${i}.adet`, k.adet, 1))}${fld('Birim fiyat', num(`k.${i}.birim`, k.birim, 1), 'TL')}${fld('Tür', sel(`k.${i}.tur`, k.tur, TUR))}</div>`
-        + `<div class="mk-btns"><span class="mk-n" style="flex:1 1 auto;align-self:center">${k.birim > 0 ? 'Tutar: <b>' + tl(k.adet * k.birim) + '</b>' : '<b style="color:#fde68a">⚠ fiyat yok</b>'}</span><button data-act="mk-f-del-${i}">🗑 Sil</button></div></div>`;
+        + `<div class="mk-btns"><span class="mk-n" style="flex:1 1 auto;align-self:center">${k.itemId != null ? '🔗 ' : ''}${k.birim > 0 ? 'Tutar: <b>' + tl(k.adet * k.birim) + '</b>' : '<b style="color:#fde68a">⚠ fiyat yok</b>'}</span><button data-act="mk-f-del-${i}">🗑 Sil</button></div></div>`;
     });
     s += '<div class="mk-btns"><button data-act="mk-f-add">＋ Kalem ekle</button></div></div>';
     s += '<div class="mk-card"><b>İşçilik ve oranlar</b><div class="mk-grid">' + fld('Montaj süresi', num('montajSaat', G.montajSaat, 1), 'saat') + fld('Devreye alma süresi', num('devreyeSaat', G.devreyeSaat, 1), 'saat') + fld('Saat ücreti', num('saatUcret', G.saatUcret, 10), 'TL')
@@ -42,6 +42,7 @@ export function createTeklifUI(h) {
     if ((m = /^k\.(\d+)\.(ad|kod|adet|birim|tur)$/.exec(k))) {
       const x = G.kalemler[+m[1]]; if (!x) return;
       if (['ad', 'kod', 'tur'].includes(m[2])) x[m[2]] = el.value; else x[m[2]] = Number.isFinite(v) ? v : 0;
+      if (m[2] === 'birim') fiyatiYaz(x, h.getP().items);
     } else if (k in G && k !== 'kalemler') { if (typeof G[k] === 'string') G[k] = el.value; else if (Number.isFinite(v)) G[k] = v; else if (el.value === '') G[k] = 0; }
     else return;
     Object.assign(G, teklifSanitize(G)); h.changed();
@@ -52,6 +53,7 @@ export function createTeklifUI(h) {
     if (a === 'mk-f-add') { G.kalemler.push(kalemYeni({ ad: (G.kalemler.length + 1) + '. kalem' })); h.changed(); return true; }
     if ((m = /^mk-f-del-(\d+)$/.exec(a))) { G.kalemler.splice(+m[1], 1); h.changed(); return true; }
     if (a === 'mk-f-agac') { const n = agactanEkle(G, h.getP().items || []); h.changed(); api.toast(n ? n + ' bileşen eklendi; fiyatlarını gir' : 'Eklenecek yeni bileşen yok (ürün ağacı boş ya da hepsi ekli)'); return true; }
+    if (a === 'mk-f-fiyat') { const n = fiyatlariAl(G, h.getP().items); h.changed(); api.toast(n ? n + ' kalemin fiyatı ürün ağacından güncellendi' : 'Güncellenecek fiyat yok'); return true; }
     if (a === 'mk-f-pdf') {
       const r = teklifHesap(G, model()), lines = teklifRapor(r, api.name() || ''), doc = pdfDoc(), T = h.pdfText; let p = doc.page(210, 297), y = 283;
       for (const raw of lines) { const s = T(raw), size = /^[A-ZÇĞİÖŞÜ ()—–-]+$/.test(s.trim()) && s.trim() ? 11 : 9; for (let k = 0; k < Math.max(1, s.length); k += 110) { if (y < 16) { p = doc.page(210, 297); y = 283; } p.text(14, y, size, (k ? '     ' : '') + s.slice(k, k + 110)); y -= size * 0.5; } }
