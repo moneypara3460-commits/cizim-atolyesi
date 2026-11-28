@@ -27,5 +27,13 @@ await t('PDF: geçerli dosya, sayfa sayısı = toplam, Türkçe metin', async ()
   const n = (txt.match(/\/Type\s*\/Page[^s]/g) || []).length; assert.equal(n, sayfala(B).toplam);
 });
 
+await t('Resim bölümü: tek yatay sayfa, içindekilerde yer alır, JPEG gömülür', async () => {
+  const img = { jpeg: new Uint8Array([255, 216, 255, 217]), w: 400, h: 280 };
+  const S = sayfala([{ ad: 'Hesap', satirlar: ['a'] }, { ad: 'Teknik resim', grup: 'Resim', resim: img }]);
+  assert.equal(S.toplam, 4); assert.deepEqual(S.icindekiler.map((e) => e.sayfa), [3, 4]); assert.ok(S.sayfalar[1].resim === img);
+  const txt = Buffer.from(await raporPDF([{ ad: 'Teknik resim', resim: img }], { pdfDoc, pdfText: (s) => s }).arrayBuffer()).toString('latin1');
+  assert.ok(/Subtype \/Image/.test(txt) && /MediaBox \[0 0 841\.89\d* 595\.27\d*\]/.test(txt) && /\/Im0 Do/.test(txt));
+});
+
 if (fail) { console.log(fail + ' test başarısız'); process.exit(1); }
 console.log('Tüm testler geçti');

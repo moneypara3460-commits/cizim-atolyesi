@@ -1235,6 +1235,39 @@ await T('Mil yorulması (çentik, gereken çap düğmesi), elektriğe aktarım (
   await act(page, 'mk-r-temizle'); expect(/📄 0 hesaptan/.test(await body(page)), 'temizle');
 });
 
+await T('Konveyör (şablon, tambur miline aktarım), bakım planı (projeden kalemler, aralık değiştir, kalem çıkar, PDF), proje raporunda teknik resim, CE teknik dosyası (kontrol listesi, PDF)', 'M-CE', async ({ page }) => {
+  await tab(page, 'meka');
+  // konveyör
+  await act(page, 'mk-v-mek'); await act(page, 'mk-mtur-konv'); await act(page, 'mk-mnvornek');
+  let b = await body(page);
+  expect(/Bant konveyör/.test(b) && /✓ Uygun/.test(b) && /Motor en az 65 W/.test(b) && /redüktör oranı ≈ 19,5/.test(b), 'konveyör şablonu: ' + b.slice(0, 200));
+  const kp = await download(page, () => act(page, 'mk-mnvpdf')); expect(/^%PDF/.test(kp.text) && /_konveyor\.pdf$/.test(kp.name), 'konveyör PDF');
+  await act(page, 'mk-mnvmil');
+  expect(/konveyör hesabından aktarıldı/.test(await body(page)) && /tamburun mil üzerindeki yerini/.test(await body(page)), 'tambur miline aktarım');
+  // bakım planı
+  await act(page, 'mk-v-bakim'); b = await body(page);
+  expect(/Bakım planı/.test(b) && /Konveyör bant gerginliği/.test(b) && /Genel temizlik/.test(b), 'bakım: konveyör kalemi projeden: ' + b.slice(0, 300));
+  await act(page, 'mk-h-var-rulman'); b = await body(page);
+  expect(/Rulman değişimi/.test(b) && /\[hesap\]/.test(b) && /Rulman gres yağlaması/.test(b) && /kılavuzundan girilmeli/.test(b), 'rulman kalemleri');
+  await act(page, 'mk-h-ac-konv-bant');
+  const ar = page.locator('#tabbody [data-mkh="d.konv-bant.aralik"]'); await ar.fill('2'); await ar.dispatchEvent('change'); await page.waitForTimeout(150);
+  expect(/2 hafta/.test(await body(page)) && /senin değerin/.test(await body(page)), 'aralık değişti');
+  await act(page, 'mk-h-ac-genel'); await act(page, 'mk-h-kapat-genel');
+  expect(!/Genel temizlik/.test(await body(page)) && /Çıkarılan kalemler: 1/.test(await body(page)), 'kalem çıkarıldı');
+  const bp = await download(page, () => act(page, 'mk-h-pdf')); expect(/^%PDF/.test(bp.text) && /_bakim_plani\.pdf$/.test(bp.name), 'bakım PDF');
+  // proje raporu: teknik resim + CE
+  await act(page, 'mk-v-rapor'); b = await body(page);
+  expect(/Teknik resim \(Resim sekmesi\)/.test(b) && /Bakım planı/.test(b) && /CE teknik dosyası/.test(b) && /Makine Direktifi 2006\/42\/AT/.test(b), 'rapor ve CE kartı: ' + b.slice(0, 200));
+  await act(page, 'mk-r-t-resim'); await act(page, 'mk-r-t-m-konv');
+  const rp = await download(page, () => act(page, 'mk-r-pdf'));
+  expect(/^%PDF/.test(rp.text) && /Subtype\s*\/Image/.test(rp.text), 'rapora teknik resim gömüldü');
+  expect(/✗ Makinenin genel tanımı/.test(await body(page)), 'tanım eksik');
+  for (const [f, v] of [['ad', 'Poşet makinesi'], ['islev', 'Dikey poşetleme'], ['imalatci', 'Deneme Makine Ltd.']]) { const i = page.locator(`#tabbody [data-mkc="${f}"]`); await i.fill(v); await i.dispatchEvent('change'); await page.waitForTimeout(100); }
+  b = await body(page); expect(/✓ Makinenin genel tanımı/.test(b) && /✓ Genel montaj resmi/.test(b) && /✎ Uygunluk beyanı/.test(b), 'kontrol listesi güncellendi');
+  const cp = await download(page, () => act(page, 'mk-c-pdf'));
+  expect(/^%PDF/.test(cp.text) && /_teknik_dosya\.pdf$/.test(cp.name) && /Subtype\s*\/Image/.test(cp.text), 'CE teknik dosyası PDF');
+});
+
 await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart sonucundan değerlendirilir; revizyon dört göz ile onaylanır; yenileme sonrası parmak izi aynı, değişiklik algılanır; matris CSV, PDF; STEP AP242 (gerçek OCCT, geri okuma)', 'M-Izlenebilirlik', async ({ page }) => {
   await act(page, 'add-box'); await page.waitForTimeout(400);
   await tab(page, 'meka');

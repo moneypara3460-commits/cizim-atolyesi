@@ -2,8 +2,8 @@
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
 import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261128c';
-import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261128g';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261129a';
+import { pdfDoc } from '../tx/pdf.js?v=20261129a';
 import { createElekUI } from './elec-ui.js?v=20261118f';
 import { createPlcUI } from './plc-ui.js?v=20261118g';
 import { plcSanitize } from './plc.js?v=20261118g';
@@ -34,8 +34,9 @@ import { guvRapor } from './guv.js?v=20261119a';
 import { simRapor } from './sim.js?v=20261119b';
 import { teklifHesap, teklifRapor } from './teklif.js?v=20261128b';
 import { dfaHesap, dfaRapor } from './dfa.js?v=20261128a';
-import { raporPDF } from './proje-rapor.js?v=20261128b';
+import { raporPDF } from './proje-rapor.js?v=20261129a';
 import { createBakimUI } from './bakim-ui.js?v=20261128a';
+import { ceSanitize, ceKontrol, standartlar, beyanTaslak, ceGiris, duzenleme, CE_ALAN } from './ce.js?v=20261129a';
 import { bakimSanitize } from './bakim.js?v=20261128a';
 
 const KEY = 'cizim:meka';   // 1. aşamada girdiler burada tutuluyordu (geçiş için okunur)
@@ -130,6 +131,7 @@ export function createMekaUI(api) {
     Q.teklif = teklifSanitize(Q.teklif);
     Q.dfa = dfaSanitize(Q.dfa);
     Q.bakim = { ...bakimSanitize(Q.bakim), var: Q.bakim && typeof Q.bakim.var === 'object' && Q.bakim.var ? Object.fromEntries(Object.entries(Q.bakim.var).filter(([, v]) => typeof v === 'boolean')) : {} };
+    Q.ce = ceSanitize(Q.ce);
     Q.rapor = { secili: Array.isArray(Q.rapor?.secili) ? Q.rapor.secili.filter((x) => typeof x === 'string').slice(0, 100) : [] };
     return Q;
   }
@@ -275,7 +277,8 @@ export function createMekaUI(api) {
   // tek dosyada proje raporu: seçilebilir bölümler
   function bolumListesi() {
     const ad = api.name() || '', guvenli = (f) => () => { try { return f(); } catch (e) { return null; } };
-    const L = CARDS.map(([k, t]) => ({ id: 'h-' + k, grup: 'Hesaplar', ad: t.replace(/^\S+\s/, ''), satir: guvenli(() => { const r = run(k); return r.hata ? null : reportLines(r, ad); }) }));
+    const L = [{ id: 'resim', grup: 'Teknik resim', ad: 'Teknik resim (Resim sekmesi)', satir: () => (api.modelVar && api.modelVar() ? [] : null), resimAl: () => (api.resim ? api.resim() : null) }];
+    L.push(...CARDS.map(([k, t]) => ({ id: 'h-' + k, grup: 'Hesaplar', ad: t.replace(/^\S+\s/, ''), satir: guvenli(() => { const r = run(k); return r.hata ? null : reportLines(r, ad); }) })));
     for (const b of mek.bolumler(ad)) L.push({ ...b, grup: 'Mekanizmalar ve makine elemanları' });
     const D = 'Sistem ve proje';
     L.push({ id: 'kam', grup: D, ad: 'Eksantrik (kam)', satir: guvenli(() => { const r = kamHesap(P.kam); return r.hata ? null : kamRapor(r, ad); }) });
@@ -301,6 +304,23 @@ export function createMekaUI(api) {
     if (grup) h += '</div>';
     const n = L.filter((b) => sec.has(b.id) && V.get(b.id)).length;
     h += `<div class="mk-card"><div class="mk-btns"><button data-act="mk-r-pdf"${n ? '' : ' disabled'}>📄 ${n} hesaptan rapor oluştur (PDF)</button></div><div class="mk-n">Her hesap kendi sayfasından başlar. Değerler girdiğin son değerlerdir.</div></div>`;
+    h += ceHtml();
+    return h;
+  }
+  // CE teknik dosyası: proje raporunda seçili hesaplar + risk değerlendirmesi + elektrik + bakım + beyan taslağı
+  function ceKanit() {
+    const sec = new Set(P.rapor.secili), hes = [...sec].filter((x) => x.startsWith('h-') || x.startsWith('m-')).length;
+    const k = { guvTehlike: P.guv.tehlikeler.length, guvFonk: P.guv.fonksiyonlar.length, elekYuk: P.elek.yukler.length, hesapSayi: hes, bakim: bakim.plan().R.length > 1, resim: !!(api.modelVar && api.modelVar()), plc: P.plc.sinyaller.length > 0,
+      rulman: sec.has('h-rulman'), disli: sec.has('m-disli'), civata: sec.has('m-civata'), kaynak: sec.has('m-kaynak'), yay: sec.has('m-yay') };
+    k.standartlar = standartlar(k); return k;
+  }
+  function ceHtml() {
+    const k = ceKanit(), K = ceKontrol(P.ce, k), d = duzenleme(), etk = { var: ['✓', 'ok'], kismen: ['◐', 'uyari'], taslak: ['✎', 'uyari'], eksik: ['✗', 'hata'] };
+    let h = `<div class="mk-card"><b>🇪🇺 CE teknik dosyası</b> — ${esc(d.ad)} (${esc(d.ek)}) teknik dosyasının taslağı: makine bilgileri, içerik kontrol listesi, uygulamadaki kayıtlar ve uygunluk beyanı taslağı.${d.not ? `<div class="mk-n">${esc(d.not)}</div>` : ''}`;
+    h += '<div class="mk-grid">' + CE_ALAN.map(([f, a]) => `<label class="mk-f"><span>${esc(a)}</span><input type="text" maxlength="${f === 'islev' ? 600 : 200}" data-mkc="${f}" value="${esc(P.ce[f])}"></label>`).join('') + '</div>';
+    h += '<div class="mk-g">İçerik kontrol listesi</div>' + K.L.map((x) => `<div class="mk-c ${etk[x.durum][1]}">${etk[x.durum][0]} <b>${esc(x.ad)}</b> — ${esc(x.nerede)}</div>`).join('');
+    h += `<div class="mk-n">Hesap notları olarak yukarıda seçili hesaplar kullanılır.${k.standartlar.length ? ' Uygulanan standartlar: ' + esc(k.standartlar.map((s) => s.no).join(', ')) + '.' : ''}</div>`;
+    h += '<div class="mk-btns"><button data-act="mk-c-pdf">📄 CE teknik dosyası (PDF)</button></div><div class="mk-n">Bu bir hazırlık taslağıdır: eksik belgeler eklenmeden teknik dosya tamamlanmış sayılmaz; uygunluk değerlendirmesi, beyan ve CE işaretlemesinin sorumluluğu imalatçıdadır.</div></div>';
     return h;
   }
   function kutHtml() {
@@ -327,6 +347,7 @@ export function createMekaUI(api) {
     if (d.mkf) { teklif.input(el); return; }
     if (d.mkd) { dfa.input(el); return; }
     if (d.mkh) { bakim.input(el); return; }
+    if (d.mkc) { const f = d.mkc; if (CE_ALAN.some((x) => x[0] === f)) { P.ce[f] = String(el.value).slice(0, f === 'islev' ? 600 : 200); changed(); } return; }
     if (d.mk) {
       const [k, key] = d.mk.split('.');
       if (!C()[k] || !(key in C()[k] || SEL[key])) return;
@@ -361,12 +382,24 @@ export function createMekaUI(api) {
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
     if (/^mk-d-/.test(a) && dfa.act(a)) return true;
     if (/^mk-h-/.test(a) && bakim.act(a)) return true;
+    if (a === 'mk-c-pdf') {
+      const ad = api.name() || '', k = ceKanit(), K = ceKontrol(P.ce, k), L = bolumListesi(), sec = new Set(P.rapor.secili), B = [];
+      const al = (id) => L.find((b) => b.id === id);
+      B.push({ ad: 'Teknik dosya içeriği ve durum', grup: '1. Genel', satirlar: ceGiris(P.ce, K, k.standartlar) });
+      const rs = al('resim'); if (k.resim && rs) { const r = rs.resimAl(); if (r) B.push({ ad: 'Genel montaj resmi', grup: '2. Resimler ve şemalar', resim: r }); }
+      for (const [id, grup] of [['elek', '2. Resimler ve şemalar'], ['plc', '2. Resimler ve şemalar'], ['guv', '3. Risk değerlendirmesi']]) { const b = al(id), s2 = b && b.satir(); if (s2) B.push({ ad: b.ad, grup, satirlar: s2 }); }
+      for (const b of L) if (sec.has(b.id) && (b.id.startsWith('h-') || b.id.startsWith('m-') || ['kam', 'cevrim', 'sim', 'dfa'].includes(b.id))) { const s2 = b.satir(); if (s2) B.push({ ad: b.ad, grup: '4. Hesap notları', satirlar: s2 }); }
+      B.push({ ad: 'Bakım planı', grup: '5. Kullanım kılavuzu bölümleri', satirlar: bakim.rapor() });
+      B.push({ ad: 'Uygunluk beyanı taslağı', grup: '6. Beyan', satirlar: beyanTaslak(P.ce, k.standartlar) });
+      api.saveBlob(raporPDF(B, { pdfDoc, pdfText, proje: P.ce.ad || ad, baslik: 'TEKNİK DOSYA', altBaslik: 'Teknik dosya (taslak)', uyari: ['Bu dosya Çizim Atölyesi\'ndeki kayıtlardan derlenmiş bir taslaktır.', `Düzenleme: ${duzenleme().ad}, teknik dosya içeriği ${duzenleme().ek}.`, 'Eksik işaretli belgeler eklenmeli; uygunluk değerlendirmesinin sorumluluğu imalatçıdadır.'] }), (ad || 'proje') + '_teknik_dosya.pdf');
+      api.toast(`Teknik dosya indirildi (${K.eksik} eksik belge)`); return true;
+    }
     if (a === 'mk-r-hepsi') { P.rapor.secili = bolumListesi().filter((b) => b.satir() != null).map((b) => b.id); changed(); return true; }
     if (a === 'mk-r-temizle') { P.rapor.secili = []; changed(); return true; }
     if ((m = /^mk-r-t-([\w-]+)$/.exec(a))) { const i = P.rapor.secili.indexOf(m[1]); if (i >= 0) P.rapor.secili.splice(i, 1); else P.rapor.secili.push(m[1]); changed(); return true; }
     if (a === 'mk-r-pdf') {
       const sec = new Set(P.rapor.secili), B = [];
-      for (const b of bolumListesi()) if (sec.has(b.id)) { const s = b.satir(); if (s) B.push({ ad: b.ad, grup: b.grup, satirlar: s }); }
+      for (const b of bolumListesi()) if (sec.has(b.id)) { if (b.resimAl) { const r = b.resimAl(); if (r) B.push({ ad: b.ad, grup: b.grup, resim: r }); continue; } const s = b.satir(); if (s) B.push({ ad: b.ad, grup: b.grup, satirlar: s }); }
       if (!B.length) { api.toast('Rapora girecek hesap seç'); return true; }
       api.saveBlob(raporPDF(B, { pdfDoc, pdfText, proje: api.name() || '' }), (api.name() || 'proje') + '_mekatronik_rapor.pdf'); api.toast(B.length + ' hesaplık rapor indirildi'); return true;
     }
