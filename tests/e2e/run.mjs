@@ -1196,6 +1196,45 @@ await T('Montaj kolaylığı (DFA): şablonda 4 kural (birleştirme adayı, 16 b
   expect(n >= 1 || /parça yok/.test(await page.evaluate(() => document.body.innerText)), 'modelden alma: ' + n);
 });
 
+await T('Mil yorulması (çentik, gereken çap düğmesi), elektriğe aktarım (servo, valf bobinleri), bileşen fiyatı ↔ teklif, tek dosyada proje raporu (seçim, PDF)', 'M-Rapor', async ({ page }) => {
+  await tab(page, 'meka');
+  const set = async (attr, v) => { const i = page.locator(`#tabbody [${attr}]`); const tg = await i.evaluate((e) => e.tagName); if (tg === 'SELECT') await i.selectOption(String(v)); else await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  // 1) mil yorulması
+  await act(page, 'mk-k-mil');
+  let b = await body(page);
+  expect(/Yorulma güvenliği/.test(b) && /dönen mil kırılmaz/.test(b), 'mil yorulma: ' + b.slice(0, 200));
+  await set('data-mk="mil.tIzin"', 0); await set('data-mk="mil.centik"', 'segman'); await set('data-mk="mil.d"', 18);
+  b = await body(page); expect(/çatlayıp kırılır/.test(b) && /UYGUN DEĞİL/.test(b), 'segman kanalı + ince mil');
+  await act(page, 'mk-ak-milcap');
+  const d = Number(await page.locator('#tabbody [data-mk="mil.d"]').inputValue()); b = await body(page);
+  expect(d > 18 && /dönen mil kırılmaz/.test(b), 'gereken çap uygulandı: ' + d);
+  // 2) elektriğe aktarım
+  await act(page, 'mk-k-vida'); await act(page, 'mk-ak-elek');
+  const yukAd = () => page.evaluate(() => [...document.querySelectorAll('#tabbody [data-mke$=".ad"]')].map((e) => e.value).join('|'));
+  expect(/Servo: Vidalı eksen/.test(await yukAd()), 'servo elektrik yükü');
+  await act(page, 'mk-v-mek'); await act(page, 'mk-mtur-pno'); await act(page, 'mk-mnpornek'); await act(page, 'mk-mnpelek');
+  await act(page, 'mk-v-elek'); const ya = await yukAd(); expect(/Valf bobini: Kaynak çenesi/.test(ya) && /Valf bobini: Film tutucu/.test(ya), 'valf bobinleri');
+  // 3) fiyat
+  await act(page, 'mk-v-agac'); await act(page, 'mk-add-motor');
+  const id = await page.evaluate(() => document.querySelector('#tabbody [data-mki$=".fiyat"]').dataset.mki.split('.')[0]);
+  await set(`data-mki="${id}.fiyat"`, 12500); await act(page, 'mk-ed-0');
+  expect(/12\.500 TL/.test(await body(page)), 'fiyat ürün ağacında');
+  await act(page, 'mk-v-teklif'); await act(page, 'mk-f-agac');
+  const k = await page.evaluate(() => [...document.querySelectorAll('#tabbody [data-mkf$=".birim"]')].map((e) => e.value));
+  expect(k.includes('12500'), 'fiyat teklife geldi: ' + k);
+  const i = k.indexOf('12500'); await set(`data-mkf="k.${i}.birim"`, 13000);
+  await act(page, 'mk-v-agac'); expect(/13\.000 TL/.test(await body(page)), 'teklif fiyatı bileşene yazıldı');
+  // 4) proje raporu
+  await act(page, 'mk-v-rapor'); b = await body(page);
+  expect(/Proje raporu/.test(b) && /Mil/.test(b) && /Malta haçı/.test(b) && /Elektrik/.test(b), 'rapor listesi');
+  await act(page, 'mk-r-hepsi');
+  const n = Number((/📄 (\d+) hesaptan rapor/.exec(await body(page)) || [])[1]); expect(n >= 20, 'seçilen hesap sayısı: ' + n);
+  const pdf = await download(page, () => act(page, 'mk-r-pdf'));
+  const sayfa = (pdf.text.match(/\/Type\s*\/Page[^s]/g) || []).length;
+  expect(/^%PDF/.test(pdf.text) && /_mekatronik_rapor\.pdf$/.test(pdf.name) && sayfa > n, 'rapor PDF: ' + sayfa + ' sayfa');
+  await act(page, 'mk-r-temizle'); expect(/📄 0 hesaptan/.test(await body(page)), 'temizle');
+});
+
 await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart sonucundan değerlendirilir; revizyon dört göz ile onaylanır; yenileme sonrası parmak izi aynı, değişiklik algılanır; matris CSV, PDF; STEP AP242 (gerçek OCCT, geri okuma)', 'M-Izlenebilirlik', async ({ page }) => {
   await act(page, 'add-box'); await page.waitForTimeout(400);
   await tab(page, 'meka');

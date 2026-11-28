@@ -510,5 +510,15 @@ export function createMekUI(h) {
     }
     return false;
   }
-  return { html, input, act };
+  // proje raporu için bölümler (hesabı hatalı olan atlanır)
+  function bolumler(ad = '') {
+    const M = Q(), L = [
+      ['malta', 'Malta haçı', maltaHesap, maltaRapor], ['krank', 'Krank–biyel', krankHesap, krankRapor], ['dort', 'Dört çubuk', dortHesap, dortRapor],
+      ['disli', 'Dişli mukavemeti', disliHesap, disliRapor], ['yay', 'Basma yayı', yayHesap, yayRapor], ['kasnak', 'Kayış–kasnak', kasnakHesap, kasnakRapor],
+      ['kama', 'Kama', kamaHesap, kamaRapor], ['civata', 'Cıvata', civataHesap, civataRapor], ['tol', 'Tolerans zinciri', tolHesap, tolRapor],
+      ['kaynak', 'Köşe kaynağı', kaynakHesap, kaynakRapor], ['pno', 'Pnömatik devre', pnoHesap, pnoRapor],
+    ];
+    return L.map(([k, baslik, hes, rap]) => ({ id: 'm-' + k, ad: baslik, satir: () => { try { const r = hes(M[k]); return r.hata ? null : rap(r, ad); } catch (e) { return null; } } }));
+  }
+  return { html, input, act, bolumler };
 }
