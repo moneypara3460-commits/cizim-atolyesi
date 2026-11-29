@@ -3,7 +3,7 @@
 // api: { getModel(), ustaModel()?, duzelt(fix)?, mark(issue|null), selectPart(id), render(), toast(m), name(), snapshot()?, openCutOpt() }
 import { analyzeModel } from './mfgcheck.js?v=20261129s';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
-import { ustaGozu } from './ustagozu.js?v=20261129a';
+import { ustaGozu } from './ustagozu.js?v=20261129k';
 
 const SEV = { crit: { dot: '🔴', name: 'KRİTİK', col: '#ef4444', bg: '#3b0d0d' }, warn: { dot: '🟠', name: 'UYARI', col: '#f59e0b', bg: '#3a2506' }, tip: { dot: '🟢', name: 'ÖNERİ', col: '#22c55e', bg: '#052e1a' } };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

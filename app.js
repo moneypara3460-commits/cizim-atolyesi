@@ -22,8 +22,8 @@ import { openCad2D } from './cad2d.js?v=20261129s';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261129s';
-import { createMfg } from './mfg-ui.js?v=20261129s';
-import { ustaGozu } from './ustagozu.js?v=20261129a';
+import { createMfg } from './mfg-ui.js?v=20261129k';
+import { ustaGozu } from './ustagozu.js?v=20261129k';
 import { openSase } from './sase-ui.js?v=20261129s';
 import { SASE_HAZIR } from './sase.js?v=20261129s';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261129s';
@@ -46,6 +46,7 @@ import { createLatheUI } from './lathe-ui.js?v=20261127m';
 import { machinePose } from './kin.js?v=20261112u';
 import { createOcctUI } from './occt-ui.js?v=20261129a';
 import * as DLK from './delik.js?v=20261120b';
+import * as KNL from './kanal.js?v=20261129k';
 import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
@@ -98,7 +99,8 @@ const cp = { n: 3, dx: 40, dy: 0, dz: 0, cn: 6, ang: 360, touched: false, shape:
   fmode: 'basic',                                                         // yüz sekmesi: basit delik / delik sihirbazı / standart parça
   spTur: 'vida', spOlcu: 'M8', spBoy: 25,
   thYan: 'dis', thOlcu: 'M8', thP: 1.25, thD: 21, thBas: 0, thBoy: 20, thAd: '',      // kozmetik diş ekleme formu
-  hwTur: 'klavuz', hwOlcu: 'M6', hwAdim: 1, hwSeri: 'orta', hwStd: 'iso15065', hwBoydan: false, hwDer: 12, hwUc: true, hwDis: 0, hwKad: 0 };                                      // montaj // çoğaltma + yüz ayarları (mm)
+  hwTur: 'klavuz', hwOlcu: 'M6', hwAdim: 1, hwSeri: 'orta', hwStd: 'iso15065', hwBoydan: false, hwDer: 12, hwUc: true, hwDis: 0, hwKad: 0,
+  knTur: 'uzun', knVida: 'M8', knSeri: 'orta', knAyar: 20, knGen: 10, knBoy: 40, knDer: 5, knUc: 'yuvarlak', knFreze: 6, knYon: 'x', knAci: 0, knKamaBoy: 0 };   // kanal / slot                                      // montaj // çoğaltma + yüz ayarları (mm)
 
 const hist = new History();
 let weldPlan = null;   // Akıllı Kaynak Planlama: { welds, set, symbols, ver }
@@ -1193,11 +1195,16 @@ function renderPanel() {
       body = '<div class="lbl" style="flex:1 0 100%">Modelde bir yüze dokun.</div>';
       hint = 'Dokunduğun yüz sarı renkte işaretlenir; delik, çıkıntı ya da kroki o yüze dik oluşur.';
     } else if (cp.fmode === 'lib') {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib', true) + stdPartHtml() +
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib', true) + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + stdPartHtml() +
         btn('⬇ Parçayı ekle', 'face-std');
       hint = 'Parça dokunduğun yüze oturur (vida başı yüzeyde, gövdesi içeri). Yakında delik varsa parça deliğin eksenine ortalanır. Ölçüler ISO 4762, ISO 4032, ISO 7089 ve rulman ana ölçülerinden (ISO 15); rulman sadeleştirilmiş halkadır.';
+    } else if (cp.fmode === 'kanal') {
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', true) + kanalHtml();
+      hint = cp.knTur === 'kama-mil' ? 'Milin üstünde kanalın ortası olacak yere dokun: kanal oraya, mil eksenine paralel açılır. Ölçüler DIN 6885-1 (A biçimi, parmak freze).'
+        : cp.knTur === 'kama-gobek' ? 'Deliğin iç yüzeyine, kanalın olacağı yöne dokun: kanal delik boyunca boydan boya açılır (DIN 6885-1, broş / kama kanalı tezgâhı).'
+        : 'Kanal dokunduğun yüze dik açılır; ortası dokunduğun noktadır. Yön, kanalın boyunun hangi eksene paralel olacağıdır (yüze yatırılır). Uzun delik genişliği ISO 273 geçiş deliğidir.';
     } else if (cp.fmode === 'hw') {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw', true) + btn('🧰 Standart parça', 'fmode-lib') + holeWizardHtml() +
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw', true) + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + holeWizardHtml() +
         '<div class="lbl" style="flex:1 0 100%">Desen</div>' +
         btn('Tek', 'pat-single', cp.pat === 'single') + btn('Izgara', 'pat-grid', cp.pat === 'grid') + btn('Daire', 'pat-circ', cp.pat === 'circ') +
         (cp.pat === 'grid' ? cfield('Sütun', 'px', 'num') + cfield('Satır', 'py', 'num') + cfield('Aralık 1', 'sx') + cfield('Aralık 2', 'sy') : '') +
@@ -1205,7 +1212,7 @@ function renderPanel() {
         btn('⬇ Delik aç (sihirbaz)', 'face-hw');
       hint = 'Ölçüler ISO tablolarından gelir (diş adımı ISO 261, geçiş deliği ISO 273, havşa ISO 15065 / ISO 10642, kademe ASME B18.3.1M). Diş modelde helis olarak çizilmez: delik matkap çapında açılır, diş bilgisi deliğe yazılır (SolidWorks\'teki gibi işaretli delik).';
     } else {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic', true) + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') +
+      body = btn('Basit delik / çıkıntı', 'fmode-basic', true) + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') +
         btn('○ Yuvarlak', 'fshape-round', cp.shape === 'round') + btn('□ Kare', 'fshape-square', cp.shape === 'square') +
         (cp.shape === 'round' ? cfield('Çap', 'fd') : cfield('Genişlik', 'fw') + cfield('Derinlik (yatay)', 'fl')) +
         cfield('Derinlik / yükseklik', 'depth') +
@@ -1832,7 +1839,7 @@ function ustaModel() {
   for (const { p, geo } of lastBrushes) {
     if (!geo.boundingBox) geo.computeBoundingBox();
     const b = geo.boundingBox, aabb = { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] }, i = parts.indexOf(p), ad = partName(p, i);
-    if (i > 0 && p.op === 'sub') out.kesiciler.push({ id: p.id, ad, tip: p.type, aabb, dik: dik(p), r: pos(p.r), rv: pos(p.rv), d: pos(p.d), yEksen: yEks(p), fit: p.fit || '', klavuz: !!(p.hole && p.hole.tur === 'klavuz') });
+    if (i > 0 && p.op === 'sub') out.kesiciler.push({ id: p.id, ad, tip: p.type, aabb, dik: dik(p), r: pos(p.r), rv: pos(p.rv), d: pos(p.d), yEksen: yEks(p), fit: p.fit || '', klavuz: !!(p.hole && p.hole.tur === 'klavuz'), kanal: p.kanal ? p.kanal.tur : '' });
     else if (!['sheet', 'frame', 'tube', 'sweep'].includes(p.type)) out.govdeler.push({ id: p.id, ad, tip: p.type, aabb, malzeme: partMat(p).kind, dik: dik(p) });
   }
   return out;
@@ -2987,6 +2994,98 @@ function faceFeature(op) {
   refreshAll();
   toast((op === 'sub' ? 'Delik açıldı' : 'Çıkıntı eklendi') + (offs.length > 1 ? ' (' + offs.length + ' adet)' : ''));
 }
+/* ---- kanal / slot: uzun delik, kör kanal, mile ve göbeğe kama kanalı ---- */
+function kanalOpts(d) { return { tur: cp.knTur, vida: cp.knVida, seri: cp.knSeri, ayar: cp.knAyar, gen: cp.knGen, boy: cp.knTur === 'kama-mil' ? cp.knKamaBoy : cp.knBoy, der: cp.knDer, uc: cp.knUc, freze: cp.knFreze, d }; }
+// silindir parçaların dünya ekseni
+function silindirEksen(q) {
+  const a = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(pos(q.rx) * RAD, pos(q.ry) * RAD, pos(q.rz) * RAD, 'XYZ')).normalize();
+  return { q, o: [pos(q.x), pos(q.y), pos(q.z)], a: [a.x, a.y, a.z], d: clamp(q.d), h: clamp(q.h) };
+}
+// dokunulan noktanın üstünde olduğu silindir (mil: eklenen, göbek: oyuk)
+function kanalSilindir(oyuk) {
+  if (!face) return null;
+  const P = [face.point.x, face.point.y, face.point.z];
+  let best = null;
+  for (const q of modelParts()) {
+    if (q.type !== 'cylinder' || (parts.indexOf(q) > 0 && q.op === 'sub') !== oyuk) continue;
+    const c = silindirEksen(q), iz = KNL.silindirIzdusum(c, P);
+    if (iz.yuzeyde && iz.yon && (!best || Math.abs(iz.uzak - c.d / 2) < Math.abs(best.iz.uzak - best.c.d / 2))) best = { c, iz };
+  }
+  return best;
+}
+function kanalHtml() {
+  const pick = (key, label, opts, cur, wide) => `<label class="f${wide ? ' w2' : ''}"><span>${label}</span><select data-kn="${key}">` + opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('') + '</select></label>';
+  let h = pick('tur', 'Kanal türü', Object.entries(KNL.TURLER), cp.knTur, true), d = 0;
+  if (cp.knTur === 'uzun') h += pick('vida', 'Cıvata', DLK.OLCULER.map((m) => [m, m.replace('.', ',')]), cp.knVida) + pick('seri', 'Geçiş (ISO 273)', Object.entries(DLK.SERI_AD), cp.knSeri) + cfield('Ayar boyu (kayma)', 'knAyar');
+  else if (cp.knTur === 'kanal') {
+    h += cfield('Genişlik', 'knGen') + cfield('Boy (uçlar dahil)', 'knBoy') + cfield('Derinlik', 'knDer') + btn('Uçlar yuvarlak', 'kn-uc-yuvarlak', cp.knUc !== 'koseli') + btn('Uçlar köşeli', 'kn-uc-koseli', cp.knUc === 'koseli');
+    if (cp.knUc === 'koseli') h += cfield('Freze çapı (köşe yarıçapı = yarısı)', 'knFreze');
+  } else if (cp.knTur === 'kama-mil') {
+    const s = kanalSilindir(false); d = s ? s.c.d : 0;
+    h += cfield('Kanal boyu (0 = 1,5 × çap)', 'knKamaBoy');
+    if (face && !s) h += '<div class="lbl" style="flex:1 0 100%;color:#fde68a">⚠ Dokunduğun yer bir milin (silindir parçanın) yan yüzeyi değil.</div>';
+  } else {
+    const s = kanalSilindir(true); d = s ? s.c.d : 0;
+    if (face && !s) h += '<div class="lbl" style="flex:1 0 100%;color:#fde68a">⚠ Dokunduğun yer bir deliğin (oyuk silindirin) iç yüzeyi değil.</div>';
+  }
+  if (cp.knTur === 'uzun' || cp.knTur === 'kanal') {
+    h += '<div class="lbl" style="flex:1 0 100%">Kanalın boyu hangi yöne</div>' + [['x', 'X yönü'], ['y', 'Y (yukarı)'], ['z', 'Z yönü']].map(([k, l]) => btn(l, 'kn-yon-' + k, cp.knYon === k)).join('') + cfield('Ek açı °', 'knAci', 'deg') +
+      '<div class="lbl" style="flex:1 0 100%">Desen</div>' + btn('Tek', 'pat-single', cp.pat === 'single') + btn('Izgara', 'pat-grid', cp.pat === 'grid') + btn('Daire', 'pat-circ', cp.pat === 'circ') +
+      (cp.pat === 'grid' ? cfield('Sütun', 'px', 'num') + cfield('Satır', 'py', 'num') + cfield('Aralık 1', 'sx') + cfield('Aralık 2', 'sy') : '') + (cp.pat === 'circ' ? cfield('Adet', 'pn', 'num') + cfield('Daire yarıçapı', 'pr') : '');
+  }
+  const k = (cp.knTur === 'kama-mil' || cp.knTur === 'kama-gobek') && !d ? null : KNL.kanalOlcu(kanalOpts(d));
+  h += '<div class="lbl" style="flex:1 0 100%">' + (!k ? 'Mile / deliğe dokununca ölçüler DIN 6885-1 tablosundan gelir.' : k.hata ? '⚠ ' + esc(k.hata) : '<b>' + esc(k.label) + '</b>' + (k.warn.length ? '<br>⚠ ' + esc(k.warn.join(' · ')) : '')) + '</div>';
+  return h + btn('⬇ Kanalı aç', 'face-kanal');
+}
+// kutu oyuk: yerel X = boy, yerel Z = genişlik, yerel Y = derinlik yönü (dışa); taban merkezi P
+function kanalParca(L, B, H, rv, X, Y, P, name) {
+  const Xv = new THREE.Vector3(...X).normalize(), Yv = new THREE.Vector3(...Y).normalize(), Zv = new THREE.Vector3().crossVectors(Xv, Yv).normalize();
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Xv, Yv, Zv));
+  const [rx, ry, rz] = quatToEulerXYZ([q.x, q.y, q.z, q.w]), r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
+  const p = newPart(nextId++, 'box', 'sub', null);
+  Object.assign(p, { w: L, l: B, h: H, r: 0, c: 0, tp: 0, rv: rv > 0.05 ? rv : 0, x: r4(P[0]), y: r4(P[1]), z: r4(P[2]), rx, ry, rz, name });
+  return p;
+}
+function faceKanal() {
+  if (!face) { toast('Önce bir yüze dokun'); return; }
+  const tur = cp.knTur;
+  if (tur === 'kama-mil' || tur === 'kama-gobek') {
+    const s = kanalSilindir(tur === 'kama-gobek');
+    if (!s) { toast(tur === 'kama-mil' ? 'Milin yan yüzeyine dokun' : 'Deliğin iç yüzeyine dokun'); return; }
+    const k = KNL.kanalOlcu(kanalOpts(s.c.d)); if (k.hata) { toast(k.hata); return; }
+    const A = s.c.a, R = s.c.d / 2, u = s.iz.yon;
+    let p;
+    if (tur === 'kama-mil') {
+      const L = Math.min(k.L, s.c.h), t = Math.min(Math.max(s.iz.t, L / 2), s.c.h - L / 2);
+      const P = [0, 1, 2].map((i) => s.c.o[i] + A[i] * t + u[i] * (R - k.H));
+      p = kanalParca(L, k.B, k.H + 1, k.rv, A, u, P, 'Kama kanalı ' + k.B + ' × ' + fmtNum(k.H, 2).replace('.', ','));
+    } else {
+      const P = [0, 1, 2].map((i) => s.c.o[i] + A[i] * s.c.h / 2);
+      p = kanalParca(s.c.h + 2, k.B, k.H, 0, A, u, P, 'Göbek kama kanalı b ' + k.B);
+    }
+    p.kanal = { tur, label: k.label };
+    commit(); parts.push(p); selOff = null; sel = p.id; clearFace(); refreshAll();
+    toast('Kanal açıldı: ' + k.label); return;
+  }
+  const k = KNL.kanalOlcu(kanalOpts(0)); if (k.hata) { toast(k.hata); return; }
+  const N = face.normal.clone().normalize(), W = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[cp.knYon] || [1, 0, 0];
+  let X = new THREE.Vector3(...W); X.addScaledVector(N, -X.dot(N));
+  if (X.length() < 1e-3) { toast('Seçtiğin yön yüze dik: kanalın boyu için başka yön seç'); return; }
+  X.normalize().applyAxisAngle(N, (Number(cp.knAci) || 0) * RAD);
+  const Z = new THREE.Vector3().crossVectors(X, N).normalize();
+  const offs = faceOffsets(); if (offs.length > 64) { toast('Desen en fazla 64 kanal olabilir'); return; }
+  const H = k.boydan ? hwThrough() : k.H;
+  commit();
+  let last = null;
+  offs.forEach(([ox, oz], i) => {
+    const P0 = face.point.clone().addScaledVector(X, ox).addScaledVector(Z, oz).addScaledVector(N, -H);
+    const p = kanalParca(k.L, k.B, H + 1, k.rv, [X.x, X.y, X.z], [N.x, N.y, N.z], [P0.x, P0.y, P0.z], k.label + (offs.length > 1 ? ' (' + (i + 1) + '/' + offs.length + ')' : ''));
+    p.kanal = { tur, label: k.label };
+    parts.push(p); last = p;
+  });
+  selOff = null; sel = last.id; clearFace(); refreshAll();
+  toast('Kanal açıldı: ' + k.label + (offs.length > 1 ? ' · ' + offs.length + ' adet' : ''));
+}
 /* ---- delik sihirbazı: ISO tablolarından düz / kılavuz / kademeli / havşa delik ---- */
 const hwOpts = () => ({ tur: cp.hwTur, olcu: cp.hwOlcu, adim: cp.hwAdim, seri: cp.hwSeri, havsaStd: cp.hwStd, boydan: cp.hwBoydan,
   derinlik: cp.hwDer, uc: cp.hwUc, disBoyu: cp.hwDis, kademeDer: cp.hwKad });
@@ -3457,7 +3556,8 @@ document.addEventListener('change', (e) => {
   if (el.dataset && el.dataset.as) { asmUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.cs || el.dataset.cn || el.dataset.cq || el.dataset.ct || el.dataset.co || el.dataset.ckn || el.dataset.ckt)) { camUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.oc) { occtUI.input(el); return; }
-  if (el.dataset && el.dataset.c && el.dataset.c.startsWith('hw') && tab === 'face') { renderPanel(); return; }   // delik sihirbazı özeti güncellensin
+  if (el.dataset && el.dataset.c && (el.dataset.c.startsWith('hw') || el.dataset.c.startsWith('kn')) && tab === 'face') { renderPanel(); return; }
+  if (el.dataset && el.dataset.kn) { cp[{ tur: 'knTur', vida: 'knVida', seri: 'knSeri' }[el.dataset.kn]] = el.value; renderPanel(); return; }   // delik sihirbazı özeti güncellensin
   if (el.dataset && el.dataset.c5) { cam5UI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.lz) { latheUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.fm && el.dataset.fm !== 'frame' && !el.dataset.fm.startsWith('me.')) { femUI.input(el); return; }
@@ -4686,7 +4786,10 @@ document.addEventListener('click', (e) => {
   if (act === 'sheet-make') { makeSheet(false); return; }
   if (act === 'dc-bom' || act === 'dc-delik') { commit(); const k = act.slice(3); drawCfg[k] = !drawCfg[k]; renderPanel(); scheduleSave(); return; }
   if (act === 'edges') { settings.edges = settings.edges === false; afterSettings(); return; }
-  if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib') { cp.fmode = act.slice(6); renderPanel(); return; }
+  if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib' || act === 'fmode-kanal') { cp.fmode = act.slice(6); renderPanel(); return; }
+  if (act === 'face-kanal') { faceKanal(); return; }
+  if (act.startsWith('kn-yon-')) { cp.knYon = act.slice(7); renderPanel(); return; }
+  if (act.startsWith('kn-uc-')) { cp.knUc = act.slice(6); renderPanel(); return; }
   if (act === 'face-std') { faceStdPart(); return; }
   if (act === 'th-add') { threadAdd(); return; }
   if (act.startsWith('th-del-')) { const p = cur(), i = +act.slice(7); if (p && Array.isArray(p.threads) && p.threads[i]) { commit(); p.threads.splice(i, 1); if (!p.threads.length) delete p.threads; refreshAll(); renderPanel(); } return; }

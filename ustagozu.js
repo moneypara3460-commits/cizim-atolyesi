@@ -63,6 +63,7 @@ export function ustaGozu(girdi = {}) {
     }
     if (k.tip !== 'box') continue;
     cepSay++;
+    if (k.kanal === 'kama-gobek') continue;   // göbek kama kanalı broş / kama kanalı tezgâhıyla açılır: köşeli olması normaldir
     // ---- keskin iç köşe ----
     const duvar = (i) => (!acA[i] ? 1 : 0) + (!acU[i] ? 1 : 0);
     const kose = duvar(yan[0]) * duvar(yan[1]);

@@ -220,6 +220,13 @@ Geliştirirken uygulama yerelde `index.html` ile açılır.
 - **🧐 Usta gözü (`ustagozu.js`):** talaşlı imalatta zaman ve para yakan çizim hataları — cebin keskin iç köşesi (R = 0, frezeyle çıkmaz, erozyon ister; önerilen yarıçap cep derinliğinin üçte biri, en az 1 mm; **🔧 tek tuşla** yalnız dik kenarlara köşe yarıçapı), dar ve derin cep (derinlik / genişlik > 4 uyarı, > 6 kritik), derin delik (çapın 5 / 10 katı), Ø1 altı delik, gereğinden derin diş, ince duvar ve taban (metal 0,8 mm, diğer 1,5 mm), iki oyuk arası ince duvar, içte kapalı boşluk, genel tolerans ISO 2768-f, H6 delik, geçen mili olmayan geçme toleranslı delik. Her bulguda 💸 maliyete etkisi yazılır. Model her değiştiğinde arka planda sayılır; varsa çizim alanının köşesinde "🧐 Usta" rozeti çıkar, dokununca bu sekme açılır. Döndürülmüş (90° katı olmayan) oyuklar, kroki ile oyulan cepler ve iki kutunun birleşiminden doğan iç köşeler bu kontrolde yoktur.
 - Sınırlar: ön kontroldür, kesin hata iddiası değildir; yapısal dayanım, kaynak dikiş kalitesi ve toleranslar kapsam dışı; kaynak planlama ayrı bir özellik olacak
 
+**▭ Kanal / slot aç (Yüz sekmesi → Kanal / slot)**
+- **Uzun delik (cıvata ayar deliği):** cıvata ölçüsü ve ayar boyu; genişlik ISO 273 geçiş deliği (ince / orta / kaba), uçlar tam yuvarlak, boydan boya
+- **Kör kanal:** genişlik, boy, derinlik; uçlar yuvarlak (genişlik = freze çapı) ya da köşeli (köşe yarıçapı = freze yarıçapı). Standart freze çapı olmayan genişlikte ve derin kanalda uyarı
+- **Mile kama kanalı (DIN 6885-1, A biçimi):** milin yan yüzeyine dokunulan yerde, mil eksenine paralel; b ve t1 mil çapından, boy yazılır (0 = 1,5 × çap)
+- **Göbeğe kama kanalı (DIN 6885-1):** deliğin iç yüzeyine dokunulan yönde, delik boyunca; b ve t2 delik çapından (Usta gözü bu kanalın köşelerini broşla açıldığı için uyarmaz)
+- Kanalın boyu X / Y / Z yönüne ve ek açıya göre yüze yatırılır; ızgara ve dairesel desen. Kanal, yalnız dik kenarları yuvarlak oyuk kutudur (B-Rep / STEP dahil)
+
 **✏ Şase çiz — çizgi → profil (Ekle → Şase çiz, ya da Konstrüksiyon → Tür → Kendin çiz)**
 - Ön görünüşte parmakla çizgi çekilir: yatay / dikey / 45°'ye 7° içinde kendiliğinden oturur, uçlar var olan uçlara ve çizgilere yapışır (çizginin ortasına bağlanınca çizgi bölünür), ızgara yapışması 10–100 mm. Nokta sürükleyerek taşınır, çizgiye dokununca boyu, noktaya dokununca konumu yazılır; hazır şekiller (masa, çerçeve, ortası dikmeli, çaprazlı, raf, makine şasesi), geri al
 - Çizgi profilin orta eksenidir. Derinlik verilince (Ölçü sekmesi) arka düzlem kopyalanır ve köşelerde / her noktada derinlik bağlantısı konur
