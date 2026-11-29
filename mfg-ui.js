@@ -1,7 +1,7 @@
 // Akıllı Üretilebilirlik Kontrolü — "Üretim" sekmesinin arayüzü.
 // app.js sekme gövdesini html() ile alır, data-act="mfg-..." düğmelerini act() ile buraya yollar.
 // api: { getModel(), ustaModel()?, duzelt(fix)?, mark(issue|null), selectPart(id), render(), toast(m), name(), snapshot()?, openCutOpt() }
-import { analyzeModel } from './mfgcheck.js?v=20261112u';
+import { analyzeModel } from './mfgcheck.js?v=20261129s';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { ustaGozu } from './ustagozu.js?v=20261129a';
 

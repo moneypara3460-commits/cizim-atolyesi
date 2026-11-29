@@ -4,6 +4,7 @@
 // - Türkçe sesli komut çözücü (kural tabanlı, yapay zekâ kullanmaz)
 
 import { tavaCalc, TAVA_VARSAYILAN } from './sac.js?v=20261120c';
+import { saseUyeler, saseUyeTris, SASE_HAZIR } from './sase.js?v=20261129s';
 
 export const TYPE_LABEL = {
   box: 'Kutu',
@@ -930,7 +931,7 @@ export const PROFILES = {
 };
 export const FRAME_DEFAULTS = { fr: 'table', pf: 'k40', fw: 1200, fd: 700, fh: 750, fs: 150, fn: 3, fj: 'butt' };
 // gönye yapılabilir mi: kare / yuvarlak profil ve pano ya da kutu çerçeve
-export const miterOK = (p) => { const pr = PROFILES[p.pf] || PROFILES.k40; return (p.fr === 'rect' || p.fr === 'box') && (pr.kind === 'round' || pr.w === pr.h); };
+export const miterOK = (p) => { const pr = PROFILES[p.pf] || PROFILES.k40; return (p.fr === 'rect' || p.fr === 'box' || p.fr === 'serbest') && (pr.kind === 'round' || pr.w === pr.h); };
 // profil kesit alanı (mm²)
 export function profileArea(pr) {
   if (pr.kind === 'round') { const r = pr.w / 2, ri = Math.max(r - pr.t, 0); return Math.PI * (r * r - ri * ri); }
@@ -939,6 +940,10 @@ export function profileArea(pr) {
 // iskelet elemanları: { a, b (yerel, y yukarı, taban ortası orijin), u (kesitin w yönü), w, h, role }
 export function frameMembers(p) {
   const pr = PROFILES[p.pf] || PROFILES.k40;
+  if (p.fr === 'serbest') {   // serbest çizim (sase.js): çizgiler profile döner, köşeler kendiliğinden kesilir
+    const S = saseUyeler(p.dg && p.dg.length ? p : { ...SASE_HAZIR.masa, fj: p.fj, fb: p.fb }, pr);
+    return { members: S.members, W: S.W, D: S.D, H: S.H, pr, uyarilar: S.uyarilar };
+  }
   const num = (v, d) => (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   const lx = pr.w, lz = pr.h;                                 // ayağın X ve Z yönündeki kesiti
   const W = Math.max(num(p.fw, 1000), 2 * lx + 1), D = Math.max(num(p.fd, 600), 2 * lz + 1), H = Math.max(num(p.fh, 700), 2 * pr.w + 1);
@@ -985,6 +990,11 @@ export function frameMembers(p) {
   return { members: out, W, D, H, pr };
 }
 function memberTris(m, pr) {
+  if (m.capA !== undefined || m.capB !== undefined) {   // serbest şase: düzlemle kesilmiş uçlar
+    const arr = new Float32Array(saseUyeTris(m, pr));
+    if (signedVolume(arr) < 0) for (let o = 0; o < arr.length; o += 9) for (let k = 0; k < 3; k++) { const t = arr[o + 3 + k]; arr[o + 3 + k] = arr[o + 6 + k]; arr[o + 6 + k] = t; }
+    return arr;
+  }
   const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const d = v3norm(sub3(m.b, m.a));
   const u = v3norm(v3sub(m.u, v3mul(d, v3dot(m.u, d)))), v = v3cross(d, u);
@@ -1020,7 +1030,7 @@ function memberTris(m, pr) {
 }
 // { pos (ortalanmış üçgenler), h, members, cut:[{ role, len, qty }], totalLen (mm), kg (çelik) }
 export function frameCalc(p) {
-  const key = JSON.stringify(['fr', p.fr, p.pf, p.fw, p.fd, p.fh, p.fs, p.fn, p.fj]);
+  const key = JSON.stringify(['fr', p.fr, p.pf, p.fw, p.fd, p.fh, p.fs, p.fn, p.fj, p.fr === 'serbest' ? [p.dg, p.ck, p.fb] : 0]);
   return memo(key, () => {
     const F = frameMembers(p);
     const parts = F.members.map((m) => memberTris(m, F.pr));
@@ -1032,16 +1042,16 @@ export function frameCalc(p) {
     const groups = new Map();
     let totalLen = 0, axisLen = 0;
     for (const m of F.members) {
-      const Lc = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]);
-      const L = m.miter ? Lc + (m.miter.ax === 0 ? m.w : m.h) : Lc;     // gönyede uzun kenar boyu
+      const Lc = m.Lc != null ? m.Lc : Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]);
+      const L = m.L != null ? m.L : m.miter ? Lc + (m.miter.ax === 0 ? m.w : m.h) : Lc;     // gönyede uzun kenar boyu
       totalLen += L; axisLen += Lc;
-      const cut = m.miter ? '45°/45°' : '90°';
+      const cut = m.kesim ? m.kesim : m.miter ? '45°/45°' : '90°';
       const k = m.role.replace(/ \(.*\)$/, '') + '|' + Math.round(L * 10) / 10 + '|' + cut;
       const g = groups.get(k) || { role: m.role.replace(/ \(.*\)$/, ''), len: Math.round(L * 10) / 10, qty: 0, cut };
       g.qty++; groups.set(k, g);
     }
     const kg = profileArea(F.pr) * axisLen * 7.85e-6;
-    return { pos: all, h: F.H, members: F.members, cut: [...groups.values()].sort((a, b) => b.len - a.len), totalLen, kg, pr: F.pr };
+    return { pos: all, h: F.H, members: F.members, cut: [...groups.values()].sort((a, b) => b.len - a.len), totalLen, kg, pr: F.pr, W: F.W, D: F.D, uyarilar: F.uyarilar || [] };
   });
 }
 

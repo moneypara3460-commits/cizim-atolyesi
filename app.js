@@ -13,31 +13,33 @@ import {
   VIEW_DIRS, sectionPlane, fovDistance, sheetLayout, scaleLabel, jpegToPdf,
   cornerCut, coneProfile, ringProfile, cornersAbove, classifyLoops, descendantsOf, wouldCycle, cleanLinks,
   sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, sectionFit, profileArea,
-} from './logic.js?v=20261128a';
-import { openSketch } from './sketch.js?v=20261120f';
+} from './logic.js?v=20261129s';
+import { openSketch } from './sketch.js?v=20261129s';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261112u';
-import { openCad2D } from './cad2d.js?v=20261123a';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261129s';
+import { openCad2D } from './cad2d.js?v=20261129s';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
-import { openCutOpt } from './cutopt-ui.js?v=20261112u';
-import { createMfg } from './mfg-ui.js?v=20261129a';
+import { openCutOpt } from './cutopt-ui.js?v=20261129s';
+import { createMfg } from './mfg-ui.js?v=20261129s';
 import { ustaGozu } from './ustagozu.js?v=20261129a';
-import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261112u';
-import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261112u';
+import { openSase } from './sase-ui.js?v=20261129s';
+import { SASE_HAZIR } from './sase.js?v=20261129s';
+import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261129s';
+import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261129s';
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
-import { analyzeAssembly } from './assembly.js?v=20261112u';
-import { planReport as weldReport } from './welds.js?v=20261112u';
-import { altCons as weldAltCons } from './weld-ui.js?v=20261112u';
+import { analyzeAssembly } from './assembly.js?v=20261129s';
+import { planReport as weldReport } from './welds.js?v=20261129s';
+import { altCons as weldAltCons } from './weld-ui.js?v=20261129s';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261112u';
-import { createSimUI } from './sim-ui.js?v=20261112u';
+import { createAssemblyUI } from './assembly-ui.js?v=20261129s';
+import { createSimUI } from './sim-ui.js?v=20261129s';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261112u';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261112u';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261129s';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -48,7 +50,7 @@ import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
-import { createFemUI } from './fem-ui.js?v=20261127f';
+import { createFemUI } from './fem-ui.js?v=20261129s';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261118b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
@@ -1095,7 +1097,8 @@ function fieldsFor(p) {
         : [['Eğri yarıçapı', 'br'], ['Açı °', 'ang', 'deg'], ['Baştaki düz boy', 's0'], ['Sondaki düz boy', 's1']];
       return [...prof, ...path];
     }
-    case 'frame': return [['Genişlik (dış)', 'fw'], ...(p.fr === 'rect' ? [] : [['Derinlik (dış)', 'fd']]), ['Yükseklik', 'fh'],
+    case 'frame': if (p.fr === 'serbest') return [['Derinlik (ön ile arka düzlem arası, 0 = tek düzlem)', 'fd']];
+      return [['Genişlik (dış)', 'fw'], ...(p.fr === 'rect' ? [] : [['Derinlik (dış)', 'fd']]), ['Yükseklik', 'fh'],
       ...(p.fr === 'table' ? [['Alt kuşak yüksekliği (0 = yok)', 'fs']] : []), ...(p.fr === 'shelf' ? [['Raf sayısı', 'fn', 'deg']] : [])];
     case 'sheet': return p.sm === 'tava'
       ? [['Taban boyu X (dış)', 'ta'], ['Taban eni Z (dış)', 'tb'], ['Sac kalınlığı', 'st'], ['İç büküm yarıçapı', 'sr'], ['K faktörü (0–1)', 'sk', 'deg'], ['Flanş açısı ° (90 = dik)', 'tq', 'deg']]
@@ -1146,9 +1149,10 @@ function renderPanel() {
     hint = parts.length ? 'Boş alana dokununca seçim kaldırılır; diğer sekmeler (Yüz, Kenar, Görünüm, Hesap…) tüm modelle çalışmaya devam eder.' : '';
   } else if (tab === 'type') {
     body = p.type === 'frame'
-      ? '<div class="lbl h">İskelet</div>' + [['table', 'Masa iskeleti'], ['box', 'Kutu çerçeve'], ['shelf', 'Raf / sehpa'], ['rect', 'Pano çerçeve']].map(([k, l]) => btn(l, 'frt-' + k, p.fr === k)).join('') +
+      ? '<div class="lbl h">İskelet</div>' + [['serbest', '✏ Kendin çiz (çizgi → profil)'], ['table', 'Masa iskeleti'], ['box', 'Kutu çerçeve'], ['shelf', 'Raf / sehpa'], ['rect', 'Pano çerçeve']].map(([k, l]) => btn(l, 'frt-' + k, p.fr === k)).join('') +
+        (p.fr === 'serbest' ? saseHtml(p) : '') +
         `<label class="f w2" style="flex:1 0 100%"><span>Profil</span><select data-pf="1">${Object.entries(PROFILES).map(([k, v]) => `<option value="${k}"${p.pf === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>` +
-        '<div class="lbl h">Köşe birleşimi</div>' + btn('Alın (90°)', 'frj-butt', p.fj !== 'miter' || !miterOK(p)) + (miterOK(p) ? btn('Gönye (45°)', 'frj-miter', p.fj === 'miter') : '<div class="lbl" style="flex:1 0 100%">Gönye: pano ve kutu çerçevede, kare ya da yuvarlak profille yapılır.</div>') +
+        '<div class="lbl h">Köşe birleşimi</div>' + btn('Alın (90°)', 'frj-butt', p.fj !== 'miter' || !miterOK(p)) + (miterOK(p) ? btn('Gönye (45°)', 'frj-miter', p.fj === 'miter') : '<div class="lbl" style="flex:1 0 100%">Gönye: kendin çizdiğin şasede, pano ve kutu çerçevede, kare ya da yuvarlak profille yapılır.</div>') +
         cutListHtml(p) + btn('📋 Kesim listesi (CSV)', 'fr-csv') + btn('✂ Kesim optimizasyonu (6 m boylara böl)', 'cut-opt') + opBtns
       : p.type === 'sheet'
       ? '<div class="lbl h">Hazır profil</div>' + [['L', 'L köşebent'], ['U', 'U kanal'], ['Z', 'Z profil'], ['hat', 'Şapka'], ['C', 'C (dudaklı)']].map(([k, l]) => btn(l, 'shp-' + k, p.sh === k && p.sm !== 'tava')).join('') +
@@ -1424,7 +1428,7 @@ function renderPanel() {
         btn('+ Nokta ekle', 'pt-add') + btn('− Son noktayı sil', 'pt-del');
     }
     if (p.type === 'mesh') body = '<div class="lbl" style="flex:1 0 100%">Tek parça: ölçüleri artık değişmez. Konum ve Döndür sekmeleri çalışır; yeni parça ekleyip birleştirebilir ya da oyabilirsin.</div>';
-    hint = (p.type === 'frame' ? 'Konstrüksiyon: ölçüler dış ölçüdür. Dikmeler tam boy, kuşaklar dikmelerin arasına alın (düz) kesimle oturur. Ağırlık çelik (7,85) içindir. ' : p.type === 'sheet' ? 'Sac: ölçüler dış ölçüdür (sanal keskin köşeye kadar). Açınım boyu = düz kısımlar + büküm payları, büküm payı = açı × (R + K × kalınlık). K faktörü malzemeye ve kalıba göre değişir (çelik için 0,3–0,5). ' : p.type === 'sweep' ? 'Süpürme: profil, yol boyunca sürülür (boru, dirsek, yay, vida). Yol Tür sekmesinden seçilir; çok noktalı yolda köşeler Köşe yarıçapı ile yuvarlanır. Eğri yarıçapı profilden küçük olamaz. ' : p.type === 'loft' ? 'Loft: alttaki şekilden üstteki şekle geçiş (kare tabandan yuvarlak ağza gibi). Burulma üst şekli döndürür. ' : '') + 'Ölçüler (' + settings.unit + ')' + (p.type === 'box' || p.type === 'cylinder' ? '. Yuvarlama ve pah birlikte kullanılırsa yuvarlama geçerli olur. Eğim: üst yüz, her yönden yükseklik × tan(eğim) kadar daralır (döküm eğimi).' : '');
+    hint = (p.type === 'frame' && p.fr === 'serbest' ? 'Kendin çizdiğin şase: çizgiler profilin orta ekseni. Bir düğümde tam boy giden çubuk önce içinden geçen, yoksa dikme, sonra yatay; diğerleri onun yüzüne alınla (çapraz açılı) kesilir, köşede dikme diğerlerini örtecek kadar uzar. Ağırlık çelik (7,85) içindir. ' : p.type === 'frame' ? 'Konstrüksiyon: ölçüler dış ölçüdür. Dikmeler tam boy, kuşaklar dikmelerin arasına alın (düz) kesimle oturur. Ağırlık çelik (7,85) içindir. ' : p.type === 'sheet' ? 'Sac: ölçüler dış ölçüdür (sanal keskin köşeye kadar). Açınım boyu = düz kısımlar + büküm payları, büküm payı = açı × (R + K × kalınlık). K faktörü malzemeye ve kalıba göre değişir (çelik için 0,3–0,5). ' : p.type === 'sweep' ? 'Süpürme: profil, yol boyunca sürülür (boru, dirsek, yay, vida). Yol Tür sekmesinden seçilir; çok noktalı yolda köşeler Köşe yarıçapı ile yuvarlanır. Eğri yarıçapı profilden küçük olamaz. ' : p.type === 'loft' ? 'Loft: alttaki şekilden üstteki şekle geçiş (kare tabandan yuvarlak ağza gibi). Burulma üst şekli döndürür. ' : '') + 'Ölçüler (' + settings.unit + ')' + (p.type === 'box' || p.type === 'cylinder' ? '. Yuvarlama ve pah birlikte kullanılırsa yuvarlama geçerli olur. Eğim: üst yüz, her yönden yükseklik × tan(eğim) kadar daralır (döküm eğimi).' : '');
   }
   $('tabbody').innerHTML = body;
   $('tabbody').classList.add('grid'); // tüm sekmelerde düğmeler okunur boyutta, satıra en fazla 2 tane
@@ -1749,13 +1753,25 @@ function exportBom() {
   saveBlob(new Blob([csvFromRows(rows)], { type: 'text/csv;charset=utf-8' }), fileBase() + '-parca-listesi.csv');
   toast('Parça listesi indirildi');
 }
+// serbest şase: çizimi aç, derinlik bağlantıları, uyarılar
+function saseHtml(p) {
+  const c = frameCalc(p), fd = Number(p.fd) || 0;
+  let h = btn('✏ Çizimi aç / düzenle', 'fr-sase', true);
+  h += `<div class="lbl" style="flex:1 0 100%;font-size:13px">Dış ölçü: <b>${lenText(c.W || 0)} × ${lenText(c.D || 0)} × ${lenText(c.h)}</b> (en × derinlik × yükseklik). Çizgiler profilin ortasından geçer. Derinliği Ölçü sekmesinden ver (0 = tek düzlem).</div>`;
+  if (fd >= 1) h += '<div class="lbl h">Arka düzleme bağlantı</div>' + [['kose', 'Köşelerde'], ['hepsi', 'Her noktada (ayak uçları dahil)'], ['yok', 'Bağlantı yok']].map(([k, l]) => btn(l, 'frb-' + k, (p.fb || 'kose') === k)).join('');
+  for (const u of c.uyarilar || []) h += `<div class="lbl" style="flex:1 0 100%;color:#fde68a">⚠ ${esc(u)}</div>`;
+  return h;
+}
+function saseAc(p) {
+  openSase({ dg: p.dg, ck: p.ck, onDone: ({ dg, ck, fd }) => { commit(); p.dg = dg; p.ck = ck; if (fd != null) p.fd = fd; p.fr = 'serbest'; refreshAll(true); toast('Çizim profile çevrildi: ' + frameCalc(p).members.length + ' çubuk'); } });
+}
 function cutListHtml(p) {
   const c = frameCalc(p);
   const row = (a, b, c2, k, d) => `<div style="flex:1 0 100%;display:flex;gap:6px;font-size:13px;padding:3px 4px;border-top:1px solid #1e293b"><span style="flex:2">${a}</span><span style="flex:.7;text-align:right">${b}</span><span style="flex:1.2;text-align:right">${c2}</span><span style="flex:1.1;text-align:right">${k}</span><span style="flex:1.2;text-align:right">${d}</span></div>`;
   return '<div class="lbl h">Kesim listesi · ' + esc(c.pr.name) + '</div>' + row('<b>Eleman</b>', '<b>Adet</b>', '<b>Boy</b>', '<b>Kesim</b>', '<b>Toplam</b>') +
     c.cut.map((g) => row(esc(g.role), g.qty, lenText(g.len), g.cut, lenText(g.len * g.qty))).join('') +
     row('<b>Toplam</b>', c.members.length, '', '', '<b>' + lenText(c.totalLen) + '</b>') +
-    (c.cut.some((g) => g.cut !== '90°') ? '<div class="lbl" style="flex:1 0 100%">Gönyeli boylar uzun kenardan (dış) ölçüdür; testere payını ayrıca ekle.</div>' : '') +
+    (c.cut.some((g) => g.cut !== '90°' && /°/.test(g.cut)) ? '<div class="lbl" style="flex:1 0 100%">Gönyeli boylar uzun kenardan (dış) ölçüdür; testere payını ayrıca ekle.</div>' : '') +
     `<div class="lbl" style="flex:1 0 100%;font-size:13px">Ağırlık (çelik): <b>${fmtNum(c.kg, 2)} kg</b> · 6 m'lik boydan yaklaşık ${Math.ceil(c.totalLen / 6000 * 1.05)} boy</div>`;
 }
 /* ---- Akıllı Üretilebilirlik Kontrolü: model hazırlama, 3B işaretleme ---- */
@@ -4614,6 +4630,7 @@ document.addEventListener('click', (e) => {
   if (!act) return;
   const p = cur();
 
+  if (act === 'add-sase') { const q = addPart('frame', 'add'); q.fr = 'serbest'; q.dg = []; q.ck = []; q.fd = 0; tab = 'type'; refreshAll(true); saseAc(q); return; }
   if (act === 'add-gear') { addGear(); return; }
   if (act.startsWith('mc-')) { mechAct(act); return; }
   if (act.startsWith('add-')) { addPart(act.slice(4), 'add'); return; }
@@ -4685,6 +4702,9 @@ document.addEventListener('click', (e) => {
   if (act === 'sketch-new') { newSketch(); return; }
   if (act === 'cad2d') { open2D(); return; }
   if (act === 'sketch-edit') { editSketch(); return; }
+  if (act === 'frt-serbest') { commit(); if (!(p.dg && p.dg.length)) { const H = SASE_HAZIR.masa; p.dg = H.dg.map((q) => q.slice()); p.ck = H.ck.map((c) => c.slice()); p.fd = H.fd; } p.fr = 'serbest'; refreshAll(true); saseAc(p); return; }
+  if (act === 'fr-sase') { if (p && p.type === 'frame') saseAc(p); return; }
+  if (act.startsWith('frb-')) { commit(); p.fb = act.slice(4); refreshAll(); return; }
   if (act.startsWith('frt-')) { commit(); p.fr = act.slice(4); refreshAll(); return; }
   if (act === 'fr-csv') { exportCutList(p); return; }
   if (act === 'cut-opt') { openCutOpt({ name: fileBase(), fromCad: cadCutPieces }); return; }
