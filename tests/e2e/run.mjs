@@ -1963,6 +1963,39 @@ await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde
   await page.evaluate(() => { window.__app.drawCfg.tol = 'm'; window.__app.rebuild(); });
 });
 
+/* ---------- Şase çiz: çizgi → profil ---------- */
+await T('Şase çiz: hazır masa şekli profile döner (kesim listesi, dış ölçü), parmakla çizilen çizgiler yataya / dikeye oturur ve uçlar yapışır, derinlik bağlantısı seçimi, gönye', 'S-Sase', async ({ page }) => {
+  await act(page, 'add-sase'); await page.waitForSelector('#sase canvas');
+  // hazır şekil: masa
+  await page.locator('#sase select[data-a="hazir"]').selectOption('masa'); await page.waitForTimeout(200);
+  await page.locator('#sase [data-a="tamam"]').click(); await page.waitForTimeout(800);
+  let b = await body(page);
+  expect(/Kesim listesi · Kutu 40×40×2/.test(b) && /Dikme/.test(b) && /Derinlik bağlantısı/.test(b) && /1\.?160 × 660 × 750|1160 × 660 × 750/.test(b.replace(/ mm/g, '')), 'masa kesim listesi: ' + b.slice(0, 700).replace(/\n/g, ' | '));
+  let fr = await page.evaluate(() => { const p = window.__app.parts[window.__app.parts.length - 1]; return { fr: p.fr, n: p.ck.length, fd: p.fd }; });
+  expect(fr.fr === 'serbest' && fr.n === 3 && fr.fd === 620, 'parça verisi: ' + JSON.stringify(fr));
+  await act(page, 'frb-hepsi');
+  expect((await body(page)).match(/Derinlik bağlantısı/g).length >= 1, 'bağlantı seçimi');
+  // yeniden aç, temizle, parmakla L çiz (biraz yamuk): dikey + yatay
+  await act(page, 'fr-sase'); await page.waitForSelector('#sase canvas');
+  await page.locator('#sase [data-a="temizle"]').click();
+  const box = await page.locator('#sase canvas').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const surukle = async (x0, y0, x1, y1) => { await page.mouse.move(x0, y0); await page.mouse.down(); for (let k = 1; k <= 6; k++) await page.mouse.move(x0 + (x1 - x0) * k / 6, y0 + (y1 - y0) * k / 6); await page.mouse.up(); await page.waitForTimeout(80); };
+  await surukle(cx - 80, cy + 100, cx - 84, cy - 100);   // neredeyse dikey
+  await surukle(cx - 84, cy - 100, cx + 90, cy - 104);   // üst uçtan neredeyse yatay
+  const st = await page.evaluate(() => { const c = document.querySelector('#sase'); return c ? 1 : 0; });
+  expect(st === 1, 'düzenleyici açık');
+  await page.locator('#sase [data-a="tamam"]').click(); await page.waitForTimeout(800);
+  const q = await page.evaluate(() => { const p = window.__app.parts[window.__app.parts.length - 1]; return { dg: p.dg, ck: p.ck }; });
+  const [a0, a1] = q.ck[0].map((i) => q.dg[i]), [b0, b1] = q.ck[1].map((i) => q.dg[i]);
+  const ortak = q.ck[0].some((i) => q.ck[1].includes(i));
+  expect(q.ck.length === 2 && a0[0] === a1[0] && b0[1] === b1[1] && ortak, 'çizgiler düzeldi ve uç yapıştı: ' + JSON.stringify(q));
+  b = await body(page);
+  expect(/Dikme/.test(b) && /Yatay/.test(b), 'L şase kesim listesi');
+  await act(page, 'frj-miter'); b = await body(page);
+  expect(/45°\/düz|düz\/45°/.test(b), 'gönye köşe: ' + (b.match(/Kesim listesi[\s\S]{0,300}/) || [''])[0].replace(/\n/g, ' | '));
+});
+
 /* ---------- L. Komut sistemi (klavye, komut satırı, arama paleti) ---------- */
 await T('Komutlar: MOVE / TAŞI 2,5 / ROTATE, ƒx bağlı konum korunur, HOLE çap sınırı ve oyuk kuralı; B / Delete / Ctrl+Z kısayolu, basılı tutunca tek parça; Ctrl+K tek palet, paletten MOVE', 'L-Komut', async ({ page }) => {
   const P = () => page.evaluate(() => window.__app.parts.map((p) => ({ id: p.id, type: p.type, op: p.op, x: p.x, y: p.y, z: p.z, rz: p.rz, d: p.d, h: p.h, parent: p.parent })));
