@@ -1936,6 +1936,33 @@ await T('Ağırlık merkezi işareti: son parça silinince, parçalar gizlenince
   await page.evaluate(() => { window.__app.settings.cogShow = false; });
 });
 
+/* ---------- Usta gözü: CNC'de pahalıya patlayan çizim hataları ---------- */
+await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde kritik uyarı ve maliyet etkisi, tek tuşla köşe yarıçapı (yalnız dik kenarlar), sonra rozet kalkar; genel tolerans f uyarısı', 'U-Usta', async ({ page }) => {
+  await page.evaluate(() => { const P = window.__app.parts; P.push({ ...P[0], id: 901, name: 'Cep', op: 'sub', w: 12, l: 12, h: 13, y: (+P[0].y || 0) + (+P[0].h) - 12, r: 0, rv: 0, c: 0, tp: 0 }); window.__app.rebuild(); });
+  await page.waitForTimeout(1500);
+  const chip = () => page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
+  let c = await chip();
+  expect(/🧐 Usta: 1 kritik/.test(c), 'rozet: ' + c);
+  await page.locator('#usta-chip').click();
+  await page.waitForFunction(() => /ÜRETİLEBİLİRLİK ANALİZİ/.test(document.getElementById('tabbody').innerText), null, { timeout: 30000 });
+  let b = await body(page);
+  expect(/Keskin iç köşe \(R = 0\): 4 köşe frezeyle çıkmaz/.test(b) && /erozyon/.test(b) && /Köşelere R[\d,]+ mm yarıçap ver/.test(b) && /🧐 Usta gözü: 1 kritik/.test(b), 'usta uyarısı: ' + b.slice(0, 1500).replace(/\n/g, ' | '));
+  const Rbek = Number(b.match(/Köşelere R([\d,]+) mm/)[1].replace(',', '.'));
+  const fix = await page.evaluate(() => [...document.querySelectorAll('#tabbody [data-act^="mfg-fix-"]')].map((e) => e.dataset.act));
+  expect(fix.length === 1, 'tek düzeltme düğmesi: ' + fix.join(','));
+  await act(page, fix[0]);
+  await page.waitForTimeout(1500);
+  const q = await page.evaluate(() => { const p = window.__app.parts.find((x) => x.id === 901); return { rv: p.rv, r: p.r }; });
+  expect(q.rv === Rbek && Rbek >= 4 && !(q.r > 0), 'köşe yarıçapı yalnız dik kenarlara: ' + JSON.stringify(q) + ' beklenen ' + Rbek);
+  await page.waitForFunction(() => !/Keskin iç köşe/.test(document.getElementById('tabbody').innerText), null, { timeout: 30000 });
+  expect(await chip() === '', 'düzeltince rozet kalktı');
+  // genel tolerans f → uyarı
+  await page.evaluate(() => { window.__app.drawCfg.tol = 'f'; window.__app.rebuild(); });
+  await page.waitForTimeout(1500);
+  expect(/1 uyarı/.test(await chip()), 'tolerans f rozeti: ' + await chip());
+  await page.evaluate(() => { window.__app.drawCfg.tol = 'm'; window.__app.rebuild(); });
+});
+
 /* ---------- L. Komut sistemi (klavye, komut satırı, arama paleti) ---------- */
 await T('Komutlar: MOVE / TAŞI 2,5 / ROTATE, ƒx bağlı konum korunur, HOLE çap sınırı ve oyuk kuralı; B / Delete / Ctrl+Z kısayolu, basılı tutunca tek parça; Ctrl+K tek palet, paletten MOVE', 'L-Komut', async ({ page }) => {
   const P = () => page.evaluate(() => window.__app.parts.map((p) => ({ id: p.id, type: p.type, op: p.op, x: p.x, y: p.y, z: p.z, rz: p.rz, d: p.d, h: p.h, parent: p.parent })));

@@ -1,8 +1,9 @@
 // Akıllı Üretilebilirlik Kontrolü — "Üretim" sekmesinin arayüzü.
 // app.js sekme gövdesini html() ile alır, data-act="mfg-..." düğmelerini act() ile buraya yollar.
-// api: { getModel(), mark(issue|null), selectPart(id), render(), toast(m), name(), snapshot()?, openCutOpt() }
+// api: { getModel(), ustaModel()?, duzelt(fix)?, mark(issue|null), selectPart(id), render(), toast(m), name(), snapshot()?, openCutOpt() }
 import { analyzeModel } from './mfgcheck.js?v=20261112u';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
+import { ustaGozu } from './ustagozu.js?v=20261129a';
 
 const SEV = { crit: { dot: '🔴', name: 'KRİTİK', col: '#ef4444', bg: '#3b0d0d' }, warn: { dot: '🟠', name: 'UYARI', col: '#f59e0b', bg: '#3a2506' }, tip: { dot: '🟢', name: 'ÖNERİ', col: '#22c55e', bg: '#052e1a' } };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,6 +34,16 @@ export function createMfg(api) {
           if (tx) tx.textContent = txt + ' (%' + Math.round(f * 100) + ')';
         },
       });
+      if (api.ustaModel) {   // Usta gözü: talaşlı imalatta zaman ve para yakan çizim hataları
+        const U = ustaGozu(api.ustaModel());
+        let id = S.result.issues.reduce((m, x) => Math.max(m, x.id), 0);
+        const ord = { crit: 0, warn: 1, tip: 2 };
+        S.result.issues = [...S.result.issues, ...U.issues.map((x) => ({ ...x, id: ++id }))].sort((a, b) => ord[a.sev] - ord[b.sev]);
+        S.result.coverage = [...S.result.coverage, ...U.coverage];
+        S.usta = U.say;
+        const n = U.say.crit + U.say.warn;
+        S.result.summary += n ? ` 🧐 Usta gözü: ${U.say.crit ? U.say.crit + ' kritik' : ''}${U.say.crit && U.say.warn ? ', ' : ''}${U.say.warn ? U.say.warn + ' uyarı' : ''} — CNC'de zaman ve para yakan çizim hatası (💸 ile işaretli).` : ' 🧐 Usta gözü: talaşlı imalat açısından çizimde pahalıya patlayan bir şey görmedim.';
+      }
       S.result.ms = Math.round(performance.now() - t0);
       S.ver = api.version ? api.version() : 0;
       S.at = new Date();
@@ -77,10 +88,12 @@ export function createMfg(api) {
         (names ? `<div style="font-size:12.5px;color:#94a3b8;margin-bottom:4px">Parça: ${esc(names)}</div>` : '') +
         `<div style="font-size:14px;line-height:1.4;color:#e2e8f0">${esc(x.desc)}</div>` +
         `<div style="font-size:13.5px;line-height:1.4;color:#86efac;margin-top:5px">💡 ${esc(x.fix)}</div>` +
+        (x.etki ? `<div style="font-size:13.5px;line-height:1.4;color:#fdba74;margin-top:4px">💸 ${esc(x.etki)}</div>` : '') +
         (x.box ? `<div style="font-size:12px;color:#64748b;margin-top:4px">Konum: X ${f0((x.box.min[0] + x.box.max[0]) / 2)} · Y ${f0((x.box.min[1] + x.box.max[1]) / 2)} · Z ${f0((x.box.min[2] + x.box.max[2]) / 2)} mm</div>` : '') + '</button>' +
         `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">` +
         (x.box || (x.parts && x.parts.length) ? `<button data-act="mfg-show-${x.id}" style="flex:1 1 30%;min-width:90px;padding:9px 4px;font-size:13px">🎯 Göster</button>` : '') +
         (x.parts && x.parts.length ? `<button data-act="mfg-sel-${x.id}" style="flex:1 1 30%;min-width:90px;padding:9px 4px;font-size:13px">☝ Parçayı seç</button>` : '') +
+        (x.duzelt && api.duzelt && !done ? `<button data-act="mfg-fix-${x.id}" style="flex:1 0 100%;padding:10px 4px;font-size:14px;background:#15803d">🔧 ${esc(x.duzelt.metin || 'Düzelt')}</button>` : '') +
         `<button data-act="mfg-done-${x.id}" style="flex:1 1 30%;min-width:90px;padding:9px 4px;font-size:13px${done ? ';background:#15803d' : ''}">${done ? '↺ Geri al' : '✓ Çözüldü'}</button></div></div>`;
     }
     h += '<div class="lbl h">Yapılan kontroller</div>';
@@ -103,6 +116,12 @@ export function createMfg(api) {
     if (a.startsWith('mfg-f-')) { S.filter = a.slice(6); api.render(); return true; }
     if (a === 'mfg-clear') { S.active = null; api.mark(null); api.render(); return true; }
     if (a === 'mfg-pdf') { exportPDF(); return true; }
+    const fx = a.match(/^mfg-fix-(\d+)$/);
+    if (fx && S.result) {
+      const x = S.result.issues.find((i) => i.id === +fx[1]);
+      if (x && x.duzelt && api.duzelt && api.duzelt(x.duzelt)) { api.toast('Düzeltildi: ' + (x.duzelt.metin || '') + ' (geri almak için ↶ Geri)'); setTimeout(run, 50); }
+      return true;
+    }
     const m = a.match(/^mfg-(show|sel|done)-(\d+)$/);
     if (m && S.result) {
       const x = S.result.issues.find((i) => i.id === +m[2]);
