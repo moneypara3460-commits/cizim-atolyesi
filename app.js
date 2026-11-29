@@ -49,7 +49,7 @@ import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261127f';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261118b';
-import { createMekaUI } from './meka/ui.js?v=20261129a';
+import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -1986,6 +1986,10 @@ const mekaUI = createMekaUI({
     return { jpeg: u, w: cv.width, h: cv.height };
   },
   montaj: () => { const r = analyzeAssembly(asmModel(), { answers: asmAnswers }); return { steps: r.steps.map((x) => ({ ids: x.ids, names: x.names, base: x.base, ai: x.ai })), parts: r.parts.map((q) => ({ id: q.id, kind: q.kind })) }; },
+  hammadde: (Q) => {   // satın alma listesi için: parçaların hammadde biçimi + Q makine için profil kesim planı
+    const C = costUI.config, m = costModel(), c = computeCost(m, C, Math.max(1, Math.round(Q) || 1));
+    return { parcalar: m.parts.map((p) => ({ ad: p.name, malzeme: p.material ? p.material.name : '', rho: p.rho, kg: p.kg, stock: p.stock })), profiller: c.mat.profiles.map((p) => ({ ad: p.name, boy: p.bars, stok: p.stock, kg: p.raw })), pay: c.P.allowance, sacFire: c.P.sheetScrap };
+  },
   maliyet: () => { const C = costUI.config, c = computeCost(costModel(), C, C.qty); return { unit: c.unit, total: c.total, adet: C.qty, complete: c.complete }; },
   focusPart: (id) => {
     const b = lastBrushes.find((x) => x.p.id === id);
@@ -3379,7 +3383,7 @@ document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
-  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc)) { mekaUI.input(el); return; }
+  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc || el.dataset.mkg)) { mekaUI.input(el); return; }
   if (el.dataset && el.dataset.cf) { costUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.as) { asmUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.cs || el.dataset.cn || el.dataset.cq || el.dataset.ct || el.dataset.co || el.dataset.ckn || el.dataset.ckt)) { camUI.input(el, 'change'); return; }

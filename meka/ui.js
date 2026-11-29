@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — sekme arayüzü (1. aşama: hesap ve seçim motoru).
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
-import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261128c';
-import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261129a';
+import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261129b';
+import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261129b';
 import { pdfDoc } from '../tx/pdf.js?v=20261129a';
 import { createElekUI } from './elec-ui.js?v=20261118f';
 import { createPlcUI } from './plc-ui.js?v=20261118g';
@@ -13,7 +13,7 @@ import { createSimUI } from './sim-ui.js?v=20261119b';
 import { createKamUI } from './kam-ui.js?v=20261127c';
 import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
-import { createMekUI, mekSanitize } from './mek-ui.js?v=20261128j';
+import { createMekUI, mekSanitize } from './mek-ui.js?v=20261129b';
 import { midenRulmana, midenKamaya, uygula, motordanYuk, yukAktar } from './aktarim.js?v=20261128c';
 import { createTeklifUI } from './teklif-ui.js?v=20261128b';
 import { teklifSanitize } from './teklif.js?v=20261128b';
@@ -38,6 +38,7 @@ import { raporPDF } from './proje-rapor.js?v=20261129a';
 import { createBakimUI } from './bakim-ui.js?v=20261128a';
 import { ceSanitize, ceKontrol, standartlar, beyanTaslak, ceGiris, duzenleme, CE_ALAN } from './ce.js?v=20261129a';
 import { bakimSanitize } from './bakim.js?v=20261128a';
+import { satinSanitize, satinAlma, satinCSV, satinRapor, PLAKALAR } from './satinalma.js?v=20261129a';
 
 const KEY = 'cizim:meka';   // 1. aşamada girdiler burada tutuluyordu (geçiş için okunur)
 const LIB = 'cizim:meka-lib';   // bileşen kütüphanesi (bu cihazda)
@@ -50,10 +51,11 @@ const F_SCREW = [
   ['Bilyalı vida', [['P', 'Hatve', 'mm', 1], ['d', 'Vida çapı', 'mm', 1], ['dr', 'Diş dibi çapı (katalog)', 'mm', 0.1], ['L', 'Yataklar arası boy', 'mm', 1], ['mount', 'Yataklama'], ['etaS', 'Vida verimi ηv', '', 0.01]]],
   ['Aktarma', [['i', 'Oran (motor devri / vida devri)', '', 0.1], ['etaG', 'Redüktör / kayış verimi', '', 0.01], ['Jc', 'Kaplin ataleti', 'kg·m²', 0.000001]]],
   ['Hareket', [['strok', 'Strok', 'mm', 1], ['v', 'En yüksek hız', 'm/s', 0.01], ['ta', 'Hızlanma = yavaşlama süresi', 's', 0.01], ['td', 'Bekleme süresi', 's', 0.1], ['tutma', 'Beklemede yükü tutan']]],
-  ['Motor (katalogdan)', [['Jm', 'Rotor ataleti', 'kg·m²', 0.000001], ['Tn', 'Anma torku', 'N·m', 0.01], ['Tmax', 'En yüksek tork', 'N·m', 0.01], ['nmax', 'En yüksek devir', 'dev/dk', 100], ['SF', 'Güvenlik katsayısı (RMS)', '', 0.1], ['oranSinir', 'İzin verilen atalet oranı', ': 1', 1]]],
+  ['Vida ve kızak ömrü (katalogdan; 0 = hesaplama)', [['Ca', 'Vida dinamik yük sayısı C_a', 'N', 100], ['Ck', 'Kızak arabası dinamik yük sayısı C', 'N', 100], ['nk', 'Kızak araba sayısı', 'adet', 1], ['kBaz', 'Kızak C değeri hangi yol için'], ['fw', 'Yük katsayısı f_w (düzgün 1–1,2 · normal 1,2–1,5 · darbeli 1,5–2)', '', 0.1], ['hedefH', 'Hedef ömür', 'saat', 1000]]],
+  ['Motor (katalogdan)', [['Jm', 'Rotor ataleti', 'kg·m²', 0.000001], ['Tn', 'Anma torku', 'N·m', 0.01], ['Tmax', 'En yüksek tork', 'N·m', 0.01], ['nmax', 'En yüksek devir', 'dev/dk', 100], ['SF', 'Güvenlik katsayısı (RMS)', '', 0.1], ['oranSinir', 'İzin verilen atalet oranı', ': 1', 1], ['motorTip', 'Motor tipi'], ['Tv', 'Step: en yüksek devirdeki çekme torku (eğriden)', 'N·m', 0.01], ['SFs', 'Step: adım kaçırma güvenliği', '', 0.1]]],
 ];
 const F_BEAR = [['Rulman', [['tip', 'Tip'], ['C', 'Dinamik yük sayısı C (katalog)', 'N', 100], ['Fr', 'Radyal yük Fr', 'N', 10], ['Fa', 'Eksenel yük Fa', 'N', 10], ['X', 'X katsayısı', '', 0.01], ['Y', 'Y katsayısı', '', 0.01], ['n', 'Devir', 'dev/dk', 10], ['guv', 'Güvenilirlik'], ['hedef', 'Hedef ömür', 'saat', 1000]]]];
-const F_MOTOR = ['Motor (katalogdan)', [['Jm', 'Rotor ataleti', 'kg·m²', 0.000001], ['Tn', 'Anma torku', 'N·m', 0.01], ['Tmax', 'En yüksek tork', 'N·m', 0.01], ['nmax', 'En yüksek devir', 'dev/dk', 100], ['SF', 'Güvenlik katsayısı (RMS)', '', 0.1], ['oranSinir', 'İzin verilen atalet oranı', ': 1', 1]]];
+const F_MOTOR = ['Motor (katalogdan)', [['Jm', 'Rotor ataleti', 'kg·m²', 0.000001], ['Tn', 'Anma torku', 'N·m', 0.01], ['Tmax', 'En yüksek tork', 'N·m', 0.01], ['nmax', 'En yüksek devir', 'dev/dk', 100], ['SF', 'Güvenlik katsayısı (RMS)', '', 0.1], ['oranSinir', 'İzin verilen atalet oranı', ': 1', 1], ['motorTip', 'Motor tipi'], ['Tv', 'Step: en yüksek devirdeki çekme torku (eğriden)', 'N·m', 0.01], ['SFs', 'Step: adım kaçırma güvenliği', '', 0.1]]];
 const F_LIN = (kayis) => [
   ['Yük', [['m', 'Taşınan kütle', 'kg', 0.1], ['mu', 'Kılavuz sürtünme katsayısı μ', '', 0.001], ['aci', 'Eğim (0 yatay, 90 düşey)', '°', 1], ['Fdis', 'Dış kuvvet (işlem kuvveti)', 'N', 1]]],
   [kayis ? 'Triger kayış ve kasnaklar' : 'Kremayer ve pinyon', [['Dp', kayis ? 'Kasnak bölüm çapı' : 'Pinyon bölüm çapı (modül × diş sayısı)', 'mm', 0.1], ['Jp', kayis ? 'Kasnak ataleti (her biri; tahrik + avara)' : 'Pinyon ataleti', 'kg·m²', 0.000001], ...(kayis ? [['mb', 'Kayış kütlesi', 'kg', 0.01]] : []), ['eta', 'Verim η', '', 0.01], ['Fizin', kayis ? 'Kayışın izin verilen çekme kuvveti (katalog)' : 'İzin verilen teğetsel kuvvet (katalog)', 'N', 10]]],
@@ -82,6 +84,8 @@ const F_PNEU = [['Silindir', [['D', 'İç çap (standart)'], ['strok', 'Strok', 
 const SEL = {
   mount: Object.entries(SCREW_MOUNT).map(([k, v]) => [k, v.ad]),
   tutma: [['motor', 'Motor (tork harcar)'], ['fren', 'Fren']],
+  motorTip: [['servo', 'Servo'], ['step', 'Step (adım) motoru']],
+  kBaz: [['50', '50 km (çoğu üretici, ör. THK)'], ['100', '100 km (bazı üreticiler)']],
   tip: [['bilyali', 'Bilyalı (p = 3)'], ['makarali', 'Makaralı (p = 10/3)']],
   guv: Object.keys(ISO281_A1).map((k) => [k, '%' + k]),
   D: Object.keys(CYL_ROD).map((k) => [k, 'Ø' + k + ' (' + (k <= 25 ? 'ISO 6432' : 'ISO 15552') + ', mil Ø' + CYL_ROD[k] + ')']),
@@ -111,7 +115,7 @@ const RUN = { vida: screwAxis, kayis: beltAxis, kremayer: rackAxis, tabla: rotar
 export function createMekaUI(api) {
   // Proje verisi (projeyle kaydedilir): ürün ağacı + bağlar + hesap girdileri. Kütüphane bu cihazda.
   let P = fresh(null);
-  let view = 'hesap', editId = null;
+  let view = 'hesap', editId = null, deneOn = false;
   let lib = []; try { lib = libSanitize(JSON.parse(localStorage.getItem(LIB) || '[]')); } catch (e) { lib = []; }
   const saveLib = () => { try { localStorage.setItem(LIB, JSON.stringify(lib)); } catch (e) { /* */ } };
   function fresh(o) {
@@ -132,6 +136,7 @@ export function createMekaUI(api) {
     Q.dfa = dfaSanitize(Q.dfa);
     Q.bakim = { ...bakimSanitize(Q.bakim), var: Q.bakim && typeof Q.bakim.var === 'object' && Q.bakim.var ? Object.fromEntries(Object.entries(Q.bakim.var).filter(([, v]) => typeof v === 'boolean')) : {} };
     Q.ce = ceSanitize(Q.ce);
+    Q.satin = satinSanitize(Q.satin);
     Q.rapor = { secili: Array.isArray(Q.rapor?.secili) ? Q.rapor.secili.filter((x) => typeof x === 'string').slice(0, 100) : [] };
     return Q;
   }
@@ -195,7 +200,8 @@ export function createMekaUI(api) {
     if (r.hata) return `<div class="mk-card mk-err">⚠ ${esc(r.hata)}</div>`;
     const s = r.sonuc, rows = k === 'vida'
       ? [['Motor devri', nf(s.nM, 0) + ' dev/dk'], ['Vida devri / kritik devir', nf(s.nS, 0) + ' / ' + nf(s.nc, 0) + ' dev/dk'], ['En büyük eksenel kuvvet / burkulma', nf(s.Fmax, 0) + ' / ' + nf(s.Pk, 0) + ' N'],
-        ['Yük torku (sabit hız)', nf(s.Tl) + ' N·m'], ['Hızlanma torku', nf(s.Tacc) + ' N·m'], ['En yüksek tork', nf(s.Tpk) + ' N·m'], ['RMS tork', nf(s.Trms) + ' N·m'], ['Atalet oranı', nf(s.ratio, 2) + ' : 1'], ['Çevrim süresi', nf(s.tcyc, 2) + ' s']]
+        ['Yük torku (sabit hız)', nf(s.Tl) + ' N·m'], ['Hızlanma torku', nf(s.Tacc) + ' N·m'], ['En yüksek tork', nf(s.Tpk) + ' N·m'], ['RMS tork', nf(s.Trms) + ' N·m'], ['Atalet oranı', nf(s.ratio, 2) + ' : 1'], ['Çevrim süresi', nf(s.tcyc, 2) + ' s'],
+        ...(s.vida ? [['Vida ömrü (F_m = ' + nf(s.vida.Fm, 0) + ' N)', nf(s.vida.Lh, 0) + ' saat · ' + nf(s.vida.Lkm, 0) + ' km']] : []), ...(s.kizak ? [['Kızak ömrü (araba başına ' + nf(s.kizak.P, 0) + ' N)', nf(s.kizak.Lh, 0) + ' saat · ' + nf(s.kizak.Lkm, 0) + ' km']] : [])]
       : k === 'kayis' || k === 'kremayer'
         ? [['Motor devri', nf(s.nM, 0) + ' dev/dk'], [k === 'kayis' ? 'Kayış kuvveti (en büyük)' : 'Teğetsel kuvvet (en büyük)', nf(s.Fmax, 0) + ' N'], ['Yük torku', nf(s.Tl) + ' N·m'], ['Hızlanma torku', nf(s.Tacc) + ' N·m'], ['En yüksek tork', nf(s.Tpk) + ' N·m'], ['RMS tork', nf(s.Trms) + ' N·m'], ['Atalet oranı', nf(s.ratio, 2) + ' : 1'], ['Çevrim süresi', nf(s.tcyc, 2) + ' s']]
       : k === 'tabla'
@@ -207,6 +213,7 @@ export function createMekaUI(api) {
       : k === 'rulman'
         ? [['Eşdeğer yük P', nf(s.P, 0) + ' N'], ['L10', nf(s.L10, 1) + ' milyon devir'], ['L10h', nf(s.L10h, 0) + ' saat'], ['Güvenilirliğe göre (a1 = ' + s.a1 + ')', nf(s.Lnm, 0) + ' saat']]
         : [['İtme kuvveti (teorik)', nf(s.Fi, 0) + ' N'], ['Çekme kuvveti (teorik)', nf(s.Fc, 0) + ' N'], ['Yük oranı', '%' + nf(s.oran * 100, 0)], ['Hava (çevrim başına)', nf(s.Vcyc, 3) + ' NL'], ['Hava tüketimi', nf(s.Q, 1) + ' NL/dk']];
+    if (s.Tstep != null) rows.push(['Step: bu devirdeki çekme torku / pay', nf(s.Tstep) + ' N·m · ' + nf(s.stepPay, 2) + ' kat']);
     let h = `<div class="mk-card"><div class="mk-v ${r.uygun ? 'ok' : 'bad'}">${r.uygun ? '✓ UYGUN' : '✗ UYGUN DEĞİL'}</div>` + rows.map(([a, b]) => `<div class="mk-r"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('') + '</div>';
     h += '<div class="mk-card">' + r.kontroller.map((c) => `<div class="mk-c ${c.ok ? (c.duzey === 'bilgi' ? 'i' : 'ok') : c.duzey}">${c.ok ? (c.duzey === 'bilgi' ? 'ℹ' : '✓') : c.duzey === 'hata' ? '✗' : '⚠'} ${esc(c.metin)}</div>`).join('') + '</div>';
     if (k === 'pnomatik' && !r.uygun) { const g = linked('pnomatik').giris, p = pickCylinder(g.yuk, g.p, g.yon, !!g.dinamik); h += `<div class="mk-card">💡 ${p ? 'Uygun en küçük standart silindir: <b>Ø' + p.D + ' / mil Ø' + p.d + '</b> (' + p.std + ')' : 'Bu basınçta Ø125\'e kadar uygun standart silindir yok: basıncı artır ya da çift silindir kullan.'}</div>`; }
@@ -225,6 +232,70 @@ export function createMekaUI(api) {
     if (e.length) h += `<div class="mk-card mk-c uyari">⚠ Bağlı bileşende eksik katalog bilgisi: ${esc(e.join('; '))}. Ürün ağacından tamamla (eksik alan için hesapta girilen değer kullanılıyor).</div>`;
     return h;
   }
+  // Motor seçimi: ürün ağacındaki ve kütüphanedeki her motor bu eksenin girdileriyle denenir (katalog değerleri eksiksiz olanlar).
+  function motorAdaylari() {
+    const L = [], seen = new Set(), anah = (x) => (x.kod ? 'k:' + x.kod : 'a:' + x.ad + '|' + x.uretici);
+    for (const it of P.items) if (it.kind === 'motor' && !seen.has(anah(it))) { seen.add(anah(it)); L.push({ x: it, kay: 'a', no: it.id }); }
+    lib.forEach((x, i) => { if (x.kind === 'motor' && !seen.has(anah(x))) { seen.add(anah(x)); L.push({ x, kay: 'l', no: i }); } });
+    return L;
+  }
+  function motorDene(k) {
+    const g0 = linked(k).giris;
+    return motorAdaylari().map((c) => {
+      const d = c.x.deger, eksik = ['Jm', 'Tn', 'Tmax', 'nmax'].filter((f) => !Number.isFinite(d[f]));
+      if (d.adim === 1 && !Number.isFinite(d.Tv)) eksik.push('Tv');
+      if (eksik.length) return { ...c, eksik };
+      try {
+        const r = RUN[k]({ ...g0, Jm: d.Jm, Tn: d.Tn, Tmax: d.Tmax, nmax: d.nmax, motorTip: d.adim === 1 ? 'step' : 'servo', Tv: Number.isFinite(d.Tv) ? d.Tv : 0 }), q = r.sonuc;
+        const kul = d.adim === 1 ? 1 / q.stepPay : Math.max(q.Tpk / d.Tmax, q.Trms * g0.SF / d.Tn);
+        return { ...c, r, uygun: r.uygun, kul, neden: r.kontroller.filter((x) => !x.ok && x.duzey === 'hata').map((x) => x.metin)[0] || '' };
+      } catch (e) { return { ...c, hata: e.message }; }
+    }).sort((a, b) => (b.uygun ? 1 : 0) - (a.uygun ? 1 : 0) || ((a.x.fiyat ?? Infinity) - (b.x.fiyat ?? Infinity)) || ((a.x.deger.Tn ?? Infinity) - (b.x.deger.Tn ?? Infinity)));
+  }
+  function motorDeneHtml(k) {
+    const A = motorAdaylari();
+    let h = '<div class="mk-g">Motor seçimi</div>';
+    if (!A.length) return h + '<div class="mk-card mk-n">Ürün ağacında ya da kütüphanede motor yok. Elindeki servo / step motorların katalog değerlerini (rotor ataleti, anma ve en yüksek tork, en yüksek devir) bir kez gir ve kütüphaneye kaydet: uygulama hepsini bu eksende dener, uyanları en ucuz / en küçükten sıralar.</div>';
+    if (!deneOn) return h + `<div class="mk-btns"><button data-act="mk-x-dene">🔎 ${A.length} motoru bu eksende dene</button></div>`;
+    const R = motorDene(k), cur = P.bag[k] && P.bag[k].motor, uyan = R.filter((c) => c.uygun).length;
+    h += `<div class="mk-card"><b>${uyan} / ${R.length} motor uygun</b> <span class="mk-n">— uyanlar önce; fiyatı girilmişse ucuzdan, yoksa anma torku küçükten sıralı. Redüktör ve kaplin kontrolleri bağlayınca eklenir.</span>`;
+    for (const c of R) {
+      const x = c.x, bagli = c.kay === 'a' && c.no === cur, ad = esc(x.ad + (x.kod ? ' · ' + x.kod : '')) + ` <i>${x.deger.adim === 1 ? 'step' : 'servo'}${x.fiyat != null ? ' · ' + esc(x.fiyat.toLocaleString('tr-TR')) + ' TL' : ''} · ${c.kay === 'a' ? 'ürün ağacı' : 'kütüphane'}</i>`;
+      const dur = c.eksik ? `<span class="mk-c uyari">⚠ katalog bilgisi eksik: ${esc(c.eksik.join(', '))}</span>` : c.hata ? `<span class="mk-c hata">✗ ${esc(c.hata)}</span>` : c.uygun ? `<span class="mk-c ok">✓ uygun · tork kullanımı %${Math.round(c.kul * 100)} · atalet ${nf(c.r.sonuc.ratio, 1)} : 1</span>` : `<span class="mk-c hata">✗ ${esc(c.neden)}</span>`;
+      h += `<div class="mk-s">${ad}<br>${dur}${c.uygun ? (bagli ? '<br><b>🔗 bu eksene bağlı</b>' : `<div class="mk-btns"><button data-act="mk-x-bag-${c.kay}-${c.no}">🔗 Bu motoru eksene bağla</button></div>`) : ''}</div>`;
+    }
+    return h + '<div class="mk-btns"><button data-act="mk-x-kapat">Listeyi kapat</button></div></div>';
+  }
+  // Satın alma listesi: modelin hammaddesi (Maliyet sekmesinin parça verisinden) + ürün ağacındaki hazır parçalar, N makine için
+  function satinVeri() {
+    const S0 = P.satin, m = api.hammadde ? (() => { try { return api.hammadde(S0.adet); } catch (e) { return null; } })() : null;
+    return satinAlma({ parcalar: m ? m.parcalar : [], profiller: m ? m.profiller : [], kalemler: P.items }, { ...S0, pay: m ? m.pay : undefined, sacFire: m ? m.sacFire : undefined });
+  }
+  function satinHtml() {
+    const S0 = P.satin, S = satinVeri(), t1 = (v) => (Number.isFinite(v) ? v.toLocaleString('tr-TR', { maximumFractionDigits: Math.abs(v) < 10 ? 2 : 1 }) : '—');
+    let h = '<div class="mk-card"><b>🛒 Satın alma listesi</b> — Tedarikçiye verilecek toplu liste: modeldeki parçaların hammaddesi malzeme ve ölçüye göre toplanır (sac m² ve plaka, çubuk / boru metre, profil boy, blok adet), ürün ağacındaki hazır parçalar koda göre toplanır.';
+    h += '<div class="mk-grid">' + `<label class="mk-f"><span>Kaç makine</span><input type="number" inputmode="numeric" step="1" min="1" data-mkg="adet" value="${S0.adet}"></label>`
+      + `<label class="mk-f"><span>Sac plaka ölçüsü</span><select data-mkg="plaka">${PLAKALAR.map(([k, t]) => `<option value="${k}"${k === S0.plaka ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
+      + `<label class="mk-f"><span>Çubuk / boru stok boyu <i>(mm)</i></span><input type="number" inputmode="numeric" step="100" data-mkg="stokBoy" value="${S0.stokBoy}"></label>`
+      + `<label class="mk-f"><span>Testere kesim payı <i>(mm)</i></span><input type="number" inputmode="decimal" step="0.5" data-mkg="testere" value="${S0.testere}"></label></div>`;
+    h += `<div class="mk-n">İşleme payı (her yüzde ${S.A.pay} mm) ve sac yerleşim firesi (%${S.A.sacFire}) Maliyet sekmesindeki varsayımlardan alınır.</div></div>`;
+    h += '<div class="mk-card"><b>Hammadde</b>';
+    if (!S.ham.length) h += '<div class="mk-n">Modelde hammaddesi hesaplanabilen parça yok. Parçalara malzeme ver; sac, profil, silindir, kutu ve boru parçaları listeye girer.</div>';
+    let grup = null;
+    for (const g of S.ham) {
+      if (g.grup !== grup) { grup = g.grup; h += `<div class="mk-g">${esc(grup)}</div>`; }
+      h += `<div class="mk-s"><b>${esc(g.malzeme)}</b> — ${esc(g.olcu)}: <b>${g.birim === 'adet' || g.birim === 'boy' ? Math.round(g.miktar) : t1(g.miktar)} ${esc(g.birim)}</b> · ≈ ${t1(g.kg)} kg${g.not ? '<br><i>' + esc(g.not) + '</i>' : ''}<br><i>${esc(g.parcalar.join(', '))}</i></div>`;
+    }
+    if (S.ham.length) h += `<div class="mk-s">Toplam hammadde ≈ <b>${t1(S.toplamKg)} kg</b></div>`;
+    if (S.atlanan.length) h += `<div class="mk-c uyari">⚠ Listeye girmeyen: ${esc(S.atlanan.join('; '))}</div>`;
+    h += '</div><div class="mk-card"><b>Hazır parçalar (ürün ağacından)</b>';
+    if (!S.hazir.length) h += '<div class="mk-n">Ürün ağacı boş. Motor, rulman, valf, sensör gibi satın alınan parçaları Ürün ağacı sekmesinden ekle.</div>';
+    for (const g of S.hazir) h += `<div class="mk-s"><b>${g.adet} ×</b> ${esc(g.ad)}${g.kod ? ' · ' + esc(g.kod) : ''} <i>${esc(g.tur)}${g.uretici ? ' · ' + esc(g.uretici) : ''}${g.tutar != null ? ' · ' + esc(nf(g.tutar, 2)) + ' TL' : ''}</i></div>`;
+    if (S.hazir.length) h += `<div class="mk-s">Fiyatı girilenlerin toplamı <b>${esc(nf(S.hazirTutar, 2))} TL</b>${S.fiyatsiz ? ` · <span class="mk-c uyari">${S.fiyatsiz} kalemin fiyatı yok</span>` : ''}</div>`;
+    h += '</div><div class="mk-btns"><button data-act="mk-g-csv">⬇ Satın alma listesi (CSV / Excel)</button><button data-act="mk-g-pdf">📄 Satın alma listesi (PDF)</button></div>';
+    h += '<div class="mk-n">Plaka ve boy sayıları yaklaşıktır (alandan / toplam boydan). Kesin sayı için Maliyet sekmesindeki kesim optimizasyonunu ve sac yerleşimini kullan.</div>';
+    return h;
+  }
   function hesapHtml() {
     const k = C().kart, defs = DEFS[k](), kaynak = linked(k).kaynak;
     let h = '<div class="mk-tabs">' + CARDS.map(([a, t]) => `<button data-act="mk-k-${a}" class="${a === k ? 'on' : ''}">${t}</button>`).join('') + '</div>';
@@ -235,6 +306,7 @@ export function createMekaUI(api) {
     const rk = run(k);
     h += results(k, rk);
     if (['vida', 'kayis', 'kremayer', 'tabla'].includes(k) && !rk.hata) { const y = motordanYuk(CARDS.find((c) => c[0] === k)[1].replace(/^\S+\s/, ''), linked(k).giris); h += `<div class="mk-g">Sonraki hesaplar</div><div class="mk-btns"><button data-act="mk-ak-elek">→ Elektrik yük listesine ekle${y ? ` (servo ≈ ${y.P} W)` : ''}</button></div>`; }
+    if (['vida', 'kayis', 'kremayer', 'tabla'].includes(k) && !rk.hata) h += motorDeneHtml(k);
     if (k === 'mil' && !rk.hata && rk.sonuc.yor && rk.sonuc.yor.n < C().mil.nYor) h += `<div class="mk-btns"><button data-act="mk-ak-milcap">Mil çapını Ø${Math.ceil(rk.sonuc.yor.dGer)} mm yap (yorulma)</button></div>`;
     if (k === 'mil' && !rk.hata) h += '<div class="mk-g">Sonraki hesaplar</div><div class="mk-btns"><button data-act="mk-ak-rulman">→ Rulman ömrüne aktar (yatak yükü)</button><button data-act="mk-ak-kama">→ Kama hesabına aktar (çap, tork)</button></div>';
     h += `<div class="mk-btns"><button data-act="mk-pdf">📄 Hesap raporu (PDF)</button><button data-act="mk-ornek">↺ Örnek değerler (dolum ünitesi)</button></div>`;
@@ -289,6 +361,7 @@ export function createMekaUI(api) {
     L.push({ id: 'sim', grup: D, ad: 'Benzetim (çevrim süresi)', satir: guvenli(() => (P.sim.hareketler.length ? simRapor(P.sim, ad) : null)) });
     L.push({ id: 'bakim', grup: D, ad: 'Bakım planı', satir: guvenli(() => bakim.rapor()) });
     L.push({ id: 'dfa', grup: D, ad: 'Montaj kolaylığı (DFA)', satir: guvenli(() => (P.dfa.satirlar.length ? dfaRapor(dfaHesap(P.dfa), ad) : null)) });
+    L.push({ id: 'satin', grup: D, ad: 'Satın alma listesi', satir: guvenli(() => { const S = satinVeri(); return S.ham.length || S.hazir.length ? satinRapor(S, ad) : null; }) });
     L.push({ id: 'teklif', grup: D, ad: 'Teklif', satir: guvenli(() => (P.teklif.kalemler.length ? teklifRapor(teklifHesap(P.teklif, api.maliyet ? guvenli(api.maliyet)() : null), ad) : null)) });
     return L;
   }
@@ -329,8 +402,8 @@ export function createMekaUI(api) {
   }
   function html() {
     let h = '<style>' + CSS + '</style><div class="mk"><div class="lbl h">Mekatronik Mühendisliği</div>';
-    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['bakim', '🛠 Bakım planı'], ['rapor', '📚 Proje raporu'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-    h += view === 'bakim' ? bakim.html() : view === 'rapor' ? raporHtml() : view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
+    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['satin', '🛒 Satın alma'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['bakim', '🛠 Bakım planı'], ['rapor', '📚 Proje raporu'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
+    h += view === 'satin' ? satinHtml() : view === 'bakim' ? bakim.html() : view === 'rapor' ? raporHtml() : view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
     h += '<div class="mk-card mk-n">Ön tasarım hesabıdır. Motor, vida ve rulman değerlerini üreticinin güncel kataloğundan gir; seçim yetkili mühendis onayıyla kesinleşir. Örnek değerler temsilîdir, gerçek ürün değeri değildir.</div></div>';
     return h;
   }
@@ -347,11 +420,12 @@ export function createMekaUI(api) {
     if (d.mkf) { teklif.input(el); return; }
     if (d.mkd) { dfa.input(el); return; }
     if (d.mkh) { bakim.input(el); return; }
+    if (d.mkg) { const f = d.mkg; if (['adet', 'plaka', 'testere', 'stokBoy'].includes(f)) { P.satin[f] = f === 'plaka' ? el.value : Number(String(el.value).replace(',', '.')); P.satin = satinSanitize(P.satin); changed(); } return; }
     if (d.mkc) { const f = d.mkc; if (CE_ALAN.some((x) => x[0] === f)) { P.ce[f] = String(el.value).slice(0, f === 'islev' ? 600 : 200); changed(); } return; }
     if (d.mk) {
       const [k, key] = d.mk.split('.');
       if (!C()[k] || !(key in C()[k] || SEL[key])) return;
-      if (SEL[key]) C()[k][key] = key === 'dinamik' ? el.value === '1' : ['D', 'guv'].includes(key) ? Number(el.value) : el.value;
+      if (SEL[key]) C()[k][key] = key === 'dinamik' ? el.value === '1' : ['D', 'guv', 'kBaz'].includes(key) ? Number(el.value) : el.value;
       else { const v = Number(String(el.value).replace(',', '.')); C()[k][key] = el.value === '' ? NaN : v; }
       delete C()[k]._kaynak; changed(); return;
     }
@@ -382,6 +456,8 @@ export function createMekaUI(api) {
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
     if (/^mk-d-/.test(a) && dfa.act(a)) return true;
     if (/^mk-h-/.test(a) && bakim.act(a)) return true;
+    if (a === 'mk-g-csv') { api.saveBlob(new Blob([satinCSV(satinVeri())], { type: 'text/csv;charset=utf-8' }), (api.name() || 'proje') + '_satin_alma.csv'); api.toast('Satın alma listesi indirildi'); return true; }
+    if (a === 'mk-g-pdf') { api.saveBlob(reportPdf(satinRapor(satinVeri(), api.name() || '')), (api.name() || 'proje') + '_satin_alma.pdf'); api.toast('Satın alma listesi indirildi'); return true; }
     if (a === 'mk-c-pdf') {
       const ad = api.name() || '', k = ceKanit(), K = ceKontrol(P.ce, k), L = bolumListesi(), sec = new Set(P.rapor.secili), B = [];
       const al = (id) => L.find((b) => b.id === id);
@@ -403,7 +479,16 @@ export function createMekaUI(api) {
       if (!B.length) { api.toast('Rapora girecek hesap seç'); return true; }
       api.saveBlob(raporPDF(B, { pdfDoc, pdfText, proje: api.name() || '' }), (api.name() || 'proje') + '_mekatronik_rapor.pdf'); api.toast(B.length + ' hesaplık rapor indirildi'); return true;
     }
-    if ((m = /^mk-k-(\w+)$/.exec(a))) { C().kart = m[1]; changed(); return true; }
+    if ((m = /^mk-k-(\w+)$/.exec(a))) { C().kart = m[1]; deneOn = false; changed(); return true; }
+    if (a === 'mk-x-dene') { deneOn = true; api.render(); return true; }
+    if (a === 'mk-x-kapat') { deneOn = false; api.render(); return true; }
+    if ((m = /^mk-x-bag-(a|l)-(\d+)$/.exec(a))) {
+      const k = C().kart; if (!SLOTS[k] || !SLOTS[k].some(([sl]) => sl === 'motor')) return true;
+      let it = m[1] === 'a' ? itemById(P, Number(m[2])) : null;
+      if (m[1] === 'l') { const x = lib[Number(m[2])]; if (!x || x.kind !== 'motor') return true; it = addItem(P, 'motor', x); }
+      if (!it) return true;
+      P.bag[k].motor = it.id; changed(); api.toast('Motor eksene bağlandı: ' + it.ad + (m[1] === 'l' ? ' (ürün ağacına da eklendi)' : '')); return true;
+    }
     if (a === 'mk-ak-elek') {
       const k = C().kart, y = motordanYuk(CARDS.find((c) => c[0] === k)[1].replace(/^\S+\s/, ''), linked(k).giris);
       if (!y) { api.toast('Motor anma torkunu ve devrini (katalog) gir'); return true; }
