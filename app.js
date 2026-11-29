@@ -24,6 +24,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261129s';
 import { createMfg } from './mfg-ui.js?v=20261129k';
 import { ustaGozu } from './ustagozu.js?v=20261129k';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261129a';
 import { openSase } from './sase-ui.js?v=20261129s';
 import { SASE_HAZIR } from './sase.js?v=20261129s';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261129s';
@@ -4886,6 +4887,7 @@ document.addEventListener('click', (e) => {
   if (act === 'mic') { toggleMic(); return; }
   if (act === 'projects') { openDialog(); return; }
   if (act === 'guide') { openGuide(); return; }
+  if (act === 'yardim') { yardimAc(); return; }
   if (act === 'tip-close') { const el = $('tipcard'); if (el) el.style.display = 'none'; return; }
   if (act === 'dlg-close') { closeDialog(); return; }
   if (act === 'dlg-save') { saveProject(($('pname').value || '').trim() || 'model'); renderDialog(); return; }
@@ -5199,6 +5201,13 @@ function showTip(title, text) {
   el.innerHTML = `<b style="color:#7dd3fc">${esc(title)}</b><br>${esc(text)}<button data-act="tip-close" style="position:absolute;right:4px;top:4px;flex:none;width:28px;padding:4px 0;background:#1e293b">✕</button>`;
   el.style.display = 'block';
 }
+// 🔎 Nasıl yaparım?: kullanıcı cümlesinden konu bulur; "Beni oraya götür" sekmeyi açar ve eylemleri sırayla çalıştırır
+function yardimGit(g) {
+  if (!g) return;
+  if (g.tab) gotoTab(g.tab);
+  for (const a of g.act || []) clickAct(a);
+}
+function yardimAc(sorgu) { openYardim({ bolum: 'makine', sorgu, git: yardimGit }); }
 function openGuide() {
   let o = $('guideov');
   if (o) o.remove();
@@ -5207,6 +5216,7 @@ function openGuide() {
   o.style.cssText = 'position:fixed;inset:0;z-index:45;background:#0f172a;color:#e2e8f0;overflow-y:auto;font-family:system-ui,sans-serif;padding:10px 12px 24px';
   o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="flex:1;font-weight:800;font-size:18px">❓ Rehber</div>' +
     '<button data-g="close" style="flex:none;padding:9px 14px;background:#7f1d1d">✕ Kapat</button></div>' +
+    '<button data-g="yardim" style="display:block;width:100%;text-align:left;padding:12px;margin-bottom:10px;background:#0c4a6e;border:1px solid #0284c7;border-radius:12px;font-size:15px">🔎 <b>Nasıl yaparım?</b> — ne yapmak istediğini kendi cümlenle yaz, adım adım anlatsın</button>' +
     '<div style="font-size:13px;color:#94a3b8;margin-bottom:8px">Bir örneğe dokun: proje yüklenir ve ne deneyeceğin yazar. Önceki çalışman ↶ Geri ile geri gelir.</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px">' +
     EXAMPLES.map((e) => `<button data-ex="${e.key}" style="text-align:left;padding:10px;background:#1e293b;border-radius:10px;display:block;white-space:normal"><div style="font-size:15px;font-weight:800">${e.icon} ${esc(e.name)}</div><div style="font-size:11.5px;font-weight:400;color:#94a3b8;margin-top:3px">${esc(e.about)}</div></button>`).join('') +
@@ -5218,6 +5228,7 @@ function openGuide() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.g === 'close') { o.remove(); return; }
+    if (b.dataset.g === 'yardim') { o.remove(); yardimAc(); return; }
     if (b.dataset.ex) { o.remove(); loadExample(b.dataset.ex); }
   });
   document.body.appendChild(o);
@@ -5801,5 +5812,8 @@ renderPanel();
 updateToolbar();
 rebuild(true);
 edgesBroken = !selfTestEdges();
-try { if (!localStorage.getItem('cizim:guideSeen')) setTimeout(openGuide, 600); } catch (e) { /* */ }
+// başka bölümün yardımından "Makine bölümünde aç" ile gelindiyse o konu açık başlar
+if (!adrestenYardim({ bolum: 'makine', git: yardimGit })) {
+  try { if (!localStorage.getItem('cizim:guideSeen')) setTimeout(openGuide, 600); } catch (e) { /* */ }
+}
 if (edgesBroken) toast('Bu cihazda kenar çizgisi doğru çizilemiyor; kapatıldı (Görünüm sekmesinden denenebilir).');

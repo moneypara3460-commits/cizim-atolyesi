@@ -334,6 +334,32 @@ await T('Kanal / slot: üst yüze kör kanal (yuvarlak uç), uzun delik (M8, ISO
   expect(q.kanal === 'kama-mil' && q.w === 20 && q.l === 8 && q.rv === 4 && q.h === 5 && Math.abs(q.x - 11) < 0.05 && Math.abs(q.y - 50) < 0.05 && Math.abs(q.z) < 0.05, 'kama kanalı: ' + JSON.stringify(q));
 });
 
+/* ---------- Y-Yardim: Nasıl yaparım? ---------- */
+await T('Nasıl yaparım?: kullanıcı cümlesi doğru konuyu bulur, adımlar açılır, "Beni oraya götür" ilgili sekmeyi açıp aracı başlatır (kama kanalı → Yüz sekmesi, şase → çizim ekranı)', 'Y-Yardim', async ({ page }) => {
+  await act(page, 'yardim'); await page.waitForSelector('#yardim input');
+  expect(/Nasıl yaparım\?/.test(await page.locator('#yardim').innerText()) && (await page.locator('#yardim .cip').count()) > 5, 'açılış ve öneri konular');
+  await page.locator('#yardim input').fill('mile kama kanalı nasıl açarım'); await page.waitForTimeout(400);
+  const bas = await page.locator('#yardim .kart h3').first().innerText();
+  expect(/kama kanalı/i.test(bas), 'ilk sonuç: ' + bas);
+  await page.locator('#yardim .kart').first().click(); await page.waitForTimeout(150);
+  const tx = await page.locator('#yardim .kart.acik').innerText();
+  expect(/DIN 6885/.test(tx) && /milin yan yüzüne/.test(tx) && /Beni oraya götür/.test(tx), 'adımlar: ' + tx.slice(0, 300));
+  await page.locator('#yardim [data-y="git"]').click(); await page.waitForTimeout(500);
+  expect(await page.locator('#yardim').count() === 0, 'yardım kapandı');
+  const on = await page.evaluate(() => { const b = document.querySelector('#tabs .tab.on'); return b ? b.dataset.act : (window.__shell && window.__shell.tab ? window.__shell.tab() : ''); });
+  expect(/face/.test(on) || /Yüze dokun|yüze dokun/.test(await body(page)), 'Yüz sekmesi açıldı: ' + on);
+  // bulunamayan sorgu ve şekil ekleme konusu
+  await act(page, 'yardim'); await page.waitForSelector('#yardim input');
+  const pdf = await download(page, () => page.locator('#yardim [data-y="pdf"]').click());
+  expect(/^%PDF/.test(pdf.text) && /kullanim-kilavuzu\.pdf$/.test(pdf.name) && pdf.text.length > 20000, 'kılavuz PDF: ' + pdf.name + ' ' + pdf.text.length);
+  await page.locator('#yardim input').fill('zxqv'); await page.waitForTimeout(300);
+  expect(/bulamadım/.test(await page.locator('#yardim').innerText()), 'bulunamadı mesajı');
+  await page.locator('#yardim input').fill('şase çizmek istiyorum'); await page.waitForTimeout(300);
+  await page.locator('#yardim .kart').first().click();
+  await page.locator('#yardim [data-y="git"]').click(); await page.waitForSelector('#sase canvas', { timeout: 5000 });
+  await page.locator('#sase [data-a="iptal"]').click();
+});
+
 /* ---------- C-Delik: delik sihirbazı (ISO tablolarından kılavuz / kademeli delik) ---------- */
 await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgisi), B-Rep hacmi kesin; sil (yardımcılarla), M6 kademeli boydan boya', 'C-Delik', async ({ page }) => {
   await tab(page, 'face');
@@ -2323,6 +2349,24 @@ const TX = (title, fn, view) => { if (only.length && !only.some((o) => 'T-Teksti
 }, { area: 'T-Tekstil' }); };
 const A = (page, a, extra = '') => page.locator(`[data-a="${a}"]${extra}`).first().click();
 const txBody = (page) => page.locator('#main').innerText();
+
+await TX('Tekstil: Nasıl yaparım? — proje yokken uyarır; proje açınca "Beni oraya götür" Kalıp sekmesini açar; makine konusu Makine bölümüne yönlendirir', async ({ page }) => {
+  await page.locator('#b-yardim').click(); await page.waitForSelector('#yardim input');
+  await page.locator('#yardim input').fill('kalıp çıkarmak pens'); await page.waitForTimeout(300);
+  expect(/Kalıp çıkar/.test(await page.locator('#yardim .kart h3').first().innerText()), 'tekstil kalıp konusu önde');
+  await page.locator('#yardim .kart').first().click(); await page.locator('#yardim [data-y="git"]').click(); await page.waitForTimeout(300);
+  expect(/Önce bir proje aç/.test(await page.locator('#toast').innerText()), 'proje yok uyarısı');
+  await A(page, 'type', '[data-v="woven"]'); await page.fill('#np-name', 'Yardım'); await A(page, 'create'); await page.waitForSelector('[data-a="add-prod"]');
+  await page.locator('#b-yardim').click(); await page.locator('#yardim input').fill('kalıp çıkarmak pens'); await page.waitForTimeout(300);
+  await page.locator('#yardim .kart').first().click(); await page.locator('#yardim [data-y="git"]').click(); await page.waitForTimeout(300);
+  expect(await page.locator('[data-a="tab"][data-v="pat"].on').count() === 1, 'Kalıp sekmesi açıldı');
+  await page.locator('#b-yardim').click(); await page.locator('#yardim input').fill('mile kama kanalı'); await page.waitForTimeout(300);
+  await page.locator('#yardim .kart').first().click();
+  expect(/Makine ve Mühendislik bölümünde aç/.test(await page.locator('#yardim .kart.acik').innerText()), 'başka bölüm düğmesi');
+  await page.locator('#yardim [data-y="sayfa"]').click(); await page.waitForURL(/\/yeni\//, { timeout: 15000 });
+  await page.waitForSelector('#yardim .kart.acik', { timeout: 20000 });
+  expect(/kama kanalı/i.test(await page.locator('#yardim .kart.acik h3').innerText()) && !/yardim=/.test(page.url()), 'makinede konu açık geldi');
+});
 
 await TX('Tekstil: karma koleksiyon — gömlek (dokuma) + kazak (triko), renk, örnek beden tablosu, kumaş / iplik / aksesuar, dal kuralı, föy, revizyon, yenile, aç', async ({ page }) => {
   await A(page, 'type', '[data-v="mixed"]'); await page.waitForSelector('[data-a="type"][data-v="mixed"].on');
