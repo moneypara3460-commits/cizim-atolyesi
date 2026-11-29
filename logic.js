@@ -941,7 +941,7 @@ export function profileArea(pr) {
 export function frameMembers(p) {
   const pr = PROFILES[p.pf] || PROFILES.k40;
   if (p.fr === 'serbest') {   // serbest çizim (sase.js): çizgiler profile döner, köşeler kendiliğinden kesilir
-    const S = saseUyeler(p.dg && p.dg.length ? p : { ...SASE_HAZIR.masa, fj: p.fj, fb: p.fb }, pr);
+    const S = saseUyeler(p.dg && p.dg.length ? p : { ...SASE_HAZIR.masa, fj: p.fj, fb: p.fb }, pr, PROFILES);
     return { members: S.members, W: S.W, D: S.D, H: S.H, pr, uyarilar: S.uyarilar };
   }
   const num = (v, d) => (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
@@ -1033,24 +1033,25 @@ export function frameCalc(p) {
   const key = JSON.stringify(['fr', p.fr, p.pf, p.fw, p.fd, p.fh, p.fs, p.fn, p.fj, p.fr === 'serbest' ? [p.dg, p.ck, p.fb] : 0]);
   return memo(key, () => {
     const F = frameMembers(p);
-    const parts = F.members.map((m) => memberTris(m, F.pr));
+    const parts = F.members.map((m) => memberTris(m, m.pr || F.pr));
     const len = parts.reduce((s, a) => s + a.length, 0);
     const all = new Float32Array(len);
     let o = 0;
     for (const a of parts) { all.set(a, o); o += a.length; }
     for (let i = 1; i < all.length; i += 3) all[i] -= F.H / 2;           // y: 0..H -> -H/2..H/2 (x, z zaten ortada)
     const groups = new Map();
-    let totalLen = 0, axisLen = 0;
+    let totalLen = 0, axisLen = 0, kgSum = 0;
     for (const m of F.members) {
       const Lc = m.Lc != null ? m.Lc : Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]);
       const L = m.L != null ? m.L : m.miter ? Lc + (m.miter.ax === 0 ? m.w : m.h) : Lc;     // gönyede uzun kenar boyu
       totalLen += L; axisLen += Lc;
-      const cut = m.kesim ? m.kesim : m.miter ? '45°/45°' : '90°';
-      const k = m.role.replace(/ \(.*\)$/, '') + '|' + Math.round(L * 10) / 10 + '|' + cut;
-      const g = groups.get(k) || { role: m.role.replace(/ \(.*\)$/, ''), len: Math.round(L * 10) / 10, qty: 0, cut };
+      const cut = m.kesim ? m.kesim : m.miter ? '45°/45°' : '90°', mpr = m.pr || F.pr;
+      const k = mpr.name + '|' + m.role.replace(/ \(.*\)$/, '') + '|' + Math.round(L * 10) / 10 + '|' + cut;
+      const g = groups.get(k) || { role: m.role.replace(/ \(.*\)$/, ''), len: Math.round(L * 10) / 10, qty: 0, cut, pr: mpr };
       g.qty++; groups.set(k, g);
+      kgSum += profileArea(mpr) * Lc * 7.85e-6;
     }
-    const kg = profileArea(F.pr) * axisLen * 7.85e-6;
+    const kg = kgSum;
     return { pos: all, h: F.H, members: F.members, cut: [...groups.values()].sort((a, b) => b.len - a.len), totalLen, kg, pr: F.pr, W: F.W, D: F.D, uyarilar: F.uyarilar || [] };
   });
 }

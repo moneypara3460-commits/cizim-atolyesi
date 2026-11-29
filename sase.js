@@ -34,14 +34,15 @@ export function saseSanitize(p) {
     const [i, j] = c;
     if (!(Number.isInteger(i) && Number.isInteger(j) && i !== j && i >= 0 && j >= 0 && i < dg.length && j < dg.length)) continue;
     if (Math.hypot(dg[i][0] - dg[j][0], dg[i][1] - dg[j][1]) < 1) continue;
-    const k = Math.min(i, j) + '-' + Math.max(i, j); if (gor.has(k)) continue; gor.add(k); ck.push([i, j]);
+    const k = Math.min(i, j) + '-' + Math.max(i, j); if (gor.has(k)) continue; gor.add(k);
+    ck.push(typeof c[2] === 'string' && /^[a-z0-9]{1,12}$/.test(c[2]) ? [i, j, c[2]] : [i, j]);   // 3. öğe: bu çubuğun profili (yoksa ana profil)
   }
   const fd = fin(+(p && p.fd)) && +p.fd >= 0 ? Math.min(+p.fd, 20000) : 0;
   return { dg, ck, fd, fb: ['kose', 'hepsi', 'yok'].includes(p && p.fb) ? p.fb : 'kose', fj: p && p.fj === 'miter' ? 'miter' : 'butt' };
 }
 
 // aynı doğrultudaki ardışık çizgileri birleştirip düz çubuklar (düğüm dizileri) yap
-function zincirler(N, E) {
+function zincirler(N, E, P = []) {
   const kom = N.map(() => []);
   E.forEach(([i, j], k) => { kom[i].push(k); kom[j].push(k); });
   const yon = (k, from) => { const [i, j] = E[k], o = i === from ? j : i; return norm(sub(N[o], N[from])); };
@@ -50,7 +51,7 @@ function zincirler(N, E) {
     const L = kom[n], kul = new Set();
     for (let x = 0; x < L.length; x++) for (let y = x + 1; y < L.length; y++) {
       if (kul.has(x) || kul.has(y)) continue;
-      if (dot(yon(L[x], n), yon(L[y], n)) < -0.9998) {   // ~1°
+      if ((P[L[x]] || '') === (P[L[y]] || '') && dot(yon(L[x], n), yon(L[y], n)) < -0.9998) {   // ~1°, aynı profil
         kul.add(x); kul.add(y);
         const a = L[x], b = L[y];
         es[a][E[a][0] === n ? 0 : 1] = b; es[b][E[b][0] === n ? 0 : 1] = a;
@@ -101,23 +102,25 @@ function ucT(E, d, u, v, q, caps, A) {
 }
 
 // pr: profil { kind: 'rect' | 'round', w, h, t }. Dönüş: { members: [{ a, b, u, w, h, role, capA, capB, L, Lc, kesim }], W, D, H, uyarilar }
-export function saseUyeler(p, pr) {
+export function saseUyeler(p, pr0, profiller = {}) {
+  const prOf = (k) => (k && profiller[k]) || pr0;
   const S = saseSanitize(p), uyarilar = [];
   if (!S.ck.length) return { members: [], W: 0, D: 0, H: 0, uyarilar: ['Çizimde çubuk yok'] };
   const iki = S.fd >= 1, z0 = iki ? S.fd / 2 : 0;
   // 3B düğümler: ön (ve arka) düzlem
-  const N = [], E = [], kat = [];   // kat: çubuk türü 'on' | 'derin'
+  const N = [], E = [], kat = [], PK = [];   // kat: çubuk türü 'on' | 'derin'; PK: çubuğun profil anahtarı
   S.dg.forEach((q) => N.push([q[0], q[1], z0]));
-  S.ck.forEach((c) => { E.push(c); kat.push('on'); });
+  S.ck.forEach((c) => { E.push([c[0], c[1]]); kat.push('on'); PK.push(c[2] && profiller[c[2]] ? c[2] : ''); });
   if (iki) {
     const n0 = S.dg.length;
     S.dg.forEach((q) => N.push([q[0], q[1], -z0]));
-    S.ck.forEach(([i, j]) => { E.push([n0 + i, n0 + j]); kat.push('on'); });
+    S.ck.forEach(([i, j, k]) => { E.push([n0 + i, n0 + j]); kat.push('on'); PK.push(k && profiller[k] ? k : ''); });
     const der = S.dg.map(() => 0); S.ck.forEach(([i, j]) => { der[i]++; der[j]++; });
-    S.dg.forEach((_, i) => { if (der[i] && (S.fb === 'hepsi' || (S.fb === 'kose' && der[i] >= 2))) { E.push([i, n0 + i]); kat.push('derin'); } });
+    S.dg.forEach((_, i) => { if (der[i] && (S.fb === 'hepsi' || (S.fb === 'kose' && der[i] >= 2))) { E.push([i, n0 + i]); kat.push('derin'); PK.push(''); } });
   }
   // zincirler → çubuklar
-  let Z = zincirler(N, E).map((dz) => ({ dz, derin: Math.abs(N[dz[0]][2] - N[dz[dz.length - 1]][2]) > EPS }));
+  const kenarPk = new Map(E.map(([i, j], k) => [Math.min(i, j) + '-' + Math.max(i, j), PK[k]]));
+  let Z = zincirler(N, E, PK).map((dz) => ({ dz, derin: Math.abs(N[dz[0]][2] - N[dz[dz.length - 1]][2]) > EPS, pk: kenarPk.get(Math.min(dz[0], dz[1]) + '-' + Math.max(dz[0], dz[1])) || '' }));
   const yonu = (c) => norm(sub(N[c.dz[c.dz.length - 1]], N[c.dz[0]]));
   const oncelik = (c) => { const d = yonu(c); return c.derin ? 1 : Math.abs(d[1]) > 0.99 ? 3 : Math.abs(d[1]) < 0.01 ? 2 : 1.5; };   // dikme > yatay > çapraz > derinlik
   const boy = (c) => len(sub(N[c.dz[c.dz.length - 1]], N[c.dz[0]]));
@@ -127,7 +130,7 @@ export function saseUyeler(p, pr) {
     let degisti = false;
     for (let n = 0; n < N.length && !degisti; n++) {
       const gecen = Z.filter((c) => c.dz.indexOf(n) > 0 && c.dz.indexOf(n) < c.dz.length - 1).sort(once);
-      for (const c of gecen.slice(1)) { const k = c.dz.indexOf(n); Z = Z.filter((x) => x !== c); Z.push({ dz: c.dz.slice(0, k + 1), derin: c.derin }, { dz: c.dz.slice(k), derin: c.derin }); degisti = true; }
+      for (const c of gecen.slice(1)) { const k = c.dz.indexOf(n); Z = Z.filter((x) => x !== c); Z.push({ dz: c.dz.slice(0, k + 1), derin: c.derin, pk: c.pk }, { dz: c.dz.slice(k), derin: c.derin, pk: c.pk }); degisti = true; }
     }
     if (!degisti) break;
   }
@@ -136,13 +139,13 @@ export function saseUyeler(p, pr) {
     const u0 = c.derin ? [1, 0, 0] : [0, 0, 1];
     const { u, v } = cerceve(d, u0);
     const dikey = !c.derin && Math.abs(d[1]) > 0.99, yatay = !c.derin && Math.abs(d[1]) < 0.01;
-    return { c, a, b, d, u, v, w: pr.w, h: pr.h, uzA: 0, uzB: 0, capA: null, capB: null, role: c.derin ? 'Derinlik bağlantısı' : dikey ? 'Dikme' : yatay ? 'Yatay' : 'Çapraz' };
+    const pr = prOf(c.pk);
+    return { c, a, b, d, u, v, w: pr.w, h: pr.h, pr, pk: c.pk, uzA: 0, uzB: 0, capA: null, capB: null, role: c.derin ? 'Derinlik bağlantısı' : dikey ? 'Dikme' : yatay ? 'Yatay' : 'Çapraz' };
   });
-  const kes = kesitNoktalari(pr, pr.w, pr.h);
   const yuzKapagi = (T, n0, eM) => {   // M çubuğunun T'ye dayandığı yüz düzlemi
     const q = sub(eM, mul(T.d, dot(eM, T.d)));
     if (len(q) < 1e-3) return null;
-    if (pr.kind === 'round') { const n = norm(q); return { p: add(n0, mul(n, pr.w / 2)), n }; }
+    if (T.pr.kind === 'round') { const n = norm(q); return { p: add(n0, mul(n, T.pr.w / 2)), n }; }
     const ad = [[T.u, T.w / 2], [mul(T.u, -1), T.w / 2], [T.v, T.h / 2], [mul(T.v, -1), T.h / 2]];
     let best = ad[0], bv = -Infinity;
     for (const f of ad) { const s = dot(f[0], q); if (s > bv) { bv = s; best = f; } }
@@ -156,7 +159,7 @@ export function saseUyeler(p, pr) {
     if (!uc.length) continue;
     const P = N[n];
     if (!gec.length && uc.length === 1) continue;   // serbest uç: düz kesim
-    if (!gec.length && uc.length === 2 && S.fj === 'miter' && (pr.kind === 'round' || pr.w === pr.h) && dot(uc[0].e, uc[1].e) > -0.9998) {
+    if (!gec.length && uc.length === 2 && S.fj === 'miter' && uc[0].m.pr === uc[1].m.pr && (uc[0].m.pr.kind === 'round' || uc[0].m.pr.w === uc[0].m.pr.h) && dot(uc[0].e, uc[1].e) > -0.9998) {
       const [x, y] = uc;
       const nx = norm(sub(x.e, y.e)), ny = mul(nx, -1);
       if (x.A) x.m.capA = [{ p: P, n: nx }]; else x.m.capB = [{ p: P, n: nx }];
@@ -180,7 +183,7 @@ export function saseUyeler(p, pr) {
   // tam boy giden çubuğun ucu: diğerlerinin kesit köşelerini örtecek kadar uzat
   const ucNoktalari = (m, A) => {
     const E0 = A ? m.a : m.b, cap = A ? m.capA : m.capB;
-    return kes.map((q) => add(add(E0, add(mul(m.u, q[0]), mul(m.v, q[1]))), mul(m.d, ucT(E0, m.d, m.u, m.v, q, cap, A))));
+    return kesitNoktalari(m.pr, m.w, m.h).map((q) => add(add(E0, add(mul(m.u, q[0]), mul(m.v, q[1]))), mul(m.d, ucT(E0, m.d, m.u, m.v, q, cap, A))));
   };
   for (const [T, uc0, n, e, digerleri] of uzat) {
     const P = N[n], out = mul(e, -1);
@@ -190,18 +193,19 @@ export function saseUyeler(p, pr) {
   }
   // kesim boyu, açılar
   const members = U.map((m) => {
+    const kes = kesitNoktalari(m.pr, m.w, m.h);
     const tA = kes.map((q) => ucT(m.a, m.d, m.u, m.v, q, m.capA, true)), tB = kes.map((q) => ucT(m.b, m.d, m.u, m.v, q, m.capB, false));
     const Lc0 = len(sub(m.b, m.a)), L = Math.max(...kes.map((_, i) => Lc0 + tB[i] - tA[i])), Lc = Lc0 + ucT(m.b, m.d, m.u, m.v, [0, 0], m.capB, false) - ucT(m.a, m.d, m.u, m.v, [0, 0], m.capA, true);
     const aci = (caps) => (caps && caps.length ? caps.map((cap) => Math.round(Math.acos(Math.min(1, Math.abs(dot(cap.n, m.d)))) * 180 / Math.PI * 10) / 10) : [0]);
     const yaz = (a) => a.map((x) => (x < 0.5 ? 'düz' : x + '°')).join('+');
     const kA = aci(m.capA), kB = aci(m.capB);
-    return { a: m.a, b: m.b, u: m.u, w: m.w, h: m.h, role: m.role, capA: m.capA, capB: m.capB, L, Lc, kesim: yaz(kA) + '/' + yaz(kB), gonye: !!m.gonye };
+    return { a: m.a, b: m.b, u: m.u, w: m.w, h: m.h, role: m.role, capA: m.capA, capB: m.capB, L, Lc, kesim: yaz(kA) + '/' + yaz(kB), gonye: !!m.gonye, pr: m.pr, pk: m.pk };
   });
   // sınırlar ve yerleştirme: x, z ortada, y tabanda 0
   const tum = [];
   for (const m of members) {
     const d = norm(sub(m.b, m.a)), { u, v } = cerceve(d, m.u);
-    for (const q of kes) {
+    for (const q of kesitNoktalari(m.pr, m.w, m.h)) {
       tum.push(add(add(m.a, add(mul(u, q[0]), mul(v, q[1]))), mul(d, ucT(m.a, d, u, v, q, m.capA, true))));
       tum.push(add(add(m.b, add(mul(u, q[0]), mul(v, q[1]))), mul(d, ucT(m.b, d, u, v, q, m.capB, false))));
     }
@@ -217,7 +221,8 @@ export function saseUyeler(p, pr) {
 }
 
 // Uç düzlemli çubuğun üçgenleri (dış ve iç kabuk, iki uç halkası)
-export function saseUyeTris(m, pr) {
+export function saseUyeTris(m, pr0) {
+  const pr = m.pr || pr0;
   const d = norm(sub(m.b, m.a)), { u, v } = cerceve(d, m.u);
   let outer, inner;
   if (pr.kind === 'round') {

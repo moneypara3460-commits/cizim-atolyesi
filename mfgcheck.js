@@ -439,7 +439,7 @@ export function frameWorldMembers(p) {
   return F.members.map((m) => {
     const a = toWorld(pose, m.a), b = toWorld(pose, m.b), axis = norm(sub(b, a));
     const u0 = mv(pose.R, m.u), u = norm(sub(u0, mul(axis, dot(u0, axis)))), v = cross(axis, u);
-    return { a, b, axis, u, v, w: m.w, h: m.h, role: m.role, len: len(sub(b, a)), miter: !!m.miter, mit: m.miter || null, kind: F.pr.kind, t: F.pr.t };
+    return { a, b, axis, u, v, w: m.w, h: m.h, role: m.role, len: len(sub(b, a)), miter: !!m.miter, mit: m.miter || null, kind: (m.pr || F.pr).kind, t: (m.pr || F.pr).t };
   });
 }
 // nokta ile eleman (kutu) yüzeyi arasındaki uzaklık (eleman ekseni etrafında w×h kesit)

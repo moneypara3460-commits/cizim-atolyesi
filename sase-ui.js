@@ -54,10 +54,10 @@ export function openSase(opts = {}) {
     // çubuklar
     ck.forEach((c, k) => {
       const a = W2S(dg[c[0]]), b = W2S(dg[c[1]]), on = secim && secim.tur === 'c' && secim.i === k;
-      g.strokeStyle = on ? '#38bdf8' : '#fbbf24'; g.lineWidth = on ? 6 : 4; g.lineCap = 'round';
+      g.strokeStyle = on ? '#38bdf8' : c[2] ? '#c084fc' : '#fbbf24'; g.lineWidth = on ? 6 : 4; g.lineCap = 'round';
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
       const L = Math.hypot(dg[c[1]][0] - dg[c[0]][0], dg[c[1]][1] - dg[c[0]][1]);
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 50) { g.fillStyle = '#e2e8f0'; g.font = '12px system-ui'; g.fillText(tr(L), (a[0] + b[0]) / 2 + 5, (a[1] + b[1]) / 2 - 5); }
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 50) { g.fillStyle = c[2] ? '#e9d5ff' : '#e2e8f0'; g.font = '12px system-ui'; g.fillText(tr(L) + (c[2] && opts.profiller && opts.profiller[c[2]] ? ' · ' + opts.profiller[c[2]] : ''), (a[0] + b[0]) / 2 + 5, (a[1] + b[1]) / 2 - 5); }
     });
     dg.forEach((q, i) => { if (!derece(i)) return; const p = W2S(q), on = secim && secim.tur === 'd' && secim.i === i; g.fillStyle = on ? '#38bdf8' : '#e2e8f0'; g.beginPath(); g.arc(p[0], p[1], on ? 7 : 4.5, 0, Math.PI * 2); g.fill(); });
     if (onizleme) {
@@ -94,7 +94,7 @@ export function openSase(opts = {}) {
     if (y.dugum != null) return y.dugum;
     const v = dg.findIndex((q, i) => derece(i) && Math.hypot(q[0] - y.nok[0], q[1] - y.nok[1]) < 0.5); if (v >= 0) return v;
     dg.push(y.nok.slice()); const n = dg.length - 1;
-    if (y.cubuk != null) { const [i, j] = ck[y.cubuk]; ck.splice(y.cubuk, 1, [i, n], [n, j]); }
+    if (y.cubuk != null) { const [i, j, k] = ck[y.cubuk], ek = k ? [k] : []; ck.splice(y.cubuk, 1, [i, n, ...ek], [n, j, ...ek]); }
     return n;
   };
   function temizle() {   // bağlantısız düğümleri at, numaraları sıkıştır
@@ -109,7 +109,10 @@ export function openSase(opts = {}) {
       h = `<label class="f"><span>X (mm)</span><input type="number" inputmode="decimal" data-g="x" value="${tr(q[0], 1).replace(',', '.')}"></label><label class="f"><span>Y, zeminden (mm)</span><input type="number" inputmode="decimal" data-g="y" value="${tr(q[1], 1).replace(',', '.')}"></label><button data-a="sil" class="dg">🗑 Noktayı sil</button>`;
     } else if (secim && secim.tur === 'c' && ck[secim.i]) {
       const [i, j] = ck[secim.i], L = Math.hypot(dg[j][0] - dg[i][0], dg[j][1] - dg[i][1]);
-      h = `<label class="f"><span>Boy, eksenden (mm)</span><input type="number" inputmode="decimal" data-g="L" value="${tr(L, 1).replace(',', '.')}"></label><button data-a="sil" class="dg">🗑 Çubuğu sil</button>`;
+      const P = opts.profiller || {}, cur = ck[secim.i][2] || '';
+      h = `<label class="f"><span>Boy, eksenden (mm)</span><input type="number" inputmode="decimal" data-g="L" value="${tr(L, 1).replace(',', '.')}"></label>`
+        + (Object.keys(P).length ? `<label class="f" style="flex:2"><span>Bu çubuğun profili</span><select data-g="pf"><option value="">Ana profil${opts.anaProfil ? ' (' + opts.anaProfil + ')' : ''}</option>${Object.entries(P).map(([k, n]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : '')
+        + '<button data-a="sil" class="dg">🗑 Çubuğu sil</button>';
     } else {
       const xs = dg.map((q) => q[0]), ys = dg.map((q) => q[1]);
       h = `<div style="font-size:13px;color:#94a3b8;flex:1">${ck.length} çubuk${dg.length ? ` · eksenler arası ${tr(Math.max(...xs) - Math.min(...xs))} × ${tr(Math.max(...ys) - Math.min(...ys))} mm` : ''}. Çizgi profilin ortasından geçer; dış ölçü profil kadar büyük olur.</div>`;
@@ -184,6 +187,7 @@ export function openSase(opts = {}) {
     const el = e.target, a = el.dataset.a, gk = el.dataset.g;
     if (a === 'hazir' && el.value) { const H = SASE_HAZIR[el.value]; kaydet(); fdSec = H.fd; dg = H.dg.map((q) => q.slice()); ck = H.ck.map((c) => c.slice()); secim = null; arac = 'sec'; hint = H.ad + ' yüklendi: ölçüleri değiştirmek için çizgiye ya da noktaya dokun.'; el.value = ''; sigdir(); yenile(); return; }
     if (a === 'adim') { adim = Number(el.value) || 50; yenile(); return; }
+    if (gk === 'pf' && secim && secim.tur === 'c' && ck[secim.i]) { kaydet(); const c = ck[secim.i].slice(0, 2); if (el.value) c.push(el.value); ck[secim.i] = c; yenile(); return; }
     const v = Number(String(el.value).replace(',', '.'));
     if (!gk || !Number.isFinite(v) || !secim) return;
     kaydet();

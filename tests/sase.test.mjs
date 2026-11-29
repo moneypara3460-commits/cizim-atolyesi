@@ -55,5 +55,19 @@ t('Üçgenler kapalı ve hacim ≈ kesit alanı × eksen boyu; logic.js kesim li
   assert.equal(frameMembers(p).members.length, 8);
 });
 
+t('Çubuk başına profil: farklı profilli çubuk ayrı kesim satırı, birleşim kendi kesitine göre, ağırlık ayrı', () => {
+  const PR = { k40: { name: 'Kutu 40×40×2', ...K40 }, k80: { name: 'Kutu 80×80×3', kind: 'rect', w: 80, h: 80, t: 3 } };
+  const r = saseUyeler({ ...SASE_HAZIR.cerceve, ck: [[0, 1, 'k80'], [1, 2], [2, 3, 'k80'], [3, 0]] }, PR.k40, PR);
+  for (const m of role(r, 'Dikme')) { assert.equal(m.pr.name, 'Kutu 80×80×3'); near(m.L, 640, 1e-6); }   // 600 + 2 × 20 (yataylar 40'lık)
+  for (const m of role(r, 'Yatay')) near(m.L, 920, 1e-6);   // 1000 − 2 × 40 (dikme yüzü 80'lik)
+  near(r.W, 1080, 1e-6);
+  // farklı profilli aynı doğrultudaki çizgiler birleşmez
+  assert.equal(saseUyeler({ dg: [[0, 0], [0, 500], [0, 1000]], ck: [[0, 1, 'k80'], [1, 2]] }, PR.k40, PR).members.length, 2);
+  const c = frameCalc({ type: 'frame', ...FRAME_DEFAULTS, pf: 'k40', fr: 'serbest', fd: 0, dg: SASE_HAZIR.cerceve.dg, ck: [[0, 1, 'k80'], [1, 2], [2, 3, 'k80'], [3, 0]] });
+  assert.deepEqual(c.cut.map((g) => [g.pr.name, g.role, g.qty]), [['Kutu 40×40×2', 'Yatay', 2], ['Kutu 80×80×3', 'Dikme', 2]]);
+  near(c.kg, (304 * 2 * 920 + (6400 - 74 * 74) * 2 * 640) * 7.85e-6, 0.01);
+  assert.deepEqual(saseSanitize({ dg: [[0, 0], [0, 500]], ck: [[0, 1, 'k80'], [0, 1, 'X Y']] }).ck, [[0, 1, 'k80']]);
+});
+
 if (fail) { console.log(fail + ' test başarısız'); process.exit(1); }
 console.log('Tüm testler geçti');

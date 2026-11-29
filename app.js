@@ -1763,13 +1763,13 @@ function saseHtml(p) {
   return h;
 }
 function saseAc(p) {
-  openSase({ dg: p.dg, ck: p.ck, onDone: ({ dg, ck, fd }) => { commit(); p.dg = dg; p.ck = ck; if (fd != null) p.fd = fd; p.fr = 'serbest'; refreshAll(true); toast('Çizim profile çevrildi: ' + frameCalc(p).members.length + ' çubuk'); } });
+  openSase({ dg: p.dg, ck: p.ck, profiller: Object.fromEntries(Object.entries(PROFILES).map(([k, v]) => [k, v.name])), anaProfil: (PROFILES[p.pf] || PROFILES.k40).name, onDone: ({ dg, ck, fd }) => { commit(); p.dg = dg; p.ck = ck; if (fd != null) p.fd = fd; p.fr = 'serbest'; refreshAll(true); toast('Çizim profile çevrildi: ' + frameCalc(p).members.length + ' çubuk'); } });
 }
 function cutListHtml(p) {
   const c = frameCalc(p);
   const row = (a, b, c2, k, d) => `<div style="flex:1 0 100%;display:flex;gap:6px;font-size:13px;padding:3px 4px;border-top:1px solid #1e293b"><span style="flex:2">${a}</span><span style="flex:.7;text-align:right">${b}</span><span style="flex:1.2;text-align:right">${c2}</span><span style="flex:1.1;text-align:right">${k}</span><span style="flex:1.2;text-align:right">${d}</span></div>`;
   return '<div class="lbl h">Kesim listesi · ' + esc(c.pr.name) + '</div>' + row('<b>Eleman</b>', '<b>Adet</b>', '<b>Boy</b>', '<b>Kesim</b>', '<b>Toplam</b>') +
-    c.cut.map((g) => row(esc(g.role), g.qty, lenText(g.len), g.cut, lenText(g.len * g.qty))).join('') +
+    c.cut.map((g) => row(esc(g.role) + (g.pr && g.pr !== c.pr ? '<br><i style="color:#7dd3fc">' + esc(g.pr.name) + '</i>' : ''), g.qty, lenText(g.len), g.cut, lenText(g.len * g.qty))).join('') +
     row('<b>Toplam</b>', c.members.length, '', '', '<b>' + lenText(c.totalLen) + '</b>') +
     (c.cut.some((g) => g.cut !== '90°' && /°/.test(g.cut)) ? '<div class="lbl" style="flex:1 0 100%">Gönyeli boylar uzun kenardan (dış) ölçüdür; testere payını ayrıca ekle.</div>' : '') +
     `<div class="lbl" style="flex:1 0 100%;font-size:13px">Ağırlık (çelik): <b>${fmtNum(c.kg, 2)} kg</b> · 6 m'lik boydan yaklaşık ${Math.ceil(c.totalLen / 6000 * 1.05)} boy</div>`;
@@ -2114,8 +2114,8 @@ function costModel() {
     else { const b = lastBrushes.find((x) => x.p.id === q.id); if (b) { if (!b.geo.boundingBox) b.geo.computeBoundingBox(); const sz = b.geo.boundingBox.getSize(new THREE.Vector3()); stock = { kind: 'bbox', dims: [sz.x, sz.z, sz.y] }; } }
     out.parts.push({ id: r.id, name: r.name, type: r.type, cat: r.cat, kg: r.kg || 0, rho: r.rho, material: { id: m.id, name: m.name, rho: r.rho, kind: m.kind, sy: m.sy }, stock });
     if (q.type === 'frame') {
-      const c = frameCalc(q), mm = partMat(q), matName = MAT_SHORT[mm.id] || mm.name, key = groupKey(c.pr.name, matName), rho = Number(q.rho) > 0 ? Number(q.rho) : mm.rho;
-      for (const g of c.cut) out.profiles.push({ key, profile: c.pr.name, matName, matId: mm.id, label: r.name + ' · ' + g.role, len: g.len, qty: g.qty, kgPerM: profileArea(c.pr) * rho / 1000 });
+      const c = frameCalc(q), mm = partMat(q), matName = MAT_SHORT[mm.id] || mm.name, rho = Number(q.rho) > 0 ? Number(q.rho) : mm.rho;
+      for (const g of c.cut) { const gp = g.pr || c.pr; out.profiles.push({ key: groupKey(gp.name, matName), profile: gp.name, matName, matId: mm.id, label: r.name + ' · ' + g.role, len: g.len, qty: g.qty, kgPerM: profileArea(gp) * rho / 1000 }); }
     }
   }
   // delikler: oyuk silindirler
@@ -2607,14 +2607,14 @@ function cadCutPieces() {
     const c = frameCalc(q), m = partMat(q);
     const material = MAT_SHORT[m.id] || m.name;
     const who = frames.length > 1 ? partName(q, parts.indexOf(q)) + ' · ' : '';
-    for (const g of c.cut) out.push({ profile: c.pr.name, material, t: c.pr.t, label: who + g.role + (g.cut !== '90°' ? ' (' + g.cut + ')' : ''), len: g.len, qty: g.qty });
+    for (const g of c.cut) out.push({ profile: (g.pr || c.pr).name, material, t: (g.pr || c.pr).t, label: who + g.role + (g.cut !== '90°' ? ' (' + g.cut + ')' : ''), len: g.len, qty: g.qty });
   });
   return out;
 }
 function exportCutList(p) {
   const c = frameCalc(p);
   const f = (v) => fmtNum(v, 1).replace('.', ',');
-  const rows = [['Profil', 'Eleman', 'Adet', 'Boy (mm, uzun kenar)', 'Kesim', 'Toplam (mm)'], ...c.cut.map((g) => [c.pr.name, g.role, g.qty, f(g.len), g.cut, f(g.len * g.qty)]),
+  const rows = [['Profil', 'Eleman', 'Adet', 'Boy (mm, uzun kenar)', 'Kesim', 'Toplam (mm)'], ...c.cut.map((g) => [(g.pr || c.pr).name, g.role, g.qty, f(g.len), g.cut, f(g.len * g.qty)]),
     ['', 'Toplam', c.members.length, '', '', f(c.totalLen)], ['', 'Ağırlık (kg, çelik)', '', '', '', f(c.kg)]];
   saveBlob(new Blob([csvFromRows(rows)], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
   toast('Kesim listesi indirildi');
