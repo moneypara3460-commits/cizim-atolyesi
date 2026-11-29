@@ -1,7 +1,7 @@
 // OCCT işçisi: B-Rep hesapları ana iş parçacığını (ekranı) kilitlemesin diye burada çalışır.
 // Mesaj: { id, op, args }  ->  { id, ok, res } | { id, ok: false, err }
 import Module from './vendor/occt/replicad_single.js';
-import { initOCCT } from './occt.js?v=20261119d';
+import { initOCCT } from './occt.js?v=20261129a';
 import { runOp } from './occt-ops.js?v=20261119d';
 
 let K = null, IG = null;

@@ -219,6 +219,8 @@ export function createKernel(oc) {
     } else s = T(T(new oc.BRepPrimAPI_MakeBox(P(-w / 2, 0, -l / 2), w, h, l)).Shape());
     const r = Math.min(pos(o.r), Math.min(w, h, l) / 2 - 0.01);
     if (r > 0.05) return fillet(s, r);
+    const rv = Math.min(pos(o.rv), Math.min(w, l) / 2 - 0.01);   // yalnız dikey kenarlar (cep köşesi)
+    if (rv > 0.05 && !(pos(o.c) > 0.05) && !(tp > 0.01)) return fillet(s, rv, 'vertical');
     const c = Math.min(pos(o.c), Math.min(w, h, l) / 2 - 0.01);
     if (c > 0.05) return chamfer(s, c);
     return s;

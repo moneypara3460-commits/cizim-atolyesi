@@ -22,7 +22,8 @@ import { openCad2D } from './cad2d.js?v=20261123a';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261112u';
-import { createMfg } from './mfg-ui.js?v=20261112u';
+import { createMfg } from './mfg-ui.js?v=20261129a';
+import { ustaGozu } from './ustagozu.js?v=20261129a';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261112u';
 import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261112u';
 import { analyzeWeight } from './weight.js?v=20261112u';
@@ -41,7 +42,7 @@ import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
 import { machinePose } from './kin.js?v=20261112u';
-import { createOcctUI } from './occt-ui.js?v=20261119d';
+import { createOcctUI } from './occt-ui.js?v=20261129a';
 import * as DLK from './delik.js?v=20261120b';
 import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
@@ -692,6 +693,17 @@ function baseGeo(p) {
     default: {
       const r = Math.min(Math.max(pos(p.r), 0), Math.min(w, h, l) / 2 - 0.01);
       if (r > 0.05) return new RoundedBoxGeometry(w, h, l, 4, r);
+      const rv = Math.min(Math.max(pos(p.rv), 0), Math.min(w, l) / 2 - 0.01);
+      if (rv > 0.05 && !(pos(p.c) > 0.05) && !(pos(p.tp) > 0.01)) {   // yalnız dikey kenarlar yuvarlak (cep köşesi): yuvarlatılmış dikdörtgen yukarı çekilir
+        const a = w / 2, b = l / 2, sh = new THREE.Shape();
+        sh.moveTo(-a + rv, -b); sh.lineTo(a - rv, -b); sh.absarc(a - rv, -b + rv, rv, -Math.PI / 2, 0, false);
+        sh.lineTo(a, b - rv); sh.absarc(a - rv, b - rv, rv, 0, Math.PI / 2, false);
+        sh.lineTo(-a + rv, b); sh.absarc(-a + rv, b - rv, rv, Math.PI / 2, Math.PI, false);
+        sh.lineTo(-a, -b + rv); sh.absarc(-a + rv, -b + rv, rv, Math.PI, Math.PI * 1.5, false);
+        const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 10 });
+        g.rotateX(-Math.PI / 2); g.translate(0, -h / 2, 0);
+        return g;
+      }
       const tp = Math.min(Math.max(pos(p.tp), 0), 60);
       if (tp > 0.01 && !(pos(p.c) > 0.05)) {
         // eğimli (çekmeli) kutu: alt yüz tam ölçü, üst yüz her yönden h·tan(eğim) kadar küçük
@@ -919,6 +931,7 @@ function drawThreadLines(vis) {
 // Model boşaldığında (son parça silindi, hepsi gizlendi, parçalar birbirini yok etti) de çağrılır: eski işaretler ekranda kalmaz.
 function modelChanged() {
   rebuildCount++;
+  if (typeof ustaRozet === 'function') ustaRozet();
   if (typeof drawWeightMarker === 'function') { if (lastClean) scheduleWeightMarker(); else { clearTimeout(wgtTimer); drawWeightMarker(); } }
   if (simUI && simUI.active) { simUI.invalidate(); if (tab === 'sim') setTimeout(renderPanel, 0); }
   if (camUI && camUI.active) { camUI.invalidate(); if (tab === 'cam') setTimeout(renderPanel, 0); }
@@ -1068,7 +1081,7 @@ const TABS = [['dims', 'Ölçü'], ['param', 'ƒx Değişken'], ['type', 'Tür']
 
 function fieldsFor(p) {
   switch (p.type) {
-    case 'box': return [['Genişlik', 'w'], ['Derinlik', 'l'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Pah', 'c'], ['Eğim °', 'tp', 'deg']];
+    case 'box': return [['Genişlik', 'w'], ['Derinlik', 'l'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Köşe yarıçapı (dik kenarlar)', 'rv'], ['Pah', 'c'], ['Eğim °', 'tp', 'deg']];
     case 'cylinder': return [['Çap', 'd'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Pah', 'c'], ['Eğim °', 'tp', 'deg']];
     case 'sphere': return [['Çap', 'd']];
     case 'cone': return [['Alt çap', 'd'], ['Üst çap', 'd2'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Pah', 'c']];
@@ -1315,7 +1328,7 @@ function renderPanel() {
         row('Genel ölçü', lenText(sz.x) + ' × ' + lenText(sz.z) + ' × ' + lenText(sz.y));
     }
     body += '<div class="lbl h">Ağırlık ve maliyet</div>' + btn('⚖ Parça parça ağırlık, ağırlık merkezi, denge, kaldırma', 'wg-go') + btn('₺ Üretim maliyeti (hammadde, işçilik, makine, adet)', 'cs-go') + btn('🧩 Montaj sırası ve patlatılmış görünüm', 'as-go-tab') + btn('🔮 Geleceğimi göster (sanal dayanım, titreşim, sıcaklık, ömür testi)', 'sm-go-tab') + btn('⚙ CNC freze: takım yolu ve G-kodu', 'cn-go-tab') + btn('🧱 B-Rep (OCCT): hassas boolean, yuvarlama, STEP / IGES', 'oc-go-tab') + btn('📐 Mühendislik analizi: statik, modal, ısı, burkulma', 'fm-go-tab') +
-      '<div class="lbl h">Üretim</div>' + btn('🏭 Üretimi analiz et (çakışma, montaj, kaynak)', 'mfg-go') + btn('✂ Akıllı kesim optimizasyonu (profil boy / fire / maliyet)', 'cut-opt') +
+      '<div class="lbl h">Üretim</div>' + btn('🏭 Üretimi analiz et (çakışma, montaj, kaynak, 🧐 usta gözü)', 'mfg-go') + btn('✂ Akıllı kesim optimizasyonu (profil boy / fire / maliyet)', 'cut-opt') +
       '<div class="lbl h">Dışa aktar</div>' + btn('📋 Parça listesi (CSV)', 'bom-csv') + btn('📐 DXF (ön / yan / üst)', 'dxf-out') +
       btn('🧊 STEP (SolidWorks, Fusion, FreeCAD)', 'step-out') + btn('🖨 3MF (3B yazıcı)', 'mf-out');
     hint = 'STEP yüzeyli (üçgen yüzlü) katı olarak yazılır: CAD programında açılır, ölçülür, montaja eklenir; ama yüzleri düzgün eğri değil, parametrik özellik ağacı yoktur. Kapalı olmayan modeller yüzey olarak gider. 3MF, Cura / PrusaSlicer / Bambu Studio içindir. Ağırlık tam dolu (içi dolu) katı için hesaplanır; 3B yazıcıda dolgu oranı ve duvar kalınlığı gerçek ağırlığı düşürür. DXF: AutoCAD, FreeCAD gibi programlarda açılır; gizli çizgiler ayrı katmandadır.';
@@ -1795,8 +1808,48 @@ function mfgMark(x) {
   }
   if (!box.isEmpty()) fit(box);
 }
+// Usta gözü: parçaların dünya eksenine hizalı kutuları (oyuklar ve gövdeler) + genel tolerans
+function ustaModel() {
+  const out = { govdeler: [], kesiciler: [], tol: drawCfg.tol || '' };
+  const dik = (p) => [p.rx, p.ry, p.rz].every((a) => { const v = ((pos(a) % 90) + 90) % 90; return v < 1e-6 || 90 - v < 1e-6; });
+  const yEks = (p) => { const v = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(pos(p.rx) * RAD, pos(p.ry) * RAD, pos(p.rz) * RAD, 'XYZ')); const a = [v.x, v.y, v.z].map(Math.abs), i = a.indexOf(Math.max(...a)); return a[i] > 0.999 ? i : -1; };
+  for (const { p, geo } of lastBrushes) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const b = geo.boundingBox, aabb = { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] }, i = parts.indexOf(p), ad = partName(p, i);
+    if (i > 0 && p.op === 'sub') out.kesiciler.push({ id: p.id, ad, tip: p.type, aabb, dik: dik(p), r: pos(p.r), rv: pos(p.rv), d: pos(p.d), yEksen: yEks(p), fit: p.fit || '', klavuz: !!(p.hole && p.hole.tur === 'klavuz') });
+    else if (!['sheet', 'frame', 'tube', 'sweep'].includes(p.type)) out.govdeler.push({ id: p.id, ad, tip: p.type, aabb, malzeme: partMat(p).kind, dik: dik(p) });
+  }
+  return out;
+}
+function ustaDuzelt(d) {
+  const q = d && parts.find((x) => x.id === d.id);
+  if (!q || d.tur !== 'rv' || !(d.deger > 0)) return false;
+  commit(); q.rv = d.deger; rebuild(false); scheduleSave(); return true;
+}
+// arka planda: model değişince sessizce say, varsa köşede küçük bir rozet göster (dokununca Üretim sekmesi açılır)
+var ustaTimer = 0, ustaChip = null;   // var: ilk çizimde (bu satırdan önce) çağrılabilir
+function ustaRozet() {
+  clearTimeout(ustaTimer);
+  ustaTimer = setTimeout(() => {
+    let say = { crit: 0, warn: 0 };
+    try { if (lastBrushes.length) say = ustaGozu(ustaModel()).say; } catch (e) { /* */ }
+    const n = say.crit + say.warn;
+    if (!view) return;
+    if (!ustaChip) {
+      ustaChip = document.createElement('button'); ustaChip.id = 'usta-chip'; ustaChip.type = 'button';
+      Object.assign(ustaChip.style, { position: 'absolute', left: '8px', top: '8px', zIndex: '6', padding: '6px 10px', borderRadius: '999px', border: '1px solid #b45309', background: 'rgba(58,37,6,.92)', color: '#fde68a', font: '600 13px system-ui,sans-serif', display: 'none' });
+      ustaChip.addEventListener('click', () => { tab = 'mfg'; renderPanel(); mfg.run(); });
+      view.appendChild(ustaChip);
+    }
+    ustaChip.style.display = n ? 'block' : 'none';
+    ustaChip.style.borderColor = say.crit ? '#ef4444' : '#b45309';
+    ustaChip.textContent = '🧐 Usta: ' + (say.crit ? say.crit + ' kritik' : '') + (say.crit && say.warn ? ', ' : '') + (say.warn ? say.warn + ' uyarı' : '');
+  }, 900);
+}
 const mfg = createMfg({
   getModel: mfgModel,
+  ustaModel,
+  duzelt: ustaDuzelt,
   mark: mfgMark,
   selectPart(id) { if (parts.some((q) => q.id === id)) { selOff = null; sel = id; refreshOverlays(); renderPanel(); toast('Parça seçildi: düzenlemek için Ölçü / Konum sekmesine geç'); } },
   render: () => { if (tab === 'mfg') renderPanel(); },
@@ -2488,14 +2541,14 @@ function occtDraw(v) {
   }
   modelGroup.visible = false; ovl.visible = false; occtState.hid = true;
 }
-const OCCT_PRIM = { box: ['w', 'h', 'l', 'r', 'c', 'tp'], cylinder: ['d', 'h', 'r', 'c', 'tp'], sphere: ['d'], cone: ['d', 'd2', 'h', 'r', 'c'], tube: ['d', 'di', 'h', 'r', 'c'] };
+const OCCT_PRIM = { box: ['w', 'h', 'l', 'r', 'rv', 'c', 'tp'], cylinder: ['d', 'h', 'r', 'c', 'tp'], sphere: ['d'], cone: ['d', 'd2', 'h', 'r', 'c'], tube: ['d', 'di', 'h', 'r', 'c'] };
 // parça -> OCCT tanımı: temel katılar tam, OCCT'den gelenler B-Rep metniyle, diğerleri dünya koordinatında üçgen listesi
 function occtDesc(p) {
   const place0 = { x: pos(p.x), y: pos(p.y), z: pos(p.z), rx: pos(p.rx), ry: pos(p.ry), rz: pos(p.rz) };
   const base = { name: partName(p, parts.indexOf(p)), op: parts.indexOf(p) > 0 && p.op === 'sub' ? 'sub' : 'add' };
   if (p.bk && meshStore.has(p.bk)) return { ...base, ...place0, type: 'brep', brep: meshStore.get(p.bk) };
   const f = OCCT_PRIM[p.type];
-  if (f) { const d = { ...base, ...place0, type: p.type }; for (const k of f) d[k] = ['r', 'c', 'tp', 'di', 'd2'].includes(k) ? pos(p[k]) : clamp(p[k]); return d; }
+  if (f) { const d = { ...base, ...place0, type: p.type }; for (const k of f) d[k] = ['r', 'rv', 'c', 'tp', 'di', 'd2'].includes(k) ? pos(p[k]) : clamp(p[k]); return d; }
   const g = place(baseGeo(p), p, partHeight(p));
   const t = geoTris(g); g.dispose();
   return { ...base, type: 'tris', pos: t };
