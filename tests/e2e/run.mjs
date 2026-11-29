@@ -300,6 +300,40 @@ await T('Kenar: kutunun tek kenarı (B-Rep) yuvarlanır, hacim kesin; silindirin
   expect(/Geçerlikatı/.test(tx2) && /58[.,]59/.test(tx2), 'silindir pah hacmi 58,599 cm³: ' + tx2.slice(0, 300));
 }, { allowErr: [/OCCT/] });
 
+/* ---------- C-Kanal: kanal / slot açma ---------- */
+await T('Kanal / slot: üst yüze kör kanal (yuvarlak uç), uzun delik (M8, ISO 273), mile kama kanalı (DIN 6885-1, dokunulan yerde)', 'C-Kanal', async ({ page }) => {
+  await tab(page, 'face');
+  const dokun = async (w) => { const [x, y] = await scrOf(page, w); await page.mouse.click(x, y); await page.waitForFunction(() => /Basit delik/.test(document.querySelector('#tabbody').textContent), null, { timeout: 10000 }); };
+  const set = async (k, v) => { const i = page.locator(`#tabbody input[data-c="${k}"]`); await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(100); };
+  const son = () => page.evaluate(() => { const q = window.__app.parts[window.__app.parts.length - 1]; return { type: q.type, op: q.op, w: q.w, l: q.l, h: q.h, rv: q.rv, x: q.x, y: q.y, z: q.z, rx: q.rx, ry: q.ry, rz: q.rz, kanal: q.kanal && q.kanal.tur, name: q.name }; });
+  await dokun([10, 40, 5]);
+  await act(page, 'fmode-kanal');
+  await page.selectOption('#tabbody select[data-kn="tur"]', 'kanal'); await page.waitForTimeout(150);
+  await set('knGen', 10); await set('knBoy', 40); await set('knDer', 5);
+  expect(/Kanal 10 × 40, 5 derin/.test(await body(page)), 'özet');
+  await act(page, 'kn-yon-x'); await act(page, 'face-kanal'); await page.waitForTimeout(500);
+  let q = await son();
+  expect(q.type === 'box' && q.op === 'sub' && q.w === 40 && q.l === 10 && q.h === 6 && q.rv === 5 && Math.abs(q.y - 35) < 1e-6 && q.kanal === 'kanal', 'kör kanal: ' + JSON.stringify(q));
+  // uzun delik
+  await dokun([-25, 40, -10]); await act(page, 'fmode-kanal');
+  await page.selectOption('#tabbody select[data-kn="tur"]', 'uzun'); await page.waitForTimeout(150);
+  await page.selectOption('#tabbody select[data-kn="vida"]', 'M8'); await page.waitForTimeout(150);
+  await set('knAyar', 20);
+  expect(/Uzun delik M8 · 9 × 29/.test(await body(page)), 'uzun delik özeti');
+  await act(page, 'kn-yon-z'); await act(page, 'face-kanal'); await page.waitForTimeout(500);
+  q = await son();
+  expect(q.w === 29 && q.l === 9 && q.rv === 4.5 && q.h > 60 && q.kanal === 'uzun', 'uzun delik: ' + JSON.stringify(q));
+  // mile kama kanalı: üste Ø30 × 20 silindir (y 40 – 60), yan yüzüne dokun
+  await act(page, 'add-cylinder'); await page.waitForTimeout(500);
+  await tab(page, 'face');
+  await dokun([15, 50, 0]); await act(page, 'fmode-kanal');
+  await page.selectOption('#tabbody select[data-kn="tur"]', 'kama-mil'); await page.waitForTimeout(200);
+  expect(/Kama kanalı DIN 6885-1 8 × 7 \(mil Ø30, t1 4/.test(await body(page)), 'kama özeti: ' + (await body(page)).slice(0, 400));
+  await act(page, 'face-kanal'); await page.waitForTimeout(500);
+  q = await son();
+  expect(q.kanal === 'kama-mil' && q.w === 20 && q.l === 8 && q.rv === 4 && q.h === 5 && Math.abs(q.x - 11) < 0.05 && Math.abs(q.y - 50) < 0.05 && Math.abs(q.z) < 0.05, 'kama kanalı: ' + JSON.stringify(q));
+});
+
 /* ---------- C-Delik: delik sihirbazı (ISO tablolarından kılavuz / kademeli delik) ---------- */
 await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgisi), B-Rep hacmi kesin; sil (yardımcılarla), M6 kademeli boydan boya', 'C-Delik', async ({ page }) => {
   await tab(page, 'face');
