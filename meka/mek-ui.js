@@ -13,17 +13,18 @@ import { kaynakSanitize, kaynakHesap, kaynakRapor, KAYNAK_ORNEK, CELIK, DESEN } 
 import { pnoSanitize, pnoHesap, pnoRapor, PNO_ORNEK, silYeni, ROD as PNO_ROD, HORTUM } from './pnodevre.js?v=20261128a';
 import { kasnaktanMile, dislidenMile, konveyordenMile, uygula, valflerdenYukler, yukAktar } from './aktarim.js?v=20261128c';
 import { konvSanitize, konvHesap, konvRapor, KONV_ORNEK, TABLA } from './konveyor.js?v=20261128a';
+import { cyaySanitize, cyayHesap, cyayRapor, CYAY_ORNEK } from './cekmeyay.js?v=20261129a';
 import { yukEkle, elekSanitize } from './elec.js?v=20261118f';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 const PI = Math.PI;
-export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak', 'pno', 'konv'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak), pno: pnoSanitize(x.pno), konv: konvSanitize(x.konv) }; }
+export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak', 'pno', 'konv', 'cyay'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak), pno: pnoSanitize(x.pno), konv: konvSanitize(x.konv), cyay: cyaySanitize(x.cyay) }; }
 
 export function createMekUI(h) {
   const { api, esc } = h;
   let aci = 30, hedefStrok = '', hedefPsi = '', hedefR = '';
-  const Q = () => { const P = h.getP(); if (!P.mek || !P.mek.malta || !P.mek.dort || !P.mek.disli || !P.mek.yay || !P.mek.kasnak || !P.mek.kama || !P.mek.civata || !P.mek.tol || !P.mek.kaynak || !P.mek.pno || !P.mek.konv) P.mek = mekSanitize(P.mek); return P.mek; };
+  const Q = () => { const P = h.getP(); if (!P.mek || !P.mek.malta || !P.mek.dort || !P.mek.disli || !P.mek.yay || !P.mek.kasnak || !P.mek.kama || !P.mek.civata || !P.mek.tol || !P.mek.kaynak || !P.mek.pno || !P.mek.konv || !P.mek.cyay) P.mek = mekSanitize(P.mek); return P.mek; };
   const tr = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '—');
   const num = (attr, v, step = 'any') => `<input type="number" inputmode="decimal" step="${step}" data-mkm="${attr}" value="${Number.isFinite(v) ? v : ''}">`;
   const fld = (label, inner, birim = '') => `<label class="mk-f"><span>${esc(label)}</span>${inner}${birim ? `<i>${esc(birim)}</i>` : ''}</label>`;
@@ -385,6 +386,31 @@ export function createMekUI(h) {
     return s;
   }
 
+  /* ---------------- Çekme yayı ---------------- */
+  function cyaySvg(r) {
+    const W = 340, H = 70, g = r.g, n = Math.max(6, Math.min(22, Math.round(g.Nb))), x0 = 70, x1 = W - 70, yc = 34, rr = 14;
+    let p = `M${x0} ${yc - rr}`;
+    for (let k = 0; k < n; k++) { const x = x0 + (k + 0.5) * (x1 - x0) / n; p += ` L${x.toFixed(1)} ${yc + rr} L${(x0 + (k + 1) * (x1 - x0) / n).toFixed(1)} ${yc - rr}`; }
+    const kanca = (x, yon) => `<path d="M${x} ${yc - rr} A ${rr} ${rr} 0 1 ${yon > 0 ? 1 : 0} ${x} ${yc + rr}" fill="none" stroke="#fbbf24" stroke-width="2.5" transform="translate(${yon * rr} 0)"/>`;
+    const s = `<path d="${p}" fill="none" stroke="#fbbf24" stroke-width="2.5"/>${kanca(x0 - rr, -1)}${kanca(x1 + rr, 1)}<text x="${W / 2}" y="${H - 2}" fill="#94a3b8" font-size="9" text-anchor="middle">L0 ${tr(r.L0, 1)} mm · montaj ${tr(g.L1, 1)} → en uzun ${tr(g.L2, 1)} mm</text>`;
+    return `<div class="mk-tbl"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:380px;display:block;margin:auto">${s}</svg></div>`;
+  }
+  function cyayHtml(Y) {
+    const mats = [['dh', 'Patentli yay teli (EN 10270-1 DH)'], ['ns', 'Paslanmaz yay teli 1.4310 (NS)'], ['ozel', 'Elle gir']];
+    let s = '<div class="mk-card"><b>〰 Çekme yayı</b> — Kancalı helisel çekme yayı: yay sabiti, ön gerilme, kuvvetler, gövde ve kanca gerilmeleri, yorulma.<div class="mk-n">Boylar kancanın içinden içine ölçülür. Serbest boy tel ve sarımdan hesaplanır; montaj boyu en az serbest boy kadar olmalı.</div><div class="mk-btns"><button data-act="mk-mcyornek">📋 Şablon: Gerdirme kolu yayı</button></div></div>';
+    s += '<div class="mk-card"><b>Yay</b><div class="mk-grid">' + fld('Tel çapı', num('cyay.d', Y.d, 0.1), 'mm') + fld('Ortalama sarım çapı', num('cyay.D', Y.D, 0.5), 'mm') + fld('Gövde sarım sayısı', num('cyay.Nb', Y.Nb, 1), 'adet') + fld('Malzeme', sel('cyay.mat', Y.mat, mats))
+      + fld('Ön gerilme (0 = aralığın ortası)', num('cyay.Fi', Y.Fi, 0.5), 'N') + fld('Kanca dönüş yarıçapı (0 = 2·d)', num('cyay.r2', Y.r2, 0.5), 'mm') + '</div>';
+    if (Y.mat === 'ozel') s += '<div class="mk-grid">' + fld('Çekme dayanımı R_m', num('cyay.Rm', Y.Rm, 10), 'MPa') + fld('Kayma modülü G', num('cyay.G', Y.G, 500), 'MPa') + fld('Elastisite modülü E', num('cyay.E', Y.E, 1000), 'MPa') + '</div>';
+    s += '</div><div class="mk-card"><b>Çalışma</b><div class="mk-grid">' + fld('Montaj boyu', num('cyay.L1', Y.L1, 0.5), 'mm') + fld('En uzun çalışma boyu', num('cyay.L2', Y.L2, 0.5), 'mm')
+      + fld('Yük şekli', sel('cyay.dinamik', Y.dinamik, [['evet', 'Sürekli ileri–geri (yorulma)'], ['hayir', 'Statik / az tekrarlı']])) + (Y.dinamik === 'evet' ? fld('Tel yüzeyi', sel('cyay.bilye', Y.bilye, [['hayir', 'Bilyesiz'], ['evet', 'Bilyeli dövülmüş (shot peened)']])) : '') + '</div></div>';
+    const r = cyayHesap(Y);
+    if (r.hata) return s + `<div class="mk-card"><div class="mk-c hata">✗ ${esc(r.hata)}</div></div>`;
+    s += `<div class="mk-card"><b>Sonuç</b> ${r.uygun ? '<span class="mk-c ok">✓ Uygun</span>' : '<span class="mk-c hata">✗ Düzeltilmeli</span>'}` + cyaySvg(r);
+    s += `<div class="mk-s" style="font-size:1.1em">Yay sabiti <b>${tr(r.R, 3)} N/mm</b> · serbest boy <b>${tr(r.L0, 1)} mm</b> · ön gerilme <b>${tr(r.Fi, 1)} N</b></div>`;
+    s += `<div class="mk-s">Montajda <b>${tr(r.F1, 1)} N</b> · en uzunda <b>${tr(r.F2, 1)} N</b> · gövde ${tr(r.tau2, 0)} / ${tr(r.izG, 0)} MPa · kanca A ${tr(r.sA2, 0)} / ${tr(r.izA, 0)} MPa · kanca B ${tr(r.tB2, 0)} / ${tr(r.izB, 0)} MPa${r.nf != null ? ` · yorulma güvenliği gövde <b>${tr(r.nf, 2)}</b>, kanca B <b>${tr(r.nfB, 2)}</b>` : ''}</div>`;
+    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mcypdf">📄 Hesap raporu (PDF)</button></div><div class="mk-n">Shigley yöntemi. R_m tel çapına göre yaklaşık en düşük değerdir, tel sertifikasından doğrula. Ön boyutlandırmadır; seri üretimden önce yay üreticisinin onayı gerekir.</div></div>';
+    return s;
+  }
   /* ---------------- Bant konveyör ---------------- */
   function konvSvg(r) {
     const g = r.g, W = 340, Hh = 120, R = 12, x1 = 30, x2 = W - 30, aci = Math.max(-20, Math.min(20, r.aci)) * Math.PI / 180, y1 = 80, y2 = y1 - Math.tan(aci) * (x2 - x1);
@@ -421,8 +447,8 @@ export function createMekUI(h) {
   function html() {
     const M = Q();
     const tb = (k, t) => `<button data-act="mk-mtur-${k}" class="${M.tur === k ? 'on' : ''}">${t}</button>`;
-    let s = `<div class="mk-tabs">${tb('malta', '✚ Malta haçı')}${tb('krank', '⟳ Krank–biyel')}${tb('dort', '⧖ Dört çubuk')}${tb('disli', '⚙ Dişli')}${tb('yay', '🌀 Yay')}${tb('konv', '🛤 Konveyör')}</div><div class="mk-n">Makine elemanları:</div><div class="mk-tabs">${tb('kasnak', '➰ Kayış–kasnak')}${tb('kama', '🔑 Kama')}${tb('civata', '🔩 Cıvata')}${tb('tol', '📏 Tolerans zinciri')}${tb('kaynak', '🔥 Kaynak')}${tb('pno', '💨 Pnömatik devre')}</div>`;
-    const H = { krank: () => krankHtml(M.krank), dort: () => dortHtml(M.dort), disli: () => disliHtml(M.disli), yay: () => yayHtml(M.yay), kasnak: () => kasnakHtml(M.kasnak), kama: () => kamaHtml(M.kama), civata: () => civataHtml(M.civata), tol: () => tolHtml(M.tol), kaynak: () => kaynakHtml(M.kaynak), pno: () => pnoHtml(M.pno), konv: () => konvHtml(M.konv) };
+    let s = `<div class="mk-tabs">${tb('malta', '✚ Malta haçı')}${tb('krank', '⟳ Krank–biyel')}${tb('dort', '⧖ Dört çubuk')}${tb('disli', '⚙ Dişli')}${tb('yay', '🌀 Basma yayı')}${tb('cyay', '〰 Çekme yayı')}${tb('konv', '🛤 Konveyör')}</div><div class="mk-n">Makine elemanları:</div><div class="mk-tabs">${tb('kasnak', '➰ Kayış–kasnak')}${tb('kama', '🔑 Kama')}${tb('civata', '🔩 Cıvata')}${tb('tol', '📏 Tolerans zinciri')}${tb('kaynak', '🔥 Kaynak')}${tb('pno', '💨 Pnömatik devre')}</div>`;
+    const H = { krank: () => krankHtml(M.krank), dort: () => dortHtml(M.dort), disli: () => disliHtml(M.disli), yay: () => yayHtml(M.yay), kasnak: () => kasnakHtml(M.kasnak), kama: () => kamaHtml(M.kama), civata: () => civataHtml(M.civata), tol: () => tolHtml(M.tol), kaynak: () => kaynakHtml(M.kaynak), pno: () => pnoHtml(M.pno), konv: () => konvHtml(M.konv), cyay: () => cyayHtml(M.cyay) };
     return s + (H[M.tur] ? H[M.tur]() : maltaHtml(M.malta));
   }
   function input(el) {
@@ -452,7 +478,7 @@ export function createMekUI(h) {
   function act(a) {
     let m;
     const M = Q(), ad = (x) => (api.name() || 'proje') + x;
-    if ((m = /^mk-mtur-(malta|krank|dort|disli|yay|kasnak|kama|civata|tol|kaynak|pno|konv)$/.exec(a))) { M.tur = m[1]; aci = 30; h.changed(); return true; }
+    if ((m = /^mk-mtur-(malta|krank|dort|disli|yay|kasnak|kama|civata|tol|kaynak|pno|konv|cyay)$/.exec(a))) { M.tur = m[1]; aci = 30; h.changed(); return true; }
     if (a === 'mk-mornek') { M.malta = MALTA_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mkornek') { M.krank = KRANK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mstrok') {
@@ -460,6 +486,8 @@ export function createMekUI(h) {
       if (R == null) { api.toast('Bu biyel boyu ve kaçıklıkla bu strok olmaz: biyeli uzat'); return true; }
       M.krank.r = Math.round(R * 1000) / 1000; h.changed(); api.toast('Krank yarıçapı ' + tr(M.krank.r, 3) + ' mm'); return true;
     }
+    if (a === 'mk-mcyornek') { M.cyay = CYAY_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
+    if (a === 'mk-mcypdf') { const r = cyayHesap(M.cyay); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(cyayRapor(r, api.name() || '')), ad('_cekme_yayi.pdf')); api.toast('İndirildi'); return true; }
     if (a === 'mk-mnvornek') { M.konv = KONV_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mnvpdf') { const r = konvHesap(M.konv); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(konvRapor(r, api.name() || '')), ad('_konveyor.pdf')); api.toast('İndirildi'); return true; }
     if (a === 'mk-mnpornek') { M.pno = PNO_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
@@ -547,7 +575,7 @@ export function createMekUI(h) {
       ['malta', 'Malta haçı', maltaHesap, maltaRapor], ['krank', 'Krank–biyel', krankHesap, krankRapor], ['dort', 'Dört çubuk', dortHesap, dortRapor],
       ['disli', 'Dişli mukavemeti', disliHesap, disliRapor], ['yay', 'Basma yayı', yayHesap, yayRapor], ['kasnak', 'Kayış–kasnak', kasnakHesap, kasnakRapor],
       ['kama', 'Kama', kamaHesap, kamaRapor], ['civata', 'Cıvata', civataHesap, civataRapor], ['tol', 'Tolerans zinciri', tolHesap, tolRapor],
-      ['kaynak', 'Köşe kaynağı', kaynakHesap, kaynakRapor], ['pno', 'Pnömatik devre', pnoHesap, pnoRapor], ['konv', 'Bant konveyör', konvHesap, konvRapor],
+      ['kaynak', 'Köşe kaynağı', kaynakHesap, kaynakRapor], ['pno', 'Pnömatik devre', pnoHesap, pnoRapor], ['konv', 'Bant konveyör', konvHesap, konvRapor], ['cyay', 'Çekme yayı', cyayHesap, cyayRapor],
     ];
     return L.map(([k, baslik, hes, rap]) => ({ id: 'm-' + k, ad: baslik, satir: () => { try { const r = hes(M[k]); return r.hata ? null : rap(r, ad); } catch (e) { return null; } } }));
   }

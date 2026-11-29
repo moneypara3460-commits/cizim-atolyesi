@@ -40,6 +40,8 @@ export const SCREW_DEFAULTS = {
   strok: 300, v: 0.25, ta: 0.15, td: 0.5, tutma: 'motor', // hareket: strok mm, en yüksek hız m/s, hızlanma = yavaşlama süresi s, bekleme s
   Jm: 0.00012, Tn: 1.27, Tmax: 3.8, nmax: 3000,           // motor: rotor ataleti kg·m², anma torku N·m, en yüksek tork N·m, en yüksek devir dev/dk
   SF: 1.5, oranSinir: 10,                                 // güvenlik katsayısı (RMS tork), izin verilen atalet oranı (üreticiye göre)
+  motorTip: 'servo', Tv: 0, SFs: 2,                       // step motorda: en yüksek devirdeki çekme torku (katalog eğrisi), adım kaçırmaya karşı güvenlik
+  Ca: 0, Ck: 0, nk: 4, kBaz: 50, fw: 1.2, hedefH: 20000,  // ömür: vida dinamik yük sayısı N, kızak arabası C N, araba sayısı, C'nin km tabanı, yük katsayısı, hedef saat (0 = hesaplanmaz)
 };
 
 export function screwAxis(input) {
@@ -93,16 +95,12 @@ export function screwAxis(input) {
 
   R.c(nS <= 0.8 * nc, 'hata', `Vida devri ${nS.toFixed(0)} dev/dk, izin verilen (kritik devrin %80'i) ${(0.8 * nc).toFixed(0)} dev/dk`);
   R.c(Fmax <= 0.5 * Pk, 'hata', `En büyük eksenel kuvvet ${Fmax.toFixed(0)} N, izin verilen (burkulma yükünün %50'si) ${(0.5 * Pk).toFixed(0)} N` + (x.mount === 'sabit-serbest' ? '' : ' (çekme yönündeki yükte burkulma olmaz; basma için geçerlidir)'));
-  R.c(nM <= x.nmax, 'hata', `Motor devri ${nM.toFixed(0)} dev/dk, motorun en yüksek devri ${x.nmax} dev/dk`);
-  R.c(Trms * x.SF <= x.Tn, 'hata', `RMS tork × güvenlik (${Trms.toFixed(3)} × ${x.SF} = ${(Trms * x.SF).toFixed(3)} N·m), motor anma torku ${x.Tn} N·m`);
-  R.c(Tpk <= x.Tmax, 'hata', `En yüksek tork ${Tpk.toFixed(3)} N·m, motorun en yüksek torku ${x.Tmax} N·m`);
-  if (Tpk <= x.Tmax) R.c(Tpk <= 0.8 * x.Tmax, 'uyari', `En yüksek tork motor sınırının %${Math.round((100 * Tpk) / x.Tmax)}'i: sürücü akım sınırını ve sıcaklığı kontrol et`);
-  R.c(ratio <= x.oranSinir, 'uyari', `Atalet oranı ${ratio.toFixed(1)} : 1, hedef ≤ ${x.oranSinir} : 1 (üreticinin değeri esastır; yüksek oran ayar zorluğu ve titreşim getirir)`);
-  if (Tdec < 0) R.c(true, 'bilgi', 'Yavaşlamada motor frenliyor (geri besleme enerjisi): sürücünün fren direnci kapasitesini kontrol et');
+  const st = motorKontrol(R, x, { nM, Trms, Tpk, ratio, Tacc, Tdec, Tl });
+  const om = eksenOmru(R, x, { a, vp, tc, tcyc, th });
   if (x.aci > 0 && x.tutma !== 'motor') R.c(true, 'bilgi', 'Eğik / düşey eksen: fren güvenilirliği güvenlik değerlendirmesinde ayrıca ele alınmalı');
   if (x.aci >= 45 && x.etaS >= 0.85) R.c(true, 'bilgi', 'Bilyalı vida kendiliğinden kilitlenmez: elektrik kesilince yük düşer, frenli motor ya da mekanik kilit gerekir');
 
-  return { tur: 'vida', giris: x, sonuc: { tc, tcyc, a, Fsur, Fmax, nS, nM, Js, Jl, Jref, ratio, Tl, Tacc, Tdec, Thold, Tpk, Trms, nc, Pk }, adimlar: R.steps, kontroller: R.checks, uygun: R.checks.every((c) => c.ok || c.duzey !== 'hata') };
+  return { tur: 'vida', giris: x, sonuc: { tc, tcyc, a, Fsur, Fmax, nS, nM, Js, Jl, Jref, ratio, Tl, Tacc, Tdec, Thold, Tpk, Trms, nc, Pk, ...st, ...om }, adimlar: R.steps, kontroller: R.checks, uygun: R.checks.every((c) => c.ok || c.duzey !== 'hata') };
 }
 
 /* ======================= 2) Rulman ömrü — ISO 281 temel nominal ömür ======================= */
@@ -183,13 +181,8 @@ function motorDuty(R, x, Jtot, w, ta, tc, td, Tl, Th, nM) {
   const Tpk = R.s('En yüksek tork', 'T_tepe = max(|T_h|, |T_y|)', Math.max(Math.abs(Tacc), Math.abs(Tdec)), 'N·m', 'Dinamik');
   const Trms = R.s('Etkin (RMS) tork', 'T_rms = √((T_h²·ta + T_yük²·tc + T_y²·ta + T_b²·tb) / tçevrim)', Math.sqrt((Tacc ** 2 * ta + Tl ** 2 * tc + Tdec ** 2 * ta + Th ** 2 * td) / tcyc), 'N·m', 'Dinamik');
   const ratio = R.s('Atalet oranı', "k = (J_toplam − J_motor) / J_motor", (Jtot - x.Jm) / x.Jm, '—', 'Dinamik');
-  R.c(nM <= x.nmax, 'hata', `Motor devri ${nM.toFixed(0)} dev/dk, motorun en yüksek devri ${x.nmax} dev/dk`);
-  R.c(Trms * x.SF <= x.Tn, 'hata', `RMS tork × güvenlik (${Trms.toFixed(3)} × ${x.SF} = ${(Trms * x.SF).toFixed(3)} N·m), motor anma torku ${x.Tn} N·m`);
-  R.c(Tpk <= x.Tmax, 'hata', `En yüksek tork ${Tpk.toFixed(3)} N·m, motorun en yüksek torku ${x.Tmax} N·m`);
-  if (Tpk <= x.Tmax) R.c(Tpk <= 0.8 * x.Tmax, 'uyari', `En yüksek tork motor sınırının %${Math.round((100 * Tpk) / x.Tmax)}'i: sürücü akım sınırını ve sıcaklığı kontrol et`);
-  R.c(ratio <= x.oranSinir, 'uyari', `Atalet oranı ${ratio.toFixed(1)} : 1, hedef ≤ ${x.oranSinir} : 1 (üreticinin değeri esastır)`);
-  if (Tdec < 0) R.c(true, 'bilgi', 'Yavaşlamada motor frenliyor (geri besleme enerjisi): sürücünün fren direnci kapasitesini kontrol et');
-  return { alpha, Tacc, Tdec, Tpk, Trms, ratio, tcyc };
+  const st = motorKontrol(R, x, { nM, Trms, Tpk, ratio, Tacc, Tdec, Tl }, ' (üreticinin değeri esastır)');
+  return { alpha, Tacc, Tdec, Tpk, Trms, ratio, tcyc, ...st };
 }
 function profile(R, x, s, v) {
   let vp = v, tc;
@@ -200,7 +193,71 @@ function profile(R, x, s, v) {
   return { vp, tc };
 }
 const MOTOR_KEYS = ['Jm', 'Tn', 'Tmax', 'nmax', 'SF', 'oranSinir'];
-const MOTOR_DEF = { Jm: 0.00012, Tn: 1.27, Tmax: 3.8, nmax: 3000, SF: 1.5, oranSinir: 10 };
+// Motor kontrolleri (servo: RMS / tepe tork; step: devre göre düşen çekme torku — adım kaçırma).
+// Step motorun çekme (pull-out) torku eğrisi iki noktayla doğrusal yaklaşılır: düşük devirde T_max (tutma torkuna yakın),
+// en yüksek devirde T_nmax (katalog eğrisinden, kendi sürücü geriliminde okunur).
+function motorKontrol(R, x, { nM, Trms, Tpk, ratio, Tacc, Tdec, Tl }, oranNot = ' (üreticinin değeri esastır; yüksek oran ayar zorluğu ve titreşim getirir)') {
+  const step = x.motorTip === 'step', out = {};
+  R.c(nM <= x.nmax, 'hata', `Motor devri ${nM.toFixed(0)} dev/dk, motorun en yüksek devri ${x.nmax} dev/dk`);
+  if (step) {
+    if (!(fin(x.Tv) && x.Tv > 0)) bad('Step motor için en yüksek devirdeki çekme torkunu (katalog eğrisinden) gir');
+    if (!(fin(x.SFs) && x.SFs >= 1)) bad('Step motor güvenlik katsayısı en az 1 olmalı');
+    if (x.Tv > x.Tmax) bad('Step motor: en yüksek devirdeki tork, düşük devirdeki torktan büyük olamaz');
+    const Tn_ = R.s('Step motorun bu devirdeki çekme torku', 'T(n) = T_max − (T_max − T_nmax)·n / n_max   (katalog eğrisinden doğrusal ara değer)', x.Tmax - (x.Tmax - x.Tv) * Math.min(nM, x.nmax) / x.nmax, 'N·m', 'Katalog');
+    const Tger = Math.max(Math.abs(Tacc), Math.abs(Tdec), Math.abs(Tl));
+    out.Tstep = Tn_; out.stepPay = Tn_ / Math.max(Tger, 1e-12);
+    R.c(Tger * x.SFs <= Tn_, 'hata', `Step motor: gereken tork × güvenlik (${Tger.toFixed(3)} × ${x.SFs} = ${(Tger * x.SFs).toFixed(3)} N·m), motorun ${nM.toFixed(0)} dev/dk'daki çekme torku ${Tn_.toFixed(3)} N·m` + (Tger * x.SFs <= Tn_ ? '' : ' — adım kaçırır: hızlanma süresini uzat, oranı değiştir ya da daha büyük motor seç'));
+    R.c(ratio <= x.oranSinir, 'uyari', `Atalet oranı ${ratio.toFixed(1)} : 1, hedef ≤ ${x.oranSinir} : 1 (step motorda yüksek oran rezonans ve adım kaçırma riskini artırır)`);
+    R.c(true, 'bilgi', 'Step motor geri beslemesizdir: adım kaçırırsa konum kaybolur ve sürücü bunu bilmez. Kritik eksende kapalı çevrim (enkoderli) step ya da servo düşün. Çekme torku eğrisi sürücü gerilimine bağlıdır.');
+  } else {
+    R.c(Trms * x.SF <= x.Tn, 'hata', `RMS tork × güvenlik (${Trms.toFixed(3)} × ${x.SF} = ${(Trms * x.SF).toFixed(3)} N·m), motor anma torku ${x.Tn} N·m`);
+    R.c(Tpk <= x.Tmax, 'hata', `En yüksek tork ${Tpk.toFixed(3)} N·m, motorun en yüksek torku ${x.Tmax} N·m`);
+    if (Tpk <= x.Tmax) R.c(Tpk <= 0.8 * x.Tmax, 'uyari', `En yüksek tork motor sınırının %${Math.round((100 * Tpk) / x.Tmax)}'i: sürücü akım sınırını ve sıcaklığı kontrol et`);
+    R.c(ratio <= x.oranSinir, 'uyari', `Atalet oranı ${ratio.toFixed(1)} : 1, hedef ≤ ${x.oranSinir} : 1` + oranNot);
+  }
+  if (Tdec < 0) R.c(true, 'bilgi', 'Yavaşlamada motor frenliyor (geri besleme enerjisi): sürücünün fren direnci kapasitesini kontrol et');
+  return out;
+}
+
+// Bilyalı vida ve doğrusal kızak ömrü (yamuk hız profili, ileri + geri strok).
+// Vida (ISO 3408-5 / THK): eşdeğer eksenel yük F_m = (Σ|F|³·s / Σs)^(1/3), L = (C_a / (f_w·F_m))³·10⁶ devir.
+// Kızak (THK / ISO 14728-1): araba başına yük P = m·g·cos θ / araba sayısı (moment yükü yok sayılır), L = (C / (f_w·P))³·taban km.
+function eksenOmru(R, x, { a, vp, tc, tcyc, th }) {
+  const out = {};
+  if (!(x.Ca > 0) && !(x.Ck > 0)) return out;
+  if (!(fin(x.fw) && x.fw >= 1)) bad('Yük katsayısı f_w en az 1 olmalı');
+  const Ph = x.P / 1000, Fg = x.m * G * Math.sin(th), Fu = x.mu * x.m * G * Math.cos(th), ma = x.m * a;
+  const sA = vp * x.ta / 2, sC = vp * tc;
+  const tam = 2 * tcyc;                          // ileri + geri (her stroktan sonra bekleme)
+  const yolCevrim = 2 * x.strok / 1000;          // m
+  if (x.Ca > 0) {
+    // ileri strok (+): sürtünme ve ivme hareket yönünde; işlem kuvveti yalnız ileri strokta. Geri strok (−): sürtünme ve ivme ters işaretli.
+    const P = [[Fg + Fu + ma + x.Fdis, sA], [Fg + Fu + x.Fdis, sC], [Fg + Fu - ma + x.Fdis, sA], [Fg - Fu - ma, sA], [Fg - Fu, sC], [Fg - Fu + ma, sA]];
+    const Ss = P.reduce((t, [, s]) => t + s, 0);
+    const Fm = R.s('Vida eşdeğer eksenel yükü', 'F_m = (Σ|F|³·s / Σs)^(1/3)   (ileri + geri strokta hızlanma, sabit hız, yavaşlama; Fdış yalnız ileri)', Math.cbrt(P.reduce((t, [F, s]) => t + Math.abs(F) ** 3 * s, 0) / Ss), 'N', 'Ömür');
+    const Lr = R.s('Vida ömrü (devir)', 'L = (C_a / (f_w·F_m))³ · 10⁶', (x.Ca / (x.fw * Math.max(Fm, 1e-9))) ** 3 * 1e6, 'devir', 'Ömür');
+    const Lkm = R.s('Vida ömrü (yol)', 'L_km = L · Ph / 10⁶', Lr * Ph / 1000, 'km', 'Ömür');
+    const Lh = R.s('Vida ömrü (saat)', 'L_h = L_km·1000 / yol_çevrim · t_çevrim / 3600   (yol_çevrim = 2·strok)', Lkm * 1000 / yolCevrim * tam / 3600, 'saat', 'Ömür');
+    out.vida = { Fm, Lr, Lkm, Lh };
+    if (x.hedefH > 0) R.c(Lh >= x.hedefH, 'hata', `Vida ömrü ${Math.round(Lh).toLocaleString('tr-TR')} saat, hedef ${x.hedefH.toLocaleString('tr-TR')} saat` + (Lh >= x.hedefH ? '' : ' — daha büyük vida (C_a), daha küçük kütle ya da daha yumuşak hızlanma seç'));
+    R.c(Fm <= 0.3 * x.Ca, 'uyari', `F_m / C_a = ${(Fm / x.Ca).toFixed(2)}` + (Fm <= 0.3 * x.Ca ? '' : ': 0,3 üstü ağır yük; somun ön yükü ve ısınma için üreticiye danış'));
+  }
+  if (x.Ck > 0) {
+    if (!(x.nk >= 1)) bad('Kızak araba sayısı en az 1 olmalı');
+    if (Math.cos(th) < 0.2) R.c(true, 'bilgi', 'Düşey ya da çok eğik eksen: kızak arabaları ağırlığı değil moment yükünü taşır; bu basit hesap uygulanmaz, üreticinin moment tablosuyla hesapla.');
+    else {
+      const Pk = R.s('Kızak araba başına yük', 'P = m·g·cos θ / araba sayısı   (yük ortada; moment yükü yok sayıldı)', x.m * G * Math.cos(th) / x.nk, 'N', 'Ömür');
+      const Lkm = R.s('Kızak ömrü (yol)', `L = (C / (f_w·P))³ · ${x.kBaz} km`, (x.Ck / (x.fw * Pk)) ** 3 * x.kBaz, 'km', 'Ömür');
+      const Lh = R.s('Kızak ömrü (saat)', 'L_h = L·1000 / yol_çevrim · t_çevrim / 3600', Lkm * 1000 / yolCevrim * tam / 3600, 'saat', 'Ömür');
+      out.kizak = { P: Pk, Lkm, Lh };
+      if (x.hedefH > 0) R.c(Lh >= x.hedefH, 'hata', `Kızak ömrü ${Math.round(Lh).toLocaleString('tr-TR')} saat, hedef ${x.hedefH.toLocaleString('tr-TR')} saat` + (Lh >= x.hedefH ? '' : ' — daha büyük araba ya da daha çok araba kullan'));
+      R.c(true, 'bilgi', 'Kızak hesabında yükün arabalara eşit bölündüğü varsayıldı. Yük merkez dışındaysa ya da işlem kuvveti yana / yukarı etkiliyorsa moment yükünü üreticinin yöntemiyle ekle.');
+    }
+  }
+  return out;
+}
+
+const MOTOR_DEF = { Jm: 0.00012, Tn: 1.27, Tmax: 3.8, nmax: 3000, SF: 1.5, oranSinir: 10, motorTip: 'servo', Tv: 0, SFs: 2 };
 const bad = (m) => { throw Object.assign(new Error(m), { user: true }); };
 function positive(x, keys) { const n = keys.filter((k) => !(x[k] > 0)); if (n.length) bad('Sıfırdan büyük olmalı: ' + n.join(', ')); }
 
@@ -366,6 +423,7 @@ export const KAYNAK = {
   'ISO 281': 'ISO 281:2007 Rulmanlar — Dinamik yük sayıları ve nominal ömür',
   Mukavemet: 'Mukavemet: kiriş eğilmesi, sehim ve eğim (Roark / Shigley), von Mises eşdeğer gerilmesi',
   Katalog: 'Üretici kataloğu değerleri (kullanıcı girdisi)',
+  Ömür: 'Bilyalı vida ömrü ISO 3408-5 / doğrusal kızak ömrü ISO 14728-1 (THK genel katalog biçimi; kübik ortalama eşdeğer yük)',
 };
 export const BASLIK = { vida: 'Bilyalı vida tahrikli eksen: motor ve vida seçimi', rulman: 'Rulman ömrü (ISO 281)', pnomatik: 'Pnömatik silindir seçimi (ISO 15552 / ISO 6432)', kayis: 'Triger kayış tahrikli eksen: motor ve kayış', kremayer: 'Kremayer–pinyon tahrikli eksen: motor ve dişli', tabla: 'Döner tabla (indeksleme): motor ve redüktör', reduktor: 'Redüktör seçimi (katalog değerleriyle)', mil: 'Mil: eğilme, sehim, yatak eğimi ve statik gerilme' };
 
@@ -380,6 +438,8 @@ export const GIRDI_ADI = {
   M: ['Tabla kütlesi', 'kg'], Jek: ['Fikstür + parça ataleti', 'kg·m²'], tm: ['Hareket süresi', 's'], ka: ['Hızlanma payı', ''], Tsur: ['Tabla sürtünme torku', 'N·m'],
   T2rms: ['Sürekli (RMS) çıkış torku', 'N·m'], T2tepe: ['Tepe çıkış torku', 'N·m'], n2: ['Çıkış devri', 'dev/dk'], n1: ['Motor devri', 'dev/dk'], fs: ['Servis katsayısı fs', ''], T2N: ['Redüktör anma çıkış torku', 'N·m'], T2max: ['Redüktör en yüksek çıkış torku', 'N·m'], n1max: ['İzin verilen giriş devri', 'dev/dk'],
   durum: ['Yükleme durumu', ''], donen: ['Mil dönüyor mu', ''], Rm: ['Çekme dayanımı Rm', 'MPa'], yuzey: ['Yüzey', ''], centik: ['Çentik', ''], guvY: ['Güvenilirlik', '%'], nYor: ['İstenen yorulma güvenliği', ''], F: ['Kuvvet', 'N'], a: ['Yükün sol yatağa uzaklığı', 'mm'], T: ['İletilen tork', 'N·m'], E: ['Elastisite modülü', 'MPa'], Re: ['Akma dayanımı Re', 'MPa'], Sgerek: ['İstenen statik güvenlik', ''], yIzin: ['İzin verilen sehim (0 = kontrol yok)', 'mm'], tIzin: ['İzin verilen eğim (0 = kontrol yok)', 'rad'],
+  motorTip: ['Motor tipi', ''], Tv: ['Step: en yüksek devirdeki çekme torku', 'N·m'], SFs: ['Step: adım kaçırma güvenliği', ''],
+  Ca: ['Vida dinamik yük sayısı C_a', 'N'], Ck: ['Kızak arabası dinamik yük sayısı C', 'N'], nk: ['Kızak araba sayısı', ''], kBaz: ['Kızak C değerinin tabanı', 'km'], fw: ['Yük katsayısı f_w', ''], hedefH: ['Hedef ömür', 'saat'],
   D: ['Silindir iç çapı', 'mm'], Dt: ['Tabla çapı', 'mm'], p: ['Çalışma basıncı', 'bar'], yuk: ['Yük', 'N'], yon: ['Kuvvet yönü', ''], dinamik: ['Hareketli yük', ''], cevrim: ['Çevrim sayısı', '/dk'], eta: ['Kuvvet verimi', ''],
 };
 const num = (v) => (Math.abs(v) >= 1000 ? v.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : Math.abs(v) >= 1 ? v.toLocaleString('tr-TR', { maximumFractionDigits: 3 }) : v.toLocaleString('tr-TR', { maximumSignificantDigits: 4 }));
@@ -391,7 +451,7 @@ export function reportLines(r, proje = '') {
   L.push('');
   L.push('GİRDİLER');
   if (typeof r.giris._kaynak === 'string') L.push('  Aktarım: ' + r.giris._kaynak);
-  for (const [k, v] of Object.entries(r.giris)) if (v != null && typeof v !== 'object' && k[0] !== '_') { const [ad, br] = GIRDI_ADI[k] || [k, '']; L.push('  ' + ad + ' = ' + (typeof v === 'number' ? num(v) : typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : k === 'mount' && SCREW_MOUNT[v] ? SCREW_MOUNT[v].ad : k === 'yuzey' && YUZEY[v] ? YUZEY[v][0] : k === 'centik' && CENTIK[v] ? CENTIK[v][0] : k === 'donen' ? (v === 'hayir' ? 'hayır' : 'evet') : v) + (br ? ' ' + br : '')); }
+  for (const [k, v] of Object.entries(r.giris)) if (v != null && typeof v !== 'object' && k[0] !== '_') { const [ad, br] = GIRDI_ADI[k] || [k, '']; L.push('  ' + ad + ' = ' + (typeof v === 'number' ? num(v) : typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : k === 'mount' && SCREW_MOUNT[v] ? SCREW_MOUNT[v].ad : k === 'yuzey' && YUZEY[v] ? YUZEY[v][0] : k === 'centik' && CENTIK[v] ? CENTIK[v][0] : k === 'donen' ? (v === 'hayir' ? 'hayır' : 'evet') : k === 'motorTip' ? (v === 'step' ? 'step (adım) motoru' : 'servo') : v) + (br ? ' ' + br : '')); }
   L.push('');
   L.push('HESAP ADIMLARI');
   r.adimlar.forEach((s, i) => L.push(`  ${i + 1}. ${s.ad}: ${s.formul} = ${num(s.deger)} ${s.birim}  [${s.kaynak}]`));

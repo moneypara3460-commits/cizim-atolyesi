@@ -1268,6 +1268,52 @@ await T('Konveyör (şablon, tambur miline aktarım), bakım planı (projeden ka
   expect(/^%PDF/.test(cp.text) && /_teknik_dosya\.pdf$/.test(cp.name) && /Subtype\s*\/Image/.test(cp.text), 'CE teknik dosyası PDF');
 });
 
+await T('Vida ve kızak ömrü, step motor, kütüphanedeki motorları eksende deneme ve bağlama, çekme yayı, satın alma listesi (hammadde + hazır parça, CSV / PDF)', 'M-Satin', async ({ page }) => {
+  await act(page, 'add-box'); await page.waitForTimeout(400);
+  await tab(page, 'meka');
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mk="${k}"]`); const tg = await i.evaluate((e) => e.tagName); if (tg === 'SELECT') await i.selectOption(String(v)); else await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  // vidalı eksen: örnek + vida / kızak ömrü
+  await act(page, 'mk-k-vida'); await act(page, 'mk-ornek');
+  await set('vida.Ca', 7600); await set('vida.Ck', 0);
+  let b = await body(page);
+  expect(/Vida ömrü \(F_m = /.test(b) && /saat · /.test(b), 'vida ömrü satırı: ' + b.slice(0, 300));
+  // step motor: devre göre tork
+  await set('vida.motorTip', 'step'); await set('vida.Tv', 0.3);
+  b = await body(page);
+  expect(/Step: bu devirdeki çekme torku/.test(b) && /Step motor: gereken tork × güvenlik/.test(b), 'step motor kontrolü');
+  await set('vida.motorTip', 'servo');
+  // ürün ağacına iki motor: biri küçük, biri yeterli
+  await act(page, 'mk-v-agac');
+  const motor = async (ad, d) => {
+    await act(page, 'mk-add-motor');
+    const id = await page.evaluate(() => [...document.querySelectorAll('#tabbody [data-mki$=".ad"]')].pop().dataset.mki.split('.')[0]);
+    const f = async (k, v) => { const i = page.locator(`#tabbody [data-mki="${id}.${k}"]`); await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(80); };
+    await f('ad', ad); for (const [k, v] of Object.entries(d)) await f('deger.' + k, v);
+    await act(page, 'mk-ed-0');
+  };
+  await motor('Küçük servo', { Jm: 0.00001, Tn: 0.16, Tmax: 0.48, nmax: 3000 });
+  await motor('Büyük servo', { Jm: 0.00012, Tn: 1.27, Tmax: 3.8, nmax: 3000 });
+  await act(page, 'mk-v-hesap'); await act(page, 'mk-k-vida');
+  await act(page, 'mk-x-dene'); b = await body(page);
+  expect(/1 \/ 2 motor uygun/.test(b) && /Büyük servo/.test(b) && /Küçük servo/.test(b), 'motor deneme listesi: ' + (b.match(/Motor seçimi[\s\S]{0,400}/) || [''])[0]);
+  const bag = await page.evaluate(() => [...document.querySelectorAll('#tabbody [data-act^="mk-x-bag-"]')].map((e) => e.dataset.act));
+  expect(bag.length === 1, 'yalnız uygun motor bağlanabilir: ' + bag.join(','));
+  await act(page, bag[0]);
+  expect(/🔗 bu eksene bağlı/.test(await body(page)), 'motor bağlandı');
+  // çekme yayı
+  await act(page, 'mk-v-mek'); await act(page, 'mk-mtur-cyay'); await act(page, 'mk-mcyornek');
+  b = await body(page);
+  expect(/Çekme yayı/.test(b) && /Yay sabiti 1,463 N\/mm/.test(b) && /serbest boy 52,5 mm/.test(b) && /✓ Uygun/.test(b), 'çekme yayı şablonu: ' + b.slice(0, 300));
+  const yp = await download(page, () => act(page, 'mk-mcypdf')); expect(/^%PDF/.test(yp.text) && /_cekme_yayi\.pdf$/.test(yp.name), 'çekme yayı PDF');
+  // satın alma listesi
+  await act(page, 'mk-v-satin'); b = await body(page);
+  expect(/Satın alma listesi/.test(b) && /BLOK \/ PLAKA PAR/.test(b) && /Çelik \(S235\) — 86 × 66 × 46 mm: 1 adet/.test(b) && /Küçük servo/.test(b) && /Büyük servo/.test(b), 'satın alma: ' + b.slice(b.indexOf('Satın alma listesi'), b.indexOf('Satın alma listesi') + 900).replace(/\n/g, ' | '));
+  const ad = page.locator('#tabbody [data-mkg="adet"]'); await ad.fill('3'); await ad.dispatchEvent('change'); await page.waitForTimeout(200);
+  expect(/3 ×<\/b> Büyük servo|3 × Büyük servo/.test(await body(page)), '3 makine için adet');
+  const sc = await download(page, () => act(page, 'mk-g-csv')); expect(/_satin_alma\.csv$/.test(sc.name) && /HAZIR PARÇALAR/.test(sc.text), 'satın alma CSV');
+  const sp = await download(page, () => act(page, 'mk-g-pdf')); expect(/^%PDF/.test(sp.text) && /_satin_alma\.pdf$/.test(sp.name), 'satın alma PDF');
+});
+
 await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart sonucundan değerlendirilir; revizyon dört göz ile onaylanır; yenileme sonrası parmak izi aynı, değişiklik algılanır; matris CSV, PDF; STEP AP242 (gerçek OCCT, geri okuma)', 'M-Izlenebilirlik', async ({ page }) => {
   await act(page, 'add-box'); await page.waitForTimeout(400);
   await tab(page, 'meka');

@@ -4,7 +4,7 @@
 
 // Bileşen türleri ve katalog alanları: [anahtar, etiket, birim, zorunlu]
 export const KINDS = {
-  motor: { ad: 'Servo / adım motoru', alanlar: [['Jm', 'Rotor ataleti', 'kg·m²', 1], ['Tn', 'Anma torku', 'N·m', 1], ['Tmax', 'En yüksek tork', 'N·m', 1], ['nmax', 'En yüksek devir', 'dev/dk', 1], ['Pn', 'Anma gücü', 'W'], ['U', 'Besleme gerilimi', 'V'], ['In', 'Anma akımı', 'A'], ['fren', 'Frenli (1 = evet)', ''], ['Pf', 'Fren gücü (24 V)', 'W']] },
+  motor: { ad: 'Servo / adım motoru', alanlar: [['Jm', 'Rotor ataleti', 'kg·m²', 1], ['Tn', 'Anma torku', 'N·m', 1], ['Tmax', 'En yüksek tork', 'N·m', 1], ['nmax', 'En yüksek devir', 'dev/dk', 1], ['Pn', 'Anma gücü', 'W'], ['U', 'Besleme gerilimi', 'V'], ['In', 'Anma akımı', 'A'], ['fren', 'Frenli (1 = evet)', ''], ['Pf', 'Fren gücü (24 V)', 'W'], ['adim', 'Step (adım) motoru (1 = evet, 0 = servo)', ''], ['Tv', 'Step: en yüksek devirdeki çekme torku (eğriden)', 'N·m']] },
   reduktor: { ad: 'Redüktör / kayış kasnak', alanlar: [['i', 'Oran (giriş / çıkış devri)', '', 1], ['eta', 'Verim', '', 1], ['J', 'Girişe göre atalet', 'kg·m²'], ['Tmax', 'İzin verilen en yüksek çıkış torku', 'N·m'], ['T2N', 'Anma çıkış torku', 'N·m'], ['n1max', 'İzin verilen giriş devri', 'dev/dk']] },
   vida: { ad: 'Bilyalı vida', alanlar: [['P', 'Hatve', 'mm', 1], ['d', 'Anma çapı', 'mm', 1], ['dr', 'Diş dibi çapı', 'mm', 1], ['L', 'Yataklar arası boy', 'mm', 1], ['eta', 'Verim', '', 1], ['Ca', 'Dinamik yük sayısı', 'N']] },
   kaplin: { ad: 'Kaplin', alanlar: [['J', 'Atalet', 'kg·m²', 1], ['Tn', 'Anma torku', 'N·m']] },
@@ -49,7 +49,7 @@ export function sanitize(o) {
   P.nextId = Math.max(fin(o.nextId) ? o.nextId : 1, ...P.items.map((i) => i.id + 1), 1);
   // Hesap girdileri, elektrik, PLC, güvenlik ve benzetim verisi burada yalnız taşınır; ui.js her birini kendi
   // temizleme işleviyle (elekSanitize, plcSanitize, guvSanitize, simSanitize, izSanitize, kamSanitize) doğrular.
-  for (const k of ['calc', 'elek', 'plc', 'guv', 'sim', 'iz', 'kam', 'cevrim', 'mek', 'teklif', 'dfa', 'rapor', 'bakim', 'ce']) if (o[k] && typeof o[k] === 'object') P[k] = o[k];
+  for (const k of ['calc', 'elek', 'plc', 'guv', 'sim', 'iz', 'kam', 'cevrim', 'mek', 'teklif', 'dfa', 'rapor', 'bakim', 'ce', 'satin']) if (o[k] && typeof o[k] === 'object') P[k] = o[k];
   return P;
 }
 
@@ -82,8 +82,8 @@ export function applyLinks(tur, giris, P) {
     for (const m of missing(it)) eksik.push(it.ad + ': ' + m);
   };
   if (tur === 'vida' || tur === 'kayis' || tur === 'kremayer' || tur === 'tabla') {
-    use('motor', [['Jm', 'Jm'], ['Tn', 'Tn'], ['Tmax', 'Tmax'], ['nmax', 'nmax']]);
-    if (tur === 'vida') use('vida', [['P', 'P'], ['d', 'd'], ['dr', 'dr'], ['L', 'L'], ['eta', 'etaS']]);
+    use('motor', [['Jm', 'Jm'], ['Tn', 'Tn'], ['Tmax', 'Tmax'], ['nmax', 'nmax'], ['adim', 'motorTip', (v) => (v === 1 ? 'step' : 'servo')], ['Tv', 'Tv']]);
+    if (tur === 'vida') use('vida', [['P', 'P'], ['d', 'd'], ['dr', 'dr'], ['L', 'L'], ['eta', 'etaS'], ['Ca', 'Ca']]);
     use('reduktor', [['i', 'i'], ['eta', 'etaG']]);
     // kaplin ve redüktör giriş ataleti motor milinde toplanır
     const k = itemById(P, b.kaplin), r = itemById(P, b.reduktor);
