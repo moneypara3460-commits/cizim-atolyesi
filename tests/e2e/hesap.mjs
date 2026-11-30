@@ -175,7 +175,7 @@ await R.test('Hesabımı sil: SİL yazılmadan düğme kapalı; silince sunucuya
   for (const pg of ['gizlilik.html', 'hesap-silme.html']) {
     const r = await p.goto(url + 'tanitim/' + pg); expect(r.ok(), pg + ' açılmadı');
     const t = await p.textContent('h1'); expect(/Gizlilik|silme/i.test(t), pg + ': ' + t);
-    expect(await p.locator('a[href^="mailto:bakplanla.destek@gmail.com"]').count() > 0, pg + ' iletişim adresi yok');
+    expect(await p.locator('a[href^="mailto:cizimatolyesi.destek@gmail.com"]').count() > 0, pg + ' iletişim adresi yok');
     const ov = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); expect(ov <= 1, pg + ' taşma ' + ov);
   }
   expect(!errs.length, errs.join(' | '));
