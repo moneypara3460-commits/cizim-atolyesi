@@ -34,7 +34,7 @@ export function openMultiViewPhotoModel(api) {
   root.innerHTML=`
 <div class="r"><button data-a="close">✕ Kapat</button><div class="ttl">AI Fotoğraftan CAD · Çoklu Görünüş</div></div>
 <div class="card"><b>En az 4 farklı açı gerekli.</b><div class="muted">Aynı parçayı ön, üst, yan ve perspektif açılarından çek. Tek fotoğrafla analiz başlatılamaz.</div><div id="mv-slots"></div></div>
-<div class="card"><b>Referans ölçüsü (önerilir)</b><div class="r" style="padding:6px 0"><input id="mv-known" type="number" min="1" max="5000" step=".1" placeholder="Ölçü (mm)" style="width:130px"><input id="mv-axis" value="diameter" type="text" placeholder="Eksen: diameter / x / y / z" style="flex:1"></div><div class="muted">Kumpasla bildiğin tek bir ölçüyü gir. Ölçü girilmezse model ölçeği tahminidir. Fotoğraftan görünmeyen iç detaylar kesin olarak çıkarılamaz.</div><input id="mv-hint" maxlength="300" placeholder="Parça hakkında not (isteğe bağlı)" style="width:100%;margin-top:8px"></div>
+<div class="card"><b>Referans ölçüsü (önerilir)</b><div class="r" style="padding:6px 0"><input id="mv-known" type="number" min="1" max="5000" step=".1" placeholder="Ölçü (mm)" style="width:130px"><select id="mv-axis" style="flex:1"><option value="x">X genişliği</option><option value="y">Y yüksekliği</option><option value="z">Z derinliği</option></select></div><div class="muted">Kumpasla bildiğin tek bir ölçüyü gir. Ölçü girilmezse model ölçeği tahminidir. Fotoğraftan görünmeyen iç detaylar kesin olarak çıkarılamaz.</div><input id="mv-hint" maxlength="300" placeholder="Parça hakkında not (isteğe bağlı)" style="width:100%;margin-top:8px"></div>
 <div class="r"><button data-a="analyze" class="on grow">Fotoğrafları analiz et</button></div>
 <div class="card res" id="mv-result" style="display:none"></div>
 <div class="r" id="mv-add" style="display:none;padding-bottom:14px"><button data-a="add" class="ok grow">✓ Modeli CAD'e ekle</button></div>`;
@@ -64,7 +64,7 @@ export function openMultiViewPhotoModel(api) {
     if(action==='analyze'&&!busy){
       const list=[...photos.values()],check=validatePhotoSet(list);
       if(!check.ok){$('mv-result').style.display='';$('mv-result').innerHTML='<span class="warn">'+check.errors.map(esc).join('\n')+'</span>';return;}
-      const raw=$('mv-known').value.trim(),axis=$('mv-axis').value.trim()||'diameter';
+      const raw=$('mv-known').value.trim(),axis=$('mv-axis').value;
       let known=null;
       if(raw){const v=validateReferenceDimension(axis,raw);if(!v.ok){api.toast(v.error);return;}known=v.mm;}
       busy=true;model=null;$('mv-add').style.display='none';$('mv-result').style.display='';$('mv-result').textContent='Görüntüler birlikte analiz ediliyor…';
@@ -75,10 +75,10 @@ export function openMultiViewPhotoModel(api) {
         const response=await fetch(ENDPOINT,{method:'POST',headers:h,body:JSON.stringify({images,hint:$('mv-hint').value.trim(),known:known?{mm:known,axis}:undefined})});
         const data=await response.json().catch(()=>({}));
         if(!response.ok||!data.ok)throw new Error(data.error||'Sunucu hatası ('+response.status+')');
-        model=photoToParts(data.result,known);
+        model=photoToParts(data.result,known,axis);
         if(!model.ok)throw new Error('Fotoğraflardan geçerli bir katı başlangıç modeli üretilemedi.');
         const bb=partsBounds(model.parts),solid=model.parts.filter(p=>p.op==='add').length,cut=model.parts.length-solid;
-        $('mv-result').innerHTML='<b>Çoklu görünüş analizi tamamlandı</b>\n'+solid+' katı özellik'+(cut?', '+cut+' kesme özelliği':'')+'\nYaklaşık sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm\nGüven: '+esc(data.result.confidence||'low')+'\n<span class="warn">'+esc(data.result.notes||'Ölçüleri doğrulayın.')+'</span>\n<span class="muted">Bu aşamadaki model mevcut ilkel CAD özelliklerine çevrilir. Serbest biçimli NURBS yüzeylerin otomatik ve hassas rekonstrüksiyonu henüz garanti edilmez. Ölçüleri üretim öncesi doğrula.</span>';
+        $('mv-result').innerHTML='<b>Çoklu görünüş analizi tamamlandı</b>\n'+solid+' katı özellik'+(cut?', '+cut+' kesme özelliği':'')+'\nYaklaşık sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm (X × Y × Z)\nGüven: '+esc(data.result.confidence||'low')+'\n<span class="warn">'+esc(data.result.notes||'Ölçüleri doğrulayın.')+'</span>\n<span class="muted">Bu aşamadaki model mevcut ilkel CAD özelliklerine çevrilir. Serbest biçimli NURBS yüzeylerin otomatik ve hassas rekonstrüksiyonu henüz garanti edilmez. Ölçüleri üretim öncesi doğrula.</span>';
         $('mv-add').style.display='';
       }catch(e){$('mv-result').innerHTML='<span class="err">'+esc(e.message||String(e))+'</span>';}
       finally{busy=false;}
