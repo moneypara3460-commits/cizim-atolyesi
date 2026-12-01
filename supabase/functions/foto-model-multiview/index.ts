@@ -88,7 +88,9 @@ Deno.serve(async (req) => {
   for(const v of REQUIRED)if(!images.some(i=>i.view===v))return json(400,{error:'Eksik görünüş: '+v});
   const hint=typeof body.hint==='string'?body.hint.replace(/[<>]/g,'').slice(0,300):'';
   const known=N(body.known?.mm,1,5000);
-  const axis=typeof body.known?.axis==='string'?body.known.axis.slice(0,20):null;
+  const rawAxis=typeof body.known?.axis==='string'?body.known.axis:null;
+  const axis=rawAxis&&['x','y','z','diameter','length','width','height'].includes(rawAxis)?rawAxis:null;
+  if(known!==null&&!axis)return json(400,{error:'Referans ölçü ekseni geçersiz.'});
   const {data:allowed,error:le}=await admin.rpc('ai_take_user',{p_uid:uid,p_kind:'foto',p_paid_limit:10,p_trial_limit:5,p_new_limit:2,p_global:100});
   if(le){console.error(le);return json(500,{error:'Sınır kontrolü yapılamadı'});}
   if(!allowed)return json(429,{error:'Bugünkü fotoğraftan model sınırına ulaşıldı, yarın tekrar dene.'});
