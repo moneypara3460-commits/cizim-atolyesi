@@ -12,4 +12,5 @@ assert.equal(validatePhotoSet(four.map((p,i)=>i===0?{...p,file:file('large.jpg',
 assert.equal(validateReferenceDimension('diameter','95').ok,true,'valid reference dimension');
 assert.equal(validateReferenceDimension('x','0').ok,false,'zero dimension rejected');
 assert.equal(validateReferenceDimension('unknown','20').ok,false,'unknown axis rejected');
+assert.equal(validateReferenceDimension('y','42.5').mm,42.5,'decimal comma/dot dimension accepted');
 console.log('photo-multiview: all tests passed');
