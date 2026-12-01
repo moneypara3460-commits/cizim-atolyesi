@@ -76,11 +76,14 @@ Deno.serve(async (req) => {
   if(!Array.isArray(body.images)||body.images.length<4||body.images.length>8)
     return json(400,{error:'Ön, üst, yan ve perspektif olmak üzere en az 4 fotoğraf gerekli.'});
   const images: {view:string;media_type:string;data:string}[]=[];
+  const seenViews=new Set<string>();
   for(const item of body.images) {
     if(!item||typeof item!=='object')return json(400,{error:'Fotoğraf kaydı geçersiz.'});
     const v=item as {view?:unknown;image?:unknown};
     if(typeof v.view!=='string'||!['front','top','side','perspective','back','bottom','detail1','detail2'].includes(v.view))
       return json(400,{error:'Fotoğraf görünüş etiketi geçersiz.'});
+    if(seenViews.has(v.view))return json(400,{error:'Aynı görünüş için yalnızca bir fotoğraf yükle.'});
+    seenViews.add(v.view);
     const m=typeof v.image==='string'?IMG.exec(v.image):null;
     if(!m||m[2].length>5_000_000)return json(400,{error:'Fotoğraf JPEG, PNG veya WebP olmalı ve her biri 3,5 MB sınırını aşmamalı.'});
     images.push({view:v.view,media_type:m[1],data:m[2]});
