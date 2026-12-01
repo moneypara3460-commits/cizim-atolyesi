@@ -29,15 +29,16 @@ export function partsBounds(parts) {
   return { min: mn, max: mx, size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]] };
 }
 
-// Yanıt → { parts, scale, notes, describe }. known: bilinen en uzun ölçü (mm) ya da null
-export function photoToParts(res, known = null) {
+// Yanıt → { parts, scale, notes }. known ölçü mm cinsinden, axis ise X/Y/Z referans eksenidir.
+export function photoToParts(res, known = null, axis = 'x') {
   const src = (res && Array.isArray(res.parts) ? res.parts : []).filter((q) => q && q.type);
   const notes = [];
   if (!src.some((q) => q.op !== 'sub')) return { parts: [], scale: 1, notes: ['Modelde katı parça yok'], ok: false };
   let s = 1;
   const bb = partsBounds(src);
-  const longest = Math.max(...bb.size);
-  if (known > 0 && longest > 0) { s = known / longest; if (Math.abs(s - 1) > 0.01) notes.push('Bilinen ölçüye göre ×' + r2(s) + ' ölçeklendi.'); }
+  const axisIndex = ({ x: 0, y: 1, z: 2 })[axis] ?? 0;
+  const referenceSize = bb.size[axisIndex];
+  if (known > 0 && referenceSize > 0) { s = known / referenceSize; if (Math.abs(s - 1) > 0.01) notes.push('Bilinen ' + axis.toUpperCase() + ' ölçüsüne göre ×' + r2(s) + ' ölçeklendi.'); }
   else notes.push('Ölçü bilinmiyor: boyutlar fotoğraftan tahmin edildi. Bir ölçüyü kumpasla doğrulayıp modeli ölçekle.');
   // zemine otur, ortala
   const cy = bb.min[1], cx = (bb.min[0] + bb.max[0]) / 2, cz = (bb.min[2] + bb.max[2]) / 2;
