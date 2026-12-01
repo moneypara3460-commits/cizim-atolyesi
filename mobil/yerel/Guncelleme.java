@@ -42,6 +42,7 @@ public class Guncelleme extends Plugin {
                 o.put("durum", "indirildi");
             } else if (s == InstallStatus.FAILED) {
                 o.put("durum", "hata");
+                o.put("hataKodu", state.installErrorCode());
             } else {
                 return;
             }

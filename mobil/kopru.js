@@ -252,8 +252,17 @@
     if (!guncelleme || !guncelleme.kontrol) return;
     try { if (sessionStorage.getItem(BAKILDI)) return; sessionStorage.setItem(BAKILDI, '1'); } catch (e) { /* yok */ }
     if (guncelleme.addListener) guncelleme.addListener('durum', function (o) {
-      if (o && o.durum === 'indirildi') yenidenBaslat();
-      else if (o && o.durum === 'hata') { seritKapat(); bildir('Güncelleme indirilemedi, daha sonra tekrar denenecek.'); }
+      if (!o) return;
+      if (o.durum === 'indiriliyor') {
+        serit('Güncelleme indiriliyor: %' + Math.max(0, Math.min(100, Number(o.yuzde) || 0)), []);
+      } else if (o.durum === 'indirildi') {
+        yenidenBaslat();
+      } else if (o.durum === 'hata') {
+        seritKapat();
+        var kod = Number(o.hataKodu);
+        bildir('Google Play güncelleme hatası (' + (Number.isFinite(kod) ? kod : 'kod yok') + '). Play Store’u açıp tekrar dene.');
+        console.error('[Çizim Atölyesi] In-app update FAILED', { installErrorCode: o.hataKodu });
+      }
     });
     guncelleme.kontrol().then(function (r) {
       if (!r) return;
@@ -266,7 +275,16 @@
       if (!r.esnek) return;
       serit('Çizim Atölyesi\'nin yeni sürümü var.', [
         ['Sonra', function () { try { localStorage.setItem(ERTELE, String(Date.now())); } catch (e) { /* yok */ } seritKapat(); }, false],
-        ['Güncelle', function () { serit('Güncelleme arka planda iniyor, çalışmaya devam edebilirsin.', []); setTimeout(seritKapat, 4000); guncelleme.baslat({ tur: 'esnek' }).catch(function (e) { seritKapat(); bildir(e.message || String(e)); }); }, true],
+        ['Güncelle', function () {
+          serit('Google Play güncellemesi başlatılıyor…', []);
+          guncelleme.baslat({ tur: 'esnek' }).then(function () {
+            serit('Güncelleme başlatıldı. İndirme tamamlanana kadar uygulamayı kullanabilirsin.', []);
+          }).catch(function (e) {
+            seritKapat();
+            console.error('[Çizim Atölyesi] In-app update start failed', e);
+            bildir('Güncelleme başlatılamadı: ' + ((e && e.message) || String(e)));
+          });
+        }, true],
       ]);
     }).catch(function () { /* sessizce geç */ });
   }
