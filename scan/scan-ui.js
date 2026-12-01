@@ -5,6 +5,7 @@ import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261118b';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261201a';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)
@@ -184,10 +185,7 @@ async function shrinkImg(bmp, max = 1200) {
 }
 
 export function openPhotoModel(api) {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) photoDialog(f, api); };
-  inp.click();
+  return openMultiViewPhotoModel(api);
 }
 
 async function photoDialog(file, api) {
