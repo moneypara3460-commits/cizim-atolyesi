@@ -18,7 +18,7 @@ export function openMultiViewPhotoModel(api) {
   const photos=new Map();
   const root=document.createElement('div');
   root.id='sc';
-  if(!document.getElementById('sc-css')){const st=document.createElement('style');st.id='sc-css';st.textContent=`
+  if(!document.getElementById('sc-multiview-css')){const st=document.createElement('style');st.id='sc-multiview-css';st.textContent=`
 #sc{position:fixed;inset:0;z-index:45;background:#0b1220;color:#fff;display:flex;flex-direction:column;overflow:auto;font:14px system-ui}
 #sc .r{display:flex;gap:7px;padding:7px 10px;align-items:center;flex-wrap:wrap}
 #sc .ttl{flex:1;text-align:center;font-weight:700}
