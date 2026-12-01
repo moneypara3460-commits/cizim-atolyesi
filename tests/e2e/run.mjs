@@ -630,36 +630,42 @@ await T('Tarama içe aktarma: STL borudan düzenlenebilir CAD (Boru Ø50/Ø40), 
   expect(await chips(page) === c2, 'bozuk dosya parça eklemedi');
 });
 
-await T('Tek fotoğraftan tahmini model: giriş yoksa sunucuya gitmez; girişte (sahte sunucu) tahmini parçalar bilinen ölçüyle eklenir', 'C-Foto', async (a) => {
+await T('Çoklu görünüş fotoğraflarından tahmini model: dört görünüş zorunlu; girişsiz sunucu isteği yok; girişte ölçülü tahmini parçalar eklenir', 'C-Foto', async (a) => {
   const { page } = a;
   const png = path.join(ROOT, 'tanitim/img/cad.jpg');
   let calls = 0, body = null;
-  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model', async (r) => {
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview', async (r) => {
     calls++; body = JSON.parse(r.request().postData() || '{}');
-    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { kind: 'torna', confidence: 'medium', view: 'yandan', notes: 'Delikli burç', parts: [{ type: 'cylinder', op: 'add', axis: 'y', d: 40, h: 60, x: 0, y: 0, z: 0 }, { type: 'cylinder', op: 'sub', axis: 'y', d: 20, h: 64, x: 0, y: -2, z: 0 }] } }) });
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { kind: 'torna', confidence: 'medium', view: 'çoklu', notes: 'Delikli burç', parts: [{ type: 'cylinder', op: 'add', axis: 'y', d: 40, h: 60, x: 0, y: 0, z: 0 }, { type: 'cylinder', op: 'sub', axis: 'y', d: 20, h: 64, x: 0, y: -2, z: 0 }] } }) });
   });
-  // giriş yok: açık mesaj, istek gitmez
-  await choose(page, () => act(page, 'photo-model'), png);
-  await page.locator('#sc [data-a="guess"]').click();
-  await waitText(page, '#sc-res', /giriş yap/i, 30000);
+  // Yeni çoklu görünüş ekranında her görünüş kendi dosya alanına yüklenir.
+  await act(page, 'photo-model');
+  await page.waitForSelector('#mv-slots [data-view="front"]');
+  const views = ['front', 'top', 'side', 'perspective'];
+  for (const view of views) await page.locator('#mv-slots [data-view="' + view + '"]').setInputFiles(png);
+  await page.locator('#mv-known').fill('90');
+  await page.locator('#mv-axis').selectOption('x');
+  // Oturum yokken analiz giriş mesajı verir, sunucuya gitmez.
+  await page.locator('#mv-result').evaluate(el => { el.style.display = 'none'; });
+  await page.locator('#mv-slots [data-view="front"]').evaluate(el => el.dispatchEvent(new Event('change', { bubbles: true })));
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  await page.locator('#mv-slots [data-view="front"]').evaluate(el => el.dispatchEvent(new Event('change', { bubbles: true })));
+  await page.locator('#sc [data-a="analyze"]').click();
+  await waitText(page, '#mv-result', /önce Google ile giriş yap/i, 30000);
   expect(calls === 0, 'girişsiz istek gitmedi');
-  await page.locator('#sc [data-a="close"]').click();
-  // sahte oturum
+  // Sahte oturumla çoklu görünüş analizi.
   await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  await page.locator('#sc [data-a="analyze"]').click();
+  await waitText(page, '#mv-result', /Çoklu görünüş analizi tamamlandı/i, 30000);
+  expect(calls === 1 && Array.isArray(body.images) && body.images.length === 4 && body.images.every(x => /^data:image\/jpeg;base64,/.test(x.image)) && body.known.mm === 90 && body.known.axis === 'x', 'istek: dört küçültülmüş JPEG + bilinen X ölçüsü');
   const c0 = await chips(page);
-  await choose(page, () => act(page, 'photo-model'), png);
-  await page.locator('#sc [data-s="known"]').fill('90');
-  await page.locator('#sc [data-a="guess"]').click();
-  await waitText(page, '#sc-res', /TAHMİNİ model/, 30000);
-  expect(calls === 1 && /^data:image\/jpeg;base64,/.test(body.image) && body.known.mm === 90, 'istek: küçültülmüş jpeg + bilinen ölçü');
-  await page.locator('#sc [data-a="addguess"]').click();
+  await page.locator('#sc [data-a="add"]').click();
   await page.waitForFunction((n) => document.querySelectorAll('#chips .chip').length >= n + 2, c0, { timeout: 30000 });
   const ps = await page.evaluate(() => window.__app.parts.slice(-2).map((p) => ({ type: p.type, op: p.op, d: p.d, h: p.h, name: p.name })));
-  expect(ps[0].type === 'cylinder' && Math.abs(ps[0].h - 90) < 0.1 && Math.abs(ps[0].d - 60) < 0.1 && /^Tahmini/.test(ps[0].name), 'ölçeklenmiş tahmini parça: ' + JSON.stringify(ps));
+  expect(ps[0].type === 'cylinder' && Math.abs(ps[0].h - 90) < 0.1 && Math.abs(ps[0].d - 60) < 0.1, 'ölçeklenmiş tahmini katı parça: ' + JSON.stringify(ps));
   expect(ps[1].op === 'sub' && Math.abs(ps[1].d - 30) < 0.1, 'delik ölçeklendi');
   await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
-  // sahte sunucuya giden istek bilerek yapıldı (başka dış istek olmamalı)
-  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model')));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
 await T('Mekatronik Mühendisliği: örnek dolum ünitesi uygun; uzun vida kritik devir hatası; rulman ve pnömatik kartı; PDF hesap raporu', 'M-Mekatronik', async ({ page }) => {
