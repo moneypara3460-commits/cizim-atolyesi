@@ -78,7 +78,7 @@ export function openMultiViewPhotoModel(api) {
         model=photoToParts(data.result,known,axis);
         if(!model.ok)throw new Error('Fotoğraflardan geçerli bir katı başlangıç modeli üretilemedi.');
         const bb=partsBounds(model.parts),solid=model.parts.filter(p=>p.op==='add').length,cut=model.parts.length-solid;
-        $('mv-result').innerHTML='<b>Çoklu görünüş analizi tamamlandı</b>\n'+solid+' katı özellik'+(cut?', '+cut+' kesme özelliği':'')+'\nYaklaşık sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm (X × Y × Z)\nGüven: '+esc(data.result.confidence||'low')+'\n<span class="warn">'+esc(data.result.notes||'Ölçüleri doğrulayın.')+'</span>\n<span class="muted">Bu aşamadaki model mevcut ilkel CAD özelliklerine çevrilir. Serbest biçimli NURBS yüzeylerin otomatik ve hassas rekonstrüksiyonu henüz garanti edilmez. Ölçüleri üretim öncesi doğrula.</span>';
+        $('mv-result').innerHTML='<b>Çoklu görünüş analizi tamamlandı</b>\n'+solid+' katı özellik'+(cut?', '+cut+' kesme özelliği':'')+'\nYaklaşık sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm (X × Y × Z)\nGüven: '+esc(data.result.confidence||'low')+'\n<span class="warn">'+esc([data.result.notes,...model.notes].filter(Boolean).join(' ' )||'Ölçüleri doğrulayın.')+'</span>\n<span class="muted">Bu aşamadaki model mevcut ilkel CAD özelliklerine çevrilir. Serbest biçimli NURBS yüzeylerin otomatik ve hassas rekonstrüksiyonu henüz garanti edilmez. Ölçüleri üretim öncesi doğrula.</span>';
         $('mv-add').style.display='';
       }catch(e){$('mv-result').innerHTML='<span class="err">'+esc(e.message||String(e))+'</span>';}
       finally{busy=false;}
