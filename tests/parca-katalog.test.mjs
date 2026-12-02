@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { AILELER, KATEGORILER, aileBul } from '../parca-katalog.js';
-import { uret } from '../tools/parca-listesi.mjs';
+// tools/ ve supabase/ derlenmiş pakete (dist/) girmez; orada eşitlik testi atlanır
+const URETICI = new URL('../tools/parca-listesi.mjs', import.meta.url);
+const kaynakAgac = fs.existsSync(URETICI);
+const { uret } = kaynakAgac ? await import(URETICI.href) : {};
 import { kutuphaneKarsiligi, kimlikKarti } from '../scan/parca-kimlik.js';
 
 const tests = [];
@@ -21,6 +24,7 @@ t('Katalog: 100+ aile, kimlikler tekil ve ASCII, her ailenin kategorisi, adı, �
   assert.ok(aileBul('diger'));
 });
 t('Sunucu listesi kataloğla aynı (node tools/parca-listesi.mjs çalıştırılmış)', () => {
+  if (!kaynakAgac) return;
   const dosya = fs.readFileSync(new URL('../supabase/functions/_shared/parca-listesi.ts', import.meta.url), 'utf8');
   assert.equal(dosya, uret());
 });
