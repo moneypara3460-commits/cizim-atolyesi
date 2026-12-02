@@ -53,7 +53,7 @@ import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261202a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261202c';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261202e';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
@@ -1852,6 +1852,18 @@ function ustaDuzelt(d) {
 }
 // arka planda: model değişince sessizce say, varsa köşede küçük bir rozet göster (dokununca Üretim sekmesi açılır)
 var ustaTimer = 0, ustaChip = null;   // var: ilk çizimde (bu satırdan önce) çağrılabilir
+// rozet parça düğmelerinin (çiplerin) üstüne binmesin: çipler çizim alanının üstündeyse hemen altlarına iner
+function ustaYer() {
+  if (!ustaChip || !view) return;
+  let top = 8;
+  const ch = document.getElementById('chips'), vr = view.getBoundingClientRect();
+  if (ch && ch.children.length) {
+    const r = ch.getBoundingClientRect();
+    if (r.height > 0 && r.bottom > vr.top && r.top < vr.top + 46 && r.left < vr.left + 140) top = Math.round(r.bottom - vr.top + 6);
+  }
+  ustaChip.style.top = top + 'px';
+}
+window.addEventListener('resize', () => setTimeout(ustaYer, 50));
 function ustaRozet() {
   clearTimeout(ustaTimer);
   ustaTimer = setTimeout(() => {
@@ -1866,6 +1878,7 @@ function ustaRozet() {
       view.appendChild(ustaChip);
     }
     ustaChip.style.display = n ? 'block' : 'none';
+    ustaYer();
     ustaChip.style.borderColor = say.crit ? '#ef4444' : '#b45309';
     ustaChip.textContent = '🧐 Usta: ' + (say.crit ? say.crit + ' kritik' : '') + (say.crit && say.warn ? ', ' : '') + (say.warn ? say.warn + ' uyarı' : '');
   }, 900);

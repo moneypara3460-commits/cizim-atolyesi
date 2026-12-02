@@ -2006,6 +2006,12 @@ await T('Ağırlık merkezi işareti: son parça silinince, parçalar gizlenince
 });
 
 /* ---------- Usta gözü: CNC'de pahalıya patlayan çizim hataları ---------- */
+await T('Usta gözü rozeti telefonda parça düğmelerinin üstüne binmez', 'U-UstaTel', async ({ page }) => {
+  await page.evaluate(() => { const P = window.__app.parts; P.push({ ...P[0], id: 902, name: 'Cep', op: 'sub', w: 12, l: 12, h: 13, y: (+P[0].y || 0) + (+P[0].h) - 12, r: 0, rv: 0, c: 0, tp: 0 }); window.__app.refreshAll(true); });
+  await page.waitForFunction(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none'; }, null, { timeout: 15000 });
+  const r = await page.evaluate(() => { const u = document.getElementById('usta-chip').getBoundingClientRect(); const cs = [...document.querySelectorAll('#chips .chip')].map((e) => e.getBoundingClientRect()); return { n: cs.length, ust: cs.filter((q) => q.width && u.left < q.right && u.right > q.left && u.top < q.bottom && u.bottom > q.top).length }; });
+  expect(r.n >= 2 && r.ust === 0, 'Usta rozeti parça düğmesinin üstüne biniyor: ' + JSON.stringify(r));
+}, { view: PHONE });
 await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde kritik uyarı ve maliyet etkisi, tek tuşla köşe yarıçapı (yalnız dik kenarlar), sonra rozet kalkar; genel tolerans f uyarısı', 'U-Usta', async ({ page }) => {
   await page.evaluate(() => { const P = window.__app.parts; P.push({ ...P[0], id: 901, name: 'Cep', op: 'sub', w: 12, l: 12, h: 13, y: (+P[0].y || 0) + (+P[0].h) - 12, r: 0, rv: 0, c: 0, tp: 0 }); window.__app.rebuild(); });
   await page.waitForTimeout(1500);
