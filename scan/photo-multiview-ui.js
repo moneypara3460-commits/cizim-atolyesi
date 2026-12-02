@@ -1,4 +1,4 @@
-import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261201a';
+import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261202f';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261202d';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 
@@ -54,7 +54,7 @@ export function openMultiViewPhotoModel(api) {
     const id=ev.target.dataset.view, file=ev.target.files?.[0];
     if(!id||!file)return;
     if(!String(file.type).startsWith('image/')){api.toast('Lütfen resim dosyası seç.');return;}
-    if(file.size>12*1024*1024){api.toast('Her fotoğraf en fazla 12 MB olabilir.');return;}
+    if(file.size>60*1024*1024){api.toast('Her fotoğraf en fazla 60 MB olabilir.');return;}
     const previous=photos.get(id);if(previous?.preview)URL.revokeObjectURL(previous.preview);
     photos.set(id,{view:id,file,preview:URL.createObjectURL(file)});
     model=null;$('mv-add').style.display='none';render();
