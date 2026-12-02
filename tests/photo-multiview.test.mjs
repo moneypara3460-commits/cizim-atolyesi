@@ -14,7 +14,10 @@ t('Görünüş seti: dört zorunlu görünüş, isteğe bağlı fazlası, en faz
   assert.ok(validatePhotoSet(four.slice(0, 3)).errors.some((x) => x.includes('perspective')), 'missing perspective reported');
   assert.equal(validatePhotoSet([...four, { view: 'back', file: file() }]).ok, true, 'optional fifth view accepted');
   assert.equal(validatePhotoSet([...four, ...Array.from({ length: 5 }, (_, i) => ({ view: 'detail' + i, file: file() }))]).ok, false, 'more than eight rejected');
-  assert.equal(validatePhotoSet(four.map((p, i) => (i === 0 ? { ...p, file: file('large.jpg', 13 * 1024 * 1024) } : p))).ok, false, 'oversized image rejected');
+  assert.equal(validatePhotoSet(four.map((p, i) => (i === 0 ? { ...p, file: file('large.jpg', 61 * 1024 * 1024) } : p))).ok, false, 'oversized image rejected');
+  // telefon fotoğrafları büyük olur; göndermeden önce 1600 px'e küçültüldüğü için ham toplam boyut sınır değildir
+  const big = [...four, { view: 'back' }, { view: 'bottom' }].map((p) => ({ view: p.view, file: file(p.view + '.jpg', 9 * 1024 * 1024) }));
+  assert.equal(validatePhotoSet(big).ok, true, '6 × 9 MB telefon fotoğrafı kabul edilir: ' + validatePhotoSet(big).errors.join(','));
 });
 
 t('Referans ölçü: geçerli eksen ve pozitif değer', () => {
