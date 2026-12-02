@@ -4,6 +4,7 @@
 // diğer ölçüler her durumda görüntüden çıkarılmış tahmindir. Görünmeyen iç geometri uydurulmaz.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -40,8 +41,9 @@ Allowed primitives (read the position rules carefully):
 Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces.
 For rotationally symmetric shapes (bowls, ashtrays, funnels, cups, knobs, pulleys, turned shafts) use revolve and trace the real outline from the side view, including curved walls, conical/funnel bottoms and lips, as many short straight segments. A hollow vessel is one add revolve whose profile is the wall cross-section, or an add revolve plus a sub revolve for the cavity. Do not claim true NURBS/freeform reconstruction from photographs; for non-rotational freeform surfaces say so in notes.
 Every add primitive MUST touch or overlap at least one other add primitive so the result is ONE connected solid resting on Y=0: no floating parts, no gaps between features that are joined in the photos (let joined parts overlap by about 1 mm).
+${KIMLIK_ISTEGI}
 Return ONLY JSON:
-{"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
+{"identity":{...},"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
 `;
 
 function clean(p: Record<string, unknown>) {
@@ -79,7 +81,7 @@ function clean(p: Record<string, unknown>) {
   return {
     kind:['prizmatik','torna','sac','karma','diger'].includes(p.kind as string)?p.kind:'diger',
     confidence:['high','medium','low'].includes(p.confidence as string)?p.confidence:'low',
-    notes:txt(p.notes,500), view:txt(p.view,120), parts,
+    notes:txt(p.notes,500), view:txt(p.view,120), parts, identity:kimlikTemizle(p.identity),
   };
 }
 
@@ -126,7 +128,7 @@ Deno.serve(async (req) => {
     response=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json'},
-      body:JSON.stringify({model:Deno.env.get('AI_MODEL')||'claude-sonnet-5-5',max_tokens:7000,messages:[{role:'user',content}]}),
+      body:JSON.stringify({model:Deno.env.get('AI_MODEL')||'claude-sonnet-5-5',max_tokens:8000,messages:[{role:'user',content}]}),
     });
   } catch(e){console.error(e);return json(502,{error:'Yapay zekâ servisine ulaşılamadı'});}
   const out=await response.json().catch(()=>({}));

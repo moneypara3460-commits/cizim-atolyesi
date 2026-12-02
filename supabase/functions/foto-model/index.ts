@@ -7,6 +7,7 @@
 // Sınır (public.ai_take_user): abone günde 10; abone olmayan günde 5 (hesap 24 saatten yeniyse 2); abone olmayanların ortak toplamı 100.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -34,8 +35,9 @@ Allowed parts (op "add" builds material, op "sub" removes it, e.g. holes, pocket
 - {"type":"gear","op":"add"|"sub","axis":"x"|"y"|"z","teeth":tooth count (COUNT them carefully on the photo; for a partly hidden gear count the visible teeth and extrapolate over 360°),"d":TIP (outside) diameter,"h":face width,"x","y","z": centre of its START face} for every toothed section: spur gears, cluster / double gears, sprocket-like rings. Never approximate gear teeth with boxes and never model a gear as a plain cylinder. A splined or serrated bore (internal teeth in the hole) is a "sub" gear with the spline tooth count and the spline major diameter, extending through the part.
 Rules: use as few parts as possible (max 30). Through holes: make the "sub" cylinder 2 mm longer than the material on both sides. Only model what is visible; do not invent hidden features.
 Every "add" part MUST touch or overlap at least one other "add" part so the model is ONE connected solid that rests on y = 0: no floating parts, no gaps between parts that are joined in the photo (let joined parts overlap by about 1 mm).
+${KIMLIK_ISTEGI}
 Return ONLY JSON, no other text:
-{"kind":"prizmatik"|"torna"|"sac"|"karma"|"diger","confidence":"high"|"medium"|"low","view":"one short Turkish phrase: which side the photo shows","notes":"short Turkish summary (max 160 chars)","parts":[...]}`;
+{"identity":{...},"kind":"prizmatik"|"torna"|"sac"|"karma"|"diger","confidence":"high"|"medium"|"low","view":"one short Turkish phrase: which side the photo shows","notes":"short Turkish summary (max 160 chars)","parts":[...]}`;
 
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
@@ -75,7 +77,7 @@ function clean(p: Record<string, unknown>) {
   return {
     kind: ['prizmatik', 'torna', 'sac', 'karma', 'diger'].includes(p.kind as string) ? p.kind : 'diger',
     confidence: ['high', 'medium', 'low'].includes(p.confidence as string) ? p.confidence : 'low',
-    view: txt(p.view, 80), notes: txt(p.notes, 200), parts,
+    view: txt(p.view, 80), notes: txt(p.notes, 200), parts, identity: kimlikTemizle(p.identity),
   };
 }
 
@@ -106,7 +108,7 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', max_tokens: 4000,
+        model: Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', max_tokens: 5000,
         messages: [{ role: 'user', content: [
           { type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } },
           { type: 'text', text: prompt(hint, known) },

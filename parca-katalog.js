@@ -1,0 +1,161 @@
+// Makine elemanı kataloğu: fotoğraftan parça tanıma için aile listesi (saf veri, tests/parca-katalog.test.mjs).
+// Her aile: id, ad (Türkçe atölye adı), kat (kategori), std (yaygın standartlar; ülke / üreticiye göre değişebilir),
+// olc (parçayı kesin tanımak için ölçülecekler), ne (ne işe yarar, kısa), uret (uygulamada hazır üretici varsa anahtarı).
+// Standart numaraları yaygın DIN / ISO karşılıklarıdır; yapay zekânın verdiği ölçü / tanım TAHMİNDİR, usta ölçüp doğrular.
+
+export const KATEGORILER = {
+  baglanti: 'Bağlantı elemanları (cıvata, somun, pul)',
+  emniyet: 'Emniyet elemanları (segman, pim, kopilya)',
+  rulman: 'Rulman ve yataklar',
+  disli: 'Dişliler',
+  aktarma: 'Güç aktarma (kasnak, kayış, zincir, kaplin)',
+  mil: 'Mil, kama ve göbek bağlantıları',
+  sizdirmazlik: 'Sızdırmazlık (O-ring, keçe, conta)',
+  yay: 'Yaylar',
+  lineer: 'Lineer hareket (ray, vidalı mil, mafsal)',
+  akiskan: 'Hidrolik ve pnömatik',
+  elektrik: 'Motor ve elektrik',
+  baglama: 'Bağlama, kulp ve tutamaklar',
+  profil: 'Profil, sac ve yapı elemanları',
+  govde: 'Gövde, flanş ve özel işlenmiş parçalar',
+};
+
+const A = (id, kat, ad, std, olc, ne, uret = null) => ({ id, kat, ad, std, olc, ne, uret });
+
+export const AILELER = [
+  // --- bağlantı elemanları
+  A('civata_alyan', 'baglanti', 'Alyan başlı (silindirik başlı, iç altıgen) vida', 'ISO 4762 / DIN 912', 'diş çapı, boy (baş altından uca), diş adımı', 'Parçaları sıkıca birleştirir; başı havşaya gömülebilir.', 'vida'),
+  A('civata_altigen', 'baglanti', 'Altıgen başlı cıvata', 'ISO 4014 (kısmi dişli) / ISO 4017 (tam dişli), DIN 931 / 933', 'diş çapı, boy, anahtar ağzı, diş adımı', 'Genel amaçlı bağlantı; anahtarla sıkılır.'),
+  A('civata_havsa_alyan', 'baglanti', 'Havşa başlı alyan vida', 'ISO 10642 / DIN 7991', 'diş çapı, boy (baş dahil), baş çapı', 'Yüzeyle aynı seviyede kalan bağlantı.'),
+  A('civata_mercimek_alyan', 'baglanti', 'Mercimek (bombe) başlı alyan vida', 'ISO 7380', 'diş çapı, boy, baş çapı', 'Alçak başlı, görünür yüzeylerde bağlantı.'),
+  A('setskur', 'baglanti', 'Setskur (başsız alyan vida)', 'ISO 4026–4029 / DIN 913–916', 'diş çapı, boy, uç şekli (düz / konik / çanak / pim)', 'Göbeği mile sabitler.'),
+  A('saplama', 'baglanti', 'Saplama (iki ucu dişli)', 'DIN 938 / 939 / 940, DIN 975 (dişli çubuk)', 'diş çapı, toplam boy, iki uçtaki diş boyları', 'Gövdeye vidalanır, diğer uçtan somunla sıkılır.'),
+  A('somun_altigen', 'baglanti', 'Altıgen somun', 'ISO 4032 / DIN 934', 'diş çapı, anahtar ağzı, yükseklik', 'Cıvatayla birlikte sıkma.', 'somun'),
+  A('somun_fiberli', 'baglanti', 'Fiberli (kilitli) somun', 'ISO 7040 / DIN 985', 'diş çapı, anahtar ağzı, yükseklik', 'Titreşimde gevşemeyen somun.'),
+  A('somun_kor', 'baglanti', 'Kör (kapalı) somun', 'DIN 1587', 'diş çapı, anahtar ağzı', 'Cıvata ucunu kapatır.'),
+  A('somun_kelebek', 'baglanti', 'Kelebek somun', 'DIN 315', 'diş çapı', 'Elle sıkılan somun.'),
+  A('somun_flansli', 'baglanti', 'Flanşlı somun', 'DIN 6923 / ISO 4161', 'diş çapı, flanş çapı', 'Pulsuz geniş oturma yüzeyi.'),
+  A('somun_kaynak', 'baglanti', 'Kaynak somunu', 'DIN 928 (kare) / DIN 929 (altıgen)', 'diş çapı, dış ölçü', 'Saca kaynatılan somun.'),
+  A('somun_rulman', 'baglanti', 'Rulman (oluklu) somunu', 'DIN 981 (KM), DIN 5406 (emniyet saçı MB)', 'diş çapı ve adımı, dış çap, oluk sayısı', 'Rulmanı mil üzerinde sabitler.'),
+  A('pul_duz', 'baglanti', 'Düz pul', 'ISO 7089 / DIN 125', 'iç çap, dış çap, kalınlık', 'Yükü yayar, yüzeyi korur.', 'pul'),
+  A('pul_genis', 'baglanti', 'Geniş pul', 'DIN 9021 / ISO 7093', 'iç çap, dış çap, kalınlık', 'İnce sacda ve büyük deliklerde.'),
+  A('pul_yayli', 'baglanti', 'Yaylı (grover) pul', 'DIN 127', 'iç çap, kesit', 'Gevşemeye karşı.'),
+  A('pul_tirtilli', 'baglanti', 'Tırtıllı / dişli emniyet pulu', 'DIN 6797 / 6798', 'iç çap, dış çap', 'Gevşemeye karşı, elektrik teması.'),
+  A('percin', 'baglanti', 'Perçin / pop perçin', 'ISO 15983 (pop), DIN 660 / 661 (dolu)', 'gövde çapı, boy, baş tipi', 'Sökülmeyen bağlantı.'),
+  A('mapa', 'baglanti', 'Mapa (halkalı cıvata / somun)', 'DIN 580 (cıvata), DIN 582 (somun)', 'diş çapı, halka iç çapı', 'Kaldırma ve bağlama noktası.'),
+  A('sac_vidasi', 'baglanti', 'Tırnaklı / sac vidası', 'ISO 7049 / DIN 7981 ve benzeri', 'diş çapı, boy, baş tipi', 'Sac ve plastiğe kendi yolunu açar.'),
+  // --- emniyet elemanları
+  A('segman_dis', 'emniyet', 'Dış segman (mil segmanı)', 'DIN 471', 'mil çapı, kalınlık', 'Mil üzerinde rulman / dişliyi eksenel tutar.'),
+  A('segman_ic', 'emniyet', 'İç segman (delik segmanı)', 'DIN 472', 'delik çapı, kalınlık', 'Delik içinde rulmanı eksenel tutar.'),
+  A('segman_e', 'emniyet', 'E-segman (yandan takma)', 'DIN 6799', 'kanal çapı (mil)', 'Küçük millerde hızlı eksenel emniyet.'),
+  A('pim_silindirik', 'emniyet', 'Silindirik pim', 'ISO 2338 / DIN 7, ISO 8734 (sertleştirilmiş)', 'çap, boy, tolerans', 'Hassas konumlama.'),
+  A('pim_konik', 'emniyet', 'Konik pim', 'ISO 2339 / DIN 1', 'küçük uç çapı, boy', 'Sökülebilir hassas konumlama.'),
+  A('pim_yayli', 'emniyet', 'Yaylı pim (çatal pim)', 'ISO 8752 / DIN 1481', 'çap, boy', 'Darbeyle çakılan tutucu pim.'),
+  A('kopilya', 'emniyet', 'Kopilya', 'ISO 1234 / DIN 94', 'çap, boy', 'Taçlı somun ve pimlerde emniyet.'),
+  A('pim_basli', 'emniyet', 'Başlı pim / mafsal pimi', 'ISO 2341 / DIN 1444', 'çap, boy, kopilya deliği', 'Çatal mafsallarda eksen.'),
+  A('emniyet_saci', 'emniyet', 'Emniyet sacı / tırnaklı pul', 'DIN 93 / DIN 463, DIN 5406', 'iç çap, tırnak sayısı', 'Somunun dönmesini engeller.'),
+  // --- rulman ve yataklar
+  A('rulman_sabit', 'rulman', 'Sabit bilyalı rulman', 'ISO 15 (ölçü serisi), DIN 625; 60 / 62 / 63 serisi', 'iç çap d, dış çap D, genişlik B, kapak tipi (ZZ / 2RS)', 'Radyal yük taşıyan en yaygın rulman.', 'rulman'),
+  A('rulman_egik', 'rulman', 'Eğik bilyalı rulman', 'ISO 15, DIN 628; 72 / 73 serisi', 'd, D, B, temas açısı', 'Radyal ve tek yönlü eksenel yük.'),
+  A('rulman_oynak_bilya', 'rulman', 'Oynak bilyalı rulman', 'ISO 15, DIN 630; 12 / 13 / 22 / 23 serisi', 'd, D, B', 'Eksen kaçıklığını tolere eder.'),
+  A('rulman_silindirik', 'rulman', 'Silindirik makaralı rulman', 'ISO 15, DIN 5412; NU / NJ / N serisi', 'd, D, B, bilezik tipi', 'Yüksek radyal yük.'),
+  A('rulman_konik', 'rulman', 'Konik makaralı rulman', 'ISO 355, DIN 720; 302 / 303 / 320 serisi', 'd, D, toplam genişlik T', 'Radyal + eksenel birleşik yük (tekerlek göbeği).'),
+  A('rulman_oynak_makara', 'rulman', 'Oynak makaralı rulman', 'ISO 15, DIN 635; 222 / 223 / 230 serisi', 'd, D, B', 'Ağır yük ve eksen kaçıklığı.'),
+  A('rulman_eksenel', 'rulman', 'Eksenel (axial) bilyalı rulman', 'ISO 104, DIN 711; 511 / 512 serisi', 'd, D, yükseklik T', 'Yalnız eksenel yük.'),
+  A('rulman_igne', 'rulman', 'İğneli rulman / iğne kafesi', 'ISO 1206, ISO 3245, DIN 617', 'iç çap, dış çap, genişlik', 'Dar yerde yüksek radyal yük.'),
+  A('yatak_kutusu', 'rulman', 'Yataklı rulman (UCP / UCF / UCFL / UCT)', 'ISO 3228', 'mil çapı, gövde tipi, bağlantı delik aralığı', 'Hazır gövdeli rulman, şaselere cıvatalanır.'),
+  A('burc_kaymali', 'rulman', 'Kaymalı yatak burcu (bronz / teflon / sinter)', 'ISO 4379 (bakır alaşım burç)', 'iç çap, dış çap, boy, yakalı mı', 'Rulman yerine düşük hızda kayarak yataklama.'),
+  A('rotil', 'rulman', 'Rotil / mafsal kafası (rod end)', 'ISO 12240-4 (DIN ISO 12240-4)', 'delik çapı, gövde dişi ve yönü (sağ / sol)', 'Açılı hareket eden bağlantı ucu.'),
+  A('oynak_yatak', 'rulman', 'Küresel kaymalı yatak (GE serisi)', 'ISO 12240-1', 'iç çap, dış çap, genişlik', 'Açısal hareketli yataklama.'),
+  A('bilya', 'rulman', 'Bilya', 'ISO 3290', 'çap', 'Rulman ve mekanizmalarda.'),
+  // --- dişliler
+  A('disli_duz', 'disli', 'Düz (alın) dişli', 'ISO 53 profil, ISO 54 modül, DIN 867', 'diş sayısı, dış çap, genişlik, mil deliği', 'Paralel miller arası güç aktarımı.', 'disli'),
+  A('disli_cift', 'disli', 'Çift (kümeli) dişli', 'ISO 53 / ISO 54', 'her bölümün diş sayısı ve dış çapı, genişlikler', 'Şanzıman / hız kutularında iki kademe.', 'disli'),
+  A('disli_helis', 'disli', 'Helis dişli', 'ISO 53 / ISO 54, helis açısı', 'diş sayısı, dış çap, helis açısı ve yönü', 'Sessiz, yüksek yük; paralel miller.'),
+  A('disli_konik', 'disli', 'Konik dişli', 'ISO 23509 (konik dişli geometri)', 'diş sayısı, dış çap, koni açısı, eş dişli', 'Kesişen (genelde 90°) miller.'),
+  A('disli_spiral_konik', 'disli', 'Spiral konik dişli', 'ISO 23509', 'diş sayısı, dış çap, spiral yönü', 'Diferansiyel, sessiz açılı aktarım.'),
+  A('sonsuz_vida', 'disli', 'Sonsuz vida ve karşılık çarkı', 'DIN 3975 / ISO 14521', 'ağız sayısı, modül, çark diş sayısı, eksen mesafesi', 'Yüksek oranlı, kendi kendini kilitleyebilen aktarım.'),
+  A('kremayer', 'disli', 'Kremayer (dişli çubuk)', 'DIN 867 profil, ISO 54 modül', 'modül, uzunluk, kesit', 'Dönmeyi doğrusal harekete çevirir.'),
+  A('disli_ic', 'disli', 'İç dişli (halka dişli)', 'ISO 53 / ISO 54', 'diş sayısı, diş dibi / iç çap', 'Planet dişli kutularında.'),
+  A('planet_set', 'disli', 'Planet dişli seti', 'ISO 53 / ISO 54', 'güneş, planet, halka diş sayıları', 'Kompakt yüksek oranlı redüktör.'),
+  A('kanalli_mil', 'mil', 'Kanallı (spline) mil / göbek', 'ISO 14 (düz yanlı), DIN 5480 / ISO 4156 (evolvent)', 'kanal sayısı, dış çap, iç çap / modül', 'Göbeği mile kayabilir ya da sabit bağlar.'),
+  A('zincir_disli', 'aktarma', 'Zincir dişlisi', 'ISO 606 / DIN 8187 (Avrupa), DIN 8188 (ANSI)', 'diş sayısı, zincir adımı, sıra sayısı', 'Zincirle güç aktarımı.'),
+  A('triger_kasnak', 'aktarma', 'Triger (zamanlama) kasnağı', 'ISO 5294 (T / AT, HTD gibi profiller üretici adlı)', 'diş sayısı, profil (T5, T10, HTD 5M, GT2…), genişlik', 'Kaymasız kayış aktarımı.'),
+  A('v_kasnak', 'aktarma', 'V-kayış kasnağı', 'DIN 2211 (dar profil SPZ / SPA / SPB / SPC), DIN 2217 (klasik)', 'kanal sayısı, profil, etkin çap, göbek', 'V-kayışla güç aktarımı.'),
+  A('kayis_v', 'aktarma', 'V-kayış', 'ISO 4184; DIN 2215 (klasik A / B / C), DIN 7753 (dar SPZ…)', 'profil, iç / etkin boy', 'Kasnaklar arası sürtünmeli aktarım.'),
+  A('kayis_triger', 'aktarma', 'Triger kayışı', 'ISO 5296, profil adları üreticiye göre', 'profil, adım, boy, genişlik', 'Senkron (kaymasız) aktarım.'),
+  A('zincir', 'aktarma', 'Makaralı zincir', 'ISO 606 / DIN 8187, DIN 8188', 'adım, iç genişlik, makara çapı, sıra', 'Güç aktarımı ve taşıma.'),
+  A('kaplin_elastik', 'aktarma', 'Elastik kaplin (çeneli / pimli / lastikli)', 'üretici tipleri (ör. çeneli "örümcek" kaplin)', 'iki göbeğin delik çapları, dış çap, boy', 'Motor ile mil arasında titreşim sönümleyen bağlantı.'),
+  A('kaplin_rijit', 'aktarma', 'Rijit / flanşlı kaplin', 'DIN 116 (flanşlı kaplin)', 'delik çapları, flanş çapı, cıvata çemberi', 'İki mili rijit birleştirir.'),
+  A('kardan', 'aktarma', 'Kardan mafsalı', 'DIN 808 (tek / çift mafsal)', 'delik çapı, dış çap, boy', 'Açılı miller arası dönme aktarımı.'),
+  A('kilitli_gobek', 'mil', 'Konik kilitleme elemanı (sıkma bileziği)', 'üretici tipleri', 'mil çapı, göbek delik çapı', 'Kamasız mil–göbek bağlantısı.'),
+  // --- mil, kama
+  A('mil_kademeli', 'mil', 'Kademeli mil', 'tasarıma özel; merkez delik DIN 332', 'her kademenin çapı ve boyu, kama kanalları, segman kanalları', 'Dişli, rulman ve kasnak taşır.'),
+  A('kama_paralel', 'mil', 'Paralel (düz) kama', 'DIN 6885-1 / ISO 773', 'genişlik × yükseklik × boy, uç şekli (A / B)', 'Göbeği mile dönmeyecek şekilde bağlar.'),
+  A('kama_yarimay', 'mil', 'Yarım ay (woodruff) kama', 'DIN 6888 / ISO 3912', 'genişlik × yükseklik, çap', 'Konik millerde ve küçük göbeklerde.'),
+  A('kama_konik', 'mil', 'Konik (çakma) kama', 'DIN 6886 / 6887', 'genişlik × yükseklik × boy', 'Eksenel sabitleme de sağlayan kama.'),
+  A('burc_mesafe', 'mil', 'Mesafe burcu / ara burç', 'tasarıma özel', 'iç çap, dış çap, boy', 'Mil üzerinde parçalar arası mesafe.'),
+  // --- sızdırmazlık
+  A('oring', 'sizdirmazlik', 'O-ring', 'ISO 3601', 'iç çap, kesit çapı, malzeme (NBR / FKM)', 'Statik / dinamik sızdırmazlık.'),
+  A('kece_mil', 'sizdirmazlik', 'Mil keçesi (radyal keçe)', 'DIN 3760 / ISO 6194', 'mil çapı, yuva çapı, genişlik, tip (A / AS)', 'Dönen milde yağı içeride tutar.'),
+  A('kece_hidrolik', 'sizdirmazlik', 'Hidrolik / pnömatik piston ve rot keçesi', 'ISO 5597 (yuva ölçüleri)', 'rot / boru çapı, yuva genişliği', 'Silindirde basınçlı akışkanı tutar.'),
+  A('conta', 'sizdirmazlik', 'Düz conta / flanş contası', 'EN 1514 (flanş contaları)', 'iç çap, dış çap, kalınlık, delik düzeni', 'Yüzeyler arası sızdırmazlık.'),
+  A('rondela_bakir', 'sizdirmazlik', 'Bakır / alüminyum rondela, bonded seal', 'DIN 7603 (rondela)', 'iç çap, dış çap', 'Rakor ve tapalarda sızdırmazlık.'),
+  // --- yaylar
+  A('yay_basma', 'yay', 'Basma yayı', 'DIN 2098 / EN 13906-1', 'tel çapı, dış çap, serbest boy, sarım sayısı', 'Bastırınca kuvvet verir.'),
+  A('yay_cekme', 'yay', 'Çekme yayı', 'EN 13906-2 / DIN 2097', 'tel çapı, dış çap, kanca tipi, boy', 'Çekince kuvvet verir.'),
+  A('yay_burulma', 'yay', 'Burulma yayı', 'EN 13906-3', 'tel çapı, dış çap, kol açıları', 'Dönmeye karşı moment.'),
+  A('yay_tabak', 'yay', 'Tabak (belleville) yay', 'DIN 2093 / EN 16983', 'iç çap, dış çap, kalınlık', 'Küçük yolda büyük kuvvet.'),
+  A('yay_gaz', 'yay', 'Gaz yayı (amortisör pistonu)', 'üretici tipleri', 'gövde çapı, strok, uç bağlantıları, kuvvet', 'Kapak kaldırma, sönümleme.'),
+  // --- lineer hareket
+  A('lineer_ray', 'lineer', 'Lineer kızak (ray ve araba)', 'üretici serileri (ör. 15 / 20 / 25 / 30 ray genişliği)', 'ray genişliği, araba tipi, delik aralığı', 'Hassas doğrusal hareket.'),
+  A('lineer_mil_rulman', 'lineer', 'Lineer mil ve lineer rulman (LM / SC)', 'ISO 10285 (lineer bilyalı burç)', 'mil çapı, rulman tipi', 'Ekonomik doğrusal kılavuz.'),
+  A('trapez_vida', 'lineer', 'Trapez vidalı mil ve somunu', 'DIN 103 / ISO 2904', 'dış çap, adım, ağız sayısı, yön', 'Dönmeyi doğrusal harekete çevirir, kendi kendini tutar.'),
+  A('bilyali_vida', 'lineer', 'Bilyalı vidalı mil ve somun', 'ISO 3408', 'mil çapı, hatve, somun flanş tipi', 'CNC eksenleri, hassas ve verimli.'),
+  A('mafsal_catal', 'lineer', 'Çatal mafsal', 'DIN 71752 / ISO 8140', 'pim çapı, diş', 'Pnömatik silindir ucu bağlantısı.'),
+  A('mafsal_rotil_kuresel', 'lineer', 'Küresel mafsal (ball joint)', 'DIN 71802 / 71805', 'bilye çapı, diş', 'Açılı bağlantı.'),
+  // --- akışkan
+  A('rakor_24', 'akiskan', 'Hidrolik 24° konik rakor (DIN rakoru)', 'ISO 8434-1 / DIN 2353', 'boru dış çapı, seri (L / S), diş', 'Hidrolik boru bağlantısı.'),
+  A('rakor_hortum', 'akiskan', 'Hidrolik hortum rakoru (pres)', 'ISO 12151, diş tipleri BSP / JIC / ORFS', 'hortum iç çapı (DN), uç diş tipi ve ölçüsü', 'Hortum ucu bağlantısı.'),
+  A('rakor_pnomatik', 'akiskan', 'Pnömatik tak-çıkar rakor', 'ISO 14743 (tak-çıkar)', 'boru dış çapı, diş (R / G)', 'Pnömatik hortum bağlantısı.'),
+  A('silindir_pnomatik', 'akiskan', 'Pnömatik silindir', 'ISO 15552 (profil), ISO 6432 (mini), ISO 21287 (kompakt)', 'piston çapı, strok, bağlantı tipi', 'Doğrusal hareket, basınçlı hava.'),
+  A('silindir_hidrolik', 'akiskan', 'Hidrolik silindir', 'ISO 6020 / 6022 (bağlama ölçüleri)', 'gömlek çapı, rot çapı, strok, bağlantı', 'Yüksek kuvvetli doğrusal hareket.'),
+  A('valf', 'akiskan', 'Valf (yön / akış / basınç)', 'ISO 4401 (hidrolik valf bağlantı yüzeyi), ISO 5599 (pnömatik)', 'NG / CETOP boyutu, yol / konum, bobin gerilimi', 'Akışkanı yönlendirir, ayarlar.'),
+  A('pompa_disli', 'akiskan', 'Dişli pompa', 'üretici tipleri (grup 1 / 2 / 3)', 'debi (cc/dev), mil tipi, flanş', 'Hidrolik yağ basar.'),
+  A('tapa', 'akiskan', 'Tapa / kör tapa', 'DIN 908 / DIN 910', 'diş', 'Kanal ağızlarını kapatır.'),
+  A('gresorluk', 'akiskan', 'Gresörlük', 'DIN 71412', 'diş, açı (düz / 45° / 90°)', 'Yatağa gres basma noktası.'),
+  // --- motor ve elektrik
+  A('elektrik_motoru', 'elektrik', 'Elektrik motoru (asenkron)', 'IEC 60034, gövde / flanş ölçüleri IEC 60072 (B3 / B5 / B14)', 'gövde boyu (71, 80, 90…), mil çapı ve boyu, flanş tipi, güç', 'Döner hareket üretir.'),
+  A('reduktor', 'elektrik', 'Redüktör (sonsuz vida / helis / planet)', 'üretici tipleri; motor flanşı IEC 60072', 'tip, oran, çıkış mili çapı, motor flanşı', 'Devri düşürür, torku artırır.'),
+  A('servo_step', 'elektrik', 'Servo / step motor', 'NEMA 17 / 23 / 34 flanş (step), üretici servo flanşları', 'flanş ölçüsü, mil çapı, boy', 'Hassas konum kontrolü.'),
+  A('sensor', 'elektrik', 'Endüktif / optik sensör', 'IEC 60947-5-2 (yakınlık sensörü), M8 / M12 / M18 / M30 gövde', 'gövde dişi, algılama mesafesi', 'Konum / varlık algılama.'),
+  // --- bağlama ve tutamaklar
+  A('kulp', 'baglama', 'Kulp / tutamak', 'DIN 39 / DIN 319 (topuz), üretici tipleri', 'boy, bağlantı delik aralığı ve dişi', 'Kapak / makine tutma yeri.'),
+  A('topuz', 'baglama', 'Topuz / sıkma kolu', 'DIN 319 (küresel topuz), DIN 6336 (yıldız topuz)', 'çap, diş', 'Elle sıkma ve ayar.'),
+  A('ayar_ayagi', 'baglama', 'Ayarlı makine ayağı', 'üretici tipleri', 'diş çapı ve boyu, taban çapı', 'Makineyi zemine dengeler.'),
+  A('tekerlek', 'baglama', 'Tekerlek (oynak / sabit)', 'EN 12527–12532 (tekerlekler)', 'tekerlek çapı, bağlantı tablası, yük', 'Taşınabilir ekipman.'),
+  A('mentese', 'baglama', 'Menteşe', 'üretici tipleri', 'boy, kanat genişliği, delik düzeni', 'Kapak açılır kapanır.'),
+  A('sikma_aparati', 'baglama', 'Hızlı bağlama (toggle clamp)', 'üretici tipleri', 'tip (dikey / yatay / itme), tutma kuvveti', 'İş parçasını hızlı sıkar.'),
+  A('kilit_kancali', 'baglama', 'Kancalı kilit / mandal', 'üretici tipleri', 'boy, delik düzeni', 'Kapakları kilitler.'),
+  // --- profil ve sac
+  A('profil_kutu', 'profil', 'Kutu / boru profil', 'EN 10219 (soğuk şekillendirilmiş), EN 10210', 'dış ölçü, et kalınlığı, boy', 'Şase ve konstrüksiyon.'),
+  A('profil_hazir', 'profil', 'Hazır çelik profil (L, U, I, HEA)', 'EN 10056 (L), DIN 1026 (U), EN 10365', 'profil adı ve ölçüsü, boy', 'Ağır konstrüksiyon.'),
+  A('profil_sigma', 'profil', 'Alüminyum sigma / makine profili', 'üretici serileri (20 / 30 / 40 / 45 kanal)', 'kesit ölçüsü, kanal genişliği, boy', 'Hızlı makine iskeleti.'),
+  A('sac_parca', 'profil', 'Bükümlü sac parça / braket', 'tasarıma özel', 'kalınlık, büküm ölçüleri, delikler', 'Taşıyıcı, kapak, braket.'),
+  A('kaynakli_sase', 'profil', 'Kaynaklı şase / iskelet', 'tasarıma özel', 'profil ölçüleri, ana ölçüler', 'Makine gövdesi.'),
+  // --- gövde ve özel
+  A('flans', 'govde', 'Flanş', 'EN 1092-1 (boru flanşları) ya da tasarıma özel', 'dış çap, cıvata çemberi, delik sayısı ve çapı, kalınlık', 'Boru / gövde birleşimi.'),
+  A('rulman_yuvasi', 'govde', 'Rulman yuvası / yatak gövdesi', 'tasarıma özel; standart gövdeler ISO 113 (SN)', 'yuva çapı, eksen yüksekliği, bağlantı delikleri', 'Rulmanı taşır.'),
+  A('kasnak_gobegi', 'govde', 'Göbek / poyra', 'tasarıma özel', 'delik çapı, kama kanalı, dış çap, boy', 'Dönen parçayı mile bağlar.'),
+  A('dokum_govde', 'govde', 'Döküm gövde / karter', 'tasarıma özel', 'ana ölçüler, bağlantı yüzeyleri, delikler', 'Mekanizmayı taşır ve korur.'),
+  A('torna_parca', 'govde', 'Tornada işlenmiş özel parça', 'tasarıma özel', 'çaplar, boylar, kanallar, pahlar', 'Özel dönel parça.'),
+  A('freze_parca', 'govde', 'Frezede işlenmiş özel parça', 'tasarıma özel', 'ana ölçüler, cepler, delikler', 'Özel prizmatik parça.'),
+  A('diger', 'govde', 'Tanımlanamayan / özel parça', '—', 'ana ölçüler', 'Katalogda karşılığı bulunamadı.'),
+];
+
+export const AILE = Object.fromEntries(AILELER.map((a) => [a.id, a]));
+export const aileBul = (id) => AILE[id] || null;
+// sunucu isteğine eklenecek kısa liste: "id: ad (standart)"
+export function istekListesi() {
+  return AILELER.map((a) => a.id + ': ' + a.ad + (a.std && a.std !== '—' ? ' [' + a.std + ']' : '')).join('\n');
+}
