@@ -16,7 +16,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const REQUIRED = ['front', 'top', 'side', 'perspective'];
-const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve'];
+const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep'];
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
@@ -27,12 +27,13 @@ User description: ${hint || 'Not provided'}.
 ${known ? `A measured reference dimension is ${known} mm along ${axis || 'the longest overall dimension'}. Use it to establish scale, but label all other inferred dimensions as estimates.` : 'No physical reference dimension was supplied. You MUST treat every dimension as an estimate in arbitrary inferred millimetre scale and set confidence low. Do not imply dimensional accuracy.'}
 Reconcile the silhouettes and visible features across views. Identify planes, cylinders, cones, holes, slots, pockets, fillets, chamfers, concave/convex surfaces and symmetry. Do not infer hidden internal geometry unless visible in a view. If a feature is ambiguous, omit it and explain uncertainty.
 Output coordinate system: X width, Y vertical/up, Z depth; base at Y=0, centered X=Z=0.
-Allowed primitives:
-- box: {type:"box",op:"add|sub",w,h,l,x,y,z,r?,c?}
-- cylinder: {type:"cylinder",op:"add|sub",axis:"x|y|z",d,h,x,y,z}
-- cone: {type:"cone",op:"add|sub",axis:"x|y|z",d,d2,h,x,y,z}
-- tube: {type:"tube",op:"add",axis:"x|y|z",d,di,h,x,y,z}
-- sphere: {type:"sphere",op:"add",d,x,y,z}
+Allowed primitives (read the position rules carefully):
+- box: {type:"box",op:"add|sub",w,h,l,x,y,z,r?,c?}  (w = X size, h = Y size, l = Z size; x,z = centre, y = BOTTOM of the box, not its centre)
+- cylinder: {type:"cylinder",op:"add|sub",axis:"x|y|z",d,h,x,y,z}  (x,y,z = centre of its START face; it extends h in the +axis direction)
+- cone: {type:"cone",op:"add|sub",axis:"x|y|z",d,d2,h,x,y,z}  (same placement as cylinder; d at start, d2 at end)
+- tube: {type:"tube",op:"add",axis:"x|y|z",d,di,h,x,y,z}  (same placement as cylinder)
+- sphere: {type:"sphere",op:"add",d,x,y,z}  (y = BOTTOM of the sphere)
+- sweep: {type:"sweep",op:"add",d,path:[[x,y,z],...],r?}  (round rod of diameter d along an absolute 3D centre-line path, 2-30 points, r = corner radius) for cup / mug handles, wire hooks, bent pipes, rails, rings. A mug handle is ONE sweep whose path starts 2-3 mm INSIDE the wall at the upper joint, curves outwards and returns 2-3 mm INSIDE the wall at the lower joint; on a conical cup use the wall radius at each joint height. Never build a handle from boxes.
 - sketch: {type:"sketch",op:"add|sub",pts:[[x,z],...],y,h}  (constant-section outline seen from above, absolute X/Z, extruded from y by h)
 - revolve: {type:"revolve",op:"add|sub",axis:"x|y|z",prof:[[r,v],...],x,y,z}  (closed half-section polygon, 3-60 points; r = distance from axis >= 0, v = along the axis from the base point x,y,z)
 Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces.
@@ -60,6 +61,12 @@ function clean(p: Record<string, unknown>) {
         .map((t)=>Array.isArray(t)?[N(t[0],0,5000),N(t[1],-5000,5000)]:null)
         .filter((t)=>t&&t[0]!==null&&t[1]!==null);
       if(prof.length<3)return null; o.prof=prof;
+    }
+    if(q.type==='sweep') {
+      const path=(Array.isArray(q.path)?q.path:[]).slice(0,30)
+        .map((t)=>Array.isArray(t)?[N(t[0],-5000,5000),N(t[1],-5000,5000),N(t[2],-5000,5000)]:null)
+        .filter((t)=>t&&t.every((v)=>v!==null));
+      if(path.length<2||!N(q.d,0.5,500))return null; o.path=path; o.d=N(q.d,0.5,500); o.op='add';
     }
     return o;
   }).filter(Boolean);

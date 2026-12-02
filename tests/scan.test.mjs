@@ -314,6 +314,23 @@ t('Fotoğraftan model: havada kalan parça en yakın parçaya yaslanır, oyuğu 
   assert.ok(r.notes.some((t) => /havada/.test(t)));
   const bb = partsBounds(r.parts); near(bb.size[0], 60, 1e-6);
 });
+t('Fotoğraftan model: kupa kulpu tek süpürme (sweep) parçası olur, uçları duvara gömülü kalır, havada sayılmaz', () => {
+  // konik kupa (Ø60 dip, Ø80 ağız, 90 yükseklik) + yanda C kulp: uçlar duvarın 2 mm içinde
+  const cup = { type: 'revolve', op: 'add', axis: 'y', prof: [[0, 0], [30, 0], [40, 90], [37, 90], [27, 5], [0, 5]], x: 0, y: 0, z: 0 };
+  const wall = (y) => 30 + 10 * y / 90;
+  const handle = { type: 'sweep', op: 'add', d: 9, r: 8, path: [[wall(75) - 2, 75, 0], [wall(75) + 22, 72, 0], [wall(20) + 22, 22, 0], [wall(20) - 2, 20, 0]] };
+  const r = photoToParts({ parts: [cup, handle] }, null);
+  assert.ok(r.ok);
+  assert.ok(!r.notes.some((t) => /havada/.test(t)), 'kulp havada sayılmamalı: ' + r.notes.join(' | '));
+  const h = r.parts.find((p) => p.type === 'sweep');
+  assert.equal(h.path, 'poly'); assert.equal(h.prof, 'circle'); assert.equal(h.pts.length, 4); near(h.d, 9, 1e-9);
+  const bb = partsBounds(r.parts);
+  near(bb.min[1], 0, 1e-9);
+  // kulp kupanın sağında: genel genişlik = kupa ağzı solu (-40) ile kulp dışı (≈ wall(75)+22+4,5) arası
+  near(bb.size[0], 40 + wall(75) + 22 + 4.5, 1.5);   // köşe yuvarlaması dış ucu biraz içeri alır
+  const hb = partsBounds([h]), cb = partsBounds(r.parts.filter((p) => p.mode === 'revolve'));
+  assert.ok(hb.min[0] < cb.max[0] - 8 && hb.max[0] > cb.max[0] + 15, 'kulp duvara gömülü başlar, dışarı uzanır: ' + JSON.stringify({ hb, cb }));
+});
 t('Fotoğraftan model: bilinen en uzun ölçüye göre bütün model ölçeklenir', () => {
   const r = photoToParts(AI, 150);
   near(Math.max(...partsBounds(r.parts).size), 150, 0.05);

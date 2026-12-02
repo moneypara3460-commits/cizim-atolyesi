@@ -806,7 +806,7 @@ function centerTris(P) {
   const c = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
   const pos = new Float32Array(P.length);
   for (let i = 0; i < P.length; i += 3) { pos[i] = P[i] - c[0]; pos[i + 1] = P[i + 1] - c[1]; pos[i + 2] = P[i + 2] - c[2]; }
-  return { pos, h: Math.max(mx[1] - mn[1], 0.001), size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]] };
+  return { pos, h: Math.max(mx[1] - mn[1], 0.001), size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], min: mn, max: mx };   // min/max: ortalamadan önceki kutu
 }
 
 const tmemo = new Map();
