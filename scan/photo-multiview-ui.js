@@ -1,5 +1,5 @@
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261201a';
-import { photoToParts, partsBounds } from './photo-parts.js?v=20261201a';
+import { photoToParts, partsBounds } from './photo-parts.js?v=20261202d';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview';
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
