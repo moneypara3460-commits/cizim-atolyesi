@@ -31,6 +31,16 @@ t('aiHata (uygulama): eski sunucunun ham kodu açıklanır, sunucunun Türkçe m
   assert.match(aiHata(546, {}), /zaman aşımı/);
   assert.match(aiHata(0, null), /Beklenmeyen/);
 });
+t('fotoğraftan model fonksiyonları: istekte tarif edilen her şekil türü temizleyicide de kabul edilir (revolve dahil)', () => {
+  for (const f of ['foto-model', 'foto-model-multiview']) {
+    const src = readFileSync(new URL('../supabase/functions/' + f + '/index.ts', import.meta.url), 'utf8');
+    const types = JSON.parse(/const TYPES = (\[[^\]]*\])/.exec(src)[1].replace(/'/g, '"'));
+    for (const t of ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve']) {
+      assert.ok(types.includes(t), f + ': ' + t + ' yok');
+      assert.ok(new RegExp('type:\\s*\\\\?"' + t + '|"type":"' + t).test(src) || src.includes('- ' + t + ':'), f + ': istekte ' + t + ' tarifi yok');
+    }
+  }
+});
 t('jsonOku: geçerli gövde okunur', async () => {
   const r = await jsonOku(req(JSON.stringify({ a: 1 })), 100);
   assert.deepEqual(r.body, { a: 1 });

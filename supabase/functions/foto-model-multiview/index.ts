@@ -16,7 +16,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const REQUIRED = ['front', 'top', 'side', 'perspective'];
-const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch'];
+const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve'];
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
