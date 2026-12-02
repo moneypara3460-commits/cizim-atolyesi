@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     if(seenViews.has(v.view))return json(400,{error:'Aynı görünüş için yalnızca bir fotoğraf yükle.'});
     seenViews.add(v.view);
     const m=typeof v.image==='string'?IMG.exec(v.image):null;
-    if(!m||m[2].length>5_000_000)return json(400,{error:'Fotoğraf JPEG, PNG veya WebP olmalı ve her biri 3,5 MB sınırını aşmamalı.'});
+    if(!m||m[2].length>4_700_000)return json(400,{error:'Fotoğraf JPEG, PNG veya WebP olmalı ve her biri 3,5 MB sınırını aşmamalı.'});
     images.push({view:v.view,media_type:m[1],data:m[2]});
   }
   for(const v of REQUIRED)if(!images.some(i=>i.view===v))return json(400,{error:'Eksik görünüş: '+v});
