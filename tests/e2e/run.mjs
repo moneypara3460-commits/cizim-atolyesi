@@ -1116,6 +1116,26 @@ await T('Mekatronik çevrim diyagramı: VFFS şablonu uygun; faz kaydırınca s�
   expect(/Eksantrik 5/.test(await body(page)) && /✓ Kurallar sağlanıyor/.test(await body(page)), 'yenileme sonrası korunur');
 });
 
+await T('Kırık dişliden ölç: 54 diş, dış çap 168 → modül 3, dişli çizilir; 1450 d/dk 5,5 kW → tork 36,2 N·m, eksen 108, kavrama oranı, diş dayanımı', 'M-DisliOlc', async ({ page }) => {
+  await page.evaluate(() => { const A = window.__app; A.parts.length = 0; A.refreshAll(true); });
+  await act(page, 'add-gear');
+  await tab(page, 'dims');
+  const fill = async (k, v) => { const i = page.locator(`#tabbody [data-dh="${k}"]`); await i.scrollIntoViewIfNeeded(); await i.fill(String(v)); await page.waitForTimeout(120); };
+  await fill('z', 54); await fill('da', 168);
+  let b = await page.locator('#dh-bul').innerText();
+  expect(/= 3\b/.test(b) && /modül 3/.test(b) && /Ø162/.test(b), 'modül 3 bulunur: ' + b);
+  await act(page, 'mc-dhkur');
+  await page.waitForTimeout(400);
+  const g = await page.evaluate(() => { const p = window.__app.parts.find((q) => q.gear); return { m: p.gm, z: p.gz, n: window.__app.parts.length }; });
+  expect(g.m === 3 && g.z === 54 && g.n === 1, 'dişli m3 z54 çizildi (yeni parça eklenmeden): ' + JSON.stringify(g));
+  // güç: pinyon 18 diş, eş 54
+  await page.evaluate(() => { const p = window.__app.parts.find((q) => q.gear); p.gz = 18; p.h = 30; });
+  await page.locator('#tabbody [data-k="gz"]').first().fill('18'); await page.locator('#tabbody [data-k="gz"]').first().dispatchEvent('change'); await page.waitForTimeout(500);
+  const pz = page.locator('#tabbody [data-mc="pairz"]'); await pz.fill('54'); await page.waitForTimeout(150);
+  await fill('n1', 1450); await fill('P', 5.5);
+  b = await page.locator('#dh-guc').innerText();
+  expect(/T₁ = 36,2\d? N·m/.test(b) && /108 mm/.test(b) && /483,3 d\/dk/.test(b) && /ε = 1,[5-7]\d/.test(b) && /MPa/.test(b) && /güvenlik/.test(b), 'güç ve dayanım: ' + b);
+});
 await T('Mekatronik mekanizmalar: Malta haçı şablonu uygun, açı kaydırıcısı, ince boynuz hatası, DXF / PDF / CSV; krank–biyel şablonu, stroktan krank yarıçapı, kısa biyel uyarısı, PDF / CSV; yenilemede korunur', 'M-Mekanizma', async ({ page }) => {
   await tab(page, 'meka');
   await act(page, 'mk-v-mek');
