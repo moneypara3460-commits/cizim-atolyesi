@@ -53,7 +53,9 @@ import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261202a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261202j';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261202k';
+import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
+import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261202k';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
@@ -1611,6 +1613,37 @@ function scanAddMesh(r, name) {
   const m = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: r.x + dx, y: r.y, z: r.z, h: r.h, mk: key, name };
   parts.push(m); selOff = null; sel = m.id;
   refreshAll(true);
+}
+
+// Yazıyla düzenle: yapay zekâ değişiklik listesini uygular (scan/ai-duzenle.js); tek "geri al" adımı
+function aiKutular() {
+  const m = new Map();
+  for (const b of lastBrushes) {
+    if (!b.geo || !b.p) continue;
+    if (!b.geo.boundingBox) b.geo.computeBoundingBox();
+    const k = b.geo.boundingBox, old = m.get(b.p.id);
+    const min = [k.min.x, k.min.y, k.min.z], max = [k.max.x, k.max.y, k.max.z];
+    m.set(b.p.id, old ? { min: min.map((v, i) => Math.min(v, old.min[i])), max: max.map((v, i) => Math.max(v, old.max[i])) } : { min, max });
+  }
+  return m;
+}
+function aiDuzenleAc() {
+  if (!needPart()) return;
+  openAiDuzenle({
+    ozet: () => modelOzeti(parts, aiKutular()),
+    uygula: (sonuc) => {
+      const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS);
+      if (!r.eklenen.length && !r.degisen && !r.silinen) return { ok: false, yazi: 'Yapay zekânın önerisi uygulanamadı' };
+      commit();
+      parts = r.parts;
+      cleanLinks(parts);
+      selOff = null; sel = r.eklenen[0] || (parts.some((q) => q.id === sel) ? sel : parts.length ? parts[0].id : 0);
+      refreshAll();
+      return { ok: true, yazi: duzenOzeti(r) };
+    },
+    geriAl: doUndo,
+    toast,
+  });
 }
 
 // model boşken parça isteyen işlem: kullanıcıya söyle, hiçbir şey yapma
@@ -4937,6 +4970,7 @@ document.addEventListener('click', (e) => {
   if (act === 'redo') { doRedo(); return; }
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
+  if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
   if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
   if (act === 'projects') { openDialog(); return; }

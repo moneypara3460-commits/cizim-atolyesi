@@ -696,6 +696,41 @@ await T('Fotoğraftan parça tanıma: rulman 6204 tanınır (ad, standart, ne i�
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
+await T('Yazıyla düzenle: "üstüne kapak ekle" → modelin özeti sunucuya gider, kapak dünya koordinatında eklenir, ölçü değişir; geri al eski hâline döndürür', 'C-AiDuzen', async (a) => {
+  const { page } = a;
+  let istek = null;
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle', async (r) => {
+    istek = JSON.parse(r.request().postData() || '{}');
+    const ilk = istek.parcalar[0];
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { notes: 'Üst ağza 3 mm kapak eklendi', ops: [
+      { action: 'add', name: 'Kapak', part: { type: 'revolve', op: 'add', axis: 'y', prof: [[0, 0], [12, 0], [12, 6], [0, 6]], x: 0, y: 200, z: 0 } },
+      { action: 'set', id: ilk.id, set: { h: 33 } },
+    ] } }) });
+  });
+  await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  if (!n0) await act(page, 'add-box');
+  const once = await page.evaluate(() => JSON.stringify(window.__app.parts));
+  await act(page, 'ai-duzenle');
+  await page.waitForSelector('#aid textarea');
+  await page.locator('#aid [data-a="ornek"]').first().click();
+  expect(await page.locator('#aid-k').inputValue() === 'Üstüne kapak ekle', 'örnek komut yazıldı');
+  const n1 = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#aid [data-a="uygula"]').click();
+  await page.waitForFunction((n) => window.__app.parts.length > n, n1, { timeout: 15000 });
+  await waitText(page, '#aid-res', /1 parça eklendi · 1 parça değişti/, 10000);
+  expect(istek && istek.komut === 'Üstüne kapak ekle' && istek.parcalar.length >= 1 && Array.isArray(istek.parcalar[0].box), 'istek: komut ve sınır kutulu özet ' + JSON.stringify(istek).slice(0, 200));
+  const k = await page.evaluate(() => { const q = window.__app.parts[window.__app.parts.length - 1]; return { type: q.type, mode: q.mode, y: q.y, x: q.x, name: q.name, h0: window.__app.parts[0].h }; });
+  expect(k.type === 'sketch' && k.mode === 'revolve' && k.y === 200 && k.x === 0 && k.name === 'Kapak' && k.h0 === 33, 'kapak eklendi, ölçü değişti: ' + JSON.stringify(k));
+  expect(/Üst ağza 3 mm kapak/.test(await page.locator('#aid-res').innerText()), 'yapay zekâ notu görünür');
+  await page.locator('#aid-geri').click();
+  await page.waitForFunction((s) => JSON.stringify(window.__app.parts) === s, once, { timeout: 10000 });
+  await page.locator('#aid [data-a="kapat"]').click();
+  expect(!(await page.$('#aid')), 'pencere kapandı');
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/model-duzenle')));
+});
+
 await T('Mekatronik Mühendisliği: örnek dolum ünitesi uygun; uzun vida kritik devir hatası; rulman ve pnömatik kartı; PDF hesap raporu', 'M-Mekatronik', async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem('cizim:meka'));
   await tab(page, 'meka');
