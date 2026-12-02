@@ -35,7 +35,7 @@ t('fotoğraftan model fonksiyonları: istekte tarif edilen her şekil türü tem
   for (const f of ['foto-model', 'foto-model-multiview']) {
     const src = readFileSync(new URL('../supabase/functions/' + f + '/index.ts', import.meta.url), 'utf8');
     const types = JSON.parse(/const TYPES = (\[[^\]]*\])/.exec(src)[1].replace(/'/g, '"'));
-    for (const t of ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep']) {
+    for (const t of ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep', 'gear']) {
       assert.ok(types.includes(t), f + ': ' + t + ' yok');
       assert.ok(new RegExp('type:\\s*\\\\?"' + t + '|"type":"' + t).test(src) || src.includes('- ' + t + ':'), f + ': istekte ' + t + ' tarifi yok');
     }

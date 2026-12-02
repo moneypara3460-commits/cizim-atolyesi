@@ -1,5 +1,5 @@
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261202f';
-import { photoToParts, partsBounds } from './photo-parts.js?v=20261202g';
+import { photoToParts, partsBounds } from './photo-parts.js?v=20261202i';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview';

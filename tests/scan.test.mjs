@@ -331,6 +331,18 @@ t('Fotoğraftan model: kupa kulpu tek süpürme (sweep) parçası olur, uçları
   const hb = partsBounds([h]), cb = partsBounds(r.parts.filter((p) => p.mode === 'revolve'));
   assert.ok(hb.min[0] < cb.max[0] - 8 && hb.max[0] > cb.max[0] + 15, 'kulp duvara gömülü başlar, dışarı uzanır: ' + JSON.stringify({ hb, cb }));
 });
+t('Fotoğraftan model: çift dişli (iki dişli bölüm + göbek + kanallı delik) gerçek dişli parçalarına çevrilir', () => {
+  const res = { parts: [{ type: 'gear', op: 'add', axis: 'x', teeth: 30, d: 64, h: 12, x: -20, y: 32, z: 0 }, { type: 'cylinder', op: 'add', axis: 'x', d: 44, h: 16, x: -8, y: 32, z: 0 },
+    { type: 'gear', op: 'add', axis: 'x', teeth: 24, d: 52, h: 12, x: 8, y: 32, z: 0 }, { type: 'gear', op: 'sub', axis: 'x', teeth: 14, d: 22, h: 44, x: -22, y: 32, z: 0 }] };
+  const r = photoToParts(res, 128, 'y');   // dış çap 64 → 128: ölçek 2
+  const g = r.parts.filter((p) => p.gear);
+  assert.equal(g.length, 3);
+  assert.deepEqual(g.map((p) => [p.gz, p.gm, p.op, p.rz]), [[30, 4, 'add', -90], [24, 4, 'add', -90], [14, 2.75, 'sub', -90]]);
+  assert.ok(g.every((p) => p.mode === 'extrude' && p.plane === 'top' && p.pts.length > p.gz * 10));
+  const bb = partsBounds(r.parts);
+  near(bb.size[1], 128, 1e-6); near(bb.size[0], 80, 1e-6);
+  assert.equal(r.notes.filter((n) => /modül ≈/.test(n)).length, 2);
+});
 t('Fotoğraftan model: bilinen en uzun ölçüye göre bütün model ölçeklenir', () => {
   const r = photoToParts(AI, 150);
   near(Math.max(...partsBounds(r.parts).size), 150, 0.05);
