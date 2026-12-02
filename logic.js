@@ -4,7 +4,7 @@
 // - Türkçe sesli komut çözücü (kural tabanlı, yapay zekâ kullanmaz)
 
 import { tavaCalc, TAVA_VARSAYILAN } from './sac.js?v=20261120c';
-import { saseUyeler, saseUyeTris, SASE_HAZIR } from './sase.js?v=20261129s';
+import { saseUyeler, saseUyeTris, SASE_HAZIR } from './sase.js?v=20261202a';
 
 export const TYPE_LABEL = {
   box: 'Kutu',
@@ -1429,20 +1429,119 @@ export function viewEdges(pos, dir, creaseDeg = 35) {
   }
   const out = [];
   const eps = 1e-6;
+  const keep = (n1, n2) => {
+    if (n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] < cosC) return true;
+    const s1 = n1[0] * d[0] + n1[1] * d[1] + n1[2] * d[2], s2 = n2[0] * d[0] + n2[1] * d[1] + n2[2] * d[2];
+    // siluet: biri öne, öbürü arkaya bakar; ya da biri bakışa tam paralel (yuvarlatılmış köşenin düz duvara
+    // birleştiği yer gibi) ve öbürü öne bakar — yoksa bu kenar hiç çizilmez
+    const z1 = Math.abs(s1) <= 1e-4, z2 = Math.abs(s2) <= 1e-4;
+    return (s1 > eps && s2 < -eps) || (s1 < -eps && s2 > eps) || (z1 && s2 > 1e-4) || (z2 && s1 > 1e-4);
+  };
+  const single = [];
   for (const e of edges.values()) {
-    if (e.f.length < 2) continue;
-    let draw = e.f.length > 2;
-    if (!draw) {
-      const n1 = N[e.f[0]], n2 = N[e.f[1]];
-      if (n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] < cosC) draw = true;
-      else {
-        const s1 = n1[0] * d[0] + n1[1] * d[1] + n1[2] * d[2], s2 = n2[0] * d[0] + n2[1] * d[1] + n2[2] * d[2];
-        draw = (s1 > eps && s2 < -eps) || (s1 < -eps && s2 > eps);
-      }
-    }
+    if (e.f.length < 2) { single.push(e); continue; }
+    const draw = e.f.length > 2 || keep(N[e.f[0]], N[e.f[1]]);
     if (draw) out.push([...V[e.a], ...V[e.b]]);
   }
+  // T-birleşimi: boolean sonucu bir yüzün kenarı komşu yüzde birkaç parçaya bölünmüş olabilir (ortak köşe yok).
+  // Tek yüzlü kenarlar aynı doğru üzerinde üst üste binen tek yüzlü kenarlarla eşlenir; örtüşen kısım aynı kuralla çizilir.
+  if (single.length > 1 && single.length <= 6000) {
+    const tol = 2 / q;
+    const L = single.map((e) => {
+      const A = V[e.a], B = V[e.b], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(u[0], u[1], u[2]);
+      return { A, l, u: [u[0] / l, u[1] / l, u[2] / l], n: N[e.f[0]] };
+    });
+    for (let i = 0; i < L.length; i++) {
+      const a = L[i];
+      for (let j = i + 1; j < L.length; j++) {
+        const b = L[j];
+        const dot = a.u[0] * b.u[0] + a.u[1] * b.u[1] + a.u[2] * b.u[2];
+        if (Math.abs(dot) < 1 - 1e-6) continue;
+        const w = [b.A[0] - a.A[0], b.A[1] - a.A[1], b.A[2] - a.A[2]];
+        const t0 = w[0] * a.u[0] + w[1] * a.u[1] + w[2] * a.u[2];
+        const px = w[0] - t0 * a.u[0], py = w[1] - t0 * a.u[1], pz = w[2] - t0 * a.u[2];
+        if (px * px + py * py + pz * pz > tol * tol) continue;
+        const t1 = t0 + dot * b.l;
+        const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(a.l, Math.max(t0, t1));
+        if (hi - lo <= tol || !keep(a.n, b.n)) continue;
+        out.push([a.A[0] + a.u[0] * lo, a.A[1] + a.u[1] * lo, a.A[2] + a.u[2] * lo, a.A[0] + a.u[0] * hi, a.A[1] + a.u[1] * hi, a.A[2] + a.u[2] * hi]);
+      }
+    }
+  }
   return out;
+}
+
+// Teknik resim çizgilerini temizler (kağıt koordinatı, [x1,y1,x2,y2]):
+// - aynı doğru üzerinde üst üste binen parçalar birleşir (ön ve arka kenar aynı yere düşünce kesik çizgiler
+//   farklı fazda üst üste çizilip düz çizgi gibi görünmesin);
+// - görünen çizginin üstüne düşen gizli çizgi parçası atılır (görünen çizgi öncelikli).
+// Dönüş: { vis, hid } birleştirilmiş parçalar.
+export function cleanViewLines(vis, hid, tol = 0.1) {
+  const AT = 0.004;   // yön toleransı (rad)
+  const groups = [], buckets = new Map();
+  const bk = (a, c) => a + '|' + c;
+  const add = (s, kind) => {
+    const dx = s[2] - s[0], dy = s[3] - s[1], len = Math.hypot(dx, dy);
+    if (!(len > 1e-6)) return;
+    let th = Math.atan2(dy, dx);
+    if (th < 0) th += Math.PI;
+    if (th >= Math.PI - 1e-12) th -= Math.PI;
+    const ux = Math.cos(th), uy = Math.sin(th);
+    const c = -uy * s[0] + ux * s[1];
+    const ia = Math.round(th / AT), ic = Math.round(c / tol);
+    let g = null;
+    for (let da = -1; da <= 1 && !g; da++) {
+      for (let dc = -1; dc <= 1 && !g; dc++) {
+        let a = ia + da, cc = ic + dc;
+        const na = Math.round(Math.PI / AT);
+        if (a < 0) { a += na; cc = -ic - dc; } else if (a >= na) { a -= na; cc = -ic - dc; }
+        for (const q of buckets.get(bk(a, cc)) || []) {
+          let dth = Math.abs(q.th - th); dth = Math.min(dth, Math.PI - dth);
+          const qc = -q.uy * s[0] + q.ux * s[1], qc2 = -q.uy * s[2] + q.ux * s[3];
+          if (dth <= AT * 1.5 && Math.abs(qc - q.c) <= tol && Math.abs(qc2 - q.c) <= tol) { g = q; break; }
+        }
+      }
+    }
+    if (!g) {
+      g = { th, ux, uy, c, vis: [], hid: [] };
+      groups.push(g);
+      const k = bk(ia, ic);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(g);
+    }
+    const t0 = g.ux * s[0] + g.uy * s[1], t1 = g.ux * s[2] + g.uy * s[3];
+    g[kind].push(t0 < t1 ? [t0, t1] : [t1, t0]);
+  };
+  for (const s of vis) add(s, 'vis');
+  for (const s of hid) add(s, 'hid');
+  const union = (iv) => {
+    iv.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    for (const x of iv) { const l = out[out.length - 1]; if (l && x[0] <= l[1] + tol * 0.5) l[1] = Math.max(l[1], x[1]); else out.push(x.slice()); }
+    return out;
+  };
+  const minus = (a, b) => {   // a - b (ikisi de birleşik, sıralı)
+    const out = [];
+    for (const [s0, s1] of a) {
+      let cur = s0;
+      for (const [b0, b1] of b) {
+        if (b1 <= cur || b0 >= s1) continue;
+        if (b0 > cur) out.push([cur, b0]);
+        cur = Math.max(cur, b1);
+        if (cur >= s1) break;
+      }
+      if (cur < s1) out.push([cur, s1]);
+    }
+    return out.filter((x) => x[1] - x[0] > tol);
+  };
+  const res = { vis: [], hid: [] };
+  for (const g of groups) {
+    const v = union(g.vis), h = minus(union(g.hid), v);
+    const pt = (t) => [g.ux * t - g.uy * g.c, g.uy * t + g.ux * g.c];
+    for (const [a, b] of v) { const A = pt(a), B = pt(b); res.vis.push([A[0], A[1], B[0], B[1]]); }
+    for (const [a, b] of h) { const A = pt(a), B = pt(b); res.hid.push([A[0], A[1], B[0], B[1]]); }
+  }
+  return res;
 }
 
 // 2B kısa parçaları uç uca bağlayıp çok noktalı çizgilere çevirir (kesik çizgi deseni kesintisiz aksın diye).
