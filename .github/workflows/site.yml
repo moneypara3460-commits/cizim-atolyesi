@@ -38,6 +38,8 @@ jobs:
           set -eu
           mkdir -p _site
           cp -r tanitim hesap _site/
+          # arama motorları için site haritası kök adreste de (Search Console'a /cizim-atolyesi/sitemap.xml verilir)
+          cp tanitim/sitemap.xml _site/sitemap.xml
           # Kök adres ve bilinmeyen adresler tanıtım sayfasına gider (eski uygulama bağlantıları dahil)
           for f in index.html 404.html; do
             cat > "_site/$f" <<'HTML'
