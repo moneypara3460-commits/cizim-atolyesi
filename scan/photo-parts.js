@@ -1,6 +1,8 @@
 // Tek fotoğraftan tahmini model (Mod A): sunucunun (supabase/functions/foto-model) temizlenmiş yanıtını uygulama parçalarına
 // çevirir, bilinen ölçüye göre ölçekler. Saf fonksiyonlar (tests/scan.test.mjs). Ölçüler TAHMİNDİR; parça adları bunu söyler.
 
+import { sweepTris } from '../logic.js?v=20261202g';
+
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // yanıttaki eksen gösterimi → uygulamanın yerleşimi (parça tabanı = ekseninin başlangıcı, +Y yönünde uzanır)
@@ -20,6 +22,15 @@ export function partBox(q) {
   if (q.type === 'sketch') {
     const u = q.pts.map((p) => p[0]), v = q.pts.map((p) => p[1]);
     return { min: [Math.min(...u), q.y, Math.min(...v)], max: [Math.max(...u), q.y + q.h, Math.max(...v)] };
+  }
+  if (q.type === 'sweep') {
+    // bükülü çubuk (kulp): yol noktaları mutlak; uygulamaya çevrilmişse (pts, x/y/z = kutunun alt ortası) gerçek boyuttan
+    if (Array.isArray(q.pts) && q.path === 'poly') {
+      const sz = sweepTris(q).size;
+      return { min: [q.x - sz[0] / 2, q.y, q.z - sz[2] / 2], max: [q.x + sz[0] / 2, q.y + sz[1], q.z + sz[2] / 2] };
+    }
+    const P = q.path || [], r = (q.d || 0) / 2;
+    return { min: [0, 1, 2].map((k) => Math.min(...P.map((p) => p[k])) - r), max: [0, 1, 2].map((k) => Math.max(...P.map((p) => p[k])) + r) };
   }
   let R, a = 0, L;
   if (q.type === 'revolve') { R = Math.max(...q.prof.map((p) => Math.abs(p[0]))); a = Math.min(...q.prof.map((p) => p[1])); L = Math.max(...q.prof.map((p) => p[1])); }
@@ -72,6 +83,7 @@ export function attachFloating(src, tol) {
     for (const q of [...g.map((i) => adds[i]), ...subs]) {
       q.x += d[0]; q.y += d[1]; q.z += d[2];
       if (q.type === 'sketch') q.pts = q.pts.map(([u, v]) => [u + d[0], v + d[2]]);
+      if (q.type === 'sweep') q.path = q.path.map(([a, b, c]) => [a + d[0], b + d[1], c + d[2]]);
     }
     moved++;
   }
@@ -86,7 +98,8 @@ export function photoToParts(res, known = null, axis = 'x') {
   let s = 1;
   // döndürme profili: en az 3 nokta, yarıçap ≥ 0
   for (const q of src) if (q.type === 'revolve') q.prof = (q.prof || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([r, v]) => [Math.max(0, r), v]);
-  for (let i = src.length - 1; i >= 0; i--) if (src[i].type === 'revolve' && src[i].prof.length < 3) src.splice(i, 1);
+  for (const q of src) if (q.type === 'sweep') { q.op = 'add'; q.path = (q.path || []).filter((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)); }
+  for (let i = src.length - 1; i >= 0; i--) if ((src[i].type === 'revolve' && src[i].prof.length < 3) || (src[i].type === 'sweep' && (src[i].path.length < 2 || !(src[i].d > 0)))) src.splice(i, 1);
   const pre = partsBounds(src);
   const n = attachFloating(src, Math.max(0.5, Math.max(...pre.size.filter(Number.isFinite), 1) * 0.01));
   if (n) notes.push(n + ' parça grubu havada kalıyordu; en yakın parçaya yaslandı. Konumunu kontrol et.');
@@ -110,6 +123,17 @@ export function photoToParts(res, known = null, axis = 'x') {
       for (const [u, v] of P) { a = Math.min(a, u); b = Math.max(b, u); c = Math.min(c, v); d = Math.max(d, v); }
       const mu = (a + b) / 2, mv = (c + d) / 2;
       Object.assign(o, { mode: 'extrude', plane: 'top', x: r2(mu), z: r2(mv), pts: P.map(([u, v]) => [r2(u - mu), r2(v - mv)]) });
+    }
+    if (q.type === 'sweep') {
+      // bükülü çubuk (kulp, tel, boru): uygulamanın süpürme parçası, çok noktalı yol, yuvarlak kesit.
+      // Uygulama süpürme ağını kendi sınır kutusunun alt ortasına yerleştirir: x/z = kutu ortası, y = kutu altı.
+      const pts = q.path.map(([a, b, c]) => [r2((a - cx) * s), r2((b - cy) * s), r2((c - cz) * s)]);
+      const sw = { type: 'sweep', op: 'add', prof: 'circle', path: 'poly', pts, d: r2(q.d * s), br: r2(Math.min((q.r || 0) * s, q.d * s * 1.5)) };
+      // ağın ortalanmadan önceki gerçek kutusu (köşe yuvarlaması ve uç kesitleri dahil)
+      const { min: mn, max: mx } = sweepTris(sw);
+      Object.assign(sw, { x: r2((mn[0] + mx[0]) / 2), y: r2(mn[1]), z: r2((mn[2] + mx[2]) / 2) });
+      parts.push(sw);
+      continue;
     }
     if (q.type === 'revolve') {
       // döndürme: uygulamadaki kroki-döndürme parçası; u = eksene uzaklık, v = tabandan eksen boyunca
