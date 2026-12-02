@@ -53,7 +53,7 @@ import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261202a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261202i';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261202j';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
@@ -3276,6 +3276,28 @@ function faceStdPart() {
   refreshAll();
   toast(t.ad + ' eklendi' + (snap ? ' (deliğin eksenine ortalandı)' : ''));
 }
+// Standart parçayı (vida, somun, pul, rulman) yüzey seçmeden modelin yanına ekler (fotoğraftan tanıma "kütüphaneden ekle")
+function stdSerbestEkle(o) {
+  const t = STD.tarif(o);
+  const kay = -Math.min(...t.parcalar.map((sp) => sp.taban));   // en alt nokta zemine
+  const dx = besideModel(0);
+  commit();
+  let main = null;
+  for (const sp of t.parcalar) {
+    const p = newPart(nextId++, sp.tip, sp.op, null);
+    if (sp.tip === 'sketch') {
+      Object.assign(p, { mode: sp.mode, pts: sp.pts.map((q) => q.slice()) });
+      if (sp.mode === 'revolve') { p.plane = 'front'; p.h = 0; } else { p.plane = 'top'; p.h = sp.h; if (sp.more) p.more = sp.more.map((l) => l.map((q) => q.slice())); }
+    } else Object.assign(p, { d: sp.d, di: sp.di, h: sp.h });
+    Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad, x: dx, y: sp.taban + kay, z: 0, rx: 0, ry: 0, rz: 0 });
+    if (!main) { main = p; p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
+    else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
+    parts.push(p);
+  }
+  selOff = null; sel = main.id;
+  refreshAll(true);
+  scheduleSave();
+}
 function faceSketch(op) {
   if (!face) return;
   const f = { point: face.point.clone(), normal: face.normal.clone() };
@@ -4915,7 +4937,7 @@ document.addEventListener('click', (e) => {
   if (act === 'redo') { doRedo(); return; }
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
-  if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, toast }); return; }
+  if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
   if (act === 'projects') { openDialog(); return; }
   if (act === 'guide') { openGuide(); return; }

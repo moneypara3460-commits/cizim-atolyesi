@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { jsonOku, kullanici, esitMi, aiHataMesaji } from '../supabase/functions/_shared/istek.ts';
 import { aiHata } from '../ai-hata.js';
+import { kimlikTemizle, KIMLIK_ISTEGI } from '../supabase/functions/_shared/parca-kimlik.ts';
 
 const tests = [];
 const t = (name, fn) => tests.push([name, fn]);
@@ -40,6 +41,15 @@ t('fotoğraftan model fonksiyonları: istekte tarif edilen her şekil türü tem
       assert.ok(new RegExp('type:\\s*\\\\?"' + t + '|"type":"' + t).test(src) || src.includes('- ' + t + ':'), f + ': istekte ' + t + ' tarifi yok');
     }
   }
+});
+t('kimlikTemizle: bilinmeyen aile "diger" olur, ölçüler sayı ve sınırlı, alternatifler katalogdan, metinler kısaltılır', () => {
+  const k = kimlikTemizle({ family: 'rulman_sabit', name: 'Rulman <x>', designation: '6204', confidence: 'high', params: { d: 20, D: '47', 'kötü anahtar!': 5, B: 14 }, alternatives: ['rulman_egik', 'yok_boyle', 'rulman_sabit'], why: 'a'.repeat(500), buy: true });
+  assert.equal(k.family, 'rulman_sabit'); assert.equal(k.name, 'Rulman x');
+  assert.deepEqual(k.params, { d: 20, B: 14 }); assert.deepEqual(k.alternatives, ['rulman_egik']);
+  assert.equal(k.why.length, 220); assert.equal(k.buy, true);
+  assert.equal(kimlikTemizle({ family: 'uydurma' }).family, 'diger');
+  assert.equal(kimlikTemizle(null), null);
+  assert.ok(KIMLIK_ISTEGI.includes('segman_dis: Dış segman'));
 });
 t('jsonOku: geçerli gövde okunur', async () => {
   const r = await jsonOku(req(JSON.stringify({ a: 1 })), 100);

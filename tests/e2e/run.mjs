@@ -671,6 +671,31 @@ await T('Çoklu görünüş fotoğraflarından tahmini model: dört görünüş 
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
+await T('Fotoğraftan parça tanıma: rulman 6204 tanınır (ad, standart, ne işe yarar, ölçülecekler, satın alınır), kütüphaneden gerçek rulman eklenir', 'C-FotoKimlik', async (a) => {
+  const { page } = a;
+  const png = path.join(ROOT, 'tanitim/img/cad.jpg');
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview', async (r) => {
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { kind: 'torna', confidence: 'medium', view: 'çoklu', notes: '', parts: [{ type: 'tube', op: 'add', axis: 'y', d: 47, di: 20, h: 14, x: 0, y: 0, z: 0 }],
+      identity: { family: 'rulman_sabit', name: 'Sabit bilyalı rulman, iki tarafı kapaklı', designation: '6204-2RS', standard: 'ISO 15 / DIN 625', confidence: 'high', params: { d: 20, D: 47, B: 14 }, alternatives: ['rulman_egik'], why: 'İç ve dış bilezik, lastik kapak, üzerinde 6204 yazısı', buy: true } } }) });
+  });
+  await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  await act(page, 'photo-model');
+  await page.waitForSelector('#mv-slots [data-view="front"]');
+  for (const view of ['front', 'top', 'side', 'perspective']) await page.locator('#mv-slots [data-view="' + view + '"]').setInputFiles(png);
+  await page.locator('#sc [data-a="analyze"]').click();
+  await page.waitForSelector('#mv-kimlik', { timeout: 30000 });
+  const k = await page.locator('#mv-kimlik').innerText();
+  expect(/Sabit bilyalı rulman/.test(k) && /6204-2RS/.test(k) && /ISO 15/.test(k) && /güven: yüksek/.test(k) && /Kesin tanımak için ölç/.test(k) && /satın alınan standart parça/.test(k) && /Eğik bilyalı rulman/.test(k), 'kimlik kartı: ' + k);
+  expect(/Kütüphaneden ekle: Rulman 6204 \(20 × 47 × 14\)/.test(k), 'kütüphane karşılığı: ' + k);
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#mv-kimlik [data-a="std"]').click();
+  await page.waitForFunction((n) => window.__app.parts.length > n, n0, { timeout: 15000 });
+  const p = await page.evaluate(() => { const q = window.__app.parts[window.__app.parts.length - 1]; return { type: q.type, d: q.d, di: q.di, h: q.h, std: q.std, y: q.y }; });
+  expect(p.type === 'tube' && p.d === 47 && p.di === 20 && p.h === 14 && p.std && p.std.olcu === '6204' && p.y === 0, 'rulman eklendi: ' + JSON.stringify(p));
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
+});
+
 await T('Mekatronik Mühendisliği: örnek dolum ünitesi uygun; uzun vida kritik devir hatası; rulman ve pnömatik kartı; PDF hesap raporu', 'M-Mekatronik', async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem('cizim:meka'));
   await tab(page, 'meka');
