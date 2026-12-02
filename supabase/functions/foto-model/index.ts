@@ -1,5 +1,5 @@
 // Tek fotoğraftan TAHMİNİ 3B model (Photo-to-CAD Mod A): parçanın fotoğrafından temel şekillerle (kutu, silindir, koni, boru,
-// küre, sabit kesitli kroki, döndürme profili, bükülü çubuk / kulp) ve deliklerle kaba bir model çıkarır. Ölçüler tahmindir; kullanıcı bilinen bir ölçü verirse
+// küre, sabit kesitli kroki, döndürme profili, bükülü çubuk / kulp, dişli) ve deliklerle kaba bir model çıkarır. Ölçüler tahmindir; kullanıcı bilinen bir ölçü verirse
 // uygulama bütün modeli o ölçüye göre ölçekler (scan/photo-parts.js).
 // İstek: POST { image: "data:image/jpeg;base64,…", hint?: "kısa açıklama", known?: { mm: 80 } }
 // Yanıt: { ok, result: { kind, confidence, notes, view, parts: [{ type, op, axis, w, h, l, d, d2, di, x, y, z, r, c, pts }] } }
@@ -7,6 +7,7 @@
 // Sınır (public.ai_take_user): abone günde 10; abone olmayan günde 5 (hesap 24 saatten yeniyse 2); abone olmayanların ortak toplamı 100.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -31,14 +32,16 @@ Allowed parts (op "add" builds material, op "sub" removes it, e.g. holes, pocket
 - {"type":"sketch","op":..,"pts":[[x,z],...] polygon in the XZ plane (absolute, counter-clockwise, 3-40 points),"y":BOTTOM y,"h":height} for constant-section shapes (L, T, wedge outlines seen from above)
 - {"type":"revolve","op":..,"axis":"x"|"y"|"z","prof":[[r,v],...] closed half-section polygon (3-60 points): r = distance from the axis (>= 0), v = position along the axis measured from the base point,"x","y","z": the axis point where v = 0} for ANY rotationally symmetric shape whose outline is not a plain cylinder/cone: bowls, ashtrays, funnels, cups, knobs, pulleys, flanged bushes, turned shafts with grooves. Trace the real outline (including curved walls, funnel/conical bottoms and lips) as many short straight segments. A hollow vessel is one "add" revolve whose profile is the wall cross-section (outer side, rim, inner side, inner bottom), or an "add" revolve plus a "sub" revolve for the cavity.
 - {"type":"sweep","op":"add","d":round section diameter,"path":[[x,y,z],...] absolute 3D centre-line points (2-30),"r":corner radius of the path (optional)} for bent round rods: cup / mug handles, wire hooks, bent pipes, rails, rings. A mug handle is ONE sweep whose path starts INSIDE the wall at the upper joint, curves outwards and comes back INSIDE the wall at the lower joint (both ends 2-3 mm inside the wall so it fuses). Never build a handle from boxes.
+- {"type":"gear","op":"add"|"sub","axis":"x"|"y"|"z","teeth":tooth count (COUNT them carefully on the photo; for a partly hidden gear count the visible teeth and extrapolate over 360°),"d":TIP (outside) diameter,"h":face width,"x","y","z": centre of its START face} for every toothed section: spur gears, cluster / double gears, sprocket-like rings. Never approximate gear teeth with boxes and never model a gear as a plain cylinder. A splined or serrated bore (internal teeth in the hole) is a "sub" gear with the spline tooth count and the spline major diameter, extending through the part.
 Rules: use as few parts as possible (max 30). Through holes: make the "sub" cylinder 2 mm longer than the material on both sides. Only model what is visible; do not invent hidden features.
 Every "add" part MUST touch or overlap at least one other "add" part so the model is ONE connected solid that rests on y = 0: no floating parts, no gaps between parts that are joined in the photo (let joined parts overlap by about 1 mm).
+${KIMLIK_ISTEGI}
 Return ONLY JSON, no other text:
-{"kind":"prizmatik"|"torna"|"sac"|"karma"|"diger","confidence":"high"|"medium"|"low","view":"one short Turkish phrase: which side the photo shows","notes":"short Turkish summary (max 160 chars)","parts":[...]}`;
+{"identity":{...},"kind":"prizmatik"|"torna"|"sac"|"karma"|"diger","confidence":"high"|"medium"|"low","view":"one short Turkish phrase: which side the photo shows","notes":"short Turkish summary (max 160 chars)","parts":[...]}`;
 
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
-const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep'];
+const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep', 'gear'];
 
 // yalnız beklenen alanlar, sınırlar içinde (yapay zekâ yanıtı güvenilmez girdidir)
 function clean(p: Record<string, unknown>) {
@@ -58,6 +61,11 @@ function clean(p: Record<string, unknown>) {
       if (prof.length < 3) return null;
       o.prof = prof;
     }
+    if (q.type === 'gear') {
+      const t = N(q.teeth, 6, 400);
+      if (t === null || !(N(q.d, 1, 5000)) || !(N(q.h, 0.5, 5000))) return null;
+      o.teeth = Math.round(t);
+    }
     if (q.type === 'sweep') {
       const path = (Array.isArray(q.path) ? q.path : []).slice(0, 30).map((t) => (Array.isArray(t) ? [N(t[0], -5000, 5000), N(t[1], -5000, 5000), N(t[2], -5000, 5000)] : null)).filter((t) => t && t.every((v) => v !== null));
       if (path.length < 2 || !(N(q.d, 0.5, 500))) return null;
@@ -69,7 +77,7 @@ function clean(p: Record<string, unknown>) {
   return {
     kind: ['prizmatik', 'torna', 'sac', 'karma', 'diger'].includes(p.kind as string) ? p.kind : 'diger',
     confidence: ['high', 'medium', 'low'].includes(p.confidence as string) ? p.confidence : 'low',
-    view: txt(p.view, 80), notes: txt(p.notes, 200), parts,
+    view: txt(p.view, 80), notes: txt(p.notes, 200), parts, identity: kimlikTemizle(p.identity),
   };
 }
 
@@ -100,7 +108,7 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', max_tokens: 4000,
+        model: Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', max_tokens: 5000,
         messages: [{ role: 'user', content: [
           { type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } },
           { type: 'text', text: prompt(hint, known) },

@@ -1,6 +1,7 @@
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261202f';
-import { photoToParts, partsBounds } from './photo-parts.js?v=20261202g';
+import { photoToParts, partsBounds } from './photo-parts.js?v=20261202k';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
+import { kimlikKarti, kutuphaneKarsiligi } from './parca-kimlik.js?v=20261202j';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview';
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
@@ -49,7 +50,7 @@ export function openMultiViewPhotoModel(api) {
     }).join('');
   };
   render();
-  let model=null,busy=false;
+  let model=null,busy=false,kimlik=null;
   root.addEventListener('change',ev=>{
     const id=ev.target.dataset.view, file=ev.target.files?.[0];
     if(!id||!file)return;
@@ -82,9 +83,17 @@ export function openMultiViewPhotoModel(api) {
         if(!model.ok)throw new Error('Fotoğraflardan geçerli bir katı başlangıç modeli üretilemedi.');
         const bb=partsBounds(model.parts),solid=model.parts.filter(p=>p.op==='add').length,cut=model.parts.length-solid;
         $('mv-result').innerHTML='<b>Çoklu görünüş analizi tamamlandı</b>\n'+solid+' katı özellik'+(cut?', '+cut+' kesme özelliği':'')+'\nYaklaşık sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm (X × Y × Z)\nGüven: '+esc(data.result.confidence||'low')+'\n<span class="warn">'+esc([data.result.notes,...model.notes].filter(Boolean).join(' ' )||'Ölçüleri doğrulayın.')+'</span>\n<span class="muted">Bu aşamadaki model mevcut ilkel CAD özelliklerine çevrilir. Serbest biçimli NURBS yüzeylerin otomatik ve hassas rekonstrüksiyonu henüz garanti edilmez. Ölçüleri üretim öncesi doğrula.</span>';
+        kimlik=data.result.identity||null;
+        const eski=document.getElementById('mv-kimlik'); if(eski)eski.remove();
+        if(kimlik)$('mv-result').insertAdjacentHTML('beforebegin',kimlikKarti(kimlik));
         $('mv-add').style.display='';
       }catch(e){$('mv-result').innerHTML='<span class="err">'+esc(e.message||String(e))+'</span>';}
       finally{busy=false;}
+      return;
+    }
+    if(action==='std'&&kimlik){
+      const k=kutuphaneKarsiligi(kimlik);
+      if(k&&api.addStd){api.addStd(k);api.toast(k.yazi+' kütüphaneden eklendi');for(const p of photos.values())URL.revokeObjectURL(p.preview);close();}
       return;
     }
     if(action==='add'&&model?.ok){

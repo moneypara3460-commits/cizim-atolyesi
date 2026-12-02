@@ -4,6 +4,7 @@
 // diğer ölçüler her durumda görüntüden çıkarılmış tahmindir. Görünmeyen iç geometri uydurulmaz.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -16,7 +17,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const REQUIRED = ['front', 'top', 'side', 'perspective'];
-const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep'];
+const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep', 'gear'];
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
@@ -34,13 +35,15 @@ Allowed primitives (read the position rules carefully):
 - tube: {type:"tube",op:"add",axis:"x|y|z",d,di,h,x,y,z}  (same placement as cylinder)
 - sphere: {type:"sphere",op:"add",d,x,y,z}  (y = BOTTOM of the sphere)
 - sweep: {type:"sweep",op:"add",d,path:[[x,y,z],...],r?}  (round rod of diameter d along an absolute 3D centre-line path, 2-30 points, r = corner radius) for cup / mug handles, wire hooks, bent pipes, rails, rings. A mug handle is ONE sweep whose path starts 2-3 mm INSIDE the wall at the upper joint, curves outwards and returns 2-3 mm INSIDE the wall at the lower joint; on a conical cup use the wall radius at each joint height. Never build a handle from boxes.
+- gear: {type:"gear",op:"add|sub",axis:"x|y|z",teeth,d,h,x,y,z}  (teeth = tooth count, COUNT them carefully using the face-on view and extrapolate over 360° if partly hidden; d = TIP / outside diameter; h = face width; x,y,z = centre of its START face like a cylinder). Use it for EVERY toothed section (spur gears, cluster / double gears with two toothed rings, sprocket-like rings). Never approximate teeth with boxes and never model a toothed ring as a plain cylinder. A splined or serrated bore (internal teeth inside the hole) is a sub gear with the spline tooth count and its major diameter, running through the whole part.
 - sketch: {type:"sketch",op:"add|sub",pts:[[x,z],...],y,h}  (constant-section outline seen from above, absolute X/Z, extruded from y by h)
 - revolve: {type:"revolve",op:"add|sub",axis:"x|y|z",prof:[[r,v],...],x,y,z}  (closed half-section polygon, 3-60 points; r = distance from axis >= 0, v = along the axis from the base point x,y,z)
 Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces.
 For rotationally symmetric shapes (bowls, ashtrays, funnels, cups, knobs, pulleys, turned shafts) use revolve and trace the real outline from the side view, including curved walls, conical/funnel bottoms and lips, as many short straight segments. A hollow vessel is one add revolve whose profile is the wall cross-section, or an add revolve plus a sub revolve for the cavity. Do not claim true NURBS/freeform reconstruction from photographs; for non-rotational freeform surfaces say so in notes.
 Every add primitive MUST touch or overlap at least one other add primitive so the result is ONE connected solid resting on Y=0: no floating parts, no gaps between features that are joined in the photos (let joined parts overlap by about 1 mm).
+${KIMLIK_ISTEGI}
 Return ONLY JSON:
-{"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
+{"identity":{...},"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
 `;
 
 function clean(p: Record<string, unknown>) {
@@ -62,6 +65,10 @@ function clean(p: Record<string, unknown>) {
         .filter((t)=>t&&t[0]!==null&&t[1]!==null);
       if(prof.length<3)return null; o.prof=prof;
     }
+    if(q.type==='gear') {
+      const t=N(q.teeth,6,400);
+      if(t===null||!N(q.d,1,5000)||!N(q.h,0.5,5000))return null; o.teeth=Math.round(t);
+    }
     if(q.type==='sweep') {
       const path=(Array.isArray(q.path)?q.path:[]).slice(0,30)
         .map((t)=>Array.isArray(t)?[N(t[0],-5000,5000),N(t[1],-5000,5000),N(t[2],-5000,5000)]:null)
@@ -74,7 +81,7 @@ function clean(p: Record<string, unknown>) {
   return {
     kind:['prizmatik','torna','sac','karma','diger'].includes(p.kind as string)?p.kind:'diger',
     confidence:['high','medium','low'].includes(p.confidence as string)?p.confidence:'low',
-    notes:txt(p.notes,500), view:txt(p.view,120), parts,
+    notes:txt(p.notes,500), view:txt(p.view,120), parts, identity:kimlikTemizle(p.identity),
   };
 }
 
@@ -121,7 +128,7 @@ Deno.serve(async (req) => {
     response=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json'},
-      body:JSON.stringify({model:Deno.env.get('AI_MODEL')||'claude-sonnet-5-5',max_tokens:7000,messages:[{role:'user',content}]}),
+      body:JSON.stringify({model:Deno.env.get('AI_MODEL')||'claude-sonnet-5-5',max_tokens:8000,messages:[{role:'user',content}]}),
     });
   } catch(e){console.error(e);return json(502,{error:'Yapay zekâ servisine ulaşılamadı'});}
   const out=await response.json().catch(()=>({}));

@@ -671,6 +671,66 @@ await T('Çoklu görünüş fotoğraflarından tahmini model: dört görünüş 
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
+await T('Fotoğraftan parça tanıma: rulman 6204 tanınır (ad, standart, ne işe yarar, ölçülecekler, satın alınır), kütüphaneden gerçek rulman eklenir', 'C-FotoKimlik', async (a) => {
+  const { page } = a;
+  const png = path.join(ROOT, 'tanitim/img/cad.jpg');
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview', async (r) => {
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { kind: 'torna', confidence: 'medium', view: 'çoklu', notes: '', parts: [{ type: 'tube', op: 'add', axis: 'y', d: 47, di: 20, h: 14, x: 0, y: 0, z: 0 }],
+      identity: { family: 'rulman_sabit', name: 'Sabit bilyalı rulman, iki tarafı kapaklı', designation: '6204-2RS', standard: 'ISO 15 / DIN 625', confidence: 'high', params: { d: 20, D: 47, B: 14 }, alternatives: ['rulman_egik'], why: 'İç ve dış bilezik, lastik kapak, üzerinde 6204 yazısı', buy: true } } }) });
+  });
+  await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  await act(page, 'photo-model');
+  await page.waitForSelector('#mv-slots [data-view="front"]');
+  for (const view of ['front', 'top', 'side', 'perspective']) await page.locator('#mv-slots [data-view="' + view + '"]').setInputFiles(png);
+  await page.locator('#sc [data-a="analyze"]').click();
+  await page.waitForSelector('#mv-kimlik', { timeout: 30000 });
+  const k = await page.locator('#mv-kimlik').innerText();
+  expect(/Sabit bilyalı rulman/.test(k) && /6204-2RS/.test(k) && /ISO 15/.test(k) && /güven: yüksek/.test(k) && /Kesin tanımak için ölç/.test(k) && /satın alınan standart parça/.test(k) && /Eğik bilyalı rulman/.test(k), 'kimlik kartı: ' + k);
+  expect(/Kütüphaneden ekle: Rulman 6204 \(20 × 47 × 14\)/.test(k), 'kütüphane karşılığı: ' + k);
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#mv-kimlik [data-a="std"]').click();
+  await page.waitForFunction((n) => window.__app.parts.length > n, n0, { timeout: 15000 });
+  const p = await page.evaluate(() => { const q = window.__app.parts[window.__app.parts.length - 1]; return { type: q.type, d: q.d, di: q.di, h: q.h, std: q.std, y: q.y }; });
+  expect(p.type === 'tube' && p.d === 47 && p.di === 20 && p.h === 14 && p.std && p.std.olcu === '6204' && p.y === 0, 'rulman eklendi: ' + JSON.stringify(p));
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
+});
+
+await T('Yazıyla düzenle: "üstüne kapak ekle" → modelin özeti sunucuya gider, kapak dünya koordinatında eklenir, ölçü değişir; geri al eski hâline döndürür', 'C-AiDuzen', async (a) => {
+  const { page } = a;
+  let istek = null;
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle', async (r) => {
+    istek = JSON.parse(r.request().postData() || '{}');
+    const ilk = istek.parcalar[0];
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { notes: 'Üst ağza 3 mm kapak eklendi', ops: [
+      { action: 'add', name: 'Kapak', part: { type: 'revolve', op: 'add', axis: 'y', prof: [[0, 0], [12, 0], [12, 6], [0, 6]], x: 0, y: 200, z: 0 } },
+      { action: 'set', id: ilk.id, set: { h: 33 } },
+    ] } }) });
+  });
+  await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  if (!n0) await act(page, 'add-box');
+  const once = await page.evaluate(() => JSON.stringify(window.__app.parts));
+  await act(page, 'ai-duzenle');
+  await page.waitForSelector('#aid textarea');
+  await page.locator('#aid [data-a="ornek"]').first().click();
+  expect(await page.locator('#aid-k').inputValue() === 'Üstüne kapak ekle', 'örnek komut yazıldı');
+  const n1 = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#aid [data-a="uygula"]').click();
+  await page.waitForFunction((n) => window.__app.parts.length > n, n1, { timeout: 15000 });
+  await waitText(page, '#aid-res', /1 parça eklendi · 1 parça değişti/, 10000);
+  expect(istek && istek.komut === 'Üstüne kapak ekle' && istek.parcalar.length >= 1 && Array.isArray(istek.parcalar[0].box), 'istek: komut ve sınır kutulu özet ' + JSON.stringify(istek).slice(0, 200));
+  const k = await page.evaluate(() => { const q = window.__app.parts[window.__app.parts.length - 1]; return { type: q.type, mode: q.mode, y: q.y, x: q.x, name: q.name, h0: window.__app.parts[0].h }; });
+  expect(k.type === 'sketch' && k.mode === 'revolve' && k.y === 200 && k.x === 0 && k.name === 'Kapak' && k.h0 === 33, 'kapak eklendi, ölçü değişti: ' + JSON.stringify(k));
+  expect(/Üst ağza 3 mm kapak/.test(await page.locator('#aid-res').innerText()), 'yapay zekâ notu görünür');
+  await page.locator('#aid-geri').click();
+  await page.waitForFunction((s) => JSON.stringify(window.__app.parts) === s, once, { timeout: 10000 });
+  await page.locator('#aid [data-a="kapat"]').click();
+  expect(!(await page.$('#aid')), 'pencere kapandı');
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/model-duzenle')));
+});
+
 await T('Mekatronik Mühendisliği: örnek dolum ünitesi uygun; uzun vida kritik devir hatası; rulman ve pnömatik kartı; PDF hesap raporu', 'M-Mekatronik', async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem('cizim:meka'));
   await tab(page, 'meka');
