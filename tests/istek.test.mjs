@@ -2,7 +2,8 @@
 // Sunucu fonksiyonlarının ortak istek yardımcıları (supabase/functions/_shared/istek.ts) ve güvenlik sıralaması.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { jsonOku, kullanici, esitMi } from '../supabase/functions/_shared/istek.ts';
+import { jsonOku, kullanici, esitMi, aiHataMesaji } from '../supabase/functions/_shared/istek.ts';
+import { aiHata } from '../ai-hata.js';
 
 const tests = [];
 const t = (name, fn) => tests.push([name, fn]);
@@ -13,6 +14,23 @@ const akis = (parcalar) => new Request('http://x/', {
   body: new ReadableStream({ start(c) { for (const p of parcalar) c.enqueue(new TextEncoder().encode(p)); c.close(); } }),
 });
 
+t('aiHataMesaji: bakiye, yoğunluk, anahtar ve fotoğraf hataları Türkçe sebepli; ham kod yalnız sonda', () => {
+  assert.match(aiHataMesaji(400, { error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }), /bakiyesi bitti.*\(kod 400\)$/);
+  assert.match(aiHataMesaji(529, { error: { type: 'overloaded_error' } }), /çok yoğun/);
+  assert.match(aiHataMesaji(429, {}), /çok yoğun/);
+  assert.match(aiHataMesaji(401, { error: { type: 'authentication_error' } }), /sunucu anahtarı/);
+  assert.match(aiHataMesaji(400, { error: { type: 'invalid_request_error', message: 'image exceeds 5 MB maximum' } }), /Fotoğraf yapay zekâya gönderilemedi/);
+  assert.match(aiHataMesaji(500, {}), /geçici bir sorun/);
+  assert.match(aiHataMesaji(400, {}), /kabul etmedi/);
+});
+t('aiHata (uygulama): eski sunucunun ham kodu açıklanır, sunucunun Türkçe mesajı aynen kalır, kodsuz durum açıklanır', () => {
+  assert.match(aiHata(502, { error: 'Yapay zekâ servisi yanıt vermedi (400)' }), /bakiyesi bitmiş olabilir.*\(kod 400\)$/);
+  assert.match(aiHata(502, { error: 'Yapay zekâ servisi yanıt vermedi (529)' }), /çok yoğun/);
+  assert.equal(aiHata(429, { error: 'Bugünkü fotoğraftan model sınırına ulaşıldı, yarın tekrar dene.' }), 'Bugünkü fotoğraftan model sınırına ulaşıldı, yarın tekrar dene.');
+  assert.match(aiHata(404, {}), /henüz yüklenmemiş/);
+  assert.match(aiHata(546, {}), /zaman aşımı/);
+  assert.match(aiHata(0, null), /Beklenmeyen/);
+});
 t('jsonOku: geçerli gövde okunur', async () => {
   const r = await jsonOku(req(JSON.stringify({ a: 1 })), 100);
   assert.deepEqual(r.body, { a: 1 });
