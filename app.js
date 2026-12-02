@@ -48,6 +48,7 @@ import { machinePose } from './kin.js?v=20261112u';
 import { createOcctUI } from './occt-ui.js?v=20261129a';
 import * as DLK from './delik.js?v=20261120b';
 import * as KNL from './kanal.js?v=20261129k';
+import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
@@ -3846,7 +3847,52 @@ function gearInfo(p) {
   return `<div class="lbl" style="flex:1 0 100%;line-height:1.5">Bölüm dairesi Ø${fmtNum(d.dp, 2)} · dış çap Ø${fmtNum(d.da, 2)} · diş dibi Ø${fmtNum(d.df, 2)} · adım ${fmtNum(d.pitch, 2)} mm · basınç açısı 20° (evolvent). İki dişli arası eksen mesafesi = m·(z₁+z₂)/2.</div>` +
     `<label class="f"><span>Eş dişlinin diş sayısı</span><input type="number" step="1" min="6" data-mc="pairz" value="${esc(mechForm.pairz || p.gz * 2)}"></label>` +
     `<button data-act="mc-gearpair">⚙ Eş dişliyi ekle (doğru mesafede, dişler kavraşır)</button>` +
-    (p.gz < 17 ? '<div class="lbl" style="flex:1 0 100%;color:#fbbf24">⚠ 17\'den az dişte gerçek imalatta diş dibi oyulması (alttan kesilme) olur; profil düzeltmesi gerekir.</div>' : '');
+    (p.gz < 17 ? '<div class="lbl" style="flex:1 0 100%;color:#fbbf24">⚠ 17\'den az dişte gerçek imalatta diş dibi oyulması (alttan kesilme) olur; profil düzeltmesi gerekir.</div>' : '') +
+    disliHesapHtml(p);
+}
+// Dişli atölye hesapları: kırık dişliden modül bulma ve güç / dayanım (disli-hesap.js)
+const dhForm = { z: '', da: '', df: '', a: '', az2: '', n1: '', P: '' };
+function dhField(k, l, ph, step = 'any') { return `<label class="f"><span>${l}</span><input type="number" inputmode="decimal" step="${step}" data-dh="${k}" value="${esc(dhForm[k])}" placeholder="${esc(ph)}"></label>`; }
+function disliHesapHtml(p) {
+  return '<div class="lbl h" style="flex:1 0 100%">🔧 Kırık / bilinmeyen dişliden ölç</div>' +
+    '<div class="lbl" style="flex:1 0 100%">Dişleri say, kumpasla dış çapı ölç (iki karşı diş ucu arası). Dış çap ölçülemiyorsa diş dibi çapını ya da eş dişliyle eksen mesafesini gir.</div>' +
+    dhField('z', 'Sayılan diş sayısı', String(p.gz), 1) + dhField('da', 'Ölçülen dış çap (mm)', 'ör. 168') +
+    dhField('df', 'ya da diş dibi çapı (mm)', 'isteğe bağlı') + dhField('a', 'ya da eksen mesafesi (mm)', 'isteğe bağlı') + dhField('az2', 'eş dişlinin diş sayısı', 'eksen mesafesiyle', 1) +
+    '<div id="dh-bul" class="lbl" style="flex:1 0 100%;line-height:1.55">' + dhBulHtml(p) + '</div>' +
+    '<div class="lbl h" style="flex:1 0 100%">⚡ Güç, tork ve diş dayanımı</div>' +
+    dhField('n1', 'Motor devri (d/dk)', 'ör. 1450') + dhField('P', 'Motor gücü (kW)', 'ör. 5,5') +
+    '<div id="dh-guc" class="lbl" style="flex:1 0 100%;line-height:1.55">' + dhGucHtml(p) + '</div>';
+}
+function dhBulHtml(p) {
+  const r = DH.moduldenBul({ z: dhForm.z || p.gz, da: dhForm.da, df: dhForm.df, a: dhForm.a, z2: dhForm.az2 });
+  if (!dhForm.da && !dhForm.df && !dhForm.a) return '<span style="color:#94a3b8">Ölçüyü girince modül burada çıkar.</span>';
+  if (!r.ok) return '<span style="color:#fbbf24">⚠ ' + esc(r.hata) + '</span>';
+  const o = r.oneri, f = (v, d = 2) => fmtNum(v, d).replace('.', ',');
+  return `<b>${r.kaynak === 'dış çap' ? 'm = ' + f(+dhForm.da || 0) + ' / (' + r.z + ' + 2)' : r.kaynak === 'diş dibi çapı' ? 'm = ' + f(+dhForm.df || 0) + ' / (' + r.z + ' − 2,5)' : 'm = 2·' + f(+dhForm.a || 0) + ' / (' + r.z + ' + ' + dhForm.az2 + ')'} = ${f(r.mHam, 3)}</b>` +
+    `<br>Standart: <b style="color:#4ade80">${o.tur === 'inç' ? 'DP ' + o.dp + ' (m ' + f(o.m, 3) + ')' : 'modül ' + f(o.m, 3)}</b>` + (o.tur === 'metrik' ? ` · ISO 54 ${r.std.seri}. seri · ölçüyle fark %${f(r.std.fark, 1)}` : '') +
+    `<br>Yeni dişli: ${r.z} diş · bölüm dairesi Ø${f(r.d)} · dış çap Ø${f(r.da)} · diş dibi Ø${f(r.df)}` +
+    r.notlar.map((n) => '<br><span style="color:#fbbf24">⚠ ' + esc(n) + '</span>').join('') +
+    `<br><button data-act="mc-dhkur" style="margin-top:6px">⚙ Bu dişliyi çiz (m ${f(o.m, 3)}, ${r.z} diş)</button>`;
+}
+function dhGucHtml(p) {
+  const z2 = Math.round(Number(mechForm.pairz) || p.gz * 2);
+  const r = DH.aktarim({ m: p.gm, z1: p.gz, z2, n1: dhForm.n1, P: dhForm.P, b: p.h, sy: (partMat(p) || {}).sy });
+  if (!r.ok) return '';
+  const f = (v, d = 2) => fmtNum(v, d).replace('.', ',');
+  let h = `Eş dişli ${z2} diş · oran i = ${f(r.i, 3)} · eksen mesafesi <b>${f(r.a)} mm</b> · kavrama oranı <b style="color:${r.eps < 1.2 ? '#f87171' : '#4ade80'}">ε = ${f(r.eps)}</b>`;
+  if (r.n2 != null) h += `<br>Çıkış devri <b>${f(r.n2, 1)} d/dk</b> · çevre hızı ${f(r.v)} m/s`;
+  if (r.T1 != null) h += `<br>Motor torku <b>T₁ = ${f(r.T1)} N·m</b> · çıkış torku T₂ ≈ ${f(r.T2)} N·m (verim %${Math.round(r.eta * 100)}) · diş kuvveti ${f(r.Ft, 0)} N`;
+  if (r.sigma != null) h += `<br>Diş dibi gerilmesi (Lewis, Y ${f(r.Y, 3)}, hız katsayısı ${f(r.Kv)}) <b>${f(r.sigma, 1)} MPa</b>` + (r.guvenlik != null ? ` · ${esc((partMat(p) || {}).name || '')} akmasına göre güvenlik <b style="color:${r.guvenlik < 1 ? '#f87171' : r.guvenlik < 2 ? '#fbbf24' : '#4ade80'}">${f(r.guvenlik)}</b>` : '') + ` <span style="color:#94a3b8">(diş genişliği = parça kalınlığı ${f(p.h, 1)} mm; ön boyutlandırma, kesin hesap ISO 6336)</span>`;
+  else if (!dhForm.n1 || !dhForm.P) h += '<br><span style="color:#94a3b8">Devir ve gücü girince tork ve diş dayanımı çıkar.</span>';
+  return h + r.notlar.map((n) => '<br><span style="color:#fbbf24">⚠ ' + esc(n) + '</span>').join('');
+}
+function dhInput(el) {
+  dhForm[el.dataset.dh] = el.value;
+  const p = hasSel() ? cur() : null;
+  if (!p || !p.gear) return;
+  const a = document.getElementById('dh-bul'), b = document.getElementById('dh-guc');
+  if (a) a.innerHTML = dhBulHtml(p);
+  if (b) b.innerHTML = dhGucHtml(p);
 }
 const mechForm = { t: 'gear', a: '', b: '', z1: '', z2: '', d1: '', d2: '', m: '', p: '', n: 1, k: 1, rev: false, pairz: '' };
 const jointParts = () => parts.filter((q) => q.joint && (q.joint.type === 'hinge' || q.joint.type === 'slide'));
@@ -3926,6 +3972,7 @@ function mechInput(el) {
   if (k === 'motor') { mechData.motor = { ...(mechData.motor || { rpm: 30 }), id: v ? Number(v) : null }; scheduleSave(); renderPanel(); return; }
   if (k === 'rpm') { mechData.motor = { ...(mechData.motor || {}), rpm: Number(String(v).replace(',', '.')) || 0 }; scheduleSave(); if (el.type !== 'number' || document.activeElement !== el) renderPanel(); return; }
   mechForm[k] = k === 't' || k === 'a' || k === 'b' ? v : v;
+  if (k === 'pairz') { const g = cur(), b = document.getElementById('dh-guc'); if (g && g.gear && b) b.innerHTML = dhGucHtml(g); }
   if (k === 't' || k === 'a' || k === 'b') {
     const A = parts.find((x) => String(x.id) === String(mechForm.a)), B = parts.find((x) => String(x.id) === String(mechForm.b));
     if (A && A.gear && !mechForm.z1) mechForm.z1 = A.gz; if (B && B.gear && !mechForm.z2) mechForm.z2 = B.gz;
@@ -3936,6 +3983,15 @@ function mechInput(el) {
 }
 function mechAct(act) {
   if (act === 'mc-gearpair') { addGearPair(); return; }
+  if (act === 'mc-dhkur') {
+    const p = cur();
+    const r = DH.moduldenBul({ z: dhForm.z || (p && p.gz), da: dhForm.da, df: dhForm.df, a: dhForm.a, z2: dhForm.az2 });
+    if (!r.ok) { toast(r.hata); return; }
+    if (p && p.gear) { commit(); p.gm = r.oneri.m; p.gz = r.z; regenGear(p); refreshAll(true); scheduleSave(); }
+    else addGear({ gm: r.oneri.m, gz: r.z });
+    toast('Dişli çizildi: m ' + fmtNum(r.oneri.m, 3) + ', ' + r.z + ' diş. STEP / DXF ile tezgâha gönderebilirsin.');
+    return;
+  }
   if (act === 'mc-rev') { mechForm.rev = !mechForm.rev; renderPanel(); return; }
   if (act === 'mc-add') {
     const F = mechForm, a = Number(F.a), b = Number(F.b), num = (x) => Number(String(x).replace(',', '.'));
@@ -5111,6 +5167,7 @@ document.addEventListener('input', (e) => {
     if (key === 'hwOlcu' || key === 'hwTur') cp.hwAdim = 0;   // yeni ölçüde kaba adım
     hwSync(); renderPanel(); return;
   }
+  if (d.dh) { dhInput(el); return; }
   if (d.mc) { mechInput(el); return; }
   if (d.an) {
     const [key, which] = d.an.split(','), st = anim.cfg[key], dd = animDrivers().find((x) => x.key === key);
