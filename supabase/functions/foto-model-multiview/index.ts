@@ -33,11 +33,8 @@ Allowed primitives:
 - cone: {type:"cone",op:"add|sub",axis:"x|y|z",d,d2,h,x,y,z}
 - tube: {type:"tube",op:"add",axis:"x|y|z",d,di,h,x,y,z}
 - sphere: {type:"sphere",op:"add",d,x,y,z}
-- sketch: {type:"sketch",op:"add|sub",pts:[[x,z],...],y,h}  (constant-section outline seen from above, absolute X/Z, extruded from y by h)
-- revolve: {type:"revolve",op:"add|sub",axis:"x|y|z",prof:[[r,v],...],x,y,z}  (closed half-section polygon, 3-60 points; r = distance from axis >= 0, v = along the axis from the base point x,y,z)
-Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces.
-For rotationally symmetric shapes (bowls, ashtrays, funnels, cups, knobs, pulleys, turned shafts) use revolve and trace the real outline from the side view, including curved walls, conical/funnel bottoms and lips, as many short straight segments. A hollow vessel is one add revolve whose profile is the wall cross-section, or an add revolve plus a sub revolve for the cavity. Do not claim true NURBS/freeform reconstruction from photographs; for non-rotational freeform surfaces say so in notes.
-Every add primitive MUST touch or overlap at least one other add primitive so the result is ONE connected solid resting on Y=0: no floating parts, no gaps between features that are joined in the photos (let joined parts overlap by about 1 mm).
+- sketch: {type:"sketch",op:"add|sub",pts:[[x,z],...],y,h}
+Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces. Prefer concentric/revolved primitives for rotational parts. For smooth bowls or freeform surfaces that cannot be represented by these primitives, explicitly say so in notes rather than faking them with a cylinder. Do not claim true NURBS/freeform reconstruction from photographs.
 Return ONLY JSON:
 {"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
 `;
@@ -54,12 +51,6 @@ function clean(p: Record<string, unknown>) {
         .map((t)=>Array.isArray(t)?[N(t[0],-5000,5000),N(t[1],-5000,5000)]:null)
         .filter((t)=>t&&t[0]!==null&&t[1]!==null);
       if(pts.length<3)return null; o.pts=pts;
-    }
-    if(q.type==='revolve') {
-      const prof=(Array.isArray(q.prof)?q.prof:[]).slice(0,60)
-        .map((t)=>Array.isArray(t)?[N(t[0],0,5000),N(t[1],-5000,5000)]:null)
-        .filter((t)=>t&&t[0]!==null&&t[1]!==null);
-      if(prof.length<3)return null; o.prof=prof;
     }
     return o;
   }).filter(Boolean);

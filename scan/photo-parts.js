@@ -6,76 +6,27 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // yanıttaki eksen gösterimi → uygulamanın yerleşimi (parça tabanı = ekseninin başlangıcı, +Y yönünde uzanır)
 // x ekseni: rz = -90 (+Y → +X); z ekseni: rx = +90 (+Y → +Z)
 function place(q, o) {
-  if (q.type === 'box' || q.type === 'sphere' || q.type === 'sketch') return o;   // revolve: eksene göre döndürülür (aşağıda)
+  if (q.type === 'box' || q.type === 'sphere' || q.type === 'sketch') return o;
   if (q.axis === 'x') { o.rz = -90; } else if (q.axis === 'z') { o.rx = 90; }
   return o;
 }
 
-// Yanıttaki tek parçanın sınır kutusu: { min:[x,y,z], max:[x,y,z] } (döndürme profili: prof = [[yarıçap, eksen boyu], ...])
-export function partBox(q) {
-  // uygulamaya çevrilmiş döndürme parçası (kroki, mode: revolve): eksen döndürmeden okunur
-  if (q.type === 'sketch' && q.mode === 'revolve') return partBox({ type: 'revolve', prof: q.pts, axis: q.rz === -90 ? 'x' : q.rx === 90 ? 'z' : 'y', x: q.x, y: q.y, z: q.z });
-  if (q.type === 'box') return { min: [q.x - q.w / 2, q.y, q.z - q.l / 2], max: [q.x + q.w / 2, q.y + q.h, q.z + q.l / 2] };
-  if (q.type === 'sphere') return { min: [q.x - q.d / 2, q.y, q.z - q.d / 2], max: [q.x + q.d / 2, q.y + q.d, q.z + q.d / 2] };
-  if (q.type === 'sketch') {
-    const u = q.pts.map((p) => p[0]), v = q.pts.map((p) => p[1]);
-    return { min: [Math.min(...u), q.y, Math.min(...v)], max: [Math.max(...u), q.y + q.h, Math.max(...v)] };
-  }
-  let R, a = 0, L;
-  if (q.type === 'revolve') { R = Math.max(...q.prof.map((p) => Math.abs(p[0]))); a = Math.min(...q.prof.map((p) => p[1])); L = Math.max(...q.prof.map((p) => p[1])); }
-  else { R = Math.max(q.d || 0, q.d2 || 0) / 2; L = q.h || 0; }
-  const ax = q.axis || 'y';
-  if (ax === 'y') return { min: [q.x - R, q.y + a, q.z - R], max: [q.x + R, q.y + L, q.z + R] };
-  if (ax === 'x') return { min: [q.x + a, q.y - R, q.z - R], max: [q.x + L, q.y + R, q.z + R] };
-  return { min: [q.x - R, q.y - R, q.z + a], max: [q.x + R, q.y + R, q.z + L] };
-}
 // Sınır kutusu (yaklaşık; ölçekleme ve yan yana koyma için)
 export function partsBounds(parts) {
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  const add = (x, y, z) => { const p = [x, y, z]; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); } };
   for (const q of parts) {
     if (q.op === 'sub') continue;
-    const b = partBox(q);
-    for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], b.min[k]); mx[k] = Math.max(mx[k], b.max[k]); }
+    if (q.type === 'box') { add(q.x - q.w / 2, q.y, q.z - q.l / 2); add(q.x + q.w / 2, q.y + q.h, q.z + q.l / 2); continue; }
+    if (q.type === 'sphere') { add(q.x - q.d / 2, q.y, q.z - q.d / 2); add(q.x + q.d / 2, q.y + q.d, q.z + q.d / 2); continue; }
+    if (q.type === 'sketch') { for (const [u, v] of q.pts) { add(u, q.y, v); add(u, q.y + q.h, v); } continue; }
+    const R = Math.max(q.d || 0, q.d2 || 0) / 2, L = q.h || 0;
+    const ax = q.axis || 'y';
+    if (ax === 'y') { add(q.x - R, q.y, q.z - R); add(q.x + R, q.y + L, q.z + R); }
+    else if (ax === 'x') { add(q.x, q.y - R, q.z - R); add(q.x + L, q.y + R, q.z + R); }
+    else { add(q.x - R, q.y - R, q.z); add(q.x + R, q.y + R, q.z + L); }
   }
   return { min: mn, max: mx, size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]] };
-}
-
-// Havada kalan parça olmasın: katı (add) parçalar sınır kutularıyla birbirine değen gruplara ayrılır; ana gruba
-// (zemine en yakın, en büyük) değmeyen her grup en kısa yoldan ana gruba yaslanır. Gruba gömülü oyuklar (sub) da
-// birlikte taşınır. Dönüş: taşınan grup sayısı. Parçalar yerinde değiştirilir (yanıt koordinatlarında, ölçeklemeden önce).
-export function attachFloating(src, tol) {
-  const adds = src.filter((q) => q.op !== 'sub');
-  if (adds.length < 2) return 0;
-  const box = (q) => partBox(q);
-  const gap = (a, b) => [0, 1, 2].map((k) => Math.max(a.min[k] - b.max[k], b.min[k] - a.max[k], 0));
-  const touch = (a, b) => gap(a, b).every((g) => g <= tol);
-  let moved = 0;
-  for (let it = 0; it < adds.length; it++) {
-    const B = adds.map(box), comp = adds.map((_, i) => i);
-    const find = (i) => (comp[i] === i ? i : (comp[i] = find(comp[i])));
-    for (let i = 0; i < adds.length; i++) for (let j = i + 1; j < adds.length; j++) if (touch(B[i], B[j])) comp[find(i)] = find(j);
-    const groups = new Map();
-    adds.forEach((_, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); });
-    if (groups.size < 2) break;
-    const vol = (b) => (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);
-    const gb = (ix) => ({ min: [0, 1, 2].map((k) => Math.min(...ix.map((i) => B[i].min[k]))), max: [0, 1, 2].map((k) => Math.max(...ix.map((i) => B[i].max[k]))) });
-    const list = [...groups.values()];
-    const key = (ix) => { const b = gb(ix); return [b.min[1], -ix.reduce((a, i) => a + vol(B[i]), 0)]; };
-    list.sort((a, b) => { const ka = key(a), kb = key(b); return Math.abs(ka[0] - kb[0]) > tol ? ka[0] - kb[0] : ka[1] - kb[1]; });
-    const main = list[0], g = list[1];
-    // en kısa taşıma: ana gruptaki ve havadaki gruptaki parça çiftleri içinde boşluğu en az yolla kapatan öteleme
-    const shift = (mb, bb) => [0, 1, 2].map((k) => (bb.min[k] - mb.max[k] > tol ? mb.max[k] - bb.min[k] : mb.min[k] - bb.max[k] > tol ? mb.min[k] - bb.max[k] : 0));
-    let d = null;
-    for (const i of main) for (const j of g) { const c = shift(B[i], B[j]); if (!d || Math.hypot(...c) < Math.hypot(...d)) d = c; }
-    if (!d || !(Math.hypot(...d) > 0)) break;
-    const subs = src.filter((q) => q.op === 'sub' && g.some((i) => touch(box(q), B[i])) && !main.some((i) => touch(box(q), B[i])));
-    for (const q of [...g.map((i) => adds[i]), ...subs]) {
-      q.x += d[0]; q.y += d[1]; q.z += d[2];
-      if (q.type === 'sketch') q.pts = q.pts.map(([u, v]) => [u + d[0], v + d[2]]);
-    }
-    moved++;
-  }
-  return moved;
 }
 
 // Yanıt → { parts, scale, notes }. known ölçü mm cinsinden, axis ise X/Y/Z referans eksenidir.
@@ -84,12 +35,6 @@ export function photoToParts(res, known = null, axis = 'x') {
   const notes = [];
   if (!src.some((q) => q.op !== 'sub')) return { parts: [], scale: 1, notes: ['Modelde katı parça yok'], ok: false };
   let s = 1;
-  // döndürme profili: en az 3 nokta, yarıçap ≥ 0
-  for (const q of src) if (q.type === 'revolve') q.prof = (q.prof || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([r, v]) => [Math.max(0, r), v]);
-  for (let i = src.length - 1; i >= 0; i--) if (src[i].type === 'revolve' && src[i].prof.length < 3) src.splice(i, 1);
-  const pre = partsBounds(src);
-  const n = attachFloating(src, Math.max(0.5, Math.max(...pre.size.filter(Number.isFinite), 1) * 0.01));
-  if (n) notes.push(n + ' parça grubu havada kalıyordu; en yakın parçaya yaslandı. Konumunu kontrol et.');
   const bb = partsBounds(src);
   const axisIndex = ({ x: 0, y: 1, z: 2 })[axis] ?? 0;
   const referenceSize = bb.size[axisIndex];
@@ -110,17 +55,6 @@ export function photoToParts(res, known = null, axis = 'x') {
       for (const [u, v] of P) { a = Math.min(a, u); b = Math.max(b, u); c = Math.min(c, v); d = Math.max(d, v); }
       const mu = (a + b) / 2, mv = (c + d) / 2;
       Object.assign(o, { mode: 'extrude', plane: 'top', x: r2(mu), z: r2(mv), pts: P.map(([u, v]) => [r2(u - mu), r2(v - mv)]) });
-    }
-    if (q.type === 'revolve') {
-      // döndürme: uygulamadaki kroki-döndürme parçası; u = eksene uzaklık, v = tabandan eksen boyunca
-      const v0 = Math.min(...q.prof.map((p) => p[1]));
-      const ax = q.axis || 'y', sh = (v0 - 0) * s;
-      Object.assign(o, { type: 'sketch', mode: 'revolve', plane: 'front', h: 0, pts: q.prof.map(([r, v]) => [r2(r * s), r2((v - v0) * s)]) });
-      if (ax === 'y') o.y = r2(o.y + sh); else if (ax === 'x') o.x = r2(o.x + sh); else o.z = r2(o.z + sh);
-      if (ax === 'x') o.rz = -90; else if (ax === 'z') o.rx = 90;
-      if (!(Math.max(...o.pts.map((p) => p[0])) > 0 && Math.max(...o.pts.map((p) => p[1])) > 0)) continue;
-      parts.push(o);
-      continue;
     }
     if (!(['box', 'sketch'].includes(o.type) ? o.h > 0 : o.d > 0)) continue;   // ölçüsüz parça atlanır
     parts.push(place(q, o));
