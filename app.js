@@ -12,35 +12,35 @@ import {
   duplicatePart, mirrorPart, linearArray, circularArray, quatToEulerXYZ,
   VIEW_DIRS, sectionPlane, fovDistance, sheetLayout, scaleLabel, jpegToPdf,
   cornerCut, coneProfile, ringProfile, cornersAbove, classifyLoops, descendantsOf, wouldCycle, cleanLinks,
-  sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, sectionFit, profileArea,
-} from './logic.js?v=20261129s';
-import { openSketch } from './sketch.js?v=20261129s';
+  sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, cleanViewLines, sectionFit, profileArea,
+} from './logic.js?v=20261202a';
+import { openSketch } from './sketch.js?v=20261202a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261129s';
-import { openCad2D } from './cad2d.js?v=20261129s';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261202a';
+import { openCad2D } from './cad2d.js?v=20261202a';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
-import { openCutOpt } from './cutopt-ui.js?v=20261129s';
+import { openCutOpt } from './cutopt-ui.js?v=20261202a';
 import { createMfg } from './mfg-ui.js?v=20261129k';
 import { ustaGozu } from './ustagozu.js?v=20261129k';
 import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261129a';
-import { openSase } from './sase-ui.js?v=20261129s';
-import { SASE_HAZIR } from './sase.js?v=20261129s';
-import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261129s';
-import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261129s';
+import { openSase } from './sase-ui.js?v=20261202a';
+import { SASE_HAZIR } from './sase.js?v=20261202a';
+import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261202a';
+import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261202a';
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
-import { analyzeAssembly } from './assembly.js?v=20261129s';
-import { planReport as weldReport } from './welds.js?v=20261129s';
-import { altCons as weldAltCons } from './weld-ui.js?v=20261129s';
+import { analyzeAssembly } from './assembly.js?v=20261202a';
+import { planReport as weldReport } from './welds.js?v=20261202a';
+import { altCons as weldAltCons } from './weld-ui.js?v=20261202a';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261129s';
-import { createSimUI } from './sim-ui.js?v=20261129s';
+import { createAssemblyUI } from './assembly-ui.js?v=20261202a';
+import { createSimUI } from './sim-ui.js?v=20261202a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261112u';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261129s';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261202a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -52,7 +52,7 @@ import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
-import { createFemUI } from './fem-ui.js?v=20261129s';
+import { createFemUI } from './fem-ui.js?v=20261202a';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261118b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
@@ -4161,12 +4161,24 @@ function viewLines(bvh, view, bbo, box, s, eps, piece = 3) {
     for (let k = 0; k < n; k++) {
       const tm = (k + 0.5) / n;
       ray.origin.set(e[0] + (e[3] - e[0]) * tm + dv.x * eps, e[1] + (e[4] - e[1]) * tm + dv.y * eps, e[2] + (e[5] - e[2]) * tm + dv.z * eps);
-      const h = bvh.raycastFirst(ray, THREE.DoubleSide) ? 1 : 0;
+      // bakış yönüne paralel (kenarın kendi duvarı gibi) yüzeye sürtünerek değen ışın örtme sayılmaz
+      const h = bvh.raycast(ray, THREE.DoubleSide).some((x) => x.face && Math.abs(x.face.normal.dot(dv)) > 1e-3 && !onTriEdge(bvh, x, eps * 0.01)) ? 1 : 0;
       if (run < 0) { run = h; start = k; } else if (h !== run) { flush(start, k, run); run = h; start = k; }
     }
     flush(start, n, run);
   });
-  return { vis, hid };
+  return cleanViewLines(vis, hid, Math.max(0.05, 0.1 * s));
+}
+// ışın üçgene tam kenarından değdiyse (ör. cep tabanından yukarı giden ışın üst yüzün cep ağzındaki kenarına) örtme sayılmaz
+const _tA = new THREE.Vector3(), _tB = new THREE.Vector3(), _tC = new THREE.Vector3(), _tL = new THREE.Line3(), _tP = new THREE.Vector3();
+function onTriEdge(bvh, x, tol) {
+  const P = bvh.geometry.attributes.position, f = x.face;
+  _tA.fromBufferAttribute(P, f.a); _tB.fromBufferAttribute(P, f.b); _tC.fromBufferAttribute(P, f.c);
+  for (const [u, v] of [[_tA, _tB], [_tB, _tC], [_tC, _tA]]) {
+    _tL.set(u, v); _tL.closestPointToPoint(x.point, true, _tP);
+    if (_tP.distanceTo(x.point) <= tol) return true;
+  }
+  return false;
 }
 function makeBvh() {
   const pg = new THREE.BufferGeometry();
@@ -4174,10 +4186,10 @@ function makeBvh() {
   return new MeshBVH(pg);
 }
 const bboxObj = (bb) => ({ min: [bb.min.x, bb.min.y, bb.min.z], max: [bb.max.x, bb.max.y, bb.max.z] });
-// Yalnızca gizli kenarlar, kesik çizgi desenin akması için uç uca bağlı çok noktalı çizgiler olarak
+// Görünen ve gizli kenarlar; gizliler kesik çizgi deseni aksın diye uç uca bağlı çok noktalı çizgiler olarak
 function hiddenLines(bvh, view, bb, box, s, eps) {
   const r = viewLines(bvh, view, bboxObj(bb), box, s, eps);
-  return r ? chainPolylines(r.hid) : null;
+  return r ? { vis: r.vis, hid: chainPolylines(r.hid) } : null;
 }
 
 function makeSheet(cut) {
@@ -4386,12 +4398,19 @@ function sheetCanvas(cut) {
     const bvh = makeBvh();
     const eps = Math.max(0.02, size.length() * 2e-4);
     g.save();
-    g.strokeStyle = '#333'; g.lineWidth = 1.5; g.setLineDash([mm(2), mm(1)]);
     let tooMany = false;
+    sheetInfo.lines = {};
     for (const [name, box] of views) {
-      const lines = hiddenLines(bvh, name, bb, box, L.scale, eps);
-      if (!lines) { tooMany = true; continue; }
-      for (const ln of lines) {
+      const r = hiddenLines(bvh, name, bb, box, L.scale, eps);
+      if (!r) { tooMany = true; continue; }
+      sheetInfo.lines[name] = { vis: r.vis.map((l) => l.map((v) => Math.round(v * 100) / 100)), hid: r.hid.map((ln) => ln.map((p) => p.map((v) => Math.round(v * 100) / 100))) };
+      // görünen kenarlar kalın sürekli çizgi (ekran görüntüsündeki kenar çizgisi dış hatları kaçırabiliyor)
+      g.strokeStyle = '#111'; g.lineWidth = 2.2; g.setLineDash([]); g.lineCap = 'round';
+      g.beginPath();
+      for (const l of r.vis) { g.moveTo(mm(l[0]), mm(l[1])); g.lineTo(mm(l[2]), mm(l[3])); }
+      g.stroke();
+      g.strokeStyle = '#333'; g.lineWidth = 1.5; g.setLineDash([mm(2), mm(1)]); g.lineCap = 'butt';
+      for (const ln of r.hid) {
         g.beginPath(); g.moveTo(mm(ln[0][0]), mm(ln[0][1]));
         for (let i = 1; i < ln.length; i++) g.lineTo(mm(ln[i][0]), mm(ln[i][1]));
         g.stroke();

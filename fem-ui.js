@@ -2,7 +2,7 @@
 // Hesap fea.js / fea2.js'tedir (işçide). Kurulum ve sonuç özetleri projeyle kaydedilir; sonuç alanları bellekte tutulur.
 // api: { parts() → [{ id, name, matId }], items() → [{ id, name, tris }], geoHash(), getFem(), setFem(o), draw(spec), enter(), leave(),
 //        render(), toast(m), name(), saveText(text, name) }
-import * as X from './fea2.js?v=20261129s';
+import * as X from './fea2.js?v=20261202a';
 
 const V = '20261127f';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

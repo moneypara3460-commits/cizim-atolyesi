@@ -658,12 +658,15 @@ await T('Çoklu görünüş fotoğraflarından tahmini model: dört görünüş 
   await page.locator('#sc [data-a="analyze"]').click();
   await waitText(page, '#mv-result', /Çoklu görünüş analizi tamamlandı/i, 30000);
   expect(calls === 1 && Array.isArray(body.images) && body.images.length === 4 && body.images.every(x => /^data:image\/jpeg;base64,/.test(x.image)) && body.known.mm === 90 && body.known.axis === 'x', 'istek: dört küçültülmüş JPEG + bilinen X ölçüsü');
+  expect(JSON.stringify(body.images.map((x) => x.view)) === JSON.stringify(views), 'görünüş etiketleri sırayla: ' + body.images.map((x) => x.view).join(','));
   const c0 = await chips(page);
   await page.locator('#sc [data-a="add"]').click();
   await page.waitForFunction((n) => document.querySelectorAll('#chips .chip').length >= n + 2, c0, { timeout: 30000 });
   const ps = await page.evaluate(() => window.__app.parts.slice(-2).map((p) => ({ type: p.type, op: p.op, d: p.d, h: p.h, name: p.name })));
-  expect(ps[0].type === 'cylinder' && Math.abs(ps[0].h - 90) < 0.1 && Math.abs(ps[0].d - 60) < 0.1, 'ölçeklenmiş tahmini katı parça: ' + JSON.stringify(ps));
-  expect(ps[1].op === 'sub' && Math.abs(ps[1].d - 30) < 0.1, 'delik ölçeklendi');
+  // Referans "X genişliği = 90 mm": sahte yanıttaki gövdenin X genişliği Ø40 → ölçek 90/40 = 2,25.
+  // Ø40×60 gövde → Ø90×135; Ø20×64 delik → Ø45×144 (oranlar korunur, ölçek en uzun boya değil seçilen eksene göredir).
+  expect(ps[0].type === 'cylinder' && ps[0].op === 'add' && Math.abs(ps[0].d - 90) < 0.1 && Math.abs(ps[0].h - 135) < 0.1, 'X referansına göre ölçeklenmiş tahmini katı parça: ' + JSON.stringify(ps));
+  expect(ps[1].op === 'sub' && Math.abs(ps[1].d - 45) < 0.1 && Math.abs(ps[1].h - 144) < 0.1, 'delik aynı ölçekle büyüdü: ' + JSON.stringify(ps[1]));
   await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
