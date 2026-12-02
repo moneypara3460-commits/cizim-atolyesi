@@ -1,6 +1,7 @@
 // Model fotoğrafını yapay zekâyla okuma (sunucu: supabase/functions/ayk-model-oku). İnternet gerekir.
 // Sonuç otomatik parça ayarlarına çevrilir; usta isterse değiştirir.
 import { MODELS, paramShown } from './auto.js?v=20261127a';
+import { aiHata } from '../ai-hata.js?v=20261202a';
 
 export const AI_URL = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ayk-model-oku';
 const KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';   // yayınlanabilir (herkese açık) anahtar
@@ -20,7 +21,7 @@ export async function readModelPhoto(img) {
     r = await fetch(AI_URL, { method: 'POST', headers: h, body: JSON.stringify({ image: img }) });
   } catch (e) { throw new Error('İnternet bağlantısı yok ya da sunucuya ulaşılamadı'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || 'Sunucu hatası (' + r.status + ')');
+  if (!r.ok || !j.ok) throw new Error(aiHata(r.status, j));
   return j.result;
 }
 
@@ -74,6 +75,6 @@ export async function readModelParts(imgs, last) {
     r = await fetch(PARTS_URL, { method: 'POST', headers: h, body: JSON.stringify({ images, last }) });
   } catch (e) { throw new Error('İnternet bağlantısı yok ya da sunucuya ulaşılamadı'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || 'Sunucu hatası (' + r.status + ')');
+  if (!r.ok || !j.ok) throw new Error(aiHata(r.status, j));
   return j.result;
 }

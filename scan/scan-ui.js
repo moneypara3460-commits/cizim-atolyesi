@@ -5,7 +5,8 @@ import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261118b';
-import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261201a';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261202c';
+import { aiHata } from '../ai-hata.js?v=20261202a';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)
@@ -228,7 +229,7 @@ async function photoDialog(file, api) {
         try { r = await fetch(PHOTO_URL, { method: 'POST', headers: h, body: JSON.stringify({ image, hint, known: known ? { mm: known } : undefined }) }); }
         catch (e) { throw new Error('İnternet bağlantısı yok ya da sunucuya ulaşılamadı'); }
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) throw new Error(j.error || 'Sunucu hatası (' + r.status + ')');
+        if (!r.ok || !j.ok) throw new Error(aiHata(r.status, j));
         out = photoToParts(j.result, known);
         if (!out.ok) throw new Error('Fotoğraftan model çıkarılamadı.');
         const add = out.parts.filter((p) => p.op === 'add').length, sub = out.parts.length - add;

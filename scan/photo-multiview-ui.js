@@ -1,5 +1,6 @@
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261201a';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261201a';
+import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview';
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
@@ -72,9 +73,11 @@ export function openMultiViewPhotoModel(api) {
         const images=[];
         for(const p of list)images.push({view:p.view,image:await imageFileToDataUrl(p.file)});
         const h=await headers();
-        const response=await fetch(ENDPOINT,{method:'POST',headers:h,body:JSON.stringify({images,hint:$('mv-hint').value.trim(),known:known?{mm:known,axis}:undefined})});
+        let response;
+        try{response=await fetch(ENDPOINT,{method:'POST',headers:h,body:JSON.stringify({images,hint:$('mv-hint').value.trim(),known:known?{mm:known,axis}:undefined})});}
+        catch(e){throw new Error(AG_HATASI);}
         const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.ok)throw new Error(data.error||'Sunucu hatası ('+response.status+')');
+        if(!response.ok||!data.ok)throw new Error(aiHata(response.status,data));
         model=photoToParts(data.result,known,axis);
         if(!model.ok)throw new Error('Fotoğraflardan geçerli bir katı başlangıç modeli üretilemedi.');
         const bb=partsBounds(model.parts),solid=model.parts.filter(p=>p.op==='add').length,cut=model.parts.length-solid;

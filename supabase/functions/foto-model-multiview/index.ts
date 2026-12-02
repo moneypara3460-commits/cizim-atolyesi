@@ -3,7 +3,7 @@
 // Ölçüler yalnız kullanıcı referans ölçüsü verdiğinde o referansa göre ölçeklenir;
 // diğer ölçüler her durumda görüntüden çıkarılmış tahmindir. Görünmeyen iç geometri uydurulmaz.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { jsonOku, kullanici } from '../_shared/istek.ts';
+import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
     });
   } catch(e){console.error(e);return json(502,{error:'Yapay zekâ servisine ulaşılamadı'});}
   const out=await response.json().catch(()=>({}));
-  if(!response.ok){console.error('anthropic',response.status,out?.error?.type);return json(502,{error:'Yapay zekâ servisi yanıt vermedi ('+response.status+')'});}
+  if(!response.ok){console.error('anthropic',response.status,out?.error?.type);return json(502,{error:aiHataMesaji(response.status,out)});}
   const answer=(out.content||[]).filter((c:{type:string})=>c.type==='text').map((c:{text:string})=>c.text).join('');
   const match=/\{[\s\S]*\}/.exec(answer);
   if(!match)return json(502,{error:'Yapay zekâ yanıtı anlaşılamadı'});

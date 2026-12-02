@@ -4,7 +4,7 @@
 // Gizli ayarlar: ANTHROPIC_API_KEY (zorunlu), AI_MODEL (isteğe bağlı, varsayılan claude-sonnet-5-5)
 // Yalnız giriş yapmış kullanıcı (Authorization: Bearer <oturum>). Kötüye kullanım sınırı (public.ai_take_user): abone günde 20; abone olmayan günde 10 (hesap 24 saatten yeniyse 3); abone olmayanların ortak toplamı 300 — aboneler ortak sınırdan etkilenmez.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { jsonOku, kullanici } from '../_shared/istek.ts';
+import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     });
   } catch (e) { console.error(e); return json(502, { error: 'Yapay zekâ servisine ulaşılamadı' }); }
   const out = await r.json().catch(() => ({}));
-  if (!r.ok) { console.error('anthropic', r.status, out?.error?.type); return json(502, { error: 'Yapay zekâ servisi yanıt vermedi (' + r.status + ')' }); }
+  if (!r.ok) { console.error('anthropic', r.status, out?.error?.type); return json(502, { error: aiHataMesaji(r.status, out) }); }
   const text = (out.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
   const j = /\{[\s\S]*\}/.exec(text);
   if (!j) return json(502, { error: 'Yapay zekâ yanıtı anlaşılamadı' });

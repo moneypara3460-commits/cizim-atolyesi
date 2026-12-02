@@ -38,3 +38,19 @@ export function esitMi(a: string, b: string): boolean {
   for (let i = 0; i < Math.max(x.length, y.length); i++) fark |= (x[i] ?? 0) ^ (y[i] ?? 0);
   return fark === 0;
 }
+
+// Anthropic hatasını kullanıcının anlayacağı Türkçe cümleye çevirir (ham "400" yerine sebep).
+// deno-lint-ignore no-explicit-any
+export function aiHataMesaji(status: number, out: any): string {
+  const tip = String(out?.error?.type || ''), msg = String(out?.error?.message || '').toLowerCase();
+  let m: string;
+  if (/credit balance|billing|purchase credits/.test(msg)) m = 'Yapay zekâ hizmetinin kullanım bakiyesi bitti; bakiye yüklenince yeniden çalışır.';
+  else if (status === 429 || tip === 'rate_limit_error') m = 'Yapay zekâ şu an çok yoğun. 1–2 dakika sonra tekrar dene.';
+  else if (status === 529 || tip === 'overloaded_error') m = 'Yapay zekâ şu an çok yoğun. 1–2 dakika sonra tekrar dene.';
+  else if (status === 401 || status === 403 || tip === 'authentication_error' || tip === 'permission_error') m = 'Yapay zekâ hizmetine bağlanılamadı (sunucu anahtarı). Lütfen bize bildir.';
+  else if (status === 404 || tip === 'not_found_error') m = 'Yapay zekâ modeli bulunamadı. Lütfen bize bildir.';
+  else if (status === 413 || tip === 'request_too_large' || /image/.test(msg)) m = 'Fotoğraf yapay zekâya gönderilemedi (çok büyük ya da okunamıyor). Daha küçük ya da farklı bir fotoğraf dene.';
+  else if (status >= 500) m = 'Yapay zekâ hizmetinde geçici bir sorun var. Biraz sonra tekrar dene.';
+  else m = 'Yapay zekâ isteği kabul etmedi. Biraz sonra farklı bir fotoğrafla tekrar dene.';
+  return m + ' (kod ' + status + ')';
+}
