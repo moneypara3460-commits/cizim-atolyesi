@@ -4,8 +4,8 @@
 import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
-import { photoToParts, partsBounds } from './photo-parts.js?v=20261118b';
-import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261201a';
+import { photoToParts, partsBounds } from './photo-parts.js?v=20261202d';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261202d';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)

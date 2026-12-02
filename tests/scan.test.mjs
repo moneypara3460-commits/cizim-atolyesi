@@ -7,7 +7,7 @@ import { weld, measure, prepare, removeSmallPieces, simplify, scaleToKnown, toTr
 import { toPLY, toGLB } from '../scan/mesh-export.js';
 import { alignToAxes, fitCAD, fitCircle, describe } from '../scan/fit.js';
 import { toSTLBinary } from '../logic.js';
-import { photoToParts, partsBounds } from '../scan/photo-parts.js';
+import { photoToParts, partsBounds, attachFloating } from '../scan/photo-parts.js';
 
 let fail = 0;
 const t = (name, fn) => {
@@ -280,6 +280,40 @@ t('Fotoğraftan model: parçalar zemine ve ortaya oturur, eksenli delik doğru d
   assert.ok(r.notes.some((n) => /tahmin/i.test(n)));
 });
 
+t('Fotoğraftan model: döndürme profili (küllük: huni tabanlı kâse) kroki-döndürme parçası olur, ölçeklenir', () => {
+  // dış duvar, ağız, iç duvar, huni dip: yarı kesit (r, v)
+  const prof = [[0, 0], [50, 0], [55, 30], [50, 30], [45, 6], [8, 3], [0, 3]];
+  const r = photoToParts({ parts: [{ type: 'revolve', op: 'add', axis: 'y', prof, x: 10, y: 5, z: -4 }] }, 220, 'x');
+  assert.ok(r.ok);
+  const p = r.parts[0];
+  assert.equal(p.type, 'sketch'); assert.equal(p.mode, 'revolve'); assert.equal(p.plane, 'front');
+  near(r.scale, 2, 1e-9);   // en geniş Ø110 → 220
+  assert.deepEqual(p.pts[2], [110, 60]);
+  const bb = partsBounds(r.parts);
+  near(bb.size[0], 220, 1e-6); near(bb.size[1], 60, 1e-6); near(bb.min[1], 0, 1e-9); near(bb.min[0] + bb.max[0], 0, 1e-6);
+});
+t('Fotoğraftan model: yatay eksenli döndürme X yönüne çevrilir, tabanı profilin başına kayar', () => {
+  const r = photoToParts({ parts: [{ type: 'box', op: 'add', w: 40, h: 20, l: 20, x: 0, y: 0, z: 0 }, { type: 'revolve', op: 'add', axis: 'x', prof: [[0, 5], [8, 5], [8, 35], [0, 35]], x: 15, y: 10, z: 0 }] });
+  const p = r.parts.find((q) => q.mode === 'revolve');
+  assert.equal(p.rz, -90);
+  assert.deepEqual(p.pts[0], [0, 0]);
+  const b = partsBounds([p]);
+  near(b.max[0] - b.min[0], 30, 1e-6); near(b.max[1] - b.min[1], 16, 1e-6);
+});
+t('Fotoğraftan model: havada kalan parça en yakın parçaya yaslanır, oyuğu da birlikte taşınır; bitişik olanlar yerinde kalır', () => {
+  const src = [
+    { type: 'box', op: 'add', w: 100, h: 10, l: 60, x: 0, y: 0, z: 0 },          // taban
+    { type: 'cylinder', op: 'add', axis: 'y', d: 20, h: 30, x: 0, y: 25, z: 0 },   // 15 mm havada
+    { type: 'cylinder', op: 'sub', axis: 'y', d: 8, h: 34, x: 0, y: 23, z: 0 },    // silindirin deliği
+    { type: 'box', op: 'add', w: 10, h: 10, l: 10, x: 45, y: 10, z: 0 },           // tabana değiyor
+  ];
+  const n = attachFloating(src, 0.5);
+  assert.equal(n, 1);
+  near(src[1].y, 10, 1e-9); near(src[2].y, 8, 1e-9); near(src[3].y, 10, 1e-9);
+  const r = photoToParts({ parts: [{ type: 'box', op: 'add', w: 50, h: 10, l: 50, x: 0, y: 0, z: 0 }, { type: 'box', op: 'add', w: 10, h: 10, l: 10, x: 80, y: 0, z: 0 }] });
+  assert.ok(r.notes.some((t) => /havada/.test(t)));
+  const bb = partsBounds(r.parts); near(bb.size[0], 60, 1e-6);
+});
 t('Fotoğraftan model: bilinen en uzun ölçüye göre bütün model ölçeklenir', () => {
   const r = photoToParts(AI, 150);
   near(Math.max(...partsBounds(r.parts).size), 150, 0.05);

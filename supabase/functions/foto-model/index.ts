@@ -1,5 +1,5 @@
 // Tek fotoğraftan TAHMİNİ 3B model (Photo-to-CAD Mod A): parçanın fotoğrafından temel şekillerle (kutu, silindir, koni, boru,
-// küre, sabit kesitli kroki) ve deliklerle kaba bir model çıkarır. Ölçüler tahmindir; kullanıcı bilinen bir ölçü verirse
+// küre, sabit kesitli kroki, döndürme profili) ve deliklerle kaba bir model çıkarır. Ölçüler tahmindir; kullanıcı bilinen bir ölçü verirse
 // uygulama bütün modeli o ölçüye göre ölçekler (scan/photo-parts.js).
 // İstek: POST { image: "data:image/jpeg;base64,…", hint?: "kısa açıklama", known?: { mm: 80 } }
 // Yanıt: { ok, result: { kind, confidence, notes, view, parts: [{ type, op, axis, w, h, l, d, d2, di, x, y, z, r, c, pts }] } }
@@ -29,13 +29,15 @@ Allowed parts (op "add" builds material, op "sub" removes it, e.g. holes, pocket
 - {"type":"tube","op":"add","axis":..,"d":outer diameter,"di":inner diameter,"h":length,"x","y","z": centre of start face}
 - {"type":"sphere","op":"add","d":diameter,"x","y":BOTTOM y,"z"}
 - {"type":"sketch","op":..,"pts":[[x,z],...] polygon in the XZ plane (absolute, counter-clockwise, 3-40 points),"y":BOTTOM y,"h":height} for constant-section shapes (L, T, wedge outlines seen from above)
+- {"type":"revolve","op":..,"axis":"x"|"y"|"z","prof":[[r,v],...] closed half-section polygon (3-60 points): r = distance from the axis (>= 0), v = position along the axis measured from the base point,"x","y","z": the axis point where v = 0} for ANY rotationally symmetric shape whose outline is not a plain cylinder/cone: bowls, ashtrays, funnels, cups, knobs, pulleys, flanged bushes, turned shafts with grooves. Trace the real outline (including curved walls, funnel/conical bottoms and lips) as many short straight segments. A hollow vessel is one "add" revolve whose profile is the wall cross-section (outer side, rim, inner side, inner bottom), or an "add" revolve plus a "sub" revolve for the cavity.
 Rules: use as few parts as possible (max 30). Through holes: make the "sub" cylinder 2 mm longer than the material on both sides. Only model what is visible; do not invent hidden features.
+Every "add" part MUST touch or overlap at least one other "add" part so the model is ONE connected solid that rests on y = 0: no floating parts, no gaps between parts that are joined in the photo (let joined parts overlap by about 1 mm).
 Return ONLY JSON, no other text:
 {"kind":"prizmatik"|"torna"|"sac"|"karma"|"diger","confidence":"high"|"medium"|"low","view":"one short Turkish phrase: which side the photo shows","notes":"short Turkish summary (max 160 chars)","parts":[...]}`;
 
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
-const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch'];
+const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve'];
 
 // yalnız beklenen alanlar, sınırlar içinde (yapay zekâ yanıtı güvenilmez girdidir)
 function clean(p: Record<string, unknown>) {
@@ -49,6 +51,11 @@ function clean(p: Record<string, unknown>) {
       const pts = (Array.isArray(q.pts) ? q.pts : []).slice(0, 40).map((t) => (Array.isArray(t) ? [N(t[0], -5000, 5000), N(t[1], -5000, 5000)] : null)).filter((t) => t && t[0] !== null && t[1] !== null);
       if (pts.length < 3) return null;
       o.pts = pts;
+    }
+    if (q.type === 'revolve') {
+      const prof = (Array.isArray(q.prof) ? q.prof : []).slice(0, 60).map((t) => (Array.isArray(t) ? [N(t[0], 0, 5000), N(t[1], -5000, 5000)] : null)).filter((t) => t && t[0] !== null && t[1] !== null);
+      if (prof.length < 3) return null;
+      o.prof = prof;
     }
     return o;
   }).filter(Boolean);
