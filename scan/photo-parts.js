@@ -93,25 +93,29 @@ export function attachFloating(src, tol) {
 }
 
 // Yanıt → { parts, scale, notes }. known ölçü mm cinsinden, axis ise X/Y/Z referans eksenidir.
-export function photoToParts(res, known = null, axis = 'x') {
+// opts.yerinde: yazıyla düzenlemede eklenen parça (scan/ai-duzenle.js) — koordinatlar zaten modelin dünyasında; ölçekleme,
+// ortalama ve havada kalanı yaslama yapılmaz, yalnız oyuk (sub) parça da kabul edilir.
+export function photoToParts(res, known = null, axis = 'x', opts = {}) {
+  const yerinde = !!opts.yerinde;
   const src = (res && Array.isArray(res.parts) ? res.parts : []).filter((q) => q && q.type);
   const notes = [];
-  if (!src.some((q) => q.op !== 'sub')) return { parts: [], scale: 1, notes: ['Modelde katı parça yok'], ok: false };
+  if (!yerinde && !src.some((q) => q.op !== 'sub')) return { parts: [], scale: 1, notes: ['Modelde katı parça yok'], ok: false };
   let s = 1;
   // döndürme profili: en az 3 nokta, yarıçap ≥ 0
   for (const q of src) if (q.type === 'revolve') q.prof = (q.prof || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([r, v]) => [Math.max(0, r), v]);
   for (const q of src) if (q.type === 'sweep') { q.op = 'add'; q.path = (q.path || []).filter((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)); }
   for (let i = src.length - 1; i >= 0; i--) if ((src[i].type === 'revolve' && src[i].prof.length < 3) || (src[i].type === 'sweep' && (src[i].path.length < 2 || !(src[i].d > 0)))) src.splice(i, 1);
   const pre = partsBounds(src);
-  const n = attachFloating(src, Math.max(0.5, Math.max(...pre.size.filter(Number.isFinite), 1) * 0.01));
+  const n = yerinde ? 0 : attachFloating(src, Math.max(0.5, Math.max(...pre.size.filter(Number.isFinite), 1) * 0.01));
   if (n) notes.push(n + ' parça grubu havada kalıyordu; en yakın parçaya yaslandı. Konumunu kontrol et.');
   const bb = partsBounds(src);
   const axisIndex = ({ x: 0, y: 1, z: 2 })[axis] ?? 0;
   const referenceSize = bb.size[axisIndex];
-  if (known > 0 && referenceSize > 0) { s = known / referenceSize; if (Math.abs(s - 1) > 0.01) notes.push('Bilinen ' + axis.toUpperCase() + ' ölçüsüne göre ×' + r2(s) + ' ölçeklendi.'); }
+  if (yerinde) { /* dünya koordinatı, ölçek 1 */ }
+  else if (known > 0 && referenceSize > 0) { s = known / referenceSize; if (Math.abs(s - 1) > 0.01) notes.push('Bilinen ' + axis.toUpperCase() + ' ölçüsüne göre ×' + r2(s) + ' ölçeklendi.'); }
   else notes.push('Ölçü bilinmiyor: boyutlar fotoğraftan tahmin edildi. Bir ölçüyü kumpasla doğrulayıp modeli ölçekle.');
   // zemine otur, ortala
-  const cy = bb.min[1], cx = (bb.min[0] + bb.max[0]) / 2, cz = (bb.min[2] + bb.max[2]) / 2;
+  const cy = yerinde ? 0 : bb.min[1], cx = yerinde ? 0 : (bb.min[0] + bb.max[0]) / 2, cz = yerinde ? 0 : (bb.min[2] + bb.max[2]) / 2;
   const parts = [], gearNotes = [];
   for (const q of src) {
     const o = { type: q.type, op: q.op === 'sub' ? 'sub' : 'add', x: r2((q.x - (q.type === 'sketch' ? 0 : cx)) * s), y: r2((q.y - cy) * s), z: r2((q.z - (q.type === 'sketch' ? 0 : cz)) * s) };
@@ -165,5 +169,5 @@ export function photoToParts(res, known = null, axis = 'x') {
   }
   notes.push(...gearNotes);
   if (res.confidence === 'low') notes.push('Yapay zekâ emin değil: modeli dikkatle kontrol et.');
-  return { parts, scale: s, notes, ok: parts.some((p) => p.op === 'add') };
+  return { parts, scale: s, notes, ok: yerinde ? parts.length > 0 : parts.some((p) => p.op === 'add') };
 }
