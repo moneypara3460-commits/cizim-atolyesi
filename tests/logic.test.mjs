@@ -7,7 +7,7 @@ import {
   chamferBoxPoints, cylinderProfile, miterOK, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sectionProps,
   eulerToQuat, quatMul, quatToEulerXYZ,
   duplicatePart, mirrorPart, linearArray, circularArray,
-  VIEW_DIRS, sectionPlane, fovDistance, arcPoints, roundedRectPts, pickScale, scaleLabel, sheetLayout, jpegToPdf, cornerCut, coneProfile, ringProfile, cornersAbove, pointInPoly, classifyLoops, FRAME_DEFAULTS, PROFILES, profileArea, frameCalc, SHEET_DEFAULTS, SHEET_PRESETS, sheetCalc, sheetFlatLines, solveCons, consError, freedom, fixConsAfterRemove, SWEEP_DEFAULTS, LOFT_DEFAULTS, filletPath, arcPath, helixPath, sweepTris, loftTris, signedVolume, MATERIALS, meshProps, massGrams, bomRows, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, rotXYZ, axisKey, holeList, viewEdges, chainPolylines, sectionFit, descendantsOf, wouldCycle, cleanLinks,
+  VIEW_DIRS, sectionPlane, fovDistance, arcPoints, roundedRectPts, pickScale, scaleLabel, sheetLayout, jpegToPdf, cornerCut, coneProfile, ringProfile, cornersAbove, pointInPoly, classifyLoops, FRAME_DEFAULTS, PROFILES, profileArea, frameCalc, SHEET_DEFAULTS, SHEET_PRESETS, sheetCalc, sheetFlatLines, solveCons, consError, freedom, fixConsAfterRemove, SWEEP_DEFAULTS, LOFT_DEFAULTS, filletPath, arcPath, helixPath, sweepTris, loftTris, signedVolume, MATERIALS, meshProps, massGrams, bomRows, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, rotXYZ, axisKey, holeList, viewEdges, chainPolylines, sectionFit, cleanViewLines, descendantsOf, wouldCycle, cleanLinks,
 } from '../logic.js';
 
 let fail = 0;
@@ -423,6 +423,40 @@ t('viewEdges: kutu = 12 keskin kenar', () => {
 t('viewEdges: 16 kenarlı silindir ön görünüşte 32 kenar halkası + 2 siluet', () => {
   assert.equal(viewEdges(prismTris(16, 5, 8), [0, 0, 1]).length, 34);
   assert.equal(viewEdges(prismTris(16, 5, 8), [0, 1, 0]).length, 32); // üstten bakınca siluet yok, sadece halkalar
+});
+t('viewEdges: T-birleşimi (üst yüz kenarı iki parçaya bölünmüş) kenarı kaybetmez', () => {
+  // kutunun üst yüzü ön kenarda x=0'da bölünmüş; ön yüzün kenarı tek parça → ortak köşe yok
+  const x = 5, z = 2, h = 6, P = [];
+  const quad = (a, b, c, e) => P.push(...a, ...b, ...c, ...a, ...c, ...e);
+  quad([-x, 0, z], [x, 0, z], [x, h, z], [-x, h, z]);
+  quad([x, 0, -z], [-x, 0, -z], [-x, h, -z], [x, h, -z]);
+  quad([x, 0, z], [x, 0, -z], [x, h, -z], [x, h, z]);
+  quad([-x, 0, -z], [-x, 0, z], [-x, h, z], [-x, h, -z]);
+  quad([-x, h, z], [0, h, z], [0, h, -z], [-x, h, -z]);
+  quad([0, h, z], [x, h, z], [x, h, -z], [0, h, -z]);
+  quad([-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z]);
+  const e = viewEdges(new Float32Array(P), [0, 0, 1]);
+  const onTop = e.filter((s) => Math.abs(s[1] - h) < 1e-6 && Math.abs(s[4] - h) < 1e-6 && Math.abs(s[2] - z) < 1e-6 && Math.abs(s[5] - z) < 1e-6);
+  const len = onTop.reduce((a, s) => a + Math.abs(s[3] - s[0]), 0);
+  assert.ok(Math.abs(len - 2 * x) < 1e-6, 'üst ön kenar boydan boya: ' + JSON.stringify(onTop));
+});
+t('viewEdges: bakışa paralel düz duvarla öne bakan yuvarlatılmış köşe arasında siluet çizilir', () => {
+  // iki üçgen şerit: biri x'e bakan düz duvar (bakışa paralel), öbürü hafif öne (z) dönük köşe yüzü
+  const P = new Float32Array([
+    1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 0, 0, 1, 1, -1, 1, 1, 0,
+    1, 0, 0, 1, 1, 0, 0.98, 1, 0.2, 1, 0, 0, 0.98, 1, 0.2, 0.98, 0, 0.2,
+  ]);
+  const e = viewEdges(P, [0, 0, 1]);
+  assert.ok(e.some((s) => s[0] === 1 && s[3] === 1 && s[2] === 0 && s[5] === 0), JSON.stringify(e));
+});
+t('cleanViewLines: üst üste binen gizliler birleşir, görünenin üstündeki gizli atılır', () => {
+  const r = cleanViewLines([[0, 0, 10, 0]], [[10, 0, 0, 0.02], [0, 5, 10, 5], [10, 5, 0, 5], [3, 5, 12, 5], [0, -5, 0, 5]]);
+  assert.deepEqual(r.vis.length, 1);
+  assert.equal(r.hid.length, 2, JSON.stringify(r.hid));
+  const h = r.hid.find((s) => Math.abs(s[1] - 5) < 1e-9);
+  assert.ok(Math.abs(Math.min(h[0], h[2])) < 1e-9 && Math.abs(Math.max(h[0], h[2]) - 12) < 1e-9);
+  const v = r.hid.find((s) => Math.abs(s[0]) < 1e-9 && Math.abs(s[2]) < 1e-9);
+  assert.ok(v && Math.abs(Math.abs(v[3] - v[1]) - 10) < 1e-9);
 });
 t('chainPolylines: uç uca parçalar tek çizgi olur, ayrık olan ayrı kalır', () => {
   const r = chainPolylines([[0, 0, 1, 0], [2, 0, 1, 0], [2, 0, 2, 1], [10, 10, 11, 10]]);
