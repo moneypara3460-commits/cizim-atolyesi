@@ -2,6 +2,7 @@
 // çevirir, bilinen ölçüye göre ölçekler. Saf fonksiyonlar (tests/scan.test.mjs). Ölçüler TAHMİNDİR; parça adları bunu söyler.
 
 import { sweepTris } from '../logic.js?v=20261202g';
+import { gearOutline } from '../mech.js?v=20261112u';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -19,6 +20,7 @@ export function partBox(q) {
   if (q.type === 'sketch' && q.mode === 'revolve') return partBox({ type: 'revolve', prof: q.pts, axis: q.rz === -90 ? 'x' : q.rx === 90 ? 'z' : 'y', x: q.x, y: q.y, z: q.z });
   if (q.type === 'box') return { min: [q.x - q.w / 2, q.y, q.z - q.l / 2], max: [q.x + q.w / 2, q.y + q.h, q.z + q.l / 2] };
   if (q.type === 'sphere') return { min: [q.x - q.d / 2, q.y, q.z - q.d / 2], max: [q.x + q.d / 2, q.y + q.d, q.z + q.d / 2] };
+  if (q.type === 'sketch' && q.gear) return partBox({ type: 'cylinder', d: q.gm * (q.gz + 2), h: q.h, axis: q.rz === -90 ? 'x' : q.rx === 90 ? 'z' : 'y', x: q.x, y: q.y, z: q.z });
   if (q.type === 'sketch') {
     const u = q.pts.map((p) => p[0]), v = q.pts.map((p) => p[1]);
     return { min: [Math.min(...u), q.y, Math.min(...v)], max: [Math.max(...u), q.y + q.h, Math.max(...v)] };
@@ -35,7 +37,7 @@ export function partBox(q) {
   let R, a = 0, L;
   if (q.type === 'revolve') { R = Math.max(...q.prof.map((p) => Math.abs(p[0]))); a = Math.min(...q.prof.map((p) => p[1])); L = Math.max(...q.prof.map((p) => p[1])); }
   else { R = Math.max(q.d || 0, q.d2 || 0) / 2; L = q.h || 0; }
-  const ax = q.axis || 'y';
+  const ax = q.axis || (q.rz === -90 ? 'x' : q.rx === 90 ? 'z' : 'y');   // uygulamaya çevrilmiş parçada eksen dönüşten okunur
   if (ax === 'y') return { min: [q.x - R, q.y + a, q.z - R], max: [q.x + R, q.y + L, q.z + R] };
   if (ax === 'x') return { min: [q.x + a, q.y - R, q.z - R], max: [q.x + L, q.y + R, q.z + R] };
   return { min: [q.x - R, q.y - R, q.z + a], max: [q.x + R, q.y + R, q.z + L] };
@@ -110,7 +112,7 @@ export function photoToParts(res, known = null, axis = 'x') {
   else notes.push('Ölçü bilinmiyor: boyutlar fotoğraftan tahmin edildi. Bir ölçüyü kumpasla doğrulayıp modeli ölçekle.');
   // zemine otur, ortala
   const cy = bb.min[1], cx = (bb.min[0] + bb.max[0]) / 2, cz = (bb.min[2] + bb.max[2]) / 2;
-  const parts = [];
+  const parts = [], gearNotes = [];
   for (const q of src) {
     const o = { type: q.type, op: q.op === 'sub' ? 'sub' : 'add', x: r2((q.x - (q.type === 'sketch' ? 0 : cx)) * s), y: r2((q.y - cy) * s), z: r2((q.z - (q.type === 'sketch' ? 0 : cz)) * s) };
     for (const k of ['w', 'h', 'l', 'd', 'd2', 'di', 'r', 'c']) if (q[k] > 0) o[k] = r2(q[k] * s);
@@ -123,6 +125,18 @@ export function photoToParts(res, known = null, axis = 'x') {
       for (const [u, v] of P) { a = Math.min(a, u); b = Math.max(b, u); c = Math.min(c, v); d = Math.max(d, v); }
       const mu = (a + b) / 2, mv = (c + d) / 2;
       Object.assign(o, { mode: 'extrude', plane: 'top', x: r2(mu), z: r2(mv), pts: P.map(([u, v]) => [r2(u - mu), r2(v - mv)]) });
+    }
+    if (q.type === 'gear') {
+      // dişli: uygulamanın gerçek evolvent dişli parçası (kroki, üstten ekstrüzyon, gear: true); modül = dış çap / (z + 2)
+      const zt = Math.max(6, Math.min(400, Math.round(q.teeth || 0))), da = q.d * s, gm = Math.round(da / (zt + 2) * 1000) / 1000;
+      if (!(gm > 0.05 && q.h > 0)) continue;
+      const g = { type: 'sketch', mode: 'extrude', plane: 'top', gear: true, gm, gz: zt, gb: 0, h: r2(q.h * s), op: o.op, x: o.x, y: o.y, z: o.z,
+        pts: gearOutline(gm, zt).map(([a, b]) => [r2(a), r2(b)]), more: [], name: (o.op === 'sub' ? 'Kanal / iç diş m' : 'Dişli m') + gm + ' z' + zt };
+      // sketch üstten ekstrüzyonda parça noktası taban merkezidir; eksen x / z ise silindir gibi döndürülür
+      if (q.axis === 'x') g.rz = -90; else if (q.axis === 'z') g.rx = 90;
+      parts.push(g);
+      if (o.op !== 'sub') gearNotes.push(zt + ' dişli bölüm: modül ≈ ' + String(gm).replace('.', ',') + ' (dış çap Ø' + String(r2(da)).replace('.', ',') + '). Kesin modül için kumpasla dış çapı ölçüp dişli ekranındaki "kırık dişliden ölç" bölümünü kullan.');
+      continue;
     }
     if (q.type === 'sweep') {
       // bükülü çubuk (kulp, tel, boru): uygulamanın süpürme parçası, çok noktalı yol, yuvarlak kesit.
@@ -149,6 +163,7 @@ export function photoToParts(res, known = null, axis = 'x') {
     if (!(['box', 'sketch'].includes(o.type) ? o.h > 0 : o.d > 0)) continue;   // ölçüsüz parça atlanır
     parts.push(place(q, o));
   }
+  notes.push(...gearNotes);
   if (res.confidence === 'low') notes.push('Yapay zekâ emin değil: modeli dikkatle kontrol et.');
   return { parts, scale: s, notes, ok: parts.some((p) => p.op === 'add') };
 }

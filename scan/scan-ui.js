@@ -4,8 +4,8 @@
 import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
-import { photoToParts, partsBounds } from './photo-parts.js?v=20261202g';
-import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261202g';
+import { photoToParts, partsBounds } from './photo-parts.js?v=20261202i';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261202i';
 import { aiHata } from '../ai-hata.js?v=20261202a';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)

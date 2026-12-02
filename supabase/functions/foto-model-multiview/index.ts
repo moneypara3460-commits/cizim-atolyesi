@@ -16,7 +16,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const REQUIRED = ['front', 'top', 'side', 'perspective'];
-const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep'];
+const TYPES = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep', 'gear'];
 const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
@@ -34,6 +34,7 @@ Allowed primitives (read the position rules carefully):
 - tube: {type:"tube",op:"add",axis:"x|y|z",d,di,h,x,y,z}  (same placement as cylinder)
 - sphere: {type:"sphere",op:"add",d,x,y,z}  (y = BOTTOM of the sphere)
 - sweep: {type:"sweep",op:"add",d,path:[[x,y,z],...],r?}  (round rod of diameter d along an absolute 3D centre-line path, 2-30 points, r = corner radius) for cup / mug handles, wire hooks, bent pipes, rails, rings. A mug handle is ONE sweep whose path starts 2-3 mm INSIDE the wall at the upper joint, curves outwards and returns 2-3 mm INSIDE the wall at the lower joint; on a conical cup use the wall radius at each joint height. Never build a handle from boxes.
+- gear: {type:"gear",op:"add|sub",axis:"x|y|z",teeth,d,h,x,y,z}  (teeth = tooth count, COUNT them carefully using the face-on view and extrapolate over 360° if partly hidden; d = TIP / outside diameter; h = face width; x,y,z = centre of its START face like a cylinder). Use it for EVERY toothed section (spur gears, cluster / double gears with two toothed rings, sprocket-like rings). Never approximate teeth with boxes and never model a toothed ring as a plain cylinder. A splined or serrated bore (internal teeth inside the hole) is a sub gear with the spline tooth count and its major diameter, running through the whole part.
 - sketch: {type:"sketch",op:"add|sub",pts:[[x,z],...],y,h}  (constant-section outline seen from above, absolute X/Z, extruded from y by h)
 - revolve: {type:"revolve",op:"add|sub",axis:"x|y|z",prof:[[r,v],...],x,y,z}  (closed half-section polygon, 3-60 points; r = distance from axis >= 0, v = along the axis from the base point x,y,z)
 Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces.
@@ -61,6 +62,10 @@ function clean(p: Record<string, unknown>) {
         .map((t)=>Array.isArray(t)?[N(t[0],0,5000),N(t[1],-5000,5000)]:null)
         .filter((t)=>t&&t[0]!==null&&t[1]!==null);
       if(prof.length<3)return null; o.prof=prof;
+    }
+    if(q.type==='gear') {
+      const t=N(q.teeth,6,400);
+      if(t===null||!N(q.d,1,5000)||!N(q.h,0.5,5000))return null; o.teeth=Math.round(t);
     }
     if(q.type==='sweep') {
       const path=(Array.isArray(q.path)?q.path:[]).slice(0,30)
