@@ -39,7 +39,8 @@ t('site haritası: geçerli, tüm adresler var olan sayfalar, yayın akışı k�
     const f = 'tanitim/' + (l.slice(KOK.length) || 'index.html');
     assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
   }
-  assert.ok(/cp tanitim\/sitemap\.xml _site\/sitemap\.xml/.test(oku('.github/workflows/site.yml')));
+  // yayın derlemesinde (dist) .github klasörü yok; kaynakta denetlenir
+  if (fs.existsSync(new URL('../.github/workflows/site.yml', import.meta.url))) assert.ok(/cp tanitim\/sitemap\.xml _site\/sitemap\.xml/.test(oku('.github/workflows/site.yml')));
 });
 
 let fail = 0;
