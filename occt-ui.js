@@ -178,22 +178,22 @@ export function createOcctUI(api) {
       });
       return true;
     }
-    if (a === 'oc-step-in' || a === 'oc-iges-in') {
-      const iges = a === 'oc-iges-in';
+    if (a === 'oc-step-in' || a === 'oc-iges-in' || a === 'oc-step-yanina') {
+      const iges = a === 'oc-iges-in', yanina = a === 'oc-step-yanina';
       api.pickFile(iges ? '.igs,.iges,.IGS,.IGES' : '.step,.stp,.STEP,.STP').then(async (f) => {
         if (!f) return;
         const args = iges ? { bytes: new Uint8Array(await f.arrayBuffer()) } : { text: await f.text() };
         const base = f.name.replace(/\.[^.]+$/, '');
-        run(iges ? 'IGES okunuyor' : 'STEP okunuyor', iges ? 'iges-in' : 'step-in', args, async (r) => afterPart(r, base, []));
+        run(iges ? 'IGES okunuyor' : 'STEP okunuyor', iges ? 'iges-in' : 'step-in', args, async (r) => afterPart(r, base, [], yanina));
       });
       return true;
     }
     return true;
   }
-  function afterPart(r, name, hideIds) {
+  function afterPart(r, name, hideIds, yanina = false) {
     S.lastNote = r.note || null;
     if (!r.part) { api.toast('Sonuç alınamadı'); return; }
-    api.addPart(r.part, name, hideIds);
+    api.addPart(r.part, name, hideIds, yanina);
     S.model = null; S.showing = false; api.clear();
     const c = r.check;
     api.toast(c ? (c.valid && c.solids ? '✓ ' : '⚠ ') + name + ' · ' + nf(c.volume / 1000, 2) + ' cm³' : name + ' eklendi');

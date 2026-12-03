@@ -45,7 +45,7 @@ import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
 import { machinePose } from './kin.js?v=20261112u';
-import { createOcctUI } from './occt-ui.js?v=20261129a';
+import { createOcctUI } from './occt-ui.js?v=20261203a';
 import * as DLK from './delik.js?v=20261120b';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
@@ -59,7 +59,7 @@ import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import * as ELM from './elemanlar.js?v=20261203b';
-import { openElemanlar } from './eleman-ui.js?v=20261203b';
+import { openElemanlar } from './eleman-ui.js?v=20261203c';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -2717,14 +2717,24 @@ var occtUI = createOcctUI({   // var: yeniden çizim sırasında çağrılırsa 
   meshVolume: () => (lastClean ? Math.abs(signedVolume(geoTris(lastClean))) : null),
   draw: occtDraw,
   clear: occtClear,
-  addPart(r, name, hideIds) {
+  // yanina: üretici STEP'i (makine elemanları penceresinden) — modelin yanına, tabanı zemine; sonra Montaj sekmesi açılır (yüzü yüze oturt)
+  addPart(r, name, hideIds, yanina = false) {
     commit();
     const key = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     meshStore.set(key, packMesh(r.tris.pos, r.tris.nor));
-    const m = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: r.x, y: r.y, z: r.z, h: r.h, mk: key, name };
+    let x = r.x, y = r.y, z = r.z;
+    if (yanina) {
+      const P = r.tris.pos; let mnx = Infinity, mxx = -Infinity;
+      for (let i = 0; i < P.length; i += 3) { if (P[i] < mnx) mnx = P[i]; if (P[i] > mxx) mxx = P[i]; }
+      const hw = Number.isFinite(mnx) ? (mxx - mnx) / 2 : 0;
+      const others = parts.filter((q) => !q.hidden);
+      x = others.length ? besideModel(-hw) : 0; y = 0; z = 0;
+    }
+    const m = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x, y, z, h: r.h, mk: key, name };
     if (r.brep) { const bk = 'b' + key.slice(1); meshStore.set(bk, r.brep); m.bk = bk; }
     for (const q of parts) if (hideIds.includes(q.id)) q.hidden = true;
     parts.push(m); selOff = null; sel = m.id;
+    if (yanina) { tab = 'mate'; showTip('📥 ' + name, 'Üretici modeli modelin yanına kondu. Montaj sekmesinde "Yüzü yüze oturt" ya da "Eş merkezli" ile şaseye / mile bağla; Döndür sekmesiyle yönünü çevir.'); }
     refreshAll(true);
   },
   toast,
@@ -5156,7 +5166,7 @@ document.addEventListener('click', (e) => {
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
   if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
-  if (act === 'elemanlar') { openElemanlar({ ekle: elemanEkle, toast }); return; }
+  if (act === 'elemanlar') { openElemanlar({ ekle: elemanEkle, toast, stepAl: () => { document.getElementById('elm')?.remove(); occtUI.act('oc-step-yanina'); } }); return; }
   if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
   if (act === 'projects') { openDialog(); return; }
