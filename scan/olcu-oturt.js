@@ -7,7 +7,7 @@
 
 import { moduldenBul } from '../disli-hesap.js?v=20261202h';
 
-const DOGRUSAL = ['w', 'h', 'l', 'd', 'd2', 'di', 'x', 'y', 'z', 'r', 'c'];
+const DOGRUSAL = ['w', 'h', 'l', 'd', 'd2', 'di', 'x', 'y', 'z', 'r', 'c', 'depth'];
 const sayi = (v) => typeof v === 'number' && Number.isFinite(v);
 const yuv = (v, n = 3) => Math.round(v * 10 ** n) / 10 ** n;
 // standart modüle oturtma sınırı: daha büyük farkta dişli olduğu gibi bırakılır, kullanıcı uyarılır

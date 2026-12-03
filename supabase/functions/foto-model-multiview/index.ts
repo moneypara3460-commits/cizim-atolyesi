@@ -6,6 +6,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
 import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
 import { TAMAMLA_ISTEGI, onarimTemizle, indeksHaritasi } from '../_shared/tamamla.ts';
+import { OZELLIK_ISTEGI, ozellikTemizle, disTemizle } from '../_shared/ozellik.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -39,7 +40,8 @@ Allowed primitives (read the position rules carefully):
 - gear: {type:"gear",op:"add|sub",axis:"x|y|z",teeth,d,h,x,y,z}  (teeth = tooth count, COUNT them carefully using the face-on view and extrapolate over 360° if partly hidden; d = TIP / outside diameter; h = face width; x,y,z = centre of its START face like a cylinder). Use it for EVERY toothed section (spur gears, cluster / double gears with two toothed rings, sprocket-like rings). Never approximate teeth with boxes and never model a toothed ring as a plain cylinder. A splined or serrated bore (internal teeth inside the hole) is a sub gear with the spline tooth count and its major diameter, running through the whole part.
 - sketch: {type:"sketch",op:"add|sub",pts:[[x,z],...],y,h}  (constant-section outline seen from above, absolute X/Z, extruded from y by h)
 - revolve: {type:"revolve",op:"add|sub",axis:"x|y|z",prof:[[r,v],...],x,y,z}  (closed half-section polygon, 3-60 points; r = distance from axis >= 0, v = along the axis from the base point x,y,z)
-Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Through holes use subtractive cylinders extending beyond both faces.
+${OZELLIK_ISTEGI}
+Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic cylinder if visible contours require more. Max 60 primitives. Bolt / screw holes use "hole"; other through holes use subtractive cylinders extending beyond both faces.
 For rotationally symmetric shapes (bowls, ashtrays, funnels, cups, knobs, pulleys, turned shafts) use revolve and trace the real outline from the side view, including curved walls, conical/funnel bottoms and lips, as many short straight segments. A hollow vessel is one add revolve whose profile is the wall cross-section, or an add revolve plus a sub revolve for the cavity. Do not claim true NURBS/freeform reconstruction from photographs; for non-rotational freeform surfaces say so in notes.
 Every add primitive MUST touch or overlap at least one other add primitive so the result is ONE connected solid resting on Y=0: no floating parts, no gaps between features that are joined in the photos (let joined parts overlap by about 1 mm).
 ${KIMLIK_ISTEGI}
@@ -50,8 +52,10 @@ Return ONLY JSON:
 
 function clean(p: Record<string, unknown>) {
   const ham = (Array.isArray(p.parts) ? p.parts : []).slice(0, 60).map((q: Record<string, unknown>) => {
+    const oz = ozellikTemizle(q); if (oz !== undefined) return oz;
     if (!q || !TYPES.includes(q.type as string)) return null;
     const o: Record<string, unknown> = { type: q.type, op: q.op === 'sub' ? 'sub' : 'add', axis: ['x','y','z'].includes(q.axis as string) ? q.axis : 'y' };
+    if ((q.type === 'cylinder' || q.type === 'tube') && q.op !== 'sub') { const t = disTemizle(q.thread); if (t) o.thread = t; }
     for (const k of ['w','h','l','d','d2','di']) { const v=N(q[k],0,5000); if(v!==null)o[k]=v; }
     for (const k of ['x','y','z']) o[k]=N(q[k],-5000,5000) ?? 0;
     for (const k of ['r','c']) { const v=N(q[k],0,500); if(v)o[k]=v; }
