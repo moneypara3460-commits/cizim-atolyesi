@@ -39,6 +39,10 @@ t('IEC motor tablosu IEC 60072-1 bağlantı ölçüleriyle (H, A, B, C, K, D, E;
   for (const [k, v] of Object.entries(beklenen)) assert.deepEqual(E.IEC_MOTOR[k].slice(0, 7), v, k);
   const fl = { '71M': [130, 110, 160], '80M': [165, 130, 200], '90L': [165, 130, 200], '100L': [215, 180, 250], '132M': [265, 230, 300] };
   for (const [k, v] of Object.entries(fl)) assert.deepEqual(E.IEC_MOTOR[k].slice(12, 15), v, k + ' flanş');
+  // B14 (FT) alın flanşı: M / N / P
+  assert.deepEqual(E.IEC_B14['71M'].slice(0, 3), [85, 70, 105]); assert.deepEqual(E.IEC_B14['80M'].slice(0, 3), [100, 80, 120]); assert.deepEqual(E.IEC_B14['100L'].slice(0, 3), [130, 110, 160]);
+  const b = E.eleman({ tur: 'motor', olcu: '80M', varyant: 'b14' });
+  assert.ok(b.bilgi.olcu.some(([k, x]) => k.startsWith('Flanş') && String(x).startsWith('120 / 100 / 80')), 'B14 kartı');
 });
 
 t('motor ağı: B3 eksen yüksekliği H, ayak delik aralığı, mil Ø ve boyu; B5 flanş çapı P', () => {

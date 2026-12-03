@@ -28,6 +28,8 @@ export const IEC_MOTOR = {
   '132S': [132, 216, 140, 89, 12, 38, 80, 10, 41, 258, 466, 320, 265, 230, 300, 14.5, 4, 16],
   '132M': [132, 216, 178, 89, 12, 38, 80, 10, 41, 258, 504, 320, 265, 230, 300, 14.5, 4, 16],
 };
+// B14 (FT) küçük alın flanşı: [M (delik çemberi), N (merkezleme), P (dış çap), diş] — IEC 60072-1 FT75…FT165
+export const IEC_B14 = { '63M': [75, 60, 90, 'M5'], '71M': [85, 70, 105, 'M6'], '80M': [100, 80, 120, 'M6'], '90S': [115, 95, 140, 'M8'], '90L': [115, 95, 140, 'M8'], '100L': [130, 110, 160, 'M8'], '112M': [130, 110, 160, 'M8'], '132S': [165, 130, 200, 'M10'], '132M': [165, 130, 200, 'M10'] };
 // tipik güç (4 kutup, IE3) — yalnız bilgi
 export const IEC_GUC = { '63M': '0,12–0,18 kW', '71M': '0,25–0,37 kW', '80M': '0,55–0,75 kW', '90S': '1,1 kW', '90L': '1,5 kW', '100L': '2,2–3 kW', '112M': '4 kW', '132S': '5,5 kW', '132M': '7,5 kW' };
 // UCP: [d, H, L, J, A, N, N1, H1, H2, B, S, cıvata]
@@ -73,7 +75,7 @@ export const OLCULER = {
   ayak: Object.keys(AYAK), teker: Object.keys(TEKER), sigma: Object.keys(SIGMA),
 };
 export const VARYANT = {
-  motor: [['b3', 'B3 ayaklı'], ['b5', 'B5 flanşlı'], ['b35', 'B35 ayaklı + flanşlı']],
+  motor: [['b3', 'B3 ayaklı'], ['b5', 'B5 flanşlı'], ['b14', 'B14 alın flanşlı (redüktöre)'], ['b35', 'B35 ayaklı + flanşlı']],
   teker: [['oynak', 'Oynak (döner)'], ['sabit', 'Sabit']],
 };
 
@@ -174,11 +176,13 @@ const halka = (ri, ro, y0, y1) => [[ri, y0], [ro, y0], [ro, y1], [ri, y1]];
 
 function motor(olcu, varyant = 'b3') {
   const R = IEC_MOTOR[olcu] || IEC_MOTOR['80M'];
-  const [H, A, B, C, K, D, E, F, GA, AC, L, HD, M, N, P, S, Tf, LA] = R;
-  const ayakli = varyant !== 'b5', flansli = varyant !== 'b3';
+  let [H, A, B, C, K, D, E, F, GA, AC, L, HD, M, N, P, S, Tf, LA] = R;
+  const b14 = varyant === 'b14', ayakli = varyant === 'b3' || varyant === 'b35', flansli = varyant !== 'b3';
+  let disS = '';
+  if (b14) { const f = IEC_B14[olcu] || IEC_B14['80M']; [M, N, P, disS] = f; S = parseFloat(disS.slice(1)) * 0.85; Tf = 3; LA = 0; }
   const LB = L - E;                         // gövde boyu (mil omzundan arka uca)
   // eksen yüksekliği: ayaklıda H; yalnız flanşlıda flanş yarıçapı (tabanda oturur)
-  const yE = ayakli ? H : P / 2;
+  const yE = ayakli ? H : b14 ? Math.max(P, AC) / 2 : P / 2;
   const g = new Ag();
   const rG = AC / 2;                        // kanatların dış yarıçapı
   const rC = rG * 0.84;                     // gövde çekirdeği
@@ -224,12 +228,12 @@ function motor(olcu, varyant = 'b3') {
   }
   // flanş (B5): P çapında disk, M çemberinde 4 × S delik, N merkezleme bileziği
   if (flansli) {
-    const fd = Math.max(LA, 9);
+    const fd = b14 ? 10 : Math.max(LA, 9);
     const dis = daire(0, 0, P / 2, 64), del = [0, 1, 2, 3].map((i) => daire(Math.cos(PI / 4 + i * PI / 2) * M / 2, Math.sin(PI / 4 + i * PI / 2) * M / 2, S / 2, 20));
     g.ekle(prizma(dis, del, -fd, 0), ZN(RZ(-PI / 2), T(0, yE, 0)));   // Y ekseni → X ekseni: prizma −fd..0 X boyunca
     xEkseni([[0, 0], [N / 2, 0], [N / 2, Tf], [0, Tf]], 56, 0, yE, 0)(g);
     // flanştan gövdeye konik geçiş
-    xEkseni([[0, -LB * 0.2], [rC, -LB * 0.2], [P * 0.32, -fd], [0, -fd]], 56, 0, yE, 0)(g);
+    if (!b14) xEkseni([[0, -LB * 0.2], [rC, -LB * 0.2], [P * 0.32, -fd], [0, -fd]], 56, 0, yE, 0)(g);
   }
   // mil (ayrı parça): Ø D, omuzdan E boyunca, pahlı uç, DIN 6885 kama
   const m = new Ag();
@@ -237,7 +241,7 @@ function motor(olcu, varyant = 'b3') {
   xEkseni([[0, -12], [D / 2, -12], [D / 2, E - c], [D / 2 - c, E], [0, E]], 40, 0, yE, 0)(m);
   const kamaH = Math.max(2, (GA - D) + F * 0.5);   // kanaldan dışa taşan kama yüksekliği (görsel)
   m.ekle(kutu(E / 2 + 2, D / 2 + kamaH / 2 - F * 0.45, 0, E - 8, kamaH + F * 0.5, F), T(0, yE, 0));
-  const ad = 'IEC ' + olcu + ' ' + (varyant === 'b3' ? 'B3' : varyant === 'b5' ? 'B5' : 'B35') + ' motor';
+  const ad = 'IEC ' + olcu + ' ' + ({ b3: 'B3', b5: 'B5', b14: 'B14', b35: 'B35' }[varyant] || 'B3') + ' motor';
   return {
     parcalar: [
       { ad, rol: 'govde', renk: '#1f4e8c', pos: g.p },
@@ -245,7 +249,7 @@ function motor(olcu, varyant = 'b3') {
     ],
     bilgi: {
       ad, olcu: [['Eksen yüksekliği H', ayakli ? H : '— (flanşlı: ' + yE + ')'], ['Ayak delikleri A × B', ayakli ? A + ' × ' + B + ' (Ø' + K + ')' : '—'], ['C (omuz → ilk delik)', ayakli ? C : '—'],
-        ['Mil Ø D × E', D + ' × ' + E], ['Kama F', F + ' (DIN 6885)'], ['Flanş P / M / N', flansli ? P + ' / ' + M + ' / ' + N + ' (4 × Ø' + S + ')' : '—'], ['Gövde Ø AC · boy L', AC + ' · ' + L + ' (tipik)'], ['Güç (4 kutup, tipik)', IEC_GUC[olcu]]],
+        ['Mil Ø D × E', D + ' × ' + E], ['Kama F', F + ' (DIN 6885)'], ['Flanş P / M / N', flansli ? P + ' / ' + M + ' / ' + N + (b14 ? ' (4 × ' + disS + ' diş, FT' + M + ')' : ' (4 × Ø' + S + ')') : '—'], ['Gövde Ø AC · boy L', AC + ' · ' + L + ' (tipik)'], ['Güç (4 kutup, tipik)', IEC_GUC[olcu]]],
       kaynak: 'IEC 60072-1 (bağlantı ölçüleri); gövde AC / L tipik (Fenner FM3)', not: 'Mil ekseni X yönünde, omuz x = 0. Kesin gövde boyu için seçtiğin motorun kataloğuna bak ya da üreticinin STEP dosyasını içe aktar.',
     },
   };
@@ -413,7 +417,7 @@ function sigma(olcu, boy = 500) {
 
 export function eleman(o = {}) {
   const tur = TURLER[o.tur] ? o.tur : 'motor', ol = OLCULER[tur].includes(String(o.olcu)) ? String(o.olcu) : OLCULER[tur][Math.min(2, OLCULER[tur].length - 1)];
-  if (tur === 'motor') return motor(ol, ['b3', 'b5', 'b35'].includes(o.varyant) ? o.varyant : 'b3');
+  if (tur === 'motor') return motor(ol, ['b3', 'b5', 'b14', 'b35'].includes(o.varyant) ? o.varyant : 'b3');
   if (tur === 'ucp') return ucp(ol);
   if (tur === 'ucf') return ucf(ol);
   if (tur === 'nmrv') return nmrv(ol);

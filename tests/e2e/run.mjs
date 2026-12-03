@@ -785,6 +785,23 @@ await T('Makine elemanları: kütüphaneden UCP205 ve IEC 80M B3 motor eklenir; 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-ex="konveyor"]').click());
+  await page.waitForFunction(() => window.__app.parts.length > 50 && window.__app.lastClean, null, { timeout: 120000 });
+  await page.waitForTimeout(1000);
+  const r = await page.evaluate(() => {
+    const P = window.__app.parts, kutu = (q) => ({ x: q.x, y: q.y, z: q.z, h: q.h });
+    return { n: P.length, el: P.filter((q) => q.eleman).map((q) => q.eleman.ad), mil: kutu(P.find((q) => /80M B14 motor · mil/.test(q.name))), ucf: P.filter((q) => /^UC205 rulman/.test(q.name)).map(kutu) };
+  });
+  expect(r.el.filter((x) => x === 'UCF205').length === 4 && r.el.includes('NMRV 063') && r.el.includes('IEC 80M B14 motor') && r.el.filter((x) => /Sigma/.test(x)).length === 8, 'elemanlar: ' + JSON.stringify(r.el));
+  // motor mili dikey, NMRV063 sonsuz vida ekseni x = 900 + 63, z = 350
+  expect(Math.abs(r.mil.x - 963) < 0.5 && Math.abs(r.mil.z - 350) < 3, 'motor mili eksende (z kutusunu kama 2 mm kaydırır): ' + JSON.stringify(r.mil));
+  expect(r.ucf.length === 4 && r.ucf.every((u) => Math.abs(u.y + u.h / 2 - 745) < 0.5), 'yatak eksenleri tambur ekseninde: ' + JSON.stringify(r.ucf));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Yazıyla düzenle: "köşelere M6 havşa delik, ortaya kılavuz" → standart delikler ISO ölçüleriyle (Ø6,6, havşa, M8 kılavuz Ø6,8), modelden gerçekten oyulur', 'C-AiDelik', async (a) => {
   const { page } = a;
   await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle', async (r) => {

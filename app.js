@@ -17,7 +17,7 @@ import {
 import { openSketch } from './sketch.js?v=20261202a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261202a';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261203a';
 import { openCad2D } from './cad2d.js?v=20261202a';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -58,8 +58,8 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
-import * as ELM from './elemanlar.js?v=20261203a';
-import { openElemanlar } from './eleman-ui.js?v=20261203a';
+import * as ELM from './elemanlar.js?v=20261203b';
+import { openElemanlar } from './eleman-ui.js?v=20261203b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -3400,13 +3400,21 @@ function faceStdPart() {
 // Makine elemanı (IEC motor, UCP / UCF, NMRV, ayak, tekerlek, sigma): her alt parça (gövde, mil, rulman…) ayrı ağ parçası,
 // ilki ana, diğerleri ona sabit bağlı. Konumlar elemanın kendi çerçevesinde; bütün grup modelin yanına, tabanı zemine konur.
 ELM.ucgenleyiciVer((d, h) => THREE.ShapeUtils.triangulateShape(d.map(([x, y]) => new THREE.Vector2(x, y)), h.map((L) => L.map(([x, y]) => new THREE.Vector2(x, y)))));
-function elemanEkle(o) {
+// yer: { x, y, z, rx, ry, rz } verilirse eleman kendi çerçevesinde X → Y → Z sırasıyla döndürülüp (derece) o noktaya taşınır
+// (örnek projeler, montaj); verilmezse modelin yanına, tabanı zemine konur. sessiz: geri al / yeniden çizim / bildirim yok.
+function elemanEkle(o, yer = null, sessiz = false) {
   let e;
-  try { e = ELM.eleman(o); } catch (err) { console.error(err); toast('Eleman üretilemedi'); return null; }
+  try { e = ELM.eleman(o); } catch (err) { console.error(err); if (!sessiz) toast('Eleman üretilemedi'); return null; }
+  if (yer) {
+    const M = new THREE.Matrix4().makeRotationZ((+yer.rz || 0) * RAD).multiply(new THREE.Matrix4().makeRotationY((+yer.ry || 0) * RAD)).multiply(new THREE.Matrix4().makeRotationX((+yer.rx || 0) * RAD));
+    M.premultiply(new THREE.Matrix4().makeTranslation(+yer.x || 0, +yer.y || 0, +yer.z || 0));
+    const v = new THREE.Vector3();
+    for (const q of e.parcalar) { const P = q.pos; for (let j = 0; j < P.length; j += 3) { v.set(P[j], P[j + 1], P[j + 2]).applyMatrix4(M); P[j] = v.x; P[j + 1] = v.y; P[j + 2] = v.z; } }
+  }
   const kutular = e.parcalar.map((q) => ELM.kutuOf(q.pos));
-  const minY = Math.min(...kutular.map((k) => k.min[1])), minX = Math.min(...kutular.map((k) => k.min[0]));
-  const dx = besideModel(minX);
-  commit();
+  const minY = yer ? 0 : Math.min(...kutular.map((k) => k.min[1])), minX = Math.min(...kutular.map((k) => k.min[0]));
+  const dx = yer ? 0 : besideModel(minX);
+  if (!sessiz) commit();
   let main = null;
   e.parcalar.forEach((q, i) => {
     const k = kutular[i], c = [(k.min[0] + k.max[0]) / 2, (k.min[1] + k.max[1]) / 2, (k.min[2] + k.max[2]) / 2];
@@ -3424,6 +3432,7 @@ function elemanEkle(o) {
     else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     parts.push(p);
   });
+  if (sessiz) return main;
   selOff = null; sel = main.id;
   refreshAll(true);
   scheduleSave();
@@ -5452,6 +5461,7 @@ function loadExample(key) {
   parts = ex.parts; nextId = ex.nextId; selOff = null; sel = ex.sel; projName = ex.name; weldPlan = null; asmAnswers = {}; simData = null; femData = null; mechData = { cs: [], motor: null };
   cleanLinks(parts);
   if (ex.anim) Object.assign(anim.cfg, ex.anim);
+  if (ex.elemanlar) for (const { o, yer, ad } of ex.elemanlar) { const m = elemanEkle(o, yer, true); if (m && ad) m.name = ad; }
   tab = 'dims';
   refreshAll(true);
   showTip('📘 ' + ex.name, ex.tip);

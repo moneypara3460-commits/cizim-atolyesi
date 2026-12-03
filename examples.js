@@ -1,6 +1,7 @@
 // Hazır örnek projeler: tek dokunuşla yüklenir, özellikleri denemek ve öğrenmek için.
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
 import { newPart } from './logic.js?v=20261202g';
+import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261203b';
 
 export const EXAMPLES = [
   { key: 'braket', name: 'L braket', icon: '📐', about: 'Kutu + delikler, pah ve yuvarlama. Teknik resim ve Dayanım için iyi örnek.' },
@@ -10,13 +11,14 @@ export const EXAMPLES = [
   { key: 'sac', name: 'Sac U kanal', icon: '⌐', about: 'Sac metal: açınım boyu, düz gösterim, açınım DXF ve büküm uyarısı.' },
   { key: 'masa', name: 'Masa iskeleti', icon: '▦', about: 'Kaynak konstrüksiyon: kesim listesi, ağırlık ve yük testi.' },
   { key: 'dirsek', name: 'Boru dirseği', icon: '⤴', about: 'Süpürme: 90° boru dirseği; malzemeye göre büküm yarıçapı uyarısı.' },
+  { key: 'konveyor', name: 'Bantlı konveyör', icon: '🏭', about: 'Gerçek makine elemanlarıyla: IEC 80M B14 motor, NMRV063 redüktör, UCF205 yataklar, sigma ayaklar, ayarlı ayaklar. Sunum görünümünde bak.' },
 ];
 
 export function buildExample(key) {
   let id = 1;
   const P = (type, op, o = {}) => Object.assign(newPart(id++, type, op, null), o);
   const parts = [];
-  let tip = '', anim = null;
+  let tip = '', anim = null, elemanlar = null;
   switch (key) {
     case 'braket': {
       parts.push(P('box', 'add', { name: 'Taban', w: 80, l: 40, h: 6, r: 0, c: 1 }));
@@ -73,10 +75,58 @@ export function buildExample(key) {
       tip = 'Ölçü sekmesinde eğri yarıçapını 30 yap: çelik boru için büküm uyarısı çıkar. Dayanım sekmesinde ayrıntısını gör.';
       break;
     }
+    case 'konveyor': {
+      // Ölçüler mm. X: bant yönü, Z: bant eni, Y: yukarı. Tambur eksen yüksekliği yD, eksenler arası 1800, bant 400.
+      const yD = 745, xT = 900, Bz = 400, wz = 225, t = 3;
+      const boyali = { mat: 'paslanmaz' };
+      for (const s of [-1, 1]) {
+        parts.push(P('box', 'add', { name: 'Yan sac ' + (s > 0 ? 'ön' : 'arka'), w: 2000, h: 170, l: t, x: 0, y: yD - 110, z: s * (wz + t / 2), ...boyali }));
+        parts.push(P('box', 'add', { name: 'Yan sac üst kenar', w: 2000, h: t, l: 35, x: 0, y: yD + 57, z: s * (wz + 17.5), ...boyali }));
+        parts.push(P('box', 'add', { name: 'Yan sac alt kenar', w: 2000, h: t, l: 35, x: 0, y: yD - 110, z: s * (wz + 17.5), ...boyali }));
+        parts.push(P('box', 'add', { name: 'Yan kılavuz', w: 1900, h: 40, l: 4, x: 0, y: yD + 66, z: s * 195, mat: 'naylon', color: '#e5e7eb' }));
+        for (const x of [-700, 0, 700]) parts.push(P('box', 'add', { name: 'Kılavuz tutucu', w: 30, h: 5, l: 60, x, y: yD + 60, z: s * 222, ...boyali }));
+      }
+      parts.push(P('box', 'add', { name: 'Kayma tablası', w: 1700, h: 3, l: 2 * wz, x: 0, y: yD + 47, z: 0, ...boyali }));
+      for (const x of [-xT, xT]) {
+        parts.push(P('cylinder', 'add', { name: x > 0 ? 'Tahrik tamburu Ø102' : 'Gergi tamburu Ø102', d: 102, h: 430, x, y: yD, z: -215, rx: 90, mat: 'celik' }));
+        parts.push(P('cylinder', 'add', { name: 'Tambur mili Ø25', d: 25, h: x > 0 ? 706 : 600, x, y: yD, z: -300, rx: 90, mat: 'celik' }));
+      }
+      for (const x of [-450, 450]) {
+        parts.push(P('cylinder', 'add', { name: 'Dönüş rulosu Ø50', d: 50, h: 430, x, y: yD - 80, z: -215, rx: 90, mat: 'celik' }));
+        parts.push(P('cylinder', 'add', { name: 'Rulo mili Ø12', d: 12, h: 2 * wz + 6, x, y: yD - 80, z: -wz - 3, rx: 90, mat: 'celik' }));
+      }
+      const bant = { color: '#1f3d2b', mat: 'naylon' };
+      parts.push(P('box', 'add', { name: 'Bant (üst)', w: 2 * xT, h: 4, l: Bz, x: 0, y: yD + 51, z: 0, ...bant }));
+      parts.push(P('box', 'add', { name: 'Bant (dönüş)', w: 2 * xT, h: 4, l: Bz, x: 0, y: yD - 55, z: 0, ...bant }));
+      for (const x of [-xT, xT]) parts.push(P('tube', 'add', { name: 'Bant (tambur sarımı)', d: 110, di: 102, h: Bz, x, y: yD, z: -Bz / 2, rx: 90, ...bant }));
+      for (const [x, w] of [[-520, 220], [120, 260]]) parts.push(P('box', 'add', { name: 'Koli', w, h: 170, l: 180, x, y: yD + 55, z: 0, color: '#c49a5c', mat: 'ahsap' }));
+      // pano ve acil stop
+      parts.push(P('box', 'add', { name: 'Kumanda panosu', w: 200, h: 250, l: 110, x: -800, y: 330, z: 330, color: '#d1d5db' }));
+      parts.push(P('cylinder', 'add', { name: 'Acil stop halkası', d: 62, h: 4, x: -800, y: 520, z: 385, rx: 90, color: '#facc15' }));
+      parts.push(P('cylinder', 'add', { name: 'Acil stop', d: 40, h: 22, x: -800, y: 520, z: 389, rx: 90, color: '#dc2626' }));
+      for (const [y, c] of [[455, '#16a34a'], [400, '#1f2937']]) parts.push(P('cylinder', 'add', { name: 'Buton', d: 22, h: 12, x: -830, y, z: 385, rx: 90, color: c }));
+      // gerçek makine elemanları (uygulama ekler): yataklar, redüktör, motor, ayaklar, sigma iskelet
+      const yE = Math.max(IEC_B14['80M'][2], IEC_MOTOR['80M'][9]) / 2, aR = NMRV['063'][0], Xr = NMRV['063'][1];
+      const xFl = -(Xr * 0.84 / 2 + Xr * 0.12 + 8 + 10);            // NMRV kendi çerçevesinde giriş flanşı dış yüzü
+      const zR = 350;
+      elemanlar = [];
+      for (const x of [-xT, xT]) for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'ucf', olcu: 205 }, yer: { x, y: yD, z: s * (wz + t), rx: s * 90 } });
+      elemanlar.push({ o: { tur: 'nmrv', olcu: '063' }, yer: { x: xT, y: yD, z: zR, rz: 90 } });
+      elemanlar.push({ o: { tur: 'motor', olcu: '80M', varyant: 'b14' }, yer: { x: xT + aR, y: yD + xFl, z: zR - yE, rx: 90, rz: 90 } });   // mil yukarı, klemens kutusu dışa
+      const yA = yD - 110, yB = 60, xL = 800, zL = wz + t + 22.5;
+      for (const x of [-xL, xL]) for (const s of [-1, 1]) {
+        elemanlar.push({ o: { tur: 'sigma', olcu: '45x45', boy: yA - yB }, yer: { x, y: yB, z: s * zL } });
+        elemanlar.push({ o: { tur: 'ayak', olcu: 'M12' }, yer: { x, y: 0, z: s * zL } });
+      }
+      for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'sigma', olcu: '45x45', boy: 2 * xL - 45 }, yer: { x: xL - 22.5, y: 250, z: s * zL, rz: 90 } });
+      for (const x of [-xL, xL]) elemanlar.push({ o: { tur: 'sigma', olcu: '45x45', boy: 2 * zL - 45 }, yer: { x, y: 250, z: -(zL - 22.5), rx: 90 } });
+      tip = 'Görünüm sekmesinde "Sunum görünümü"nü aç. Motor, redüktör ve yataklar standart ölçülüdür (🧰 Makine elemanları).';
+      break;
+    }
     default: return null;
   }
   const ex = EXAMPLES.find((e) => e.key === key);
-  return { parts, nextId: id, sel: parts[0].id, name: ex ? ex.name : key, tip, anim };
+  return { parts, nextId: id, sel: parts[0].id, name: ex ? ex.name : key, tip, anim, elemanlar };
 }
 
 // Rehber konuları: { t: başlık, s: [adımlar] }
