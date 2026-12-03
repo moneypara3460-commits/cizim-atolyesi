@@ -3,6 +3,7 @@
 
 import { sweepTris } from '../logic.js?v=20261202g';
 import { gearOutline } from '../mech.js?v=20261112u';
+import { delikParcalari, kamaParcasi, disEkle } from './ozellik-ac.js?v=20261203b';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -94,7 +95,7 @@ export function attachFloating(src, tol) {
 
 // Yanıt → { parts, scale, notes }. known ölçü mm cinsinden, axis ise X/Y/Z referans eksenidir.
 // opts.yerinde: yazıyla düzenlemede eklenen parça (scan/ai-duzenle.js) — koordinatlar zaten modelin dünyasında; ölçekleme,
-// ortalama ve havada kalanı yaslama yapılmaz, yalnız oyuk (sub) parça da kabul edilir.
+// ortalama ve havada kalanı yaslama yapılmaz, yalnız oyuk (sub) parça da kabul edilir. opts.boydan: boydan boya delik boyu (mm).
 export function photoToParts(res, known = null, axis = 'x', opts = {}) {
   const yerinde = !!opts.yerinde;
   const src = (res && Array.isArray(res.parts) ? res.parts : []).filter((q) => q && q.type);
@@ -116,8 +117,24 @@ export function photoToParts(res, known = null, axis = 'x', opts = {}) {
   else notes.push('Ölçü bilinmiyor: boyutlar fotoğraftan tahmin edildi. Bir ölçüyü kumpasla doğrulayıp modeli ölçekle.');
   // zemine otur, ortala
   const cy = yerinde ? 0 : bb.min[1], cx = yerinde ? 0 : (bb.min[0] + bb.max[0]) / 2, cz = yerinde ? 0 : (bb.min[2] + bb.max[2]) / 2;
-  const parts = [], gearNotes = [];
+  const parts = [], gearNotes = [], ozNotlar = [];
+  // boydan boya delik boyu: modelin köşegeni (ölçekli) + pay
+  const boydan = opts.boydan > 0 ? opts.boydan : (Math.hypot(...bb.size.map((v) => (Number.isFinite(v) ? v : 0))) || 100) * s + 4;
   for (const q of src) {
+    if (q.type === 'hole' || q.type === 'keyway') {
+      // standart delik / kama kanalı: konum ve derinlik ölçeklenir, standart çaplar tablodan (ölçeklenmez)
+      const E = [(q.x - cx) * s, (q.y - cy) * s, (q.z - cz) * s];
+      if (q.type === 'hole') {
+        const r = delikParcalari(q.std ? q : { ...q, d: q.d * s }, E, (q.depth || 0) * s, boydan);
+        if (r.hata) { ozNotlar.push('Delik atlandı: ' + r.hata); continue; }
+        parts.push(...r.parts); ozNotlar.push('Delik: ' + r.label);
+      } else {
+        const r = kamaParcasi(q, E, q.d * s, q.l * s);
+        if (r.hata) { ozNotlar.push('Kama kanalı atlandı: ' + r.hata); continue; }
+        parts.push(r.part); ozNotlar.push(r.label);
+      }
+      continue;
+    }
     const o = { type: q.type, op: q.op === 'sub' ? 'sub' : 'add', x: r2((q.x - (q.type === 'sketch' ? 0 : cx)) * s), y: r2((q.y - cy) * s), z: r2((q.z - (q.type === 'sketch' ? 0 : cz)) * s) };
     for (const k of ['w', 'h', 'l', 'd', 'd2', 'di', 'r', 'c']) if (q[k] > 0) o[k] = r2(q[k] * s);
     if (q.type === 'tube' && !(o.di < o.d)) { o.type = 'cylinder'; delete o.di; }
@@ -165,9 +182,10 @@ export function photoToParts(res, known = null, axis = 'x', opts = {}) {
       continue;
     }
     if (!(['box', 'sketch'].includes(o.type) ? o.h > 0 : o.d > 0)) continue;   // ölçüsüz parça atlanır
+    if (q.thread && (o.type === 'cylinder' || o.type === 'tube') && o.op === 'add' && disEkle(o, q.thread)) { o.name = 'Dişli bölüm ' + q.thread; ozNotlar.push('Dış diş: ' + q.thread + ' (ISO 261 kaba adım)'); }
     parts.push(place(q, o));
   }
-  notes.push(...gearNotes);
+  notes.push(...gearNotes, ...ozNotlar);
   if (res.confidence === 'low') notes.push('Yapay zekâ emin değil: modeli dikkatle kontrol et.');
   return { parts, scale: s, notes, ok: yerinde ? parts.length > 0 : parts.some((p) => p.op === 'add') };
 }

@@ -1,7 +1,7 @@
 // Yazıyla model düzenleme (sunucu: supabase/functions/model-duzenle). Saf fonksiyonlar (tests/ai-duzenle.test.mjs):
 // modelin yapay zekâya giden özeti ve dönen değişiklik listesinin parçalara uygulanması.
 
-import { photoToParts } from './photo-parts.js?v=20261202k';
+import { photoToParts } from './photo-parts.js?v=20261203b';
 
 const ALANLAR = ['w', 'h', 'l', 'd', 'd2', 'di', 'x', 'y', 'z', 'r', 'c', 'rx', 'ry', 'rz'];
 // türün anlamlı alanları (parçada DEFAULTS'tan gelen diğer alanlar yapay zekâyı yanıltmasın)
@@ -28,18 +28,21 @@ export function modelOzeti(parts, kutular = new Map()) {
 }
 
 // Değişiklik listesini uygular. parts değiştirilmez; yeni dizi döner.
-// yeniId: () => yeni parça kimliği; varsayilan: yeni parçaya önce konan alanlar (uygulamanın DEFAULTS'u). Dönüş: { parts, eklenen: [id], silinen, degisen, atlanan }
-export function duzenUygula(parts, sonuc, yeniId, varsayilan = {}) {
+// yeniId: () => yeni parça kimliği; varsayilan: yeni parçaya önce konan alanlar (uygulamanın DEFAULTS'u);
+// boydan: boydan boya delik boyu (modelin köşegeni + pay). Dönüş: { parts, eklenen: [id], silinen, degisen, atlanan }
+export function duzenUygula(parts, sonuc, yeniId, varsayilan = {}, boydan = 0) {
   let list = parts.map((p) => ({ ...p }));
   const eklenen = [];
   let silinen = 0, degisen = 0, atlanan = 0;
   for (const o of (sonuc && Array.isArray(sonuc.ops) ? sonuc.ops : [])) {
     if (o.action === 'add') {
-      const conv = photoToParts({ parts: [o.part] }, null, 'x', { yerinde: true });
+      const conv = photoToParts({ parts: [o.part] }, null, 'x', { yerinde: true, boydan });
       if (!conv.ok) { atlanan++; continue; }
       for (const q of conv.parts) {
-        const ad = String(o.name || '').trim() || (q.op === 'sub' ? 'Yapay zekâ · delik' : 'Yapay zekâ · ekleme');
-        const p = { ...varsayilan, ...q, id: yeniId(), name: q.name && q.gear ? ad + ' (' + q.name + ')' : ad };
+        // standart özelliklerin (delik, kama kanalı, dişli, diş) kendi adı korunur; yapay zekânın verdiği ad yanına eklenir
+        const ad = String(o.name || '').trim(), std = q.hole || q.kama || / · /.test(q.name || '');
+        const isim = q.name ? (ad && !std ? ad + ' (' + q.name + ')' : q.name) : ad || (q.op === 'sub' ? 'Yapay zekâ · delik' : 'Yapay zekâ · ekleme');
+        const p = { ...varsayilan, ...q, id: yeniId(), name: isim };
         list.push(p); eklenen.push(p.id);
       }
       continue;

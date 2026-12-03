@@ -54,9 +54,9 @@ import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261202a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203a';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
-import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261202k';
+import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
@@ -1633,7 +1633,9 @@ function aiDuzenleAc() {
   openAiDuzenle({
     ozet: () => modelOzeti(parts, aiKutular()),
     uygula: (sonuc) => {
-      const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS);
+      const kt = [...aiKutular().values()], mn = [0, 1, 2].map((i) => Math.min(...kt.map((b) => b.min[i]))), mx = [0, 1, 2].map((i) => Math.max(...kt.map((b) => b.max[i])));
+      const boydan = kt.length ? 2 * Math.hypot(...mx.map((v, i) => Math.max(Math.abs(v), Math.abs(mn[i])))) + 4 : 0;   // dünya merkezinden her yöne yetecek boy
+      const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS, boydan);
       if (!r.eklenen.length && !r.degisen && !r.silinen) return { ok: false, yazi: 'Yapay zekânın önerisi uygulanamadı' };
       commit();
       parts = r.parts;
