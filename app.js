@@ -1473,7 +1473,8 @@ function renderPanel() {
       COLORS.map((c) => `<button class="sw${(p.color || DEFAULT_COLOR) === c ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('') +
       `<button class="sw${!p.color ? ' on' : ''}" data-color="" style="flex:1 0 60px">Varsayılan</button></div>` +
       btn(p.hidden ? '👁 Göster' : '⊘ Gizle', 'hide') + btn('↑ Yukarı', 'up') + btn('↓ Aşağı', 'down') +
-      btn('🧩 Tek parça yap', 'bake') + '<div class="lbl" style="flex:1 0 100%">Tüm görünür parçaları (birleştirme ve oyuklar uygulanmış halde) tek parçaya çevirir. Gizli parçalar atılır, tek renk kalır. Geri al ile döner.</div>';
+      btn('🧩 Tek parça yap', 'bake') + '<div class="lbl" style="flex:1 0 100%">Tüm görünür parçaları (birleştirme ve oyuklar uygulanmış halde) tek parçaya çevirir. Gizli parçalar atılır, tek renk kalır. Geri al ile döner.</div>' +
+      tirasHtml(p);
     hint = 'Gizli parça modele katılmaz. Sıra: 1. parça tabandır; oyuklar kendinden öncekileri keser.';
   } else if (tab === 'view') {
     const sec = section.on ? modelRange(section.axis) : [0, 1];
@@ -4256,6 +4257,79 @@ function collItems() {
   } finally { evaluator.useGroups = keep; }
   return out;
 }
+/* ---- ✂ Çakışanı tıraşla: seçili parçanın başka parçalara giren hacmini bul, istenirse seçili parçadan kes ---- */
+const tiras = { id: null, rev: -1, liste: null };
+function tirasHtml(p) {
+  if (p.op === 'sub' && parts.indexOf(p) > 0) return '';
+  let h = '<div class="lbl h" style="flex:1 0 100%">✂ Çakışanı tıraşla</div>' + btn('🔍 Bu parçaya giren parçaları bul', 'tr-bul');
+  if (tiras.id === p.id && tiras.rev === rebuildCount && tiras.liste) {
+    if (!tiras.liste.length) h += '<div class="lbl" style="flex:1 0 100%;color:#4ade80">✓ Bu parçaya giren parça yok (değen yüzeyler çakışma sayılmaz).</div>';
+    else {
+      tiras.liste.forEach((x, i) => { h += `<div class="lbl" style="flex:1 0 100%">${esc(x.ad)} · giriş derinliği ${fmtNum(x.derinlik, 2)} mm · ≈ ${fmtNum(x.hacim / 1000, 2)} cm³</div>` + btn('✂ ' + esc(x.ad) + ' kadarını kes', 'tr-kes-' + i); });
+      if (tiras.liste.length > 1) h += btn('✂ Hepsini kes', 'tr-kes-hep');
+    }
+  }
+  return h + '<div class="lbl" style="flex:1 0 100%;color:#94a3b8">Montajda üst üste binen yerde seçili parçanın taşan kısmı kesilir (öteki parça değişmez). Sonuç seçili parçanın yerine gelen tek bir katıdır; Geri al ile döner.</div>';
+}
+function tirasBul() {
+  const p = cur(); if (!p) return;
+  rebuild(false);
+  const items = collItems().map((it) => ({ ...it, mesh: new CMesh(it.tris) }));
+  const A = items.find((it) => it.id === p.id);
+  if (!A) { toast('Parça modelde görünmüyor'); return; }
+  const aile = new Set([p.id, ...parts.filter((q) => q.parent === p.id && q.aux).map((q) => q.id)]);
+  const out = [];
+  for (const B of items) {
+    if (aile.has(B.id)) continue;
+    const r = cInterference(A.mesh, B.mesh, [], { samples: 24000 });
+    if (r.count > 0 && r.depth > 0.05) out.push({ id: B.id, ad: B.name, derinlik: r.depth, hacim: r.vol || 0 });
+  }
+  out.sort((a, b) => b.derinlik - a.derinlik);
+  Object.assign(tiras, { id: p.id, rev: rebuildCount, liste: out });
+  renderPanel();
+  toast(out.length ? out.length + ' parça bu parçaya giriyor' : 'Çakışma yok');
+}
+// seçili parçanın katısı − seçilen parçaların katıları → yeni ağ parçası (aynı ad, renk, malzeme), eski parça silinir
+function tirasKes(ids) {
+  const p = cur(); if (!p || !ids.length) return;
+  const B = new Map(lastBrushes.map(({ p: q, geo }) => [q.id, geo]));
+  const kendi = collItems().find((it) => it.id === p.id);
+  if (!kendi) return;
+  const keep = evaluator.useGroups; evaluator.useGroups = false;
+  let pos;
+  try {
+    const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.BufferAttribute(new Float32Array(kendi.tris), 3)); g0.computeVertexNormals();
+    g0.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((kendi.tris.length / 3) * 2), 2));   // CSG ortak öznitelikleri ister
+    let res = new Brush(g0); res.updateMatrixWorld();
+    for (const id of ids) {
+      const geo = B.get(id); if (!geo) continue;
+      const ob = new Brush(geo.clone()); ob.updateMatrixWorld();
+      const nx = evaluator.evaluate(res, ob, SUBTRACTION); res.geometry.dispose(); ob.geometry.dispose(); res = nx; res.updateMatrixWorld();
+    }
+    pos = geoTris(res.geometry); res.geometry.dispose();
+  } finally { evaluator.useGroups = keep; }
+  if (!pos || pos.length < 36) { toast('Kesim sonucu boş: parça tamamen öteki parçanın içinde'); return; }
+  commit();
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
+  const c = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+  const P = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) { P[i] = pos[i] - c[0]; P[i + 1] = pos[i + 1] - c[1]; P[i + 2] = pos[i + 2] - c[2]; }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  try { g = toCreasedNormals(g, 30 * RAD); } catch (e) { g.computeVertexNormals(); }
+  const key = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  meshStore.set(key, packMesh(g.attributes.position.array, g.attributes.normal.array));
+  const ad = (p.name || partName(p, parts.indexOf(p))).replace(/ \(tıraşlandı\)$/, '') + ' (tıraşlandı)';
+  const m = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: r4g(c[0]), y: r4g(mn[1]), z: r4g(c[2]), h: r4g(mx[1] - mn[1]), mk: key, name: ad };
+  for (const k of ['color', 'mat', 'parent', 'joint', 'aux']) if (p[k] != null) m[k] = JSON.parse(JSON.stringify(p[k]));
+  const i = parts.indexOf(p);
+  parts.splice(i, 1, m);
+  for (const q of parts) if (q.parent === p.id) q.parent = m.id;
+  cleanLinks(parts);
+  selOff = null; sel = m.id; Object.assign(tiras, { id: null, liste: null });
+  refreshAll(true); scheduleSave();
+  toast(ad + ': ' + ids.length + ' parçanın girdiği hacim kesildi');
+}
 const mechCol = { busy: null, res: null, frames: [] };
 const mechGroup = new THREE.Group(); scene.add(mechGroup);
 function drawMechOverlay() { /* animasyon sırasında çarpışma kutusu gizlenir */ if (mechGroup.children.length && anim.playing) { mechGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); mechGroup.clear(); } }
@@ -5051,6 +5125,9 @@ document.addEventListener('click', (e) => {
   const p = cur();
 
   if (act === 'add-sase') { const q = addPart('frame', 'add'); q.fr = 'serbest'; q.dg = []; q.ck = []; q.fd = 0; tab = 'type'; refreshAll(true); saseAc(q); return; }
+  if (act === 'tr-bul') { tirasBul(); return; }
+  if (act === 'tr-kes-hep' && tiras.liste) { tirasKes(tiras.liste.map((x) => x.id)); return; }
+  if (act.startsWith('tr-kes-') && tiras.liste) { const x = tiras.liste[+act.slice(7)]; if (x) tirasKes([x.id]); return; }
   if (act === 'add-gear') { addGear(); return; }
   if (act.startsWith('mc-')) { mechAct(act); return; }
   if (act.startsWith('add-')) { addPart(act.slice(4), 'add'); return; }
