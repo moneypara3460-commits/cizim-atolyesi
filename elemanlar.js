@@ -1,0 +1,440 @@
+// Makine elemanları kütüphanesi: gerçek şekilli, standart ölçülü hazır parçalar (üçgen ağı üretir, saf modül).
+// Birim mm. Her eleman yerel çerçevede Y yukarı, taban y = 0 üretilir; uygulama (app.js) parçayı sınır kutusunun ortasına göre yerleştirir.
+// Testler: tests/elemanlar.test.mjs (her alt parça kapalı ve dışa dönük: hacim > 0; ölçüler tablolarla).
+//
+// Ölçü kaynakları (her tablo en az iki kaynakla karşılaştırıldı, 3.12.2026):
+// - IEC asenkron motor bağlantı ölçüleri (H, A, B, C, K, D, E, F; B5 flanş M, N, P, S, T): IEC 60072-1:2022 Tablo 1 (iTeh önizleme),
+//   Kollmorgen "IEC Frame Size" (flanş ve mil), Nidec US Motors IEC World Motor veri sayfası (90S–132M A/B/C), Fenner FM3 katalogu.
+// - Gövde ölçüleri AC (gövde çapı), L (toplam boy), HD (klemens kutusu üstü) üreticiye göre değişir: Fenner FM3 alüminyum (63–90)
+//   ve döküm (100–132) serisi alındı — TİPİK değerdir, kesin ölçü için seçilen motorun kataloğuna bak.
+// - UCP yataklı rulman (H, L, J, A, N, N1, H1, H2, B, S): HPC Europe UCP veri sayfası, FYH / XSY katalog tabloları, RS (UCP208).
+// - UCF kare flanşlı yatak (L, J, A2, A1, A, N, B, S): HPC Europe UCF, USA Roller Chain, NSK UCF204D1, Schaeffler/FAG UCF208.
+// - NMRV sonsuz vida redüktör: Motovario (RS ürün sayfaları: NMRV040 146 × 78 mm, NMRV-P063 224 × 112 mm, çıkış delik Ø18 / Ø25);
+//   gövde ayrıntısı TEMSİLÎDİR (bağlantı ölçüsü için üretici çizimine bak).
+// - Ayarlı ayak, tekerlek, sigma profil: tipik katalog ölçüleri (üreticiye göre değişir) — parça kartında belirtilir.
+
+const PI = Math.PI;
+
+/* ---------------- ölçü tabloları ---------------- */
+// IEC motor: [H, A, B, C, K, D, E, F (kama genişliği), GA, AC, L, HD, flanş M, N, P, S, T, LA]
+export const IEC_MOTOR = {
+  '63M': [63, 100, 80, 40, 7, 11, 23, 4, 12.5, 120, 220.5, 171, 115, 95, 140, 10, 3, 9],
+  '71M': [71, 112, 90, 45, 7, 14, 30, 5, 16, 136, 245, 187, 130, 110, 160, 10, 3.5, 10],
+  '80M': [80, 125, 100, 50, 10, 19, 40, 6, 21.5, 159, 314, 208, 165, 130, 200, 12, 3.5, 10],
+  '90S': [90, 140, 100, 56, 10, 24, 50, 8, 27, 176, 343, 228, 165, 130, 200, 12, 3.5, 11],
+  '90L': [90, 140, 125, 56, 10, 24, 50, 8, 27, 176, 368, 228, 165, 130, 200, 12, 3.5, 11],
+  '100L': [100, 160, 140, 63, 12, 28, 60, 8, 31, 196, 392, 250, 215, 180, 250, 14.5, 4, 16],
+  '112M': [112, 190, 140, 70, 12, 28, 60, 8, 31, 218, 412.5, 276, 215, 180, 250, 14.5, 4, 15],
+  '132S': [132, 216, 140, 89, 12, 38, 80, 10, 41, 258, 466, 320, 265, 230, 300, 14.5, 4, 16],
+  '132M': [132, 216, 178, 89, 12, 38, 80, 10, 41, 258, 504, 320, 265, 230, 300, 14.5, 4, 16],
+};
+// B14 (FT) küçük alın flanşı: [M (delik çemberi), N (merkezleme), P (dış çap), diş] — IEC 60072-1 FT75…FT165
+export const IEC_B14 = { '63M': [75, 60, 90, 'M5'], '71M': [85, 70, 105, 'M6'], '80M': [100, 80, 120, 'M6'], '90S': [115, 95, 140, 'M8'], '90L': [115, 95, 140, 'M8'], '100L': [130, 110, 160, 'M8'], '112M': [130, 110, 160, 'M8'], '132S': [165, 130, 200, 'M10'], '132M': [165, 130, 200, 'M10'] };
+// tipik güç (4 kutup, IE3) — yalnız bilgi
+export const IEC_GUC = { '63M': '0,12–0,18 kW', '71M': '0,25–0,37 kW', '80M': '0,55–0,75 kW', '90S': '1,1 kW', '90L': '1,5 kW', '100L': '2,2–3 kW', '112M': '4 kW', '132S': '5,5 kW', '132M': '7,5 kW' };
+// UCP: [d, H, L, J, A, N, N1, H1, H2, B, S, cıvata]
+export const UCP = {
+  204: [20, 33.3, 127, 95, 38, 13, 19, 14, 65, 31, 12.7, 'M10'],
+  205: [25, 36.5, 140, 105, 38, 13, 19, 15, 71, 34.1, 14.3, 'M10'],
+  206: [30, 42.9, 165, 121, 48, 17, 20, 17, 84, 38.1, 15.9, 'M14'],
+  207: [35, 47.6, 167, 127, 48, 17, 20, 18, 93, 42.9, 17.5, 'M14'],
+  208: [40, 49.2, 184, 137, 54, 17, 20, 18, 98, 49.2, 19, 'M14'],
+};
+// UCF: [d, L, J, A2, A1, A, N, B, S, cıvata]
+export const UCF = {
+  204: [20, 86, 64, 15, 12, 25.5, 12, 31, 12.7, 'M10'],
+  205: [25, 95, 70, 16, 14, 27, 12, 34.1, 14.3, 'M10'],
+  206: [30, 108, 83, 18, 14, 31, 12, 38.1, 15.9, 'M10'],
+  207: [35, 117, 92, 19, 16, 34, 14, 42.9, 17.5, 'M12'],
+  208: [40, 130, 102, 21, 16, 36, 16, 49.2, 19, 'M14'],
+};
+// NMRV: [eksen arası a, gövde boyu X, çıkış genişliği Z, gövde yüksekliği, çıkış delik Ø, giriş B14 flanş Ø P (63 / 71 / 80 B14: 90 / 105 / 120, IEC 60072)]
+export const NMRV = {
+  '040': [40, 100, 78, 121, 18, 90],
+  '050': [50, 120, 92, 144, 25, 105],
+  '063': [63, 144, 112, 174, 25, 120],
+};
+// ayarlı ayak: [diş, taban Ø, taban yük., mil boyu, somun anahtar ağzı]
+export const AYAK = { M10: [10, 50, 16, 80, 17], M12: [12, 60, 18, 100, 19], M16: [16, 80, 22, 120, 24] };
+// tekerlek: [teker Ø, teker eni, toplam yük., plaka X, plaka Z, delik aralığı X, Z]
+export const TEKER = { 75: [75, 25, 100, 70, 60, 54, 44], 100: [100, 32, 128, 92, 72, 72, 56], 125: [125, 37, 155, 100, 80, 78, 62] };
+// sigma (alüminyum makine profili, 8 seri kanal): [kenar, kanal ağzı, kanal iç genişlik, kanal derinliği, ağız kalınlığı, orta delik Ø]
+export const SIGMA = { '30x30': [30, 8, 16, 9, 2.2, 6.8], '40x40': [40, 8, 18, 12, 4.3, 8.5], '45x45': [45, 10, 20, 13, 4.5, 10] };
+
+export const TURLER = {
+  motor: 'Elektrik motoru (IEC, asenkron)',
+  ucp: 'UCP yataklı rulman (ayaklı)',
+  ucf: 'UCF yataklı rulman (kare flanşlı)',
+  nmrv: 'Sonsuz vidalı redüktör (NMRV)',
+  ayak: 'Ayarlı makine ayağı',
+  teker: 'Tekerlek (oynak / sabit)',
+  sigma: 'Alüminyum sigma profil',
+};
+export const OLCULER = {
+  motor: Object.keys(IEC_MOTOR), ucp: Object.keys(UCP), ucf: Object.keys(UCF), nmrv: Object.keys(NMRV),
+  ayak: Object.keys(AYAK), teker: Object.keys(TEKER), sigma: Object.keys(SIGMA),
+};
+export const VARYANT = {
+  motor: [['b3', 'B3 ayaklı'], ['b5', 'B5 flanşlı'], ['b14', 'B14 alın flanşlı (redüktöre)'], ['b35', 'B35 ayaklı + flanşlı']],
+  teker: [['oynak', 'Oynak (döner)'], ['sabit', 'Sabit']],
+};
+
+/* ---------------- üçgen kurucu ---------------- */
+// Konumlar düz dizi [x,y,z, x,y,z, ...]; her parça dışa dönük, kapalı. Dönüşüm: v → f(v)
+export const denetim = { acik: false, kontrol: null };
+class Ag {
+  constructor() { this.p = []; }
+  t(a, b, c) { this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+  q(a, b, c, d) { this.t(a, b, c); this.t(a, c, d); }
+  ekle(alt, f) { const P = alt.p; if (denetim.acik) denetim.kontrol(P); for (let i = 0; i < P.length; i += 3) { const v = f ? f([P[i], P[i + 1], P[i + 2]]) : [P[i], P[i + 1], P[i + 2]]; this.p.push(v[0], v[1], v[2]); } return this; }
+}
+// döndürme: profil [[r, y], ...] saat yönünün tersine (r sağa, y yukarı) kapalı çokgen; Y ekseni etrafında
+function torna(prof, n = 48, a0 = 0, a1 = 2 * PI) {
+  const g = new Ag(), tam = Math.abs(a1 - a0 - 2 * PI) < 1e-9, k = Math.max(3, Math.ceil(n * (a1 - a0) / (2 * PI)));
+  const nok = (r, y, a) => [r * Math.sin(a), y, r * Math.cos(a)];
+  for (let s = 0; s < k; s++) {
+    const A = a0 + (a1 - a0) * s / k, B = a0 + (a1 - a0) * (s + 1) / k;
+    for (let j = 0; j < prof.length; j++) {
+      const p0 = prof[j], p1 = prof[(j + 1) % prof.length];
+      if (p0[0] === 0 && p1[0] === 0) continue;
+      const a = nok(p0[0], p0[1], A), b = nok(p1[0], p1[1], A), c = nok(p1[0], p1[1], B), d = nok(p0[0], p0[1], B);
+      if (p0[0] === 0) g.t(a, c, b); else if (p1[0] === 0) g.t(a, d, b); else g.q(a, d, c, b);
+    }
+  }
+  if (!tam) {   // açık dilim: iki uç yüz (kesit)
+    const tri = ucgenle(prof.map(([r, y]) => [r, y]), []);
+    for (const [i, j, l] of tri) { const P = (u, a) => nok(prof[u][0], prof[u][1], a); g.t(P(i, a0), P(j, a0), P(l, a0)); g.t(P(i, a1), P(l, a1), P(j, a1)); }
+  }
+  return g;
+}
+// basit kutu (merkez, boyutlar)
+function kutu(cx, cy, cz, w, h, d) {
+  const g = new Ag(), x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+  const v = (x, y, z) => [x, y, z];
+  g.q(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1));
+  g.q(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0));
+  g.q(v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1));
+  g.q(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0));
+  g.q(v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), v(x0, y1, z0));
+  g.q(v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1));
+  return g;
+}
+// üçgenleme (dışarıdan verilir: tarayıcıda THREE.ShapeUtils.triangulateShape, testte aynısı) — [ [i,j,k], ... ]
+let ucgenle = () => { throw new Error('elemanlar: üçgenleyici verilmedi'); };
+export function ucgenleyiciVer(fn) { ucgenle = (dis, delikler) => fn(dis, delikler).map((t) => [...t]); }   // fn(dış [[x,y]], delikler [[[x,y]]]) → [[i,j,k]]
+const alan = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+// prizma: XZ düzleminde çokgen (delikli olabilir), y0 → y1 boyunca
+function prizma(dis, delikler, y0, y1) {
+  const g = new Ag();
+  const D = alan(dis) > 0 ? dis : [...dis].reverse();                  // (x, z) düzleminde saat yönü tersine
+  const H = delikler.map((h) => (alan(h) > 0 ? [...h].reverse() : h));
+  const tum = [D, ...H], duz = tum.flat();
+  const tri = ucgenle(D, H);
+  for (const [i, j, k] of tri) {
+    const a = duz[i], b = duz[j], c = duz[k];
+    // üst yüz (+y): (x, z) ccw iken üstten bakınca normal +y için ters sıra
+    g.t([a[0], y1, a[1]], [c[0], y1, c[1]], [b[0], y1, b[1]]);
+    g.t([a[0], y0, a[1]], [b[0], y0, b[1]], [c[0], y0, c[1]]);
+  }
+  for (const L of tum) for (let i = 0; i < L.length; i++) {
+    const a = L[i], b = L[(i + 1) % L.length];
+    g.q([a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]);
+  }
+  return g;
+}
+const daire = (cx, cz, r, n = 28) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(-2 * PI * i / n), cz + r * Math.sin(-2 * PI * i / n)]);
+// köşeleri yuvarlatılmış dikdörtgen (XZ)
+function yuvDik(cx, cz, w, d, r, n = 6) {
+  r = Math.min(r, w / 2 - 0.01, d / 2 - 0.01);
+  const P = [];
+  const k = [[cx + w / 2 - r, cz + d / 2 - r, 0], [cx - w / 2 + r, cz + d / 2 - r, PI / 2], [cx - w / 2 + r, cz - d / 2 + r, PI], [cx + w / 2 - r, cz - d / 2 + r, 1.5 * PI]];
+  for (const [x, z, a0] of k) for (let i = 0; i <= n; i++) { const a = a0 + (PI / 2) * i / n; P.push([x + r * Math.cos(a), z + r * Math.sin(a)]); }
+  return P;
+}
+// uzun delik (slot) çokgeni
+function slot(cx, cz, uzun, gen, n = 10) {
+  const r = gen / 2, P = [], u = Math.max(0, uzun - gen) / 2;
+  for (let i = 0; i <= n; i++) { const a = -PI / 2 + PI * i / n; P.push([cx + u + r * Math.cos(a), cz + r * Math.sin(a)]); }
+  for (let i = 0; i <= n; i++) { const a = PI / 2 + PI * i / n; P.push([cx - u + r * Math.cos(a), cz + r * Math.sin(a)]); }
+  return P.reverse();
+}
+// dönüşümler
+const T = (dx, dy, dz) => (v) => [v[0] + dx, v[1] + dy, v[2] + dz];
+const RZ = (a) => (v) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];   // +y → −x (a = 90°)
+const RX = (a) => (v) => [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)];
+const RY = (a) => (v) => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+const ZN = (...f) => (v) => f.reduce((u, g) => g(u), v);
+// X ekseni boyunca silindir / döndürme: profil [[r, x]] → (Y ekseni etrafında üretip Y'yi X'e çevir)
+const xEkseni = (prof, n, x0, y0, z0) => (g) => g.ekle(torna(prof.map(([r, x]) => [r, x]), n), ZN(RZ(-PI / 2), T(x0, y0, z0)));
+const zEkseni = (prof, n, x0, y0, z0) => (g) => g.ekle(torna(prof, n), ZN(RX(PI / 2), T(x0, y0, z0)));
+const silX = (r, x0, x1, y, z, n = 40) => xEkseni([[0, x0], [r, x0], [r, x1], [0, x1]].map(([a, b]) => [a, b]), n, 0, y, z);
+// halka profili (iç yarıçap ri, dış ro) — y0..y1
+const halka = (ri, ro, y0, y1) => [[ri, y0], [ro, y0], [ro, y1], [ri, y1]];
+
+/* ---------------- elemanlar ---------------- */
+// Dönüş: { parcalar: [{ ad, rol, renk?, mat?, pos (Float32Array) }], bilgi: { ad, olcu: [[etiket, değer]], kaynak, not } }
+
+function motor(olcu, varyant = 'b3') {
+  const R = IEC_MOTOR[olcu] || IEC_MOTOR['80M'];
+  let [H, A, B, C, K, D, E, F, GA, AC, L, HD, M, N, P, S, Tf, LA] = R;
+  const b14 = varyant === 'b14', ayakli = varyant === 'b3' || varyant === 'b35', flansli = varyant !== 'b3';
+  let disS = '';
+  if (b14) { const f = IEC_B14[olcu] || IEC_B14['80M']; [M, N, P, disS] = f; S = parseFloat(disS.slice(1)) * 0.85; Tf = 3; LA = 0; }
+  const LB = L - E;                         // gövde boyu (mil omzundan arka uca)
+  // eksen yüksekliği: ayaklıda H; yalnız flanşlıda flanş yarıçapı (tabanda oturur)
+  const yE = ayakli ? H : b14 ? Math.max(P, AC) / 2 : P / 2;
+  const g = new Ag();
+  const rG = AC / 2;                        // kanatların dış yarıçapı
+  const rC = rG * 0.84;                     // gövde çekirdeği
+  const xK0 = -LB * 0.92, xK1 = -LB * 0.12, xF = -LB * 0.13 - 2; // kanatlı bölge
+  // ön kapak (D tarafı) ve arka kapak (N tarafı) — X ekseninde döndürme
+  xEkseni([[0, -LB * 0.13], [rG * 0.97, -LB * 0.13], [rG * 0.97, -LB * 0.04], [rG * 0.62, -0.5], [D * 1.15, -0.5], [D * 1.15, 0], [0, 0]], 56, 0, yE, 0)(g);
+  xEkseni([[0, -LB * 0.97], [rG * 0.96, -LB * 0.97], [rG * 0.96, -LB * 0.86], [0, -LB * 0.86]], 56, 0, yE, 0)(g);
+  // gövde çekirdeği
+  xEkseni([[0, xK0], [rC, xK0], [rC, xK1], [0, xK1]], 56, 0, yE, 0)(g);
+  // soğutma kanatları (üst klemens bölgesi ve alt ayak bölgesi hariç)
+  const nK = AC > 200 ? 36 : 28;
+  for (let i = 0; i < nK; i++) {
+    const a = (i / nK) * 2 * PI;
+    const ust = Math.abs(((a + PI) % (2 * PI)) - PI) < 0.45 && false;
+    if (ust) continue;
+    const kan = kutu(0, (rC + rG) / 2, 0, xF - xK0 - 3, rG - rC + 1, Math.max(2.4, AC * 0.018));
+    g.ekle(kan, ZN(T((xK0 + 3 + xF) / 2, 0, 0), RX(a), T(0, yE, 0)));
+  }
+  // fan kapağı: ince sacdan, arka uçta; ızgara halkaları
+  const xF0 = -LB, xF1 = -LB * 0.8;
+  xEkseni([[rG * 0.9, xF0 + 2], [rG * 1.0, xF0 + 2], [rG * 1.0, xF1], [rG * 0.9, xF1]], 56, 0, yE, 0)(g);
+  for (let r = rG * 0.18; r < rG * 0.9; r += rG * 0.12) xEkseni([[r, xF0], [r + rG * 0.035, xF0], [r + rG * 0.035, xF0 + 3], [r, xF0 + 3]], 48, 0, yE, 0)(g);
+  for (let i = 0; i < 6; i++) g.ekle(kutu(xF0 + 1.5, 0, 0, 3, rG * 1.8, rG * 0.05), ZN(RX(i * PI / 6), T(0, yE, 0)));
+  xEkseni([[0, xF0], [rG * 0.14, xF0], [rG * 0.14, xF0 + 4], [0, xF0 + 4]], 24, 0, yE, 0)(g);
+  // klemens kutusu (üstte, gövde ortasında) + kapak + kablo rakorları
+  const kb = { x: -LB * 0.47, w: Math.min(LB * 0.34, AC * 0.85), d: AC * 0.62, y0: yE + rC - 4, y1: Math.max(HD - (ayakli ? 0 : H - yE), yE + rG + 18) };
+  g.ekle(prizma(yuvDik(kb.x, 0, kb.w, kb.d, 6), [], kb.y0, kb.y1 - 6));
+  g.ekle(prizma(yuvDik(kb.x, 0, kb.w + 4, kb.d + 4, 8), [], kb.y1 - 6, kb.y1));
+  for (const s of [-1, 1]) zEkseni([[0, 0], [AC * 0.06, 0], [AC * 0.06, 10], [AC * 0.045, 10], [AC * 0.045, 18], [0, 18]].map(([r, y]) => [r, y]), 24, kb.x + s * kb.w * 0.22, (kb.y0 + kb.y1) / 2 - 4, kb.d / 2 - 2)(g);
+  // kapak vidaları
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.ekle(torna(halka(0, 3.2, 0, 2), 12), T(kb.x + sx * (kb.w / 2 - 6), kb.y1, sz * (kb.d / 2 - 6)));
+  // ayaklar (B3): her yanda boydan döküm ayak (B aralıklı iki K uzun delik) ve gövdeye çıkan gövde-ayak duvarı
+  if (ayakli) {
+    const tk = Math.max(8, H * 0.13), xa = -C, xb = -C - B, pw = Math.max(K * 2.6, 22), pz = Math.max(K * 2.8, 24);
+    const x0 = xb - pw / 2, x1 = xa + pw / 2, yu = yE - rC * 0.55;
+    const XYZ = (v) => [v[1], v[2], v[0]];   // prizma (x,z | y) → (z,y | x): çift permütasyon, yön korunur
+    for (const s of [-1, 1]) {
+      const z = s * A / 2;
+      g.ekle(prizma(yuvDik((x0 + x1) / 2, z, x1 - x0, pz, 4), [slot(xa, z, K * 1.6, K), slot(xb, z, K * 1.6, K)], 0, tk));
+      const kes = [[z + s * pz * 0.42, tk - 0.5], [s * rC * 0.82, yu], [s * rC * 0.3, yu + rC * 0.12], [z - s * pz * 0.42, tk - 0.5]];
+      g.ekle(prizma(kes, [], x0 + pw * 0.15, x1 - pw * 0.15), XYZ);
+    }
+  }
+  // flanş (B5): P çapında disk, M çemberinde 4 × S delik, N merkezleme bileziği
+  if (flansli) {
+    const fd = b14 ? 10 : Math.max(LA, 9);
+    const dis = daire(0, 0, P / 2, 64), del = [0, 1, 2, 3].map((i) => daire(Math.cos(PI / 4 + i * PI / 2) * M / 2, Math.sin(PI / 4 + i * PI / 2) * M / 2, S / 2, 20));
+    g.ekle(prizma(dis, del, -fd, 0), ZN(RZ(-PI / 2), T(0, yE, 0)));   // Y ekseni → X ekseni: prizma −fd..0 X boyunca
+    xEkseni([[0, 0], [N / 2, 0], [N / 2, Tf], [0, Tf]], 56, 0, yE, 0)(g);
+    // flanştan gövdeye konik geçiş
+    if (!b14) xEkseni([[0, -LB * 0.2], [rC, -LB * 0.2], [P * 0.32, -fd], [0, -fd]], 56, 0, yE, 0)(g);
+  }
+  // mil (ayrı parça): Ø D, omuzdan E boyunca, pahlı uç, DIN 6885 kama
+  const m = new Ag();
+  const c = Math.min(1.5, D * 0.06);
+  xEkseni([[0, -12], [D / 2, -12], [D / 2, E - c], [D / 2 - c, E], [0, E]], 40, 0, yE, 0)(m);
+  const kamaH = Math.max(2, (GA - D) + F * 0.5);   // kanaldan dışa taşan kama yüksekliği (görsel)
+  m.ekle(kutu(E / 2 + 2, D / 2 + kamaH / 2 - F * 0.45, 0, E - 8, kamaH + F * 0.5, F), T(0, yE, 0));
+  const ad = 'IEC ' + olcu + ' ' + ({ b3: 'B3', b5: 'B5', b14: 'B14', b35: 'B35' }[varyant] || 'B3') + ' motor';
+  return {
+    parcalar: [
+      { ad, rol: 'govde', renk: '#1f4e8c', pos: g.p },
+      { ad: ad + ' · mil Ø' + D, rol: 'mil', mat: 'celik', pos: m.p },
+    ],
+    bilgi: {
+      ad, olcu: [['Eksen yüksekliği H', ayakli ? H : '— (flanşlı: ' + yE + ')'], ['Ayak delikleri A × B', ayakli ? A + ' × ' + B + ' (Ø' + K + ')' : '—'], ['C (omuz → ilk delik)', ayakli ? C : '—'],
+        ['Mil Ø D × E', D + ' × ' + E], ['Kama F', F + ' (DIN 6885)'], ['Flanş P / M / N', flansli ? P + ' / ' + M + ' / ' + N + (b14 ? ' (4 × ' + disS + ' diş, FT' + M + ')' : ' (4 × Ø' + S + ')') : '—'], ['Gövde Ø AC · boy L', AC + ' · ' + L + ' (tipik)'], ['Güç (4 kutup, tipik)', IEC_GUC[olcu]]],
+      kaynak: 'IEC 60072-1 (bağlantı ölçüleri); gövde AC / L tipik (Fenner FM3)', not: 'Mil ekseni X yönünde, omuz x = 0. Kesin gövde boyu için seçtiğin motorun kataloğuna bak ya da üreticinin STEP dosyasını içe aktar.',
+    },
+  };
+}
+
+function ucp(olcu) {
+  const [d, H, L, J, A, N, N1, H1, H2, B, S, civ] = UCP[olcu] || UCP[205];
+  const g = new Ag();
+  // taban: L × A, iki uzun delik (N × N1)
+  g.ekle(prizma(yuvDik(0, 0, L, A, 4), [slot(-J / 2, 0, N1, N), slot(J / 2, 0, N1, N)], 0, H1));
+  // gövde gövdesi: tabandan merkeze trapez ayak (Z kalınlığı A * 0.7)
+  const Ro = H2 - H, zk = A * 0.36;
+  const ayak = [[-L * 0.3, 0], [L * 0.3, 0], [Ro * 0.9, H - Ro * 0.2], [-Ro * 0.9, H - Ro * 0.2]];
+  g.ekle(prizma(ayak, [], -zk, zk), ZN(RX(-PI / 2), T(0, H1 - 1, 0)));
+  // yatak gövdesi: Z ekseni etrafında halka (iç: rulman dış bileziği yuvası)
+  const Ri = Ro * 0.72;
+  zEkseni([[Ri, -A * 0.42], [Ro, -A * 0.36], [Ro, A * 0.36], [Ri, A * 0.42]], 64, 0, H, 0)(g);
+  // ayak yanlarında takviye kaburgası
+  for (const s of [-1, 1]) g.ekle(prizma([[s * L * 0.3, 0], [s * L * 0.42, 0], [s * Ro * 0.55, H - Ro * 0.9]].map(([x, y]) => [x, y]), [], -zk * 0.55, zk * 0.55), ZN(RX(-PI / 2), T(0, H1 - 1, 0)));
+  // gresörlük
+  g.ekle(torna([[0, 0], [3.2, 0], [3.2, 7], [2.2, 9], [0, 9]], 12), T(0, H + Ro - 1, 0));
+  const r = rulmanUC(d, B, S, Ri);
+  return {
+    parcalar: [{ ad: 'UCP' + olcu + ' gövde (P' + olcu + ')', rol: 'govde', renk: '#3b4047', pos: g.p }, { ad: 'UC' + olcu + ' rulman Ø' + d, rol: 'rulman', mat: 'celik', pos: r.p.map((v, i) => (i % 3 === 1 ? v + H : v)) }],
+    bilgi: { ad: 'UCP' + olcu, olcu: [['Mil Ø d', d], ['Eksen yüksekliği H', H], ['Taban L × A', L + ' × ' + A], ['Delik aralığı J', J + ' (' + civ + ')'], ['Toplam yükseklik H2', H2], ['İç bilezik eni B', B]], kaynak: 'HPC Europe UCP, FYH / XSY katalogları, RS (UCP208)', not: 'Mil ekseni Z yönünde, tabandan H yüksekliğinde.' },
+  };
+}
+
+function ucf(olcu) {
+  const [d, L, J, A2, A1, A, N, B, S, civ] = UCF[olcu] || UCF[205];
+  const g = new Ag();
+  // kare flanş (köşeleri pahlı): XZ'de L × L, kalınlık A1, J karesinde 4 × N delik; flanş yüzü y = 0
+  const k = L * 0.16, sq = [[-L / 2 + k, -L / 2], [L / 2 - k, -L / 2], [L / 2, -L / 2 + k], [L / 2, L / 2 - k], [L / 2 - k, L / 2], [-L / 2 + k, L / 2], [-L / 2, L / 2 - k], [-L / 2, -L / 2 + k]];
+  const del = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => daire(a * J / 2, b * J / 2, N / 2, 20));
+  g.ekle(prizma(sq, del, 0, A1));
+  // göbek: yatak yuvası (eksen Y): flanştan A yüksekliğine kubbe
+  const Ro = L * 0.36, Ri = Ro * 0.74;
+  g.ekle(torna([[Ri, A1 - 1], [Ro, A1 - 1], [Ro * 0.97, A2 + 3], [Ro * 0.86, A - 1], [Ri, A]], 64));
+  // delik çevresi kabartmaları
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.ekle(torna(halka(N / 2, N * 0.95, A1 - 0.5, A1 + 2.2), 20), T(a * J / 2, 0, b * J / 2));
+  g.ekle(torna([[0, 0], [3.2, 0], [3.2, 7], [2.2, 9], [0, 9]], 12), ZN(RZ(-PI / 2), T(Ro - 2, A2, 0)));
+  const r = rulmanUC(d, B, S, Ri);
+  // rulman: Z ekseninde üretildi → Y eksenine çevir, merkez y = A2
+  const rp = new Ag(); rp.p = r.p; const ry = new Ag().ekle(rp, ZN(RX(-PI / 2), T(0, A2, 0)));
+  return {
+    parcalar: [{ ad: 'UCF' + olcu + ' gövde (F' + olcu + ')', rol: 'govde', renk: '#3b4047', pos: g.p }, { ad: 'UC' + olcu + ' rulman Ø' + d, rol: 'rulman', mat: 'celik', pos: ry.p }],
+    bilgi: { ad: 'UCF' + olcu, olcu: [['Mil Ø d', d], ['Flanş L × L', L + ' × ' + L], ['Delik karesi J', J + ' (4 × Ø' + N + ', ' + civ + ')'], ['Flanş → rulman ortası A2', A2], ['Toplam A', A], ['İç bilezik eni B', B]], kaynak: 'HPC Europe UCF, USA Roller Chain, NSK UCF204D1, Schaeffler UCF208', not: 'Mil ekseni Y yönünde (flanş yere yatık); saca bağlamak için Döndür X 90°.' },
+  };
+}
+// UC iç bilezikli rulman (Z ekseni): dış bilezik küresel, iç bilezik B genişliğinde, S tarafında 2 setskur
+function rulmanUC(d, B, S, Ryuva) {
+  const g = new Ag();
+  const Rd = Ryuva - 0.3, ri = d / 2, rb = ri + Math.max(3.5, d * 0.22);
+  zEkseni([[rb + 1, -B * 0.32], [Rd, -B * 0.3], [Rd, B * 0.3], [rb + 1, B * 0.32]], 56, 0, 0, 0)(g);       // dış bilezik
+  zEkseni([[ri, -S], [rb, -S], [rb, B - S], [ri, B - S]], 48, 0, 0, 0)(g);                                    // iç bilezik (geniş)
+  for (const s of [-1, 1]) zEkseni([[rb, -0.2], [rb + 1.6, -0.2], [rb + 1.6, 0.2], [rb, 0.2]].map(([r, y]) => [r, y + s * B * 0.31]), 48, 0, 0, 0)(g);   // conta / sızdırmazlık halkaları
+  for (const a of [0, PI * 2 / 3]) g.ekle(torna([[0, 0], [Math.max(2, d * 0.09), 0], [Math.max(2, d * 0.09), 2], [0, 2]], 12), ZN(T(0, rb - 1.2, 0), RZ(a), T(0, 0, -S + B * 0.72)));
+  return g;
+}
+
+function nmrv(olcu) {
+  const [a, X, Z, Y, dc, Fd] = NMRV[olcu] || NMRV['050'];
+  const g = new Ag();
+  const S = X * 0.84, k = S * 0.2, D = Z * 0.74, yc = 0;          // gövde: S × S pahlı kare, Z derinliği D; çıkış ekseni (Z) y = 0
+  const kare = (s, kk) => [[-s / 2 + kk, -s / 2], [s / 2 - kk, -s / 2], [s / 2, -s / 2 + kk], [s / 2, s / 2 - kk], [s / 2 - kk, s / 2], [-s / 2 + kk, s / 2], [-s / 2, s / 2 - kk], [-s / 2, -s / 2 + kk]];
+  const ZE = RX(-PI / 2);                                         // prizma (x, y | z) → çıkış ekseni Z boyunca
+  g.ekle(prizma(kare(S, k), [daire(0, 0, dc * 0.62, 40)], -D / 2, D / 2), ZE);
+  // iki yüzde işlenmiş bağlantı alnı: 4 kılavuz delik (görünür delik) + göbek
+  const dl = S * 0.36, rd = Math.max(3.4, X * 0.034);
+  for (const s of [-1, 1]) {
+    const del = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([u, v]) => daire(u * dl, v * dl, rd, 16));
+    g.ekle(prizma(kare(S * 0.94, k * 0.9), [...del, daire(0, 0, dc * 0.62, 40)], 0, 3), ZN(ZE, T(0, 0, s > 0 ? D / 2 : -D / 2 - 3)));
+    zEkseni(s > 0 ? halka(dc / 2, dc * 0.95, D / 2 + 2, Z / 2) : halka(dc / 2, dc * 0.95, -Z / 2, -D / 2 - 2), 48, 0, yc, 0)(g);
+  }
+  // sonsuz vida yuvası: gövdenin altında X boyunca; +X ucunda kapak, −X ucunda motor boynu ve giriş flanşı (B14, 4 delik)
+  const yv = -a, rw = Math.max(S * 0.26, a * 0.55), xL = -S / 2 - X * 0.12, xR = S / 2 + X * 0.06;
+  xEkseni([[0, xL], [rw, xL], [rw, xR], [0, xR]], 48, 0, yv, 0)(g);
+  g.ekle(kutu(0, (yv + 0) / 2 - rw * 0.2, 0, S * 0.9, a - rw * 0.2, D * 0.72));            // vida yuvasını gövdeye bağlayan döküm
+  xEkseni([[0, xR], [rw * 1.08, xR], [rw * 1.08, xR + 6], [rw * 0.6, xR + 9], [0, xR + 9]], 48, 0, yv, 0)(g);
+  for (let i = 0; i < 4; i++) g.ekle(torna([[0, 0], [2.6, 0], [2.6, 2], [0, 2]], 10), ZN(RZ(-PI / 2), T(xR + 6, rw * 0.8, 0), RX(PI / 4 + i * PI / 2), T(0, yv, 0)));
+  const xN = xL - 8;
+  xEkseni([[0, xN], [rw * 0.95, xN], [rw * 1.05, xL], [0, xL]], 48, 0, yv, 0)(g);
+  const fl = [0, 1, 2, 3].map((i) => daire(Math.cos(PI / 4 + i * PI / 2) * Fd * 0.42, Math.sin(PI / 4 + i * PI / 2) * Fd * 0.42, Math.max(3.5, Fd * 0.035), 18));
+  g.ekle(prizma(daire(0, 0, Fd / 2, 64), [...fl, daire(0, 0, Fd * 0.3, 40)], 0, 10), ZN(RZ(PI / 2), T(xN, yv, 0)));
+  // havalandırma tapası (üst)
+  g.ekle(torna([[0, 0], [6, 0], [6, 5], [4, 5], [4, 10], [0, 10]], 6), T(S * 0.18, S / 2 - 0.5, 0));
+  return {
+    parcalar: [{ ad: 'NMRV' + olcu + ' redüktör', rol: 'govde', renk: '#a9b4bf', pos: g.p }],
+    bilgi: { ad: 'NMRV ' + olcu, olcu: [['Eksen arası', a], ['Çıkış delik Ø', dc + ' (kama kanallı)'], ['Gövde boyu × çıkış eni', X + ' × ' + Z], ['Giriş flanşı Ø', Fd + ' (B14, tipik)']], kaynak: 'Motovario NMRV (RS ürün sayfaları); gövde ayrıntısı temsilî', not: 'Çıkış (delik mil) Z ekseninde, giriş (motor) −X ucunda. Bağlantı delik ölçüleri için üretici çizimine bak.' },
+  };
+}
+
+function ayak(olcu) {
+  const [m, Db, hb, Lm, s] = AYAK[olcu] || AYAK.M12;
+  const g = new Ag(), k = new Ag();
+  // kauçuk taban + çelik çanak
+  k.ekle(torna([[0, 0], [Db / 2 - 1, 0], [Db / 2, 1.5], [Db / 2, hb * 0.35], [0, hb * 0.35]], 48));
+  g.ekle(torna([[0, hb * 0.33], [Db / 2 - 0.5, hb * 0.33], [Db / 2 - 2, hb * 0.6], [Db * 0.28, hb], [m * 0.9, hb + 4], [0, hb + 4]], 48));
+  // diş mil + mafsal topu
+  g.ekle(torna([[0, hb], [m / 2, hb], [m / 2, hb + Lm], [m / 2 - 1, hb + Lm + 1], [0, hb + Lm + 1]], 24));
+  // iki somun (altıgen: 6 kenarlı döndürme)
+  for (const y of [hb + 8, hb + Lm * 0.55]) g.ekle(torna([[m / 2, 0], [s / Math.sqrt(3), 0], [s / Math.sqrt(3), m * 0.8], [m / 2, m * 0.8]], 6), T(0, y, 0));
+  return {
+    parcalar: [{ ad: 'Ayarlı ayak ' + olcu + ' · mil', rol: 'mil', mat: 'paslanmaz', pos: g.p }, { ad: 'Ayarlı ayak ' + olcu + ' · kauçuk taban', rol: 'taban', renk: '#1f2226', pos: k.p }],
+    bilgi: { ad: 'Ayarlı ayak ' + olcu, olcu: [['Diş', olcu], ['Taban Ø', Db], ['Mil boyu', Lm], ['Somun anahtar ağzı', s]], kaynak: 'Tipik katalog ölçüsü (üreticiye göre değişir)', not: 'Mil ucu şaseye kaynaklı somuna ya da kör deliğe vidalanır.' },
+  };
+}
+
+function teker(olcu, varyant = 'oynak') {
+  const [Dt, bt, Ht, px, pz, jx, jz] = TEKER[olcu] || TEKER[100];
+  const g = new Ag(), t = new Ag(), j = new Ag();
+  const yE = Dt / 2;                                  // teker ekseni
+  const yP = Ht - 6;                                  // plaka altı
+  // üst plaka (4 delikli)
+  g.ekle(prizma(yuvDik(0, 0, px, pz, 5), [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => slot(a * jx / 2, b * jz / 2, 11, 8.5, 8)), yP, Ht));
+  if (varyant === 'oynak') {   // bilyalı döner tabla
+    g.ekle(torna([[0, yP - 10], [px * 0.36, yP - 10], [px * 0.42, yP - 4], [px * 0.42, yP], [0, yP]], 48));
+    g.ekle(torna(halka(0, 6, yP - 16, yP - 10), 16));
+  }
+  // çatal: iki yan sac + üst köprü
+  const yk = varyant === 'oynak' ? yP - 10 : yP, cz = bt / 2 + 4, kal = 3.5, ofs = varyant === 'oynak' ? -Dt * 0.18 : 0;
+  g.ekle(kutu(ofs * 0.5, yk - 2.5, 0, Dt * 0.5, 5, bt + 2 * (4 + kal)));
+  for (const s of [-1, 1]) {
+    const yan = [[ofs - Dt * 0.17, yE], [ofs + Dt * 0.17, yE], [Dt * 0.22, yk - 4], [-Dt * 0.22, yk - 4]];
+    g.ekle(prizma(yan, [], -kal / 2, kal / 2), ZN(RX(-PI / 2), T(0, 0, s * (cz + kal / 2))));
+    g.ekle(prizma(daire(ofs, 0, Dt * 0.17, 28), [], -kal / 2, kal / 2), ZN(RX(-PI / 2), T(0, yE, s * (cz + kal / 2))));
+  }
+  // aks + somunlar
+  zEkseni([[0, -cz - 9], [4, -cz - 9], [4, cz + 9], [0, cz + 9]], 20, ofs, yE, 0)(g);
+  for (const s of [-1, 1]) zEkseni([[3.5, 0], [7.5, 0], [7.5, 6], [3.5, 6]].map(([r, y]) => [r, y + (s > 0 ? cz + kal : -cz - kal - 6)]), 6, ofs, yE, 0)(g);
+  // teker: kauçuk bandaj (yuvarlatılmış) + polipropilen jant
+  const rr = Dt / 2, rj = Dt * 0.36;
+  const band = [[rj, -bt / 2], [rr - 4, -bt / 2], [rr - 1, -bt / 2 + 2.5], [rr, -bt / 2 + 6], [rr, bt / 2 - 6], [rr - 1, bt / 2 - 2.5], [rr - 4, bt / 2], [rj, bt / 2]];
+  zEkseni(band.map(([r, y]) => [r, y]), 64, ofs, yE, 0)(t);
+  zEkseni([[5, -bt / 2 - 1], [rj + 0.5, -bt / 2 + 2], [rj + 0.5, bt / 2 - 2], [5, bt / 2 + 1]], 48, ofs, yE, 0)(j);
+  zEkseni([[rj * 0.45, -bt / 2 - 1.5], [rj * 0.75, -bt / 2 - 1.5], [rj * 0.75, bt / 2 + 1.5], [rj * 0.45, bt / 2 + 1.5]], 40, ofs, yE, 0)(j);
+  return {
+    parcalar: [
+      { ad: 'Tekerlek Ø' + Dt + ' ' + varyant + ' · çatal', rol: 'catal', mat: 'paslanmaz', pos: g.p },
+      { ad: 'Tekerlek Ø' + Dt + ' · kauçuk bandaj', rol: 'bandaj', renk: '#2a2d31', pos: t.p },
+      { ad: 'Tekerlek Ø' + Dt + ' · jant', rol: 'jant', renk: '#d9dde2', pos: j.p },
+    ],
+    bilgi: { ad: 'Tekerlek Ø' + Dt + ' (' + (varyant === 'oynak' ? 'oynak' : 'sabit') + ')', olcu: [['Teker Ø × en', Dt + ' × ' + bt], ['Toplam yükseklik', Ht], ['Plaka', px + ' × ' + pz], ['Delik aralığı', jx + ' × ' + jz]], kaynak: 'Tipik hafif hizmet tekerleği (EN 12532 sınıfı); plaka ölçüleri üreticiye göre değişir', not: varyant === 'oynak' ? 'Teker ekseni plaka merkezinden kaçık (dönüş için).' : '' },
+  };
+}
+
+// sigma profil kesiti (XY), Z boyunca boy kadar
+function sigmaKesit(olcu) {
+  const [a, ag, ic, der, dud, dc] = SIGMA[olcu] || SIGMA['40x40'];
+  const h = a / 2, P = [];
+  // bir kenar boyunca (alt kenar: y = −h) kanalı olan dış kontur; 4 kenar için döndür
+  const kenar = [[-h + 2, -h], [-ag / 2, -h], [-ag / 2, -h + dud], [-ic / 2, -h + dud + 1.5], [-ic / 2 + 2, -h + der], [ic / 2 - 2, -h + der], [ic / 2, -h + dud + 1.5], [ag / 2, -h + dud], [ag / 2, -h], [h - 2, -h]];
+  for (let r = 0; r < 4; r++) { const c = Math.cos(r * PI / 2), s = Math.sin(r * PI / 2); for (const [x, y] of kenar) P.push([x * c - y * s, x * s + y * c]); }
+  const kose = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([u, v]) => daire(u * a * 0.31, v * a * 0.31, a * 0.055, 16));
+  return { dis: P, delik: daire(0, 0, dc / 2, 24), kose, a };
+}
+function sigma(olcu, boy = 500) {
+  const k = sigmaKesit(olcu), g = new Ag();
+  g.ekle(prizma(k.dis, [k.delik, ...k.kose], 0, boy));   // XZ kesit, Y boyunca boy (dikey dikme)
+  return {
+    parcalar: [{ ad: 'Sigma ' + olcu + ' × ' + boy, rol: 'profil', mat: 'aluminyum', pos: g.p }],
+    bilgi: { ad: 'Sigma profil ' + olcu, olcu: [['Kesit', olcu], ['Boy', boy], ['Kanal ağzı', SIGMA[olcu][1]]], kaynak: 'Tipik 8 / 10 seri alüminyum makine profili (kanal biçimi üreticiye göre değişir)', not: 'Dikey üretilir; yatay kullanmak için Döndür.' },
+  };
+}
+
+export function eleman(o = {}) {
+  const tur = TURLER[o.tur] ? o.tur : 'motor', ol = OLCULER[tur].includes(String(o.olcu)) ? String(o.olcu) : OLCULER[tur][Math.min(2, OLCULER[tur].length - 1)];
+  if (tur === 'motor') return motor(ol, ['b3', 'b5', 'b14', 'b35'].includes(o.varyant) ? o.varyant : 'b3');
+  if (tur === 'ucp') return ucp(ol);
+  if (tur === 'ucf') return ucf(ol);
+  if (tur === 'nmrv') return nmrv(ol);
+  if (tur === 'ayak') return ayak(ol);
+  if (tur === 'teker') return teker(ol, o.varyant === 'sabit' ? 'sabit' : 'oynak');
+  return sigma(ol, Math.max(10, Math.min(6000, +o.boy || 500)));
+}
+
+// Uygulamaya: tek alt parçanın (rol) konumları, sınır kutusu ortası x/z = 0, taban y = 0'a taşınmış hâli + kayma (orijinal → yeni)
+export function elemanAg(o, rol) {
+  const e = eleman(o), p = e.parcalar.find((q) => q.rol === rol) || e.parcalar[0];
+  return Float32Array.from(p.pos);
+}
+// elemanın bütün alt parçalarının ortak sınır kutusu (yerleştirme için)
+export function kutuOf(pos) {
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
+  return { min: mn, max: mx };
+}
+export const __ic = { torna, kutu, prizma, daire, yuvDik, slot };

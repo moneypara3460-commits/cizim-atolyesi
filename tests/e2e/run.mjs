@@ -754,6 +754,54 @@ await T('Sunum görünümü: açık zemin, yansıma, gölge, koyu kenar çizgisi
   expect(!k.on && !k.shadow && !k.env && !k.bgTex && k.grid && !k.zemin && k.edge === 'f1f5f9', 'kapandı: ' + JSON.stringify(k));
 });
 
+await T('Makine elemanları: kütüphaneden UCP205 ve IEC 80M B3 motor eklenir; ölçü kartı (H = 36,5, mil Ø19 × 40), alt parçalar ana parçaya sabit bağlı, ağ modeli çizilir, kayıttan geri gelir', 'V-Eleman', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'elemanlar');
+  await page.waitForSelector('#elm');
+  await page.locator('#elm [data-a="tur"][data-v="ucp"]').click();
+  await page.selectOption('#elm-olcu', '205');
+  expect(/Eksen yüksekliği H\s*36\.5/.test(await page.locator('#elm table').innerText()), 'UCP205 kartı');
+  await page.locator('#elm [data-a="ekle"]').click();
+  await page.waitForTimeout(800);
+  await page.locator('#elm [data-a="tur"][data-v="motor"]').click();
+  await page.selectOption('#elm-olcu', '80M');
+  await page.selectOption('#elm-var', 'b3');
+  expect(/Mil Ø D × E\s*19 × 40/.test(await page.locator('#elm table').innerText()), 'motor kartı');
+  await page.locator('#elm [data-a="ekle"]').click();
+  await page.waitForTimeout(1200);
+  await page.locator('#elm [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, name: q.name, aux: !!q.aux, parent: q.parent, el: q.eleman && q.eleman.ad, h: q.h, y: q.y })), n0);
+  expect(y.length === 4 && y.every((q) => q.type === 'mesh'), 'dört alt parça: ' + JSON.stringify(y));
+  expect(y[0].el === 'UCP205' && y[1].aux && y[1].parent && y[2].el === 'IEC 80M B3 motor' && y[3].aux, 'ana / bağlı: ' + JSON.stringify(y));
+  const mil = y[3];
+  expect(Math.abs(mil.y - (80 - 9.5)) < 0.05, 'mil ekseni H = 80: ' + mil.y);
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 10000), 'model çizildi');
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => q.eleman ? q.eleman.ad : q.name), n0);
+  expect(g.length === 4 && g[0] === 'UCP205' && g[2] === 'IEC 80M B3 motor', 'kayıttan geri geldi: ' + JSON.stringify(g));
+  expect(await page.evaluate(() => window.__app.lastClean.attributes.position.count > 10000), 'yeniden çizildi');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-ex="konveyor"]').click());
+  await page.waitForFunction(() => window.__app.parts.length > 50 && window.__app.lastClean, null, { timeout: 120000 });
+  await page.waitForTimeout(1000);
+  const r = await page.evaluate(() => {
+    const P = window.__app.parts, kutu = (q) => ({ x: q.x, y: q.y, z: q.z, h: q.h });
+    return { n: P.length, el: P.filter((q) => q.eleman).map((q) => q.eleman.ad), mil: kutu(P.find((q) => /80M B14 motor · mil/.test(q.name))), ucf: P.filter((q) => /^UC205 rulman/.test(q.name)).map(kutu) };
+  });
+  expect(r.el.filter((x) => x === 'UCF205').length === 4 && r.el.includes('NMRV 063') && r.el.includes('IEC 80M B14 motor') && r.el.filter((x) => /Sigma/.test(x)).length === 8, 'elemanlar: ' + JSON.stringify(r.el));
+  // motor mili dikey, NMRV063 sonsuz vida ekseni x = 900 + 63, z = 350
+  expect(Math.abs(r.mil.x - 963) < 0.5 && Math.abs(r.mil.z - 350) < 3, 'motor mili eksende (z kutusunu kama 2 mm kaydırır): ' + JSON.stringify(r.mil));
+  expect(r.ucf.length === 4 && r.ucf.every((u) => Math.abs(u.y + u.h / 2 - 745) < 0.5), 'yatak eksenleri tambur ekseninde: ' + JSON.stringify(r.ucf));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Yazıyla düzenle: "köşelere M6 havşa delik, ortaya kılavuz" → standart delikler ISO ölçüleriyle (Ø6,6, havşa, M8 kılavuz Ø6,8), modelden gerçekten oyulur', 'C-AiDelik', async (a) => {
   const { page } = a;
   await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle', async (r) => {
