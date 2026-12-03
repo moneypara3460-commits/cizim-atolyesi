@@ -398,6 +398,36 @@ await T('Dairesel delik dizisi: flanş yüzüne dokun → merkez flanş ekseni (
   expect(Math.abs(k[1] - k[0] - 12) < 0.01 && Math.abs(k[3] - k[2] - 30) < 0.01 && Math.abs(k[5] - k[4] - 40) < 0.01 && Math.abs((k[0] + k[1]) / 2 - 200) < 0.01, 'yan kroki kutusu: ' + JSON.stringify(k));
 });
 
+/* ---------- C-Tiras: montajda çakışanı tıraşla ---------- */
+await T('Çakışanı tıraşla: kutuya giren dikme bulunur (derinlik 20 mm), kutudan dikmenin hacmi kesilir (72 000 mm³), dikme değişmez', 'C-Tiras', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const A = window.__app, P = A.parts; P.splice(0);
+    P.push({ id: 501, type: 'box', op: 'add', w: 100, h: 20, l: 40, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, r: 0, c: 0, name: 'Plaka' });
+    P.push({ id: 502, type: 'box', op: 'add', w: 20, h: 60, l: 20, x: 40, y: 0, z: 0, rx: 0, ry: 0, rz: 0, r: 0, c: 0, name: 'Dikme' });
+    P.push({ id: 503, type: 'box', op: 'add', w: 20, h: 20, l: 20, x: -100, y: 0, z: 0, rx: 0, ry: 0, rz: 0, r: 0, c: 0, name: 'Uzak' });
+    A.refreshAll(true);
+  });
+  await page.waitForTimeout(500);
+  const chip = page.locator('#chips .chip').filter({ hasText: 'Plaka' }).first(); await chip.click();
+  await tab(page, 'part');
+  await act(page, 'tr-bul'); await page.waitForTimeout(800);
+  const tx = await body(page);
+  expect(/Dikme · giriş derinliği/.test(tx) && !/Uzak · giriş/.test(tx), 'liste: ' + tx.slice(0, 400));
+  await act(page, 'tr-kes-0'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => {
+    const A = window.__app, P = A.parts, q = P.find((x) => /Plaka \(tıraşlandı\)/.test(x.name || ''));
+    const d = P.find((x) => x.name === 'Dikme'), u = P.find((x) => x.name === 'Uzak');
+    d.hidden = true; u.hidden = true; A.refreshAll(true);
+    const pos = A.lastClean.attributes.position; let v = 0;
+    for (let i = 0; i < pos.count; i += 3) { const a = [pos.getX(i), pos.getY(i), pos.getZ(i)], b = [pos.getX(i + 1), pos.getY(i + 1), pos.getZ(i + 1)], c = [pos.getX(i + 2), pos.getY(i + 2), pos.getZ(i + 2)];
+      v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+    return { n: P.length, type: q && q.type, h: q && q.h, y: q && q.y, v: Math.round(v), dikme: d.type + ' ' + d.h };
+  });
+  expect(r.n === 3 && r.type === 'mesh' && Math.abs(r.h - 20) < 0.01 && Math.abs(r.y) < 0.01 && Math.abs(r.v - 72000) < 50 && r.dikme === 'box 60', 'tıraşlandı: ' + JSON.stringify(r));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- V-Disli: helis, konik, sonsuz vida, kremayer, zincir dişlisi ---------- */
 await T('Dişli türleri: düz dişliyi helis / konik / sonsuz vida / kremayer / zincire çevir, eşlerini ekle (doğru mesafe ve yön), model çizilir', 'V-Disli', async (a) => {
   const { page } = a;
