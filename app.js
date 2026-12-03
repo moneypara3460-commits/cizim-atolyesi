@@ -39,7 +39,8 @@ import { altCons as weldAltCons } from './weld-ui.js?v=20261202a';
 import { groupKey } from './cutopt.js?v=20261112u';
 import { createAssemblyUI } from './assembly-ui.js?v=20261202a';
 import { createSimUI } from './sim-ui.js?v=20261202a';
-import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261112u';
+import * as DTR from './disliler.js?v=20261203a';
+import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261202a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
@@ -659,7 +660,22 @@ function cornerPtsOf(p, pts) {
 }
 function sketchCornerPts(p) { return cornerPtsOf(p, p.pts); }
 
+// helis / konik / sonsuz vida: disliler.js ağı (taban y = 0 → tepe y = h), ortalanır
+const DISLI_AG = ['helis', 'konik', 'vida'];
+function disliAgGeo(p) {
+  const gb = pos(p.gb);
+  let P;
+  if (p.gt === 'helis') P = DTR.helisAg(p.gm, p.gz, clamp(p.h), pos(p.gbeta), gb);
+  else if (p.gt === 'konik') { const o = DTR.konikOlcu(p.gm, p.gz, p.gz2, pos(p.gw)); P = DTR.konikAg(p.gm, p.gz, p.gz2, o.b, gb); }
+  else P = DTR.vidaAg(p.gm, p.gz1, p.gd1, clamp(p.h), gb);
+  let g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  try { g = toCreasedNormals(g, 35 * RAD); } catch (e) { g.computeVertexNormals(); }
+  g.translate(0, -Math.max(heightOf(p), 0.01) / 2, 0);
+  return ensureUV(g);
+}
 function sketchGeo(p) {
+  if (p.gear && DISLI_AG.includes(p.gt)) return disliAgGeo(p);
   const H = Math.max(heightOf(p), 0.01);
   let g;
   if (p.mode === 'revolve') {
@@ -1178,7 +1194,7 @@ function fieldsFor(p) {
     case 'sphere': return [['Çap', 'd']];
     case 'cone': return [['Alt çap', 'd'], ['Üst çap', 'd2'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Pah', 'c']];
     case 'tube': return [['Dış çap', 'd'], ['İç çap', 'di'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Pah', 'c']];
-    case 'sketch': if (p.gear) return [['Modül', 'gm'], ['Diş sayısı', 'gz', 'deg'], ['Kalınlık', 'h'], ['Mil deliği çapı (0 = yok)', 'gb']];
+    case 'sketch': if (p.gear) return DISLI_ALAN[p.gt || 'duz'] || DISLI_ALAN.duz;
       return p.mode === 'revolve' ? [['Kenar yuvarlama', 'r'], ['Kenar pah', 'c']] : [['Kalınlık', 'h'], ['Köşe yuvarlama', 'r'], ['Köşe pah', 'c']];
     case 'sweep': {
       const prof = p.prof === 'rect' ? [['Profil genişlik', 'w'], ['Profil kalınlık', 'l']] : p.prof === 'tube' ? [['Dış çap', 'd'], ['İç çap', 'di']] : [['Profil çapı', 'd']];
@@ -1574,7 +1590,7 @@ function applyParams() {
     if (q[r.alan] === r.deger) continue;
     const setv = () => { q[r.alan] = r.deger; };
     if (POSE_KEYS.includes(r.alan)) carry(q, setv); else setv();
-    if (q.gear && (r.alan === 'gm' || r.alan === 'gz' || r.alan === 'gb')) regenGear(q);
+    if (q.gear && DISLI_ANAHTAR.includes(r.alan)) regenGear(q);
   }
 }
 const pnum = (v) => (Number.isFinite(v) ? fmtNum(v, 4) : '');
@@ -3448,6 +3464,7 @@ function faceStdPart() {
 // Makine elemanı (IEC motor, UCP / UCF, NMRV, ayak, tekerlek, sigma): her alt parça (gövde, mil, rulman…) ayrı ağ parçası,
 // ilki ana, diğerleri ona sabit bağlı. Konumlar elemanın kendi çerçevesinde; bütün grup modelin yanına, tabanı zemine konur.
 ELM.ucgenleyiciVer((d, h) => THREE.ShapeUtils.triangulateShape(d.map(([x, y]) => new THREE.Vector2(x, y)), h.map((L) => L.map(([x, y]) => new THREE.Vector2(x, y)))));
+DTR.ucgenleyiciVer((d, h) => THREE.ShapeUtils.triangulateShape(d.map(([x, y]) => new THREE.Vector2(x, y)), h.map((L) => L.map(([x, y]) => new THREE.Vector2(x, y)))));
 // yer: { x, y, z, rx, ry, rz } verilirse eleman kendi çerçevesinde X → Y → Z sırasıyla döndürülüp (derece) o noktaya taşınır
 // (örnek projeler, montaj); verilmezse modelin yanına, tabanı zemine konur. sessiz: geri al / yeniden çizim / bildirim yok.
 function elemanEkle(o, yer = null, sessiz = false) {
@@ -4057,13 +4074,72 @@ function animAct(act) {
 
 /* ---- ⚙ Mekanizma: dişli çark, bağıntılar, motor, hareket çarpışma kontrolü ---- */
 const r4g = (n) => Math.round(n * 1e4) / 1e4 + 0;
+// dişli türlerinin Ölçü sekmesi alanları ([etiket, anahtar, tür])
+const DISLI_ALAN = {
+  duz: [['Modül', 'gm'], ['Diş sayısı', 'gz', 'deg'], ['Kalınlık', 'h'], ['Mil deliği çapı (0 = yok)', 'gb']],
+  helis: [['Normal modül mₙ', 'gm'], ['Diş sayısı', 'gz', 'deg'], ['Helis açısı β° (− = sol el)', 'gbeta', 'deg'], ['Diş genişliği', 'h'], ['Mil deliği çapı (0 = yok)', 'gb']],
+  konik: [['Modül (sırtta)', 'gm'], ['Diş sayısı', 'gz', 'deg'], ['Eş dişlinin diş sayısı', 'gz2', 'deg'], ['Diş genişliği b (koni boyunca)', 'gw'], ['Mil deliği çapı (0 = yok)', 'gb']],
+  vida: [['Eksenel modül', 'gm'], ['Ağız sayısı', 'gz1', 'deg'], ['Bölüm çapı d₁', 'gd1'], ['Vida boyu', 'h'], ['Mil deliği çapı (0 = dolu)', 'gb']],
+  kremayer: [['Modül', 'gm'], ['Diş sayısı', 'gn', 'deg'], ['Yükseklik (taban → diş ucu)', 'gH'], ['Diş genişliği', 'h']],
+  zincir: [['Diş sayısı', 'gz', 'deg'], ['Mil deliği çapı (0 = yok)', 'gb']],
+};
+const DISLI_ANAHTAR = ['gm', 'gz', 'gb', 'gbeta', 'gz2', 'gw', 'gz1', 'gd1', 'gn', 'gH', 'h'];
+const sayi = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 function regenGear(p) {
-  p.gm = Math.max(0.2, Number(p.gm) || 2); p.gz = Math.max(6, Math.min(400, Math.round(Number(p.gz) || 20))); p.gb = Math.max(0, Number(p.gb) || 0);
-  const d = gearDims(p.gm, p.gz);
-  if (p.gb >= 2 * d.rf * 0.95) p.gb = r4g(d.rf * 1.4);
-  p.pts = gearOutline(p.gm, p.gz).map(([x, y]) => [r4g(x), r4g(y)]);
+  const gt = p.gt || 'duz';
+  p.gm = Math.max(0.2, sayi(p.gm, 2) || 2); p.gb = Math.max(0, sayi(p.gb, 0));
+  if (gt === 'kremayer') {
+    p.gn = Math.max(2, Math.min(400, Math.round(sayi(p.gn, 20))));
+    p.gH = Math.max(2.5 * p.gm, sayi(p.gH, 4 * p.gm));
+    p.plane = 'front'; p.more = [];
+    p.pts = DTR.kremayerCevre(p.gm, p.gn, p.gH).map(([x, y]) => [r4g(x - p.gn * Math.PI * p.gm / 2), r4g(y)]);
+    p.name = 'Kremayer m' + fmtNum(p.gm, 2) + ' · ' + p.gn + ' diş';
+    return;
+  }
+  p.plane = 'top';
+  if (gt === 'vida') {
+    p.gz1 = Math.max(1, Math.min(6, Math.round(sayi(p.gz1, 1))));
+    p.gd1 = Math.max(4 * p.gm, sayi(p.gd1, 10 * p.gm));
+    const o = DTR.vidaOlcu(p.gm, p.gz1, p.gd1);
+    if (p.gb >= o.df * 0.8) p.gb = r4g(o.df * 0.5);
+    p.pts = circlePts(0, 0, o.da / 2, 48).map(([x, y]) => [r4g(x), r4g(y)]); p.more = [];
+    p.name = 'Sonsuz vida m' + fmtNum(p.gm, 2) + ' · ' + p.gz1 + ' ağız';
+    return;
+  }
+  p.gz = Math.max(6, Math.min(400, Math.round(sayi(p.gz, 20))));
+  let rf, outline;
+  if (gt === 'zincir') {
+    const o = DTR.zincirOlcu(p.zn || '08B', p.gz);
+    rf = o.df / 2; outline = DTR.zincirCevre(p.zn || '08B', p.gz); p.h = r4g(o.bf);
+    p.name = 'Zincir dişlisi ' + (p.zn || '08B') + ' z' + p.gz;
+  } else if (gt === 'helis') {
+    p.gbeta = Math.max(-45, Math.min(45, sayi(p.gbeta, 15)));
+    const o = DTR.helisOlcu(p.gm, p.gz, p.gbeta);
+    rf = o.df / 2; outline = DTR.helisCevre(p.gm, p.gz, p.gbeta);
+    p.name = 'Helis dişli mₙ' + fmtNum(p.gm, 2) + ' z' + p.gz + ' β' + fmtNum(Math.abs(p.gbeta), 1) + '°' + (p.gbeta < 0 ? ' sol' : ' sağ');
+  } else if (gt === 'konik') {
+    p.gz2 = Math.max(6, Math.min(400, Math.round(sayi(p.gz2, p.gz))));
+    const o = DTR.konikOlcu(p.gm, p.gz, p.gz2, Math.max(1, sayi(p.gw, 0) || p.gm * 8));
+    p.gw = r4g(o.b); p.h = r4g(o.yuk);
+    rf = (p.gm * p.gz) / 2 - 1.25 * p.gm; outline = gearOutline(p.gm, p.gz);
+    p.name = 'Konik dişli m' + fmtNum(p.gm, 2) + ' z' + p.gz + ' (' + p.gz + ':' + p.gz2 + ')';
+  } else {
+    const d = gearDims(p.gm, p.gz); rf = d.rf; outline = gearOutline(p.gm, p.gz);
+    p.name = 'Dişli m' + fmtNum(p.gm, 2) + ' z' + p.gz;
+  }
+  if (p.gb >= 2 * rf * 0.95) p.gb = r4g(rf * 1.4);
+  p.pts = outline.map(([x, y]) => [r4g(x), r4g(y)]);
   p.more = p.gb > 0 ? [circlePts(0, 0, p.gb / 2, 48).map(([x, y]) => [r4g(x), r4g(y)])] : [];
-  p.name = 'Dişli m' + fmtNum(p.gm, 2) + ' z' + p.gz;
+}
+// dişli türünü değiştir: türe uygun varsayılanlar
+function disliTuru(p, gt) {
+  p.gt = gt;
+  if (gt === 'helis' && p.gbeta == null) p.gbeta = 15;
+  if (gt === 'konik') { if (!p.gz2) p.gz2 = p.gz; p.gw = Math.min(p.gm * 10, DTR.konikOlcu(p.gm, p.gz, p.gz2, 1e9).bMax); }
+  if (gt === 'vida') { p.gz1 = p.gz1 || 1; p.gd1 = p.gd1 || 10 * p.gm; p.h = Math.max(clamp(p.h), Math.round(6 * Math.PI * p.gm)); p.gb = 0; }
+  if (gt === 'kremayer') { p.gn = p.gn || 20; p.gH = p.gH || 4 * p.gm; }
+  if (gt === 'zincir') { p.zn = p.zn || '08B'; if (p.gz < 9) p.gz = 17; }
+  regenGear(p);
 }
 function addGear(base) {
   commit();
@@ -4073,9 +4149,43 @@ function addGear(base) {
   toast('Dişli eklendi: modül ve diş sayısı Ölçü sekmesinden değişir');
   return p;
 }
+function disliTurHtml(p) {
+  const gt = p.gt || 'duz';
+  return '<div class="lbl h" style="flex:1 0 100%">Dişli türü</div>' + Object.entries(DTR.TURLER).map(([k, l]) => btn(l, 'gt-' + k, gt === k)).join('') +
+    (gt === 'zincir' ? '<div class="lbl" style="flex:1 0 100%">Zincir (ISO 606 B)</div>' + Object.keys(DTR.ZINCIR).map((k) => btn(k + ' · ' + fmtNum(DTR.ZINCIR[k][0], 3) + ' mm', 'zn-' + k, (p.zn || '08B') === k)).join('') : '');
+}
 function gearInfo(p) {
+  const gt = p.gt || 'duz', f = (v, n = 2) => fmtNum(v, n).replace('.', ',');
+  const kutu = (t) => `<div class="lbl" style="flex:1 0 100%;line-height:1.55">${t}</div>`;
+  if (gt === 'helis') {
+    const o = DTR.helisOlcu(p.gm, p.gz, p.gbeta);
+    return disliTurHtml(p) + kutu(`Alın modülü mₜ ${f(o.mt, 3)} · bölüm dairesi Ø${f(o.d)} · dış çap Ø${f(o.da)} · diş dibi Ø${f(o.df)} · helis hatvesi ${Number.isFinite(o.pz) ? f(o.pz, 1) + ' mm' : '—'}. Eş helis dişli ters elli olur (β aynı, yön ters); eksen mesafesi = mₙ·(z₁+z₂) / (2·cos β).`) +
+      `<label class="f"><span>Eş dişlinin diş sayısı</span><input type="number" step="1" min="6" data-mc="pairz" value="${esc(mechForm.pairz || p.gz * 2)}"></label>` + btn('⚙ Eş helis dişliyi ekle (ters el, doğru mesafede)', 'mc-gearpair') +
+      kutu('<span style="color:#94a3b8">Diş profili ISO 53 alın kesitinde evolvent; helis ISO 21771 tanımıyla. Eksenel kuvvet doğar: yatağı ona göre seç.</span>');
+  }
+  if (gt === 'konik') {
+    const o = DTR.konikOlcu(p.gm, p.gz, p.gz2, pos(p.gw));
+    return disliTurHtml(p) + kutu(`Bölüm konisi açısı δ ${f(o.delta, 2)}° · bölüm dairesi Ø${f(o.d)} (sırtta) · koni uzunluğu R ${f(o.R)} · en büyük diş genişliği R/3 = ${f(o.bMax)} · eksenler 90°, oran ${p.gz}:${p.gz2}.`) +
+      btn('⚙ Eş konik dişliyi ekle (90° eksen, tepeler çakışık)', 'mc-gearpair') +
+      kutu('<span style="color:#fbbf24">Diş biçimi sırttaki alın profilinin tepeye doğru küçültülmüş hâlidir: montaj ve görünüş için doğru, imalat profili için ISO 23509 hesabı gerekir.</span>');
+  }
+  if (gt === 'vida') {
+    const o = DTR.vidaOlcu(p.gm, p.gz1, p.gd1);
+    return disliTurHtml(p) + kutu(`Eksenel adım ${f(o.px, 3)} · hatve ${f(o.pz, 3)} · dış çap Ø${f(o.da)} · diş dibi Ø${f(o.df)} · adım açısı γ ${f(o.gama, 2)}° · çap oranı q ${f(o.q, 1)} (DIN 3975).`) +
+      `<label class="f"><span>Çarkın diş sayısı</span><input type="number" step="1" min="10" data-mc="pairz" value="${esc(mechForm.pairz || 40)}"></label>` + btn('⚙ Sonsuz vida çarkını ekle (eksen mesafesi a = (d₁ + m·z₂)/2)', 'mc-gearpair') +
+      kutu(`<span style="color:#94a3b8">Oran i = z₂ / ${p.gz1}. γ küçükse (≈ 5° altı) sistem genelde kendiliğinden kilitlenir; verim düşer.</span>`);
+  }
+  if (gt === 'kremayer') {
+    return disliTurHtml(p) + kutu(`Adım π·m = ${f(Math.PI * p.gm, 3)} · boy ${f(p.gn * Math.PI * p.gm)} · diş başı ${f(p.gm)}, diş dibi ${f(1.25 * p.gm)} · yan açı 20° (ISO 53). Bölüm çizgisi tabandan ${f(p.gH - p.gm)} mm yukarıda.`) +
+      kutu('<span style="color:#94a3b8">Aynı modüllü düz dişliyle çalışır: dişlinin bölüm dairesi kremayerin bölüm çizgisine teğet olur. Bir turda kayma π·m·z.</span>');
+  }
+  if (gt === 'zincir') {
+    const o = DTR.zincirOlcu(p.zn || '08B', p.gz);
+    return disliTurHtml(p) + kutu(`Zincir ${esc(p.zn || '08B')}: hatve ${f(o.p, 3)} · makara Ø${f(o.d1)} · iç genişlik ${f(o.b1)}.<br>Bölüm dairesi Ø${f(o.d)} · dış çap Ø${f(o.da)} (en çok) · diş dibi Ø${f(o.df)} · yuva yarıçapı ${f(o.ri, 3)} · diş genişliği ${f(o.bf)} (ISO 606).`) +
+      kutu('<span style="color:#94a3b8">Yuva ve çaplar ISO 606 formülleriyle; diş yanı yaklaşık eğri. İki dişli arası zincir boyu ve oran için Hareket → Mekanizma → Kasnak / zincir.</span>');
+  }
   const d = gearDims(p.gm, p.gz);
-  return `<div class="lbl" style="flex:1 0 100%;line-height:1.5">Bölüm dairesi Ø${fmtNum(d.dp, 2)} · dış çap Ø${fmtNum(d.da, 2)} · diş dibi Ø${fmtNum(d.df, 2)} · adım ${fmtNum(d.pitch, 2)} mm · basınç açısı 20° (evolvent). İki dişli arası eksen mesafesi = m·(z₁+z₂)/2.</div>` +
+  return disliTurHtml(p) + `<div class="lbl" style="flex:1 0 100%;line-height:1.5">Bölüm dairesi Ø${fmtNum(d.dp, 2)} · dış çap Ø${fmtNum(d.da, 2)} · diş dibi Ø${fmtNum(d.df, 2)} · adım ${fmtNum(d.pitch, 2)} mm · basınç açısı 20° (evolvent). İki dişli arası eksen mesafesi = m·(z₁+z₂)/2.</div>` +
     `<label class="f"><span>Eş dişlinin diş sayısı</span><input type="number" step="1" min="6" data-mc="pairz" value="${esc(mechForm.pairz || p.gz * 2)}"></label>` +
     `<button data-act="mc-gearpair">⚙ Eş dişliyi ekle (doğru mesafede, dişler kavraşır)</button>` +
     (p.gz < 17 ? '<div class="lbl" style="flex:1 0 100%;color:#fbbf24">⚠ 17\'den az dişte gerçek imalatta diş dibi oyulması (alttan kesilme) olur; profil düzeltmesi gerekir.</div>' : '') +
@@ -4131,6 +4241,7 @@ function addGearPair() {
   if (!needPart()) return;
   const g = cur();
   if (!g.gear) return;
+  if (g.gt === 'helis' || g.gt === 'konik' || g.gt === 'vida') { ozelEsDisli(g); return; }
   const z2 = Math.max(6, Math.round(Number(mechForm.pairz) || g.gz * 2)), a = centerDistance(g.gm, g.gz, z2);
   const ry = (g.ry || 0) * RAD, dir = new THREE.Vector3(Math.cos(-ry), 0, Math.sin(-ry));
   // eş dişli: g'nin yerel +X yönünde; kavrama için çift diş sayısında yarım diş döndürülür
@@ -4149,6 +4260,31 @@ function addGearPair() {
   }
   selOff = null; sel = q.id; refreshAll(true);
   toast(linked ? 'Eş dişli eklendi ve dişli bağıntısı kuruldu: birini döndür, öteki kavrar' : 'Eş dişli eklendi (eksen mesafesi ' + fmtNum(a, 2) + ' mm). Döndürmek için ikisini de Bağ sekmesinde bir gövdeye menteşeyle bağla, sonra Hareket → Mekanizma\'dan dişli bağıntısı ekle.');
+}
+// helis (ters el, a = mₙ(z₁+z₂)/(2cos β)), konik (90°, ortak tepe), sonsuz vida çarkı (helis, β = γ, a = (d₁ + m·z₂)/2)
+function ozelEsDisli(g) {
+  const base = { type: 'sketch', mode: 'extrude', plane: 'top', rx: 0, ry: 0, rz: 0, gear: true, mat: g.mat, gb: g.gb };
+  let q;
+  commit();
+  if (g.gt === 'helis') {
+    const z2 = Math.max(6, Math.round(Number(mechForm.pairz) || g.gz * 2));
+    const o1 = DTR.helisOlcu(g.gm, g.gz, g.gbeta), o2 = DTR.helisOlcu(g.gm, z2, g.gbeta), a = (o1.d + o2.d) / 2;
+    q = Object.assign(newPart(nextId++, 'box', 'add', null), base, { gt: 'helis', gm: g.gm, gz: z2, gbeta: -pos(g.gbeta), h: g.h, x: r4g(pos(g.x) + a), y: g.y, z: g.z, ry: z2 % 2 === 0 ? r4g(180 / z2) : 0 });
+    toast('Eş helis dişli eklendi (ters el) · eksen mesafesi ' + fmtNum(a, 2) + ' mm');
+  } else if (g.gt === 'konik') {
+    const o1 = DTR.konikOlcu(g.gm, g.gz, g.gz2, pos(g.gw)), o2 = DTR.konikOlcu(g.gm, g.gz2, g.gz, pos(g.gw));
+    const tepeY = pos(g.y) + o1.R * Math.cos(o1.delta * RAD);
+    q = Object.assign(newPart(nextId++, 'box', 'add', null), base, { gt: 'konik', gm: g.gm, gz: g.gz2, gz2: g.gz, gw: o1.b, x: r4g(pos(g.x) + o2.R * Math.cos(o2.delta * RAD)), y: r4g(tepeY), z: g.z, rz: 90 });
+    toast('Eş konik dişli eklendi: eksenler 90°, bölüm konilerinin tepesi ortak');
+  } else {
+    const z2 = Math.max(10, Math.round(Number(mechForm.pairz) || 40)), o = DTR.vidaOlcu(g.gm, g.gz1, g.gd1);
+    const a = (g.gd1 + g.gm * z2) / 2, b2 = Math.round(Math.min(0.75 * o.da, clamp(g.h)));
+    const mn = g.gm * Math.cos(o.gama * RAD);   // çarkın alın modülü = vidanın eksenel modülü
+    q = Object.assign(newPart(nextId++, 'box', 'add', null), base, { gt: 'helis', gm: r4g(mn), gz: z2, gbeta: r4g(o.gama), h: b2, gb: 0, x: r4g(pos(g.x) + a), y: r4g(pos(g.y) + clamp(g.h) / 2), z: r4g(pos(g.z) - b2 / 2), rx: 90 });
+    toast('Sonsuz vida çarkı eklendi · ' + z2 + ' diş · oran 1:' + fmtNum(z2 / g.gz1, 2) + ' · eksen mesafesi ' + fmtNum(a, 2) + ' mm');
+  }
+  regenGear(q); parts.push(q);
+  selOff = null; sel = q.id; refreshAll(true); scheduleSave();
 }
 function mechPanel() {
   const J = jointParts(), nm = (id) => { const q = parts.find((x) => x.id === id); return q ? partName(q, parts.indexOf(q)) : '?'; };
@@ -5051,7 +5187,10 @@ document.addEventListener('click', (e) => {
   const p = cur();
 
   if (act === 'add-sase') { const q = addPart('frame', 'add'); q.fr = 'serbest'; q.dg = []; q.ck = []; q.fd = 0; tab = 'type'; refreshAll(true); saseAc(q); return; }
+  if (act.startsWith('gt-') && hasSel() && cur().gear && DTR.TURLER[act.slice(3)]) { commit(); disliTuru(cur(), act.slice(3)); refreshAll(true); scheduleSave(); return; }
+  if (act.startsWith('zn-') && hasSel() && cur().gear && DTR.ZINCIR[act.slice(3)]) { commit(); cur().zn = act.slice(3); regenGear(cur()); refreshAll(true); scheduleSave(); return; }
   if (act === 'add-gear') { addGear(); return; }
+  if (act.startsWith('add-gear-') && DTR.TURLER[act.slice(9)]) { const g = addGear(); disliTuru(g, act.slice(9)); refreshAll(true); scheduleSave(); return; }
   if (act.startsWith('mc-')) { mechAct(act); return; }
   if (act.startsWith('add-')) { addPart(act.slice(4), 'add'); return; }
   if (act.startsWith('tab-')) { tab = act.slice(4); if (tab !== 'asm' && asmUI.active) asmUI.stop(); if (tab !== 'sim' && simUI.active) simUI.exit(); if (tab !== 'fem' && femUI.active) femUI.exit(); if (tab !== 'cam') { camUI.leave(); cam5UI.leave(); latheUI.leave(); } else latheUI.enter(); if (tab !== 'occt') occtUI.leave(); if (tab !== 'face' && tab !== 'edge' && tab !== 'mate' && tab !== 'link') clearFace();
@@ -5439,7 +5578,7 @@ document.addEventListener('input', (e) => {
   if (d.t === 'text') { cur()[k] = el.value; renderChips(); scheduleSave(); return; }
   const setv = () => { cur()[k] = d.u === 'deg' ? el.valueAsNumber : fromUnit(el.valueAsNumber, settings.unit); };
   if (POSE_KEYS.includes(k)) carry(cur(), setv); else setv();
-  if (cur().gear && (k === 'gm' || k === 'gz' || k === 'gb')) regenGear(cur());
+  if (cur().gear && DISLI_ANAHTAR.includes(k)) { const once = cur().h; regenGear(cur()); if (cur().h !== once) syncInputs(); }
   rebuild(false);
   if (cur().sm === 'tava') tavaInfoUpdate(cur());
   scheduleSave();

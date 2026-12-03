@@ -12,6 +12,9 @@ const inv = (a) => Math.tan(a) - a;
 export function gearOutline(m, z, opt = {}) {
   z = Math.max(6, Math.round(z));
   const alpha = (opt.alpha || 20) * Math.PI / 180, nF = opt.flank || 8, d = gearDims(m, z, opt.alpha || 20);
+  // helis dişli: alın kesiti (m = alın modülü) ama diş başı / dibi normal modülle (opt.ha, opt.hf mm)
+  if (opt.ha != null) d.ra = d.rp + opt.ha;
+  if (opt.hf != null) d.rf = d.rp - opt.hf;
   const psi = Math.PI / (2 * z) + inv(alpha);   // dişin yarı açısı taban dairesinde (evolvent fonksiyonuyla)
   const half = (r) => (r <= d.rb ? psi : psi - inv(Math.acos(d.rb / r)));
   const r0 = Math.max(d.rf, d.rb), step = 2 * Math.PI / z, pts = [];
