@@ -177,10 +177,12 @@ controls.rotateSpeed = 0.4;
 controls.zoomSpeed = 0.8;
 controls.panSpeed = 0.8;
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const ambLight = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambLight);
 const light = new THREE.DirectionalLight(0xffffff, 0.9);
 light.position.set(200, 300, 200);
 scene.add(light);
+scene.add(light.target);
 
 // Sonsuz zemin ızgarası (kırmızı çizgi X, mavi çizgi Z)
 const gridMat = new THREE.ShaderMaterial({
@@ -380,6 +382,77 @@ function selfTestEdges() {
 }
 
 const lastBg = new THREE.Color(0x0f172a);
+
+/* ---- Sunum görünümü: açık zemin, stüdyo ışığı ve yansıması, gölge, malzemeye göre gerçekçi yüzey ---- */
+let sunumEnvTex = null, sunumBg = null;
+function sunumOrtam() {
+  if (sunumEnvTex) return sunumEnvTex;
+  // yumuşak stüdyo: gri oda + tavanda ve yanlarda ışık panelleri (metal yüzeyler bunları yansıtır)
+  const env = new THREE.Scene();
+  const oda = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 12), new THREE.MeshBasicMaterial({ color: 0xb4bac2, side: THREE.BackSide }));
+  oda.position.y = 2.5; env.add(oda);
+  const taban = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x6b7079 })); taban.rotation.x = -Math.PI / 2; taban.position.y = -0.49; env.add(taban);
+  const panel = (w, h, x, y, z, ry, rx, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k * 1.02), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m); };
+  panel(5, 1.6, 0, 5.4, 0, 0, Math.PI / 2, 6); panel(3, 2.5, -5.9, 2.5, 1, Math.PI / 2, 0, 3.2); panel(3, 2.5, 5.9, 2.0, -1, -Math.PI / 2, 0, 1.6); panel(4, 1.2, 0, 2.2, 5.9, Math.PI, 0, 2.2);
+  const pm = new THREE.PMREMGenerator(renderer);
+  sunumEnvTex = pm.fromScene(env, 0.035).texture; pm.dispose();
+  return sunumEnvTex;
+}
+function sunumArka() {
+  if (sunumBg) return sunumBg;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.55, '#eef2f6'); gr.addColorStop(1, '#c3ccd7');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  sunumBg = new THREE.CanvasTexture(c); sunumBg.colorSpace = THREE.SRGBColorSpace;
+  return sunumBg;
+}
+// malzemeye göre yüzey: renk verilmişse boyalı (parlak vernik), verilmemişse malzemenin kendi görünüşü
+const SUNUM_MALZ = {
+  celik: { color: 0xb9bfc6, metalness: 0.9, roughness: 0.34 }, paslanmaz: { color: 0xd8dce1, metalness: 1, roughness: 0.2 },
+  aluminyum: { color: 0xc8ced5, metalness: 0.88, roughness: 0.3 }, al6061: { color: 0xc8ced5, metalness: 0.88, roughness: 0.3 },
+  pirinc: { color: 0xd1a94f, metalness: 1, roughness: 0.28 }, bakir: { color: 0xc97a4a, metalness: 1, roughness: 0.3 }, titanyum: { color: 0x9aa0a6, metalness: 0.9, roughness: 0.38 },
+};
+function sunumMalzeme(color, mid) {
+  if (color) return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(color), metalness: 0.25, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.25 });
+  const m = matById(mid || 'celik'), k = SUNUM_MALZ[m.id];
+  if (k) return new THREE.MeshStandardMaterial(k);
+  if (m.kind === 'wood') return new THREE.MeshStandardMaterial({ color: 0xc8a06a, metalness: 0, roughness: 0.7 });
+  return new THREE.MeshPhysicalMaterial({ color: 0xe5e7eb, metalness: 0, roughness: 0.45, clearcoat: 0.2 });   // plastik
+}
+const golgeZemin = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.22, depthWrite: false }));
+golgeZemin.receiveShadow = true; golgeZemin.visible = false; golgeZemin.layers.set(1); golgeZemin.renderOrder = -1;
+scene.add(golgeZemin);
+// gölge: ışık modelin sağ-üst-önünden, gölge kamerası modelin kutusuna göre
+function sunumGolge(bb) {
+  if (!bb || bb.isEmpty()) return;
+  const c = bb.getCenter(new THREE.Vector3()), R = Math.max(bb.getSize(new THREE.Vector3()).length() / 2, 1);
+  light.position.copy(c).add(new THREE.Vector3(0.55, 1, 0.65).normalize().multiplyScalar(R * 3));
+  light.target.position.copy(c);
+  const sc = light.shadow.camera;
+  Object.assign(sc, { left: -R * 1.6, right: R * 1.6, top: R * 1.6, bottom: -R * 1.6, near: R * 0.5, far: R * 6 });
+  sc.updateProjectionMatrix();
+  light.shadow.bias = -0.0004; light.shadow.normalBias = R * 0.004;
+  golgeZemin.position.set(c.x, bb.min.y - R * 0.0005, c.z); golgeZemin.scale.set(R * 8, 1, R * 8);
+}
+function sunumUygula() {
+  const on = settings.gorunum === 'sunum';
+  renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  light.castShadow = on; light.shadow.mapSize.set(2048, 2048); if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; }
+  light.intensity = on ? 1.7 : 0.9; ambLight.intensity = on ? 0.12 : 0.6;
+  if (!on) { light.position.set(200, 300, 200); light.target.position.set(0, 0, 0); }
+  scene.environment = on ? sunumOrtam() : null;
+  scene.background = on ? sunumArka() : new THREE.Color(0x0f172a);
+  lastBg.set(on ? 0xe3e8ee : 0x0f172a);
+  edgeMat.uniforms.uColor.value.set(on ? 0x1f2933 : 0xf1f5f9);
+  gridMesh.visible = !on; golgeZemin.visible = on;
+  selLineMat.color.set(on ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : 0.95; selLineMat.needsUpdate = true;
+  selMat.color.set(on ? 0x60a5fa : 0xfacc15); selMat.opacity = on ? 0.07 : 0.12;
+  document.body.classList.toggle('sunum', on);
+  matCache.forEach((m) => m.dispose()); matCache.clear();
+}
 // derinlik aralığı: modelin kamera ekseni boyunca kapladığı kalınlık (16 bit tam bunu paylaşır)
 function setDepthRange() {
   let lo = camera.near, hi = camera.far;
@@ -419,11 +492,13 @@ function drawEdges() {
 /* ---- malzemeler, CSG ---- */
 const DEFAULT_COLOR = '#38bdf8';
 const matCache = new Map();
-function matFor(color) {
-  const key = color || DEFAULT_COLOR;
+function matFor(color, p) {
+  const sunum = settings.gorunum === 'sunum';
+  const mid = p && p.mat || settings.mat || '';
+  const key = sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR;
   let m = matCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.5, metalness: 0.1 });
+    m = sunum ? sunumMalzeme(color, mid) : new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.5, metalness: 0.1 });
     matCache.set(key, m);
     applySectionTo(m);
   }
@@ -837,7 +912,7 @@ function buildResult(useColors) {
   const brushes = [];
   let result = null;
   vis.forEach((p, i) => {
-    const m = matFor(i > 0 && p.op === 'sub' ? baseColor : p.color);
+    const m = matFor(i > 0 && p.op === 'sub' ? baseColor : p.color, i > 0 && p.op === 'sub' ? vis[0] : p);
     const b = makeBrush(p, m);
     brushes.push({ p, geo: b.geometry });
     if (!result) { result = b; return; }
@@ -892,14 +967,20 @@ function rebuild(refit) {
     lastClean = clean;
     modelChanged();
 
-    let materials = matFor(vis[0].color);
+    let materials = matFor(vis[0].color, vis[0]);
     if (clean.groups.length) {
       const arr = Array.isArray(out.result.material) ? out.result.material : [out.result.material];
-      if (clean.groups.some((g) => g.materialIndex >= arr.length || !arr[g.materialIndex])) throw new Error('renk grupları tutarsız');
-      materials = arr;
+      // tek parça (CSG'den geçmemiş fırça): geometrinin kendi yüz grupları tek malzemeye düşer
+      if (!Array.isArray(out.result.material)) { clean.clearGroups(); materials = arr[0]; }
+      else {
+        if (clean.groups.some((g) => g.materialIndex >= arr.length || !arr[g.materialIndex])) throw new Error('renk grupları tutarsız');
+        materials = arr;
+      }
     }
     modelMesh = new THREE.Mesh(clean, materials);
+    modelMesh.castShadow = modelMesh.receiveShadow = settings.gorunum === 'sunum';
     modelGroup.add(modelMesh);
+    if (settings.gorunum === 'sunum') sunumGolge(clean.boundingBox);
     capMesh = new THREE.Mesh(clean, capMat);
     capMesh.layers.set(1);
     capMesh.visible = section.on;
@@ -1399,6 +1480,7 @@ function renderPanel() {
       '<div class="lbl h">Ekran</div>' +
       btn('Perspektif: ' + (settings.ortho ? 'yok (ortografik)' : 'var'), 'ortho', settings.ortho) +
       btn('📏 Ölçüm aracı: ' + (measure.on ? 'açık' : 'kapalı'), 'measure', measure.on) +
+      btn('✨ Sunum görünümü: ' + (settings.gorunum === 'sunum' ? 'açık' : 'kapalı'), 'sunum', settings.gorunum === 'sunum') +
       btn('Kenar çizgileri: ' + (settings.edges === false || edgesBroken ? 'kapalı' : 'açık'), 'edges', settings.edges !== false && !edgesBroken) +
       '<div class="lbl h">Modelin üstündeki ölçü yazıları</div>' +
       btn('Yok', 'dim-off', settings.dim === 'off') + btn('Tüm model', 'dim-model', settings.dim === 'model') + btn('Her parça', 'dim-part', settings.dim === 'part') +
@@ -4930,6 +5012,7 @@ document.addEventListener('click', (e) => {
   if (act === 'sheet-make') { makeSheet(false); return; }
   if (act === 'dc-bom' || act === 'dc-delik') { commit(); const k = act.slice(3); drawCfg[k] = !drawCfg[k]; renderPanel(); scheduleSave(); return; }
   if (act === 'edges') { settings.edges = settings.edges === false; afterSettings(); return; }
+  if (act === 'sunum') { settings.gorunum = settings.gorunum === 'sunum' ? '' : 'sunum'; sunumUygula(); rebuild(); afterSettings(); toast(settings.gorunum === 'sunum' ? 'Sunum görünümü: gölge, yansıma ve gerçek malzeme' : 'Çizim görünümü'); return; }
   if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib' || act === 'fmode-kanal') { cp.fmode = act.slice(6); renderPanel(); return; }
   if (act === 'face-kanal') { faceKanal(); return; }
   if (act.startsWith('kn-yon-')) { cp.knYon = act.slice(7); renderPanel(); return; }
@@ -5951,8 +6034,9 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
 
+if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();
 updateToolbar();
 rebuild(true);

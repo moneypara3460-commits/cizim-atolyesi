@@ -735,6 +735,25 @@ await T('Kırık parça: "kırık" işareti sunucuya gider, kırık / tamamlama 
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
+await T('Sunum görünümü: açık zemin, yansıma, gölge, koyu kenar çizgisi; renksiz parça malzemesinin (alüminyum) metal görünüşü, renkli parça boyalı; kapatınca eski görünüm', 'V-Sunum', async (a) => {
+  const { page } = a;
+  if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
+  await page.evaluate(() => { const p = window.__app.parts[0]; delete p.color; p.mat = 'aluminyum'; window.__app.rebuild(); });
+  const once = await page.evaluate(() => window.__app.sunum);
+  expect(!once.on && !once.shadow && once.grid && !once.bgTex, 'başta çizim görünümü: ' + JSON.stringify(once));
+  await act(page, 'tab-view'); await page.waitForTimeout(400);
+  await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(800);
+  const s = await page.evaluate(() => window.__app.sunum);
+  expect(s.on && s.shadow && s.env && s.bgTex && !s.grid && s.zemin && s.cast && s.edge === '1f2933', 'sunum açık: ' + JSON.stringify(s));
+  expect(s.mats[0] === 'MeshStandardMaterial:c8ced5:0.88', 'alüminyum metal: ' + s.mats[0]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:settings')).gorunum === 'sunum'), 'ayar kaydedildi');
+  await page.evaluate(() => { window.__app.parts[0].color = '#ef4444'; window.__app.rebuild(); });
+  { const mm = (await page.evaluate(() => window.__app.sunum)).mats; expect(mm[0] === 'MeshPhysicalMaterial:ef4444:0.25', 'renkli parça boyalı: ' + mm.join(',') + ' / ' + await page.evaluate(() => document.getElementById('msg').textContent + ' n=' + window.__app.parts.length)); }
+  await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(600);
+  const k = await page.evaluate(() => window.__app.sunum);
+  expect(!k.on && !k.shadow && !k.env && !k.bgTex && k.grid && !k.zemin && k.edge === 'f1f5f9', 'kapandı: ' + JSON.stringify(k));
+});
+
 await T('Yazıyla düzenle: "üstüne kapak ekle" → modelin özeti sunucuya gider, kapak dünya koordinatında eklenir, ölçü değişir; geri al eski hâline döndürür', 'C-AiDuzen', async (a) => {
   const { page } = a;
   let istek = null;
