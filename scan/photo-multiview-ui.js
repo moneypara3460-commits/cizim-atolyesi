@@ -2,6 +2,8 @@ import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToD
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261202k';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 import { kimlikKarti, kutuphaneKarsiligi } from './parca-kimlik.js?v=20261202j';
+import { olcuyeOturt, olcuDenetle, kesinlikOzeti } from './olcu-oturt.js?v=20261203a';
+import { onarimKarti, oturtmaHtml } from './onarim-kart.js?v=20261203a';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview';
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
@@ -36,7 +38,7 @@ export function openMultiViewPhotoModel(api) {
   root.innerHTML=`
 <div class="r"><button data-a="close">✕ Kapat</button><div class="ttl">AI Fotoğraftan CAD · Çoklu Görünüş</div></div>
 <div class="card"><b>En az 4 farklı açı gerekli.</b><div class="muted">Aynı parçayı ön, üst, yan ve perspektif açılarından çek. Tek fotoğrafla analiz başlatılamaz.</div><div id="mv-slots"></div></div>
-<div class="card"><b>Referans ölçüsü (önerilir)</b><div class="r" style="padding:6px 0"><input id="mv-known" type="number" min="1" max="5000" step=".1" placeholder="Ölçü (mm)" style="width:130px"><select id="mv-axis" style="flex:1"><option value="x">X genişliği</option><option value="y">Y yüksekliği</option><option value="z">Z derinliği</option></select></div><div class="muted">Kumpasla bildiğin tek bir ölçüyü gir. Ölçü girilmezse model ölçeği tahminidir. Fotoğraftan görünmeyen iç detaylar kesin olarak çıkarılamaz.</div><input id="mv-hint" maxlength="300" placeholder="Parça hakkında not (isteğe bağlı)" style="width:100%;margin-top:8px"></div>
+<div class="card"><b>Referans ölçüsü (önerilir)</b><div class="r" style="padding:6px 0"><input id="mv-known" type="number" min="1" max="5000" step=".1" placeholder="Ölçü (mm)" style="width:130px"><select id="mv-axis" style="flex:1"><option value="x">X genişliği</option><option value="y">Y yüksekliği</option><option value="z">Z derinliği</option></select></div><div class="muted">Kumpasla bildiğin tek bir ölçüyü gir. Ölçü girilmezse model ölçeği tahminidir. Fotoğraftan görünmeyen iç detaylar kesin olarak çıkarılamaz.</div><input id="mv-hint" maxlength="300" placeholder="Parça hakkında not (isteğe bağlı)" style="width:100%;margin-top:8px"><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="mv-kirik" type="checkbox"> 🔧 Parça kırık / eksik: sağlam hâlini tamamla</label></div>
 <div class="r"><button data-a="analyze" class="on grow">Fotoğrafları analiz et</button></div>
 <div class="card res" id="mv-result" style="display:none"></div>
 <div class="r" id="mv-add" style="display:none;padding-bottom:14px"><button data-a="add" class="ok grow">✓ Modeli CAD'e ekle</button></div>`;
@@ -50,7 +52,7 @@ export function openMultiViewPhotoModel(api) {
     }).join('');
   };
   render();
-  let model=null,busy=false,kimlik=null;
+  let model=null,busy=false,kimlik=null,sonVeri=null,sonKnown=null,sonAxis='x';
   root.addEventListener('change',ev=>{
     const id=ev.target.dataset.view, file=ev.target.files?.[0];
     if(!id||!file)return;
@@ -75,20 +77,39 @@ export function openMultiViewPhotoModel(api) {
         for(const p of list)images.push({view:p.view,image:await imageFileToDataUrl(p.file)});
         const h=await headers();
         let response;
-        try{response=await fetch(ENDPOINT,{method:'POST',headers:h,body:JSON.stringify({images,hint:$('mv-hint').value.trim(),known:known?{mm:known,axis}:undefined})});}
+        try{response=await fetch(ENDPOINT,{method:'POST',headers:h,body:JSON.stringify({images,hint:$('mv-hint').value.trim(),known:known?{mm:known,axis}:undefined,kirik:$('mv-kirik').checked||undefined})});}
         catch(e){throw new Error(AG_HATASI);}
         const data=await response.json().catch(()=>({}));
         if(!response.ok||!data.ok)throw new Error(aiHata(response.status,data));
+        sonVeri=data.result;sonKnown=known;sonAxis=axis;
         model=photoToParts(data.result,known,axis);
         if(!model.ok)throw new Error('Fotoğraflardan geçerli bir katı başlangıç modeli üretilemedi.');
         const bb=partsBounds(model.parts),solid=model.parts.filter(p=>p.op==='add').length,cut=model.parts.length-solid;
         $('mv-result').innerHTML='<b>Çoklu görünüş analizi tamamlandı</b>\n'+solid+' katı özellik'+(cut?', '+cut+' kesme özelliği':'')+'\nYaklaşık sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm (X × Y × Z)\nGüven: '+esc(data.result.confidence||'low')+'\n<span class="warn">'+esc([data.result.notes,...model.notes].filter(Boolean).join(' ' )||'Ölçüleri doğrulayın.')+'</span>\n<span class="muted">Bu aşamadaki model mevcut ilkel CAD özelliklerine çevrilir. Serbest biçimli NURBS yüzeylerin otomatik ve hassas rekonstrüksiyonu henüz garanti edilmez. Ölçüleri üretim öncesi doğrula.</span>';
         kimlik=data.result.identity||null;
-        const eski=document.getElementById('mv-kimlik'); if(eski)eski.remove();
+        for(const id of ['mv-kimlik','mv-onarim']){const eski=document.getElementById(id); if(eski)eski.remove();}
         if(kimlik)$('mv-result').insertAdjacentHTML('beforebegin',kimlikKarti(kimlik));
+        const onarim=onarimKarti(data.result.repair);
+        if(onarim)$('mv-result').insertAdjacentHTML('beforebegin',onarim);
         $('mv-add').style.display='';
       }catch(e){$('mv-result').innerHTML='<span class="err">'+esc(e.message||String(e))+'</span>';}
       finally{busy=false;}
+      return;
+    }
+    if(action==='oturt'&&sonVeri){
+      const olc=(sonVeri.repair&&sonVeri.repair.measure)||[],vals=[];
+      for(let i=0;i<olc.length;i++){const d=olcuDenetle(olc[i].field,root.querySelector('[data-olc="'+i+'"]').value);if(!d.ok){api.toast(olc[i].label+': '+d.hata);return;}vals.push(d.deger);}
+      if(!vals.some(v=>v!=null)){api.toast('En az bir ölçü gir');return;}
+      const o=olcuyeOturt(sonVeri,vals);
+      // doğrusal ölçü girilmediyse (yalnız diş sayısı) baştaki referans ölçüsü geçerli kalır
+      const dogrusal=olc.some((m,i)=>m.field!=='teeth'&&vals[i]!=null);
+      const yeni=photoToParts(o.result,dogrusal?null:sonKnown,sonAxis);
+      if(!yeni.ok){api.toast('Ölçülerle model kurulamadı');return;}
+      model=yeni;
+      const bb=partsBounds(model.parts);
+      $('mv-olc-sonuc').innerHTML=oturtmaHtml(o,kesinlikOzeti(o.durum))+'<div class="muted">Yeni sınır: '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm</div>';
+      $('mv-result').innerHTML='<b>Model kumpas ölçülerine oturtuldu</b>\n'+model.parts.filter(p=>p.op==='add').length+' katı özellik · sınır '+fmt(bb.size[0])+' × '+fmt(bb.size[1])+' × '+fmt(bb.size[2])+' mm\n<span class="muted">Her ölçünün kaynağı üstteki kartta: ✅ ölçüldü, 📐 standart, ⚠️ tahmin.</span>';
+      api.toast('Model ölçülere oturtuldu');
       return;
     }
     if(action==='std'&&kimlik){

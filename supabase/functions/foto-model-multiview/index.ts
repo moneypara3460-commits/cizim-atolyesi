@@ -5,6 +5,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
 import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
+import { TAMAMLA_ISTEGI, onarimTemizle, indeksHaritasi } from '../_shared/tamamla.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -22,11 +23,11 @@ const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const N = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
 
-const prompt = (hint: string, known: number | null, axis: string | null) => `You are a senior mechanical CAD reconstruction engineer. You receive 4-8 photographs of THE SAME physical object, each labeled with its camera view. Analyze them together, not independently.
+const prompt = (hint: string, known: number | null, axis: string | null, kirik = false) => `You are a senior mechanical CAD reconstruction engineer. You receive 4-8 photographs of THE SAME physical object, each labeled with its camera view. Analyze them together, not independently.
 Required views: front, top, side, perspective. Optional views may include back, bottom and details.
 User description: ${hint || 'Not provided'}.
 ${known ? `A measured reference dimension is ${known} mm along ${axis || 'the longest overall dimension'}. Use it to establish scale, but label all other inferred dimensions as estimates.` : 'No physical reference dimension was supplied. You MUST treat every dimension as an estimate in arbitrary inferred millimetre scale and set confidence low. Do not imply dimensional accuracy.'}
-Reconcile the silhouettes and visible features across views. Identify planes, cylinders, cones, holes, slots, pockets, fillets, chamfers, concave/convex surfaces and symmetry. Do not infer hidden internal geometry unless visible in a view. If a feature is ambiguous, omit it and explain uncertainty.
+Reconcile the silhouettes and visible features across views. Identify planes, cylinders, cones, holes, slots, pockets, fillets, chamfers, concave/convex surfaces and symmetry. Do not infer hidden internal geometry unless visible in a view (reconstructing broken / missing regions is required, see below). If a feature is ambiguous, omit it and explain uncertainty.
 Output coordinate system: X width, Y vertical/up, Z depth; base at Y=0, centered X=Z=0.
 Allowed primitives (read the position rules carefully):
 - box: {type:"box",op:"add|sub",w,h,l,x,y,z,r?,c?}  (w = X size, h = Y size, l = Z size; x,z = centre, y = BOTTOM of the box, not its centre)
@@ -42,12 +43,13 @@ Coordinates and dimensions in mm. Use a meaningful decomposition, not a generic 
 For rotationally symmetric shapes (bowls, ashtrays, funnels, cups, knobs, pulleys, turned shafts) use revolve and trace the real outline from the side view, including curved walls, conical/funnel bottoms and lips, as many short straight segments. A hollow vessel is one add revolve whose profile is the wall cross-section, or an add revolve plus a sub revolve for the cavity. Do not claim true NURBS/freeform reconstruction from photographs; for non-rotational freeform surfaces say so in notes.
 Every add primitive MUST touch or overlap at least one other add primitive so the result is ONE connected solid resting on Y=0: no floating parts, no gaps between features that are joined in the photos (let joined parts overlap by about 1 mm).
 ${KIMLIK_ISTEGI}
+${TAMAMLA_ISTEGI(kirik)}
 Return ONLY JSON:
-{"identity":{...},"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
+{"identity":{...},"repair":{...},"kind":"prizmatik|torna|sac|karma|diger","confidence":"high|medium|low","notes":"Turkish uncertainty and geometry notes, max 500 chars","view":"views used","reference":{"axis":"x|y|z|diameter|length|width|height","mm":number}|null,"parts":[...]}
 `;
 
 function clean(p: Record<string, unknown>) {
-  const parts = (Array.isArray(p.parts) ? p.parts : []).slice(0, 60).map((q: Record<string, unknown>) => {
+  const ham = (Array.isArray(p.parts) ? p.parts : []).slice(0, 60).map((q: Record<string, unknown>) => {
     if (!q || !TYPES.includes(q.type as string)) return null;
     const o: Record<string, unknown> = { type: q.type, op: q.op === 'sub' ? 'sub' : 'add', axis: ['x','y','z'].includes(q.axis as string) ? q.axis : 'y' };
     for (const k of ['w','h','l','d','d2','di']) { const v=N(q[k],0,5000); if(v!==null)o[k]=v; }
@@ -76,12 +78,14 @@ function clean(p: Record<string, unknown>) {
       if(path.length<2||!N(q.d,0.5,500))return null; o.path=path; o.d=N(q.d,0.5,500); o.op='add';
     }
     return o;
-  }).filter(Boolean);
+  });
+  const harita=indeksHaritasi(ham);
+  const parts=ham.filter(Boolean) as Record<string, unknown>[];
   const txt=(v:unknown,n:number)=>typeof v==='string'?v.replace(/[<>]/g,'').slice(0,n):'';
   return {
     kind:['prizmatik','torna','sac','karma','diger'].includes(p.kind as string)?p.kind:'diger',
     confidence:['high','medium','low'].includes(p.confidence as string)?p.confidence:'low',
-    notes:txt(p.notes,500), view:txt(p.view,120), parts, identity:kimlikTemizle(p.identity),
+    notes:txt(p.notes,500), view:txt(p.view,120), parts, identity:kimlikTemizle(p.identity), repair:onarimTemizle(p.repair,harita,parts),
   };
 }
 
@@ -95,7 +99,8 @@ Deno.serve(async (req) => {
   const parsed=await jsonOku(req,26_000_000);
   if(parsed.status===413)return json(413,{error:'Fotoğrafların toplam boyutu çok büyük.'});
   if(!parsed.body||typeof parsed.body!=='object')return json(400,{error:'Geçersiz istek'});
-  const body=parsed.body as {images?:unknown;hint?:unknown;known?:{mm?:unknown;axis?:unknown}};
+  const body=parsed.body as {images?:unknown;hint?:unknown;known?:{mm?:unknown;axis?:unknown};kirik?:unknown};
+  const kirik=body.kirik===true;
   if(!Array.isArray(body.images)||body.images.length<4||body.images.length>8)
     return json(400,{error:'Ön, üst, yan ve perspektif olmak üzere en az 4 fotoğraf gerekli.'});
   const images: {view:string;media_type:string;data:string}[]=[];
@@ -122,13 +127,13 @@ Deno.serve(async (req) => {
   if(!allowed)return json(429,{error:'Bugünkü fotoğraftan model sınırına ulaşıldı, yarın tekrar dene.'});
   const content:any[]=[];
   for(const im of images){content.push({type:'text',text:'IMAGE VIEW: '+im.view});content.push({type:'image',source:{type:'base64',media_type:im.media_type,data:im.data}});}
-  content.push({type:'text',text:prompt(hint,known,axis)});
+  content.push({type:'text',text:prompt(hint,known,axis,kirik)});
   let response:Response;
   try {
     response=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json'},
-      body:JSON.stringify({model:Deno.env.get('AI_MODEL')||'claude-sonnet-5-5',max_tokens:8000,messages:[{role:'user',content}]}),
+      body:JSON.stringify({model:Deno.env.get('AI_MODEL')||'claude-sonnet-5-5',max_tokens:9000,messages:[{role:'user',content}]}),
     });
   } catch(e){console.error(e);return json(502,{error:'Yapay zekâ servisine ulaşılamadı'});}
   const out=await response.json().catch(()=>({}));

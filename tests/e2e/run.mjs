@@ -696,6 +696,45 @@ await T('Fotoğraftan parça tanıma: rulman 6204 tanınır (ad, standart, ne i�
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
+await T('Kırık parça: "kırık" işareti sunucuya gider, kırık / tamamlama kartı çıkar; kumpas ölçüleri girilince dişli m2 standarda oturur, delik birebir, CAD\'e eklenen dişli modülü 2', 'C-FotoKirik', async (a) => {
+  const { page } = a;
+  const png = path.join(ROOT, 'tanitim/img/cad.jpg');
+  let istek = null;
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/foto-model-multiview', async (r) => {
+    istek = JSON.parse(r.request().postData() || '{}');
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { kind: 'torna', confidence: 'medium', view: 'çoklu', notes: '',
+      parts: [{ type: 'gear', op: 'add', axis: 'y', teeth: 30, d: 69.1, h: 21.6, x: 0, y: 0, z: 0 }, { type: 'cylinder', op: 'sub', axis: 'y', d: 21.6, h: 25.9, x: 0, y: -2.16, z: 0 }],
+      repair: { damaged: true, damage: 'Üç diş kökünden kırık', completed: 'Sağlam dişlerin aralığından 30 dişin tamamı çizildi', symmetry: 'gear', count: 30, measure: [
+        { part: 0, field: 'd', label: 'Dış çap: sağlam iki dişin tepesinden', est: 69.1 }, { part: 1, field: 'd', label: 'Göbek deliği çapı', est: 21.6 },
+        { part: 0, field: 'h', label: 'Diş genişliği', est: 21.6 }, { part: 0, field: 'teeth', label: 'Diş sayısı', est: 30 }] } } }) });
+  });
+  await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  await act(page, 'photo-model');
+  await page.waitForSelector('#mv-slots [data-view="front"]');
+  for (const view of ['front', 'top', 'side', 'perspective']) await page.locator('#mv-slots [data-view="' + view + '"]').setInputFiles(png);
+  await page.locator('#mv-kirik').check();
+  await page.locator('#sc [data-a="analyze"]').click();
+  await page.waitForSelector('#mv-onarim', { timeout: 30000 });
+  expect(istek && istek.kirik === true, 'kırık işareti gitti');
+  const k = await page.locator('#mv-onarim').innerText();
+  expect(/Kırık \/ eksik parça tamamlandı/.test(k) && /Üç diş kökünden kırık/.test(k) && /30 dişin tamamı/.test(k) && /30 tekrar/.test(k) && /Göbek deliği çapı/.test(k), 'kart: ' + k);
+  await page.fill('[data-olc="0"]', '63,7');
+  await page.fill('[data-olc="1"]', '20');
+  await page.fill('[data-olc="2"]', '20');
+  await page.fill('[data-olc="3"]', '30');
+  await page.locator('#mv-onarim [data-a="oturt"]').click();
+  await waitText(page, '#mv-olc-sonuc', /Bütün kritik ölçüler kesin/, 10000);
+  const s = await page.locator('#mv-olc-sonuc').innerText();
+  expect(/modül 2, dış çap 64 mm/.test(s) && /ölçülen 63,7/.test(s) && /Yeni sınır: 64 × 20 × 64 mm/.test(s), 'oturtma sonucu: ' + s);
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#sc [data-a="add"]').click();
+  await page.waitForFunction((n) => window.__app.parts.length > n, n0, { timeout: 15000 });
+  const g = await page.evaluate((n) => { const yeni = window.__app.parts.slice(n); const d = yeni.find((q) => q.gear); const h = yeni.find((q) => q.op === 'sub'); return { gm: d && d.gm, gz: d && d.gz, hd: h && h.d }; }, n0);
+  expect(g.gm === 2 && g.gz === 30 && g.hd === 20, 'CAD dişli m2 z30, delik Ø20: ' + JSON.stringify(g));
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
+});
+
 await T('Yazıyla düzenle: "üstüne kapak ekle" → modelin özeti sunucuya gider, kapak dünya koordinatında eklenir, ölçü değişir; geri al eski hâline döndürür', 'C-AiDuzen', async (a) => {
   const { page } = a;
   let istek = null;
