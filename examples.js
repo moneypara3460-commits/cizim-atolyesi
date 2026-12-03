@@ -1,6 +1,6 @@
 // Hazır örnek projeler: tek dokunuşla yüklenir, özellikleri denemek ve öğrenmek için.
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
-import { newPart } from './logic.js?v=20261202g';
+import { newPart } from './logic.js?v=20261203a';
 import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261203b';
 
 export const EXAMPLES = [
