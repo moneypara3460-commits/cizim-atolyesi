@@ -398,6 +398,54 @@ await T('Dairesel delik dizisi: flanş yüzüne dokun → merkez flanş ekseni (
   expect(Math.abs(k[1] - k[0] - 12) < 0.01 && Math.abs(k[3] - k[2] - 30) < 0.01 && Math.abs(k[5] - k[4] - 40) < 0.01 && Math.abs((k[0] + k[1]) / 2 - 200) < 0.01, 'yan kroki kutusu: ' + JSON.stringify(k));
 });
 
+/* ---------- V-Disli: helis, konik, sonsuz vida, kremayer, zincir dişlisi ---------- */
+await T('Dişli türleri: düz dişliyi helis / konik / sonsuz vida / kremayer / zincire çevir, eşlerini ekle (doğru mesafe ve yön), model çizilir', 'V-Disli', async (a) => {
+  const { page } = a;
+  // araç çubuğundaki Dişli düğmesi (menü kapalı olabilir: doğrudan tıklanır)
+  const yeniDisli = async () => { await page.evaluate(() => { const A = window.__app; A.parts.splice(0); A.refreshAll(true); document.querySelector('[data-act="add-gear"]').click(); }); await page.waitForTimeout(400); await tab(page, 'dims'); };
+  await yeniDisli();
+  const sec = () => page.evaluate(() => { const P = window.__app.parts; const q = P[P.length - 1]; return { n: P.length, gt: q.gt, name: q.name, x: q.x, y: q.y, z: q.z, rx: q.rx, rz: q.rz, h: q.h, gbeta: q.gbeta, gm: q.gm, gz: q.gz }; });
+  const cizildi = () => page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000);
+  // helis
+  await act(page, 'gt-helis'); await page.waitForTimeout(400);
+  let r = await sec();
+  expect(r.gt === 'helis' && /Helis dişli mₙ2 z20 β15° sağ/.test(r.name) && await cizildi(), 'helis: ' + JSON.stringify(r));
+  expect(/Alın modülü mₜ 2,07/.test(await body(page)), 'helis bilgisi');
+  await act(page, 'mc-gearpair'); await page.waitForTimeout(500);
+  r = await sec();
+  const aH = (2 / Math.cos(15 * Math.PI / 180)) * (20 + 40) / 2;
+  expect(r.gbeta === -15 && Math.abs(r.x - aH) < 0.01, 'eş helis ters el, a = ' + aH.toFixed(3) + ': ' + JSON.stringify(r));
+  // konik (yeni dişli)
+  await yeniDisli();
+  await act(page, 'gt-konik'); await page.waitForTimeout(400);
+  expect(/Bölüm konisi açısı δ 45/.test(await body(page)), 'konik δ 45°');
+  const g = await sec();
+  await act(page, 'mc-gearpair'); await page.waitForTimeout(500);
+  r = await sec();
+  const R = 40 / (2 * Math.sin(Math.PI / 4)), tepe = R * Math.cos(Math.PI / 4);
+  expect(r.rz === 90 && Math.abs(r.y - (g.y + tepe)) < 0.01 && Math.abs(r.x - (g.x + tepe)) < 0.01, 'eş konik 90°, ortak tepe: ' + JSON.stringify([g, r]));
+  // sonsuz vida + çark
+  await yeniDisli();
+  await act(page, 'gt-vida'); await page.waitForTimeout(400);
+  const w = await sec();
+  expect(/Sonsuz vida m2 · 1 ağız/.test(w.name) && /adım açısı γ 5,71°/.test(await body(page)), 'vida: ' + JSON.stringify(w));
+  await act(page, 'mc-gearpair'); await page.waitForTimeout(500);
+  r = await sec();
+  expect(r.gt === 'helis' && r.gz === 40 && r.rx === 90 && Math.abs(r.x - (w.x + (20 + 80) / 2)) < 0.01 && Math.abs(r.gbeta - 5.7106) < 0.001, 'çark: ' + JSON.stringify(r));
+  // kremayer ve zincir
+  await yeniDisli();
+  await act(page, 'gt-kremayer'); await page.waitForTimeout(400);
+  r = await sec();
+  expect(/Kremayer m2 · 20 diş/.test(r.name) && Math.abs(r.h - 10) < 1e-9, 'kremayer: ' + JSON.stringify(r));
+  await yeniDisli();
+  await act(page, 'gt-zincir'); await page.waitForTimeout(400);
+  await act(page, 'zn-12B'); await page.waitForTimeout(400);
+  r = await sec();
+  expect(/Zincir dişlisi 12B z20/.test(r.name) && Math.abs(r.h - 0.95 * 11.68) < 1e-3 && /Bölüm dairesi Ø121,78/.test(await body(page)), 'zincir: ' + JSON.stringify(r));
+  expect(await cizildi(), 'model çizildi');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- C-Delik: delik sihirbazı (ISO tablolarından kılavuz / kademeli delik) ---------- */
 await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgisi), B-Rep hacmi kesin; sil (yardımcılarla), M6 kademeli boydan boya', 'C-Delik', async ({ page }) => {
   await tab(page, 'face');
