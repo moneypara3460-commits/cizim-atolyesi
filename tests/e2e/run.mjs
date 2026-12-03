@@ -735,6 +735,33 @@ await T('Kırık parça: "kırık" işareti sunucuya gider, kırık / tamamlama 
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/foto-model-multiview')));
 });
 
+await T('Yazıyla düzenle: "köşelere M6 havşa delik, ortaya kılavuz" → standart delikler ISO ölçüleriyle (Ø6,6, havşa, M8 kılavuz Ø6,8), modelden gerçekten oyulur', 'C-AiDelik', async (a) => {
+  const { page } = a;
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle', async (r) => {
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, result: { notes: 'İki köşeye M6 havşa, ortaya M8 kılavuz', ops: [
+      { action: 'add', part: { type: 'hole', op: 'sub', kind: 'havsa', std: 'M6', axis: 'y', dir: -1, x: -20, y: 20, z: 0, through: true } },
+      { action: 'add', part: { type: 'hole', op: 'sub', kind: 'havsa', std: 'M6', axis: 'y', dir: -1, x: 20, y: 20, z: 0, through: true } },
+      { action: 'add', part: { type: 'hole', op: 'sub', kind: 'klavuz', std: 'M8', axis: 'y', dir: -1, x: 0, y: 20, z: 0, depth: 12 } },
+    ] } }) });
+  });
+  await page.evaluate(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+  if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'ai-duzenle');
+  await page.waitForSelector('#aid textarea');
+  await page.fill('#aid-k', 'Köşelere M6 havşa delik, ortaya M8 kılavuz');
+  await page.locator('#aid [data-a="uygula"]').click();
+  await waitText(page, '#aid-res', /parça eklendi/, 15000);
+  const yeni = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, op: q.op, d: q.d, d2: q.d2, name: q.name, hole: q.hole ? { label: q.hole.label, thread: q.hole.thread && q.hole.thread.olcu } : null })), n0);
+  const ana = yeni.filter((q) => q.hole);
+  expect(ana.length === 3 && ana.filter((q) => q.d === 6.6).length === 2 && ana.some((q) => q.d === 6.8 && q.hole.thread === 'M8'), 'delikler: ' + JSON.stringify(ana));
+  expect(yeni.filter((q) => /havşa$/.test(q.name)).length === 2 && yeni.every((q) => q.op === 'sub'), 'havşa konileri: ' + JSON.stringify(yeni.map((q) => q.name)));
+  expect(yeni.some((q) => /matkap ucu$/.test(q.name) && q.type === 'cone'), 'kör kılavuz deliğinde matkap ucu');
+  await page.locator('#aid [data-a="kapat"]').click();
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/model-duzenle')));
+});
+
 await T('Yazıyla düzenle: "üstüne kapak ekle" → modelin özeti sunucuya gider, kapak dünya koordinatında eklenir, ölçü değişir; geri al eski hâline döndürür', 'C-AiDuzen', async (a) => {
   const { page } = a;
   let istek = null;

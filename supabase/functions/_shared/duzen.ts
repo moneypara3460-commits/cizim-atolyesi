@@ -1,6 +1,8 @@
 // Yazıyla model düzenleme (model-duzenle): istek metni, model özeti ve yapay zekâ yanıtının temizlenmesi.
 // Yapay zekâ yanıtı güvenilmez girdidir: yalnız bilinen işlemler, bilinen parça kimlikleri ve sınırlı sayılar geçer.
 
+import { OZELLIK_ISTEGI, ozellikTemizle, disTemizle } from './ozellik.ts';
+
 export const ILKEL_TIPLER = ['box', 'cylinder', 'cone', 'tube', 'sphere', 'sketch', 'revolve', 'sweep', 'gear'];
 // var olan parçada değiştirilebilen sayısal alanlar
 export const AYAR_ALANLARI = ['w', 'h', 'l', 'd', 'd2', 'di', 'x', 'y', 'z', 'r', 'c', 'rx', 'ry', 'rz'];
@@ -13,8 +15,10 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 // Tek temel şekil (fotoğraftan model fonksiyonlarıyla aynı kurallar)
 // deno-lint-ignore no-explicit-any
 export function ilkelTemizle(q: any): Record<string, unknown> | null {
+  const oz = ozellikTemizle(q); if (oz !== undefined) return oz;
   if (!q || typeof q !== 'object' || !ILKEL_TIPLER.includes(q.type)) return null;
   const o: Record<string, unknown> = { type: q.type, op: q.op === 'sub' ? 'sub' : 'add', axis: ['x', 'y', 'z'].includes(q.axis) ? q.axis : 'y' };
+  if ((q.type === 'cylinder' || q.type === 'tube') && q.op !== 'sub') { const t = disTemizle(q.thread); if (t) o.thread = t; }
   for (const k of ['w', 'h', 'l', 'd', 'd2', 'di']) { const v = N(q[k], 0, 5000); if (v !== null) o[k] = v; }
   for (const k of ['x', 'y', 'z']) o[k] = N(q[k], -5000, 5000) ?? 0;
   for (const k of ['r', 'c']) { const v = N(q[k], 0, 500); if (v) o[k] = v; }
@@ -90,7 +94,8 @@ PRIMITIVE (absolute world coordinates, mm):
 - revolve: {"type":"revolve","op":..,"axis":"x|y|z","prof":[[r,v],...] closed half-section (r = distance from axis >= 0, v = along the axis from the base point),"x","y","z"} for caps, knobs, rims, bowls and any turned shape
 - sweep: {"type":"sweep","op":"add","d":rod diameter,"path":[[x,y,z],...] 2-30 centre-line points,"r"?: corner radius} for handles, hooks, bent rods
 - gear: {"type":"gear","op":"add|sub","axis":"x|y|z","teeth","d":tip diameter,"h":face width,"x","y","z": centre of start face}
-Rules: change only what the command asks; keep every other part as it is. Size new features in proportion to the existing model using the bounding boxes (e.g. a cap / lid sits on the TOP opening of the part it closes: same outline plus a small wall clearance, a few mm thick, and if it is a slip-on cap let it overlap the neck downwards). New solids must touch or overlap the part they belong to (about 1 mm overlap) so the model stays ONE connected solid. Through holes: make the sub part 2 mm longer than the material on both sides. Max ${MAX_ISLEM} ops. If the command cannot be done or is unclear, return "ops":[] and explain in notes in Turkish what information is missing.`;
+${OZELLIK_ISTEGI}
+Rules: change only what the command asks; keep every other part as it is. Size new features in proportion to the existing model using the bounding boxes (e.g. a cap / lid sits on the TOP opening of the part it closes: same outline plus a small wall clearance, a few mm thick, and if it is a slip-on cap let it overlap the neck downwards). New solids must touch or overlap the part they belong to (about 1 mm overlap) so the model stays ONE connected solid. Bolt / screw holes ("M6 delik", "havşa", "kılavuz", "kademeli") use "hole"; other through holes: make the sub part 2 mm longer than the material on both sides. Max ${MAX_ISLEM} ops. If the command cannot be done or is unclear, return "ops":[] and explain in notes in Turkish what information is missing.`;
 
 // Yanıt → { notes, ops }. Bilinmeyen kimlikli işlem atılır.
 // deno-lint-ignore no-explicit-any
