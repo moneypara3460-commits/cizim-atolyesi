@@ -172,6 +172,7 @@ const CMDS = [
   C('Tasarım', '2B çizim', 'AutoCAD tarzı çizim, DXF', '2b çizim dxf autocad', { act: 'cad2d' }, 'draw'),
   C('Tasarım', 'Tarama / STL içe aktar', 'STL, OBJ, PLY, GLB → düzenlenebilir CAD ya da ağ', 'tarama stl obj ply glb içe aktar mesh ağ fotogrametri photo cad tersine mühendislik', { act: 'scan-import' }, 'cube'),
   C('Tasarım', 'Tek fotoğraftan tahmini model', 'Yapay zekâ ile kaba 3B model (internet, giriş gerekir)', 'fotoğraf foto resim tahmini model yapay zeka 3b photo', { act: 'photo-model' }, 'eye'),
+  C('Tasarım', 'Sunum görünümü', 'SolidWorks gibi açık zemin, gölge, yansıma ve gerçek malzeme görünüşü (aç / kapat)', 'sunum görünüm gerçekçi render gölge malzeme parlak solidworks fotoğraf beyaz zemin', { act: 'sunum' }, 'eye'),
   C('Tasarım', 'Yazıyla düzenle', 'Yapay zekâya yaz: kapak ekle, delik aç, boyu uzat (internet, giriş gerekir)', 'yazı komut düzenle yapay zeka kapak ekle değiştir ai edit', { act: 'ai-duzenle' }, 'pen'),
   T('dims', 'Ölçüler', 'Seçili parçanın boyutları', 'ölçü boyut çap yükseklik genişlik', 'ruler'),
   T('type', 'Tür değiştir', 'Parçanın şeklini değiştir', 'tür şekil', 'cube'),
