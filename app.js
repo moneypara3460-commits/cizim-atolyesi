@@ -58,6 +58,8 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
+import * as ELM from './elemanlar.js?v=20261203a';
+import { openElemanlar } from './eleman-ui.js?v=20261203a';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -3395,6 +3397,39 @@ function faceStdPart() {
   toast(t.ad + ' eklendi' + (snap ? ' (deliğin eksenine ortalandı)' : ''));
 }
 // Standart parçayı (vida, somun, pul, rulman) yüzey seçmeden modelin yanına ekler (fotoğraftan tanıma "kütüphaneden ekle")
+// Makine elemanı (IEC motor, UCP / UCF, NMRV, ayak, tekerlek, sigma): her alt parça (gövde, mil, rulman…) ayrı ağ parçası,
+// ilki ana, diğerleri ona sabit bağlı. Konumlar elemanın kendi çerçevesinde; bütün grup modelin yanına, tabanı zemine konur.
+ELM.ucgenleyiciVer((d, h) => THREE.ShapeUtils.triangulateShape(d.map(([x, y]) => new THREE.Vector2(x, y)), h.map((L) => L.map(([x, y]) => new THREE.Vector2(x, y)))));
+function elemanEkle(o) {
+  let e;
+  try { e = ELM.eleman(o); } catch (err) { console.error(err); toast('Eleman üretilemedi'); return null; }
+  const kutular = e.parcalar.map((q) => ELM.kutuOf(q.pos));
+  const minY = Math.min(...kutular.map((k) => k.min[1])), minX = Math.min(...kutular.map((k) => k.min[0]));
+  const dx = besideModel(minX);
+  commit();
+  let main = null;
+  e.parcalar.forEach((q, i) => {
+    const k = kutular[i], c = [(k.min[0] + k.max[0]) / 2, (k.min[1] + k.max[1]) / 2, (k.min[2] + k.max[2]) / 2];
+    const pos = new Float32Array(q.pos.length);
+    for (let j = 0; j < pos.length; j += 3) { pos[j] = q.pos[j] - c[0]; pos[j + 1] = q.pos[j + 1] - c[1]; pos[j + 2] = q.pos[j + 2] - c[2]; }
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    try { g = toCreasedNormals(g, 35 * RAD); } catch (err) { g.computeVertexNormals(); }
+    const key = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    meshStore.set(key, packMesh(g.attributes.position.array, g.attributes.normal.array));
+    const p = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: c[0] + dx, y: k.min[1] - minY, z: c[2], h: Math.max(k.max[1] - k.min[1], 0.01), mk: key, name: q.ad };
+    if (q.renk) p.color = q.renk;
+    if (q.mat) p.mat = q.mat;
+    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ad: e.bilgi.ad }; }
+    else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
+    parts.push(p);
+  });
+  selOff = null; sel = main.id;
+  refreshAll(true);
+  scheduleSave();
+  toast(e.bilgi.ad + ' eklendi');
+  return main;
+}
 function stdSerbestEkle(o) {
   const t = STD.tarif(o);
   const kay = -Math.min(...t.parcalar.map((sp) => sp.taban));   // en alt nokta zemine
@@ -5112,6 +5147,7 @@ document.addEventListener('click', (e) => {
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
   if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
+  if (act === 'elemanlar') { openElemanlar({ ekle: elemanEkle, toast }); return; }
   if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
   if (act === 'projects') { openDialog(); return; }
@@ -6036,7 +6072,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();
