@@ -785,6 +785,26 @@ await T('Makine elemanları: kütüphaneden UCP205 ve IEC 80M B3 motor eklenir; 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça modelin yanına ve zemine konur, Montaj sekmesi açılır', 'C-StepYanina', async (a) => {
+  const { page } = a;
+  await tab(page, 'occt');
+  await act(page, 'oc-model');
+  await waitText(page, '#tabbody', /Geçerli katı|Sorunlu geometri|⚠/, 120000);
+  const step = await download(page, () => act(page, 'oc-step-out'));
+  expect(/^ISO-10303-21;/.test(step.text), 'STEP');
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'elemanlar'); await page.waitForSelector('#elm');
+  expect(/üreticinin STEP modeli/.test(await page.locator('#elm').innerText()), 'STEP bölümü');
+  await choose(page, () => page.locator('#elm [data-a="step"]').click(), tmp('uretici.step', step.text));
+  await page.waitForFunction((n) => window.__app.parts.length > n, n0, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => { const A = window.__app, P = A.parts, q = P[P.length - 1]; A.lastClean.computeBoundingBox();
+    const others = P.slice(0, -1).filter((o) => !o.hidden); return { type: q.type, y: q.y, x: q.x, tip: document.getElementById('tipcard')?.innerText || '', mate: /Kalıcı eşleşme/.test(document.getElementById('tabbody')?.innerText || ''), n: others.length }; });
+  expect(r.type === 'mesh' && Math.abs(r.y) < 1e-6 && r.x > 0, 'zemine, yanına: ' + JSON.stringify(r));
+  expect(r.mate && /Yüzü yüze oturt/.test(r.tip), 'Montaj sekmesi ve ipucu: ' + JSON.stringify(r));
+  expect(!(await page.locator('#elm').count()), 'pencere kapandı');
+});
+
 await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);

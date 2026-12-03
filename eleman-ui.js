@@ -4,6 +4,16 @@ import * as E from './elemanlar.js?v=20261203b';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SIMGE = { motor: '⚙️', ucp: '🛞', ucf: '🔲', nmrv: '🧱', ayak: '🦶', teker: '🛒', sigma: '📏' };
+// üreticilerin ücretsiz CAD indirme yerleri (tür başına) — yalnız yönlendirme metni
+const KAYNAK = {
+  motor: 'Motor üreticilerinin sitelerinde (ör. WEG, Siemens, ABB, Gamak) ürün sayfasında "CAD / 3D" bölümünde STEP vardır.',
+  ucp: 'Rulman üreticileri (SKF, NSK, FYH, NTN) ve TraceParts / 3Dfindit kataloglarında UCP modelleri vardır.',
+  ucf: 'Rulman üreticileri (SKF, NSK, FYH, NTN) ve TraceParts / 3Dfindit kataloglarında UCF modelleri vardır.',
+  nmrv: 'Redüktör üreticileri (Motovario, Bonfiglioli, Yılmaz Redüktör) ürün seçicilerinde STEP indirilebilir.',
+  ayak: 'Elesa-Ganter, Norelem gibi makine elemanı üreticileri ayak modellerini STEP olarak verir.',
+  teker: 'Tekerlek üreticileri (Blickle, Tente, Kaiser) ürün sayfalarında STEP verir.',
+  sigma: 'Profil üreticileri (Bosch Rexroth, item, Misumi) profil modellerini STEP olarak verir.',
+};
 let son = { tur: 'motor', olcu: '80M', varyant: 'b3', boy: 500 };
 
 export function openElemanlar(api) {
@@ -38,7 +48,9 @@ ${v ? `<select id="elm-var">${v.map(([k, ad]) => `<option value="${k}"${k === so
 ${tur === 'sigma' ? `<label class="muted">Boy</label><input id="elm-boy" type="text" inputmode="decimal" size="6" value="${son.boy}"> mm` : ''}</div>
 ${b ? `<table>${b.olcu.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td></tr>`).join('')}</table>
 <div class="muted">Kaynak: ${esc(b.kaynak)}${b.not ? '<br>' + esc(b.not) : ''}</div>` : ''}
-<div class="r" style="margin-top:10px"><button class="ok" data-a="ekle">＋ ${esc(b ? b.ad : 'Ekle')} ekle</button></div>`;
+<div class="r" style="margin-top:10px"><button class="ok" data-a="ekle">＋ ${esc(b ? b.ad : 'Ekle')} ekle</button></div>
+<div style="margin-top:12px;border-top:1px solid #1e293b;padding-top:10px"><div class="r"><div class="ttl" style="font-size:13px">📥 Birebir aynısı: üreticinin STEP modeli</div><button data-a="step">STEP dosyası seç</button></div>
+<div class="muted">Markanın kendi 3B modeli en doğrusudur. ${esc(KAYNAK[tur])} Dosyayı (.step / .stp) indirip seç: modelin yanına konur, Montaj sekmesinde yüzü yüze ya da eş merkezli oturt.</div></div>`;
   };
   ciz();
   root.addEventListener('change', (ev) => {
@@ -52,6 +64,7 @@ ${b ? `<table>${b.olcu.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td>
     const a = el.dataset.a;
     if (a === 'kapat') { root.remove(); return; }
     if (a === 'tur') { son.tur = el.dataset.v; ciz(); return; }
+    if (a === 'step') { if (api.stepAl) api.stepAl(); return; }
     if (a === 'ekle') {
       const boy = root.querySelector('#elm-boy');
       if (boy) { const n = parseFloat(String(boy.value).replace(',', '.')); son.boy = Number.isFinite(n) ? Math.max(10, Math.min(6000, n)) : 500; }
