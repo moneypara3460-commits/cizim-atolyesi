@@ -1299,16 +1299,19 @@ function renderPanel() {
       body = '<div class="lbl" style="flex:1 0 100%">Modelde bir yüze dokun.</div>';
       hint = 'Dokunduğun yüz sarı renkte işaretlenir; delik, çıkıntı ya da kroki o yüze dik oluşur.';
     } else if (cp.fmode === 'lib') {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib', true) + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + stdPartHtml() +
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib', true) + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + btn('📐 Kaburga', 'fmode-kaburga', cp.fmode === 'kaburga') + stdPartHtml() +
         btn('⬇ Parçayı ekle', 'face-std');
       hint = 'Parça dokunduğun yüze oturur (vida başı yüzeyde, gövdesi içeri). Yakında delik varsa parça deliğin eksenine ortalanır. Ölçüler ISO 4762, ISO 4032, ISO 7089 ve rulman ana ölçülerinden (ISO 15); rulman sadeleştirilmiş halkadır.';
+    } else if (cp.fmode === 'kaburga') {
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal') + btn('📐 Kaburga', 'fmode-kaburga', true) + kaburgaHtml();
+      hint = 'Kaburga (nervür): iki dik yüzün (ör. taban ve duvar) iç köşesine üçgen takviye. Önce tabana, sonra duvara dokun; kaburga dokunduğun yerde köşe boyunca ortalanır.';
     } else if (cp.fmode === 'kanal') {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', true) + kanalHtml();
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', true) + btn('📐 Kaburga', 'fmode-kaburga', cp.fmode === 'kaburga') + kanalHtml();
       hint = cp.knTur === 'kama-mil' ? 'Milin üstünde kanalın ortası olacak yere dokun: kanal oraya, mil eksenine paralel açılır. Ölçüler DIN 6885-1 (A biçimi, parmak freze).'
         : cp.knTur === 'kama-gobek' ? 'Deliğin iç yüzeyine, kanalın olacağı yöne dokun: kanal delik boyunca boydan boya açılır (DIN 6885-1, broş / kama kanalı tezgâhı).'
         : 'Kanal dokunduğun yüze dik açılır; ortası dokunduğun noktadır. Yön, kanalın boyunun hangi eksene paralel olacağıdır (yüze yatırılır). Uzun delik genişliği ISO 273 geçiş deliğidir.';
     } else if (cp.fmode === 'hw') {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw', true) + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + holeWizardHtml() +
+      body = btn('Basit delik / çıkıntı', 'fmode-basic') + btn('🔩 Delik sihirbazı', 'fmode-hw', true) + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + btn('📐 Kaburga', 'fmode-kaburga', cp.fmode === 'kaburga') + holeWizardHtml() +
         '<div class="lbl" style="flex:1 0 100%">Desen</div>' +
         btn('Tek', 'pat-single', cp.pat === 'single') + btn('Izgara', 'pat-grid', cp.pat === 'grid') + btn('Daire', 'pat-circ', cp.pat === 'circ') +
         (cp.pat === 'grid' ? cfield('Sütun', 'px', 'num') + cfield('Satır', 'py', 'num') + cfield('Aralık 1', 'sx') + cfield('Aralık 2', 'sy') : '') +
@@ -1316,7 +1319,7 @@ function renderPanel() {
         btn('⬇ Delik aç (sihirbaz)', 'face-hw');
       hint = 'Ölçüler ISO tablolarından gelir (diş adımı ISO 261, geçiş deliği ISO 273, havşa ISO 15065 / ISO 10642, kademe ASME B18.3.1M). Diş modelde helis olarak çizilmez: delik matkap çapında açılır, diş bilgisi deliğe yazılır (SolidWorks\'teki gibi işaretli delik).';
     } else {
-      body = btn('Basit delik / çıkıntı', 'fmode-basic', true) + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') +
+      body = btn('Basit delik / çıkıntı', 'fmode-basic', true) + btn('🔩 Delik sihirbazı', 'fmode-hw') + btn('🧰 Standart parça', 'fmode-lib') + btn('▭ Kanal / slot', 'fmode-kanal', cp.fmode === 'kanal') + btn('📐 Kaburga', 'fmode-kaburga', cp.fmode === 'kaburga') +
         btn('○ Yuvarlak', 'fshape-round', cp.shape === 'round') + btn('□ Kare', 'fshape-square', cp.shape === 'square') +
         (cp.shape === 'round' ? cfield('Çap', 'fd') : cfield('Genişlik', 'fw') + cfield('Derinlik (yatay)', 'fl')) +
         cfield('Derinlik / yükseklik', 'depth') +
@@ -3098,6 +3101,13 @@ function faceTap(cx, cy) {
   if (!modelMesh) return;
   setRay(cx, cy);
   const hits = raycaster.intersectObject(modelMesh, false);
+  if (cp.fmode === 'kaburga' && kb.y1 && !kb.y2 && hits.length) {   // kaburga: ikinci yüz (duvar)
+    const n2 = hits[0].face.normal.clone().normalize();
+    if (Math.abs(n2.dot(kb.y1.normal)) > 0.05) { toast('İkinci yüz birinciye dik olmalı (taban ve duvar gibi)'); return; }
+    kb.y2 = { point: hits[0].point.clone(), normal: n2 };
+    faceGroup.add(regionMesh(faceRegion(n2, hits[0].point, null).out, 0x38bdf8, 0.5));
+    kaburgaOnizle(); renderPanel(); return;
+  }
   disposeOverlay(faceGroup);
   if (!hits.length) { face = null; renderPanel(); return; }
   const h = hits[0];
@@ -3107,11 +3117,53 @@ function faceTap(cx, cy) {
   const reg = faceRegion(n, h.point, null);
   faceGroup.add(regionMesh(reg.out, 0xfacc15, 0.55));
   face.merkez = yuzMerkezi(n, h.point, reg.center);
+  if (cp.fmode === 'kaburga' && !kb.y1) { kb.y1 = { point: h.point.clone(), normal: n.clone() }; kb.y2 = null; }
   const dot = new THREE.Points(new THREE.BufferGeometry().setFromPoints([h.point]),
     new THREE.PointsMaterial({ color: 0xf43f5e, size: 11, sizeAttenuation: false, depthTest: false, transparent: true }));
   dot.userData.own = true; dot.layers.set(1); dot.renderOrder = 997;
   faceGroup.add(dot);
   renderPanel();
+}
+// ---- 📐 Kaburga (nervür): iki dik yüzün iç köşesine üçgen takviye (kroki: u → zemin boyunca, v → duvar boyunca, kalınlık köşe boyunca) ----
+const kb = { y1: null, y2: null, a: 40, b: 40, t: 5, n: 1, s: 60 };
+function kaburgaHtml() {
+  if (!kb.y1) return '<div class="lbl" style="flex:1 0 100%">Önce tabana (birinci yüz) dokun.</div>';
+  if (!kb.y2) return '<div class="lbl" style="flex:1 0 100%;color:#fbbf24">✓ Taban seçildi. Şimdi buna dik duvara (ikinci yüz) dokun.</div>' + btn('↺ Yeniden seç', 'kb-sifir');
+  const g = (l, k, num) => `<label class="f"><span>${l}</span><input type="number" step="${num ? 1 : 0.5}" min="${num ? 1 : 0.5}" data-kb="${k}" value="${kb[k]}"></label>`;
+  return '<div class="lbl" style="flex:1 0 100%;color:#4ade80">✓ Taban ve duvar seçildi.</div>' + g('Zemin boyu', 'a') + g('Duvar boyu', 'b') + g('Kalınlık', 't') + g('Adet', 'n', true) + g('Aralık (köşe boyunca)', 's') +
+    btn('⬇ Kaburgayı ekle', 'kb-ekle') + btn('↺ Yeniden seç', 'kb-sifir');
+}
+// köşe çizgisi: d = n₁ × n₂; köşe noktası: zemin noktasını duvar düzlemine (n₂ boyunca) taşı
+function kaburgaGeo() {
+  const n1 = kb.y1.normal, n2 = kb.y2.normal, d = n1.clone().cross(n2).normalize();
+  const C = kb.y1.point.clone().addScaledVector(n2, -kb.y1.point.clone().sub(kb.y2.point).dot(n2));
+  const m = new THREE.Matrix4().makeBasis(n2.clone(), d, n1.clone());
+  const [rx, ry, rz] = quatToEulerXYZ((() => { const q = new THREE.Quaternion().setFromRotationMatrix(m); return [q.x, q.y, q.z, q.w]; })());
+  return { C, d, rx, ry, rz };
+}
+function kaburgaParcalari() {
+  const { C, d, rx, ry, rz } = kaburgaGeo(), a = Math.max(0.5, +kb.a), b = Math.max(0.5, +kb.b), t = Math.max(0.3, +kb.t), n = Math.max(1, Math.min(50, Math.round(+kb.n))), s = Math.max(t, +kb.s);
+  const r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
+  return Array.from({ length: n }, (_, i) => {
+    const o = C.clone().addScaledVector(d, (i - (n - 1) / 2) * s - t / 2);
+    return { type: 'sketch', op: 'add', mode: 'extrude', plane: 'top', h: r4(t), x: r4(o.x), y: r4(o.y), z: r4(o.z), rx, ry, rz, pts: [[-0.3, -0.3], [r4(a), -0.3], [-0.3, r4(b)]], name: 'Kaburga ' + fmtNum(a, 1) + '×' + fmtNum(b, 1) + '×' + fmtNum(t, 1) };
+  });
+}
+function kaburgaOnizle() {
+  for (const q of kaburgaParcalari()) {
+    const g = sketchGeo(q); g.translate(0, clamp(q.h) / 2, 0);
+    const mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.55, depthTest: false }));
+    mm.rotation.set(q.rx * RAD, q.ry * RAD, q.rz * RAD, 'XYZ'); mm.position.set(q.x, q.y, q.z); mm.renderOrder = 996; mm.userData.own = true;
+    faceGroup.add(mm);
+  }
+}
+function kaburgaEkle() {
+  if (!kb.y1 || !kb.y2) return;
+  commit();
+  let son = null;
+  for (const q of kaburgaParcalari()) { son = Object.assign(newPart(nextId++, 'box', 'add', null), q); parts.push(son); }
+  selOff = null; sel = son.id; kb.y2 = null;
+  refreshAll(true); scheduleSave(); toast(fmtNum(Math.round(+kb.n), 0) + ' kaburga eklendi');
 }
 // yüze oturan parça: yerel Y ekseni yüzün dışa bakan normali; inward = yüzeyin içine doğru kayma (mm)
 function faceTransform(localX, localZ, inward) {
@@ -5261,6 +5313,9 @@ document.addEventListener('click', (e) => {
   const p = cur();
 
   if (act === 'add-sase') { const q = addPart('frame', 'add'); q.fr = 'serbest'; q.dg = []; q.ck = []; q.fd = 0; tab = 'type'; refreshAll(true); saseAc(q); return; }
+  if (act === 'fmode-kaburga') { cp.fmode = 'kaburga'; kb.y1 = face ? { point: face.point.clone(), normal: face.normal.clone() } : null; kb.y2 = null; renderPanel(); return; }
+  if (act === 'kb-sifir') { kb.y1 = null; kb.y2 = null; face = null; disposeOverlay(faceGroup); renderPanel(); return; }
+  if (act === 'kb-ekle') { kaburgaEkle(); return; }
   if (act === 'tr-bul') { tirasBul(); return; }
   if (act === 'tr-kes-hep' && tiras.liste) { tirasKes(tiras.liste.map((x) => x.id)); return; }
   if (act.startsWith('tr-kes-') && tiras.liste) { const x = tiras.liste[+act.slice(7)]; if (x) tirasKes([x.id]); return; }
@@ -5620,6 +5675,7 @@ document.addEventListener('input', (e) => {
   }
   if (d.dh) { dhInput(el); return; }
   if (d.mc) { mechInput(el); return; }
+  if (d.kb) { const v = parseFloat(String(el.value).replace(',', '.')); if (Number.isFinite(v) && v > 0) { kb[d.kb] = v; disposeOverlay(faceGroup); if (kb.y1 && kb.y2) { faceGroup.add(regionMesh(faceRegion(kb.y1.normal, kb.y1.point, null).out, 0xfacc15, 0.45)); kaburgaOnizle(); } } return; }
   if (d.an) {
     const [key, which] = d.an.split(','), st = anim.cfg[key], dd = animDrivers().find((x) => x.key === key);
     if (!st || !dd || !isFinite(el.valueAsNumber)) return;
