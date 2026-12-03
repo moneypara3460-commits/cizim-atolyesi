@@ -1,11 +1,11 @@
 // Kroki editörü: ekranın üstüne açılan 2D çizim tuvali.
 // Çokgen / dikdörtgen / daire çizilir; sonra "kalınlık ver" (ekstrüzyon) ya da "döndür" (devir) yapılır.
 // Kullanım: openSketch({ initial, uf, unit, snaps, onDone(draw), onCancel() })
-//   draw = { mode:'extrude'|'revolve', plane:'top'|'front', pts:[[u,v],...] (mm), h }
-//   top  : u = X, v = Z (ekranda aşağı = +Z)     front: u = X, v = Y (ekranda yukarı = +Y)
+//   draw = { mode:'extrude'|'revolve', plane:'top'|'front'|'right', pts:[[u,v],...] (mm), h }
+//   top  : u = X, v = Z (ekranda aşağı = +Z)     front: u = X, v = Y (ekranda yukarı = +Y)     right: u = Z, v = Y (kalınlık X boyunca)
 //   revolve: her zaman 'front'; dönme ekseni u = 0 çizgisidir, çizim eksenin sağına yapılır.
 import { egriNoktalari, egriKenar, egriTemizle } from './egri.js?v=20261120f';
-import { fmtNum, fmtIn, snap, circlePts, rectPts, bboxPts, polyArea, arcPoints, roundedRectPts, pointInPoly, solveCons, freedom, CONS_LABEL, consValid } from './logic.js?v=20261202g';
+import { fmtNum, fmtIn, snap, circlePts, rectPts, bboxPts, polyArea, arcPoints, roundedRectPts, pointInPoly, solveCons, freedom, CONS_LABEL, consValid } from './logic.js?v=20261203a';
 
 let cssDone = false;
 const CSS = `
@@ -163,6 +163,7 @@ export function openSketch(opts = {}) {
     <div class="r">
       <button data-a="plane-top">Üstten (X-Z)</button>
       <button data-a="plane-front">Önden (X-Y)</button>
+      <button data-a="plane-right">Yandan (Z-Y)</button>
       <button data-a="mode-extrude">Kalınlık ver</button>
       <button data-a="mode-revolve">Döndür</button>
     </div>
@@ -202,7 +203,7 @@ export function openSketch(opts = {}) {
     `<option value="${v}"${v === step ? ' selected' : ''}>${v === 0 ? 'Serbest' : fmt(v) + ' ' + unit}</option>`).join('');
 
   let W = 300, H = 300, dpr = 1;
-  const flipV = () => plane === 'front';
+  const flipV = () => plane === 'front' || plane === 'right';
   const toWorld = (sx, sy) => [(sx - V.ox) / V.s, flipV() ? (V.oy - sy) / V.s : (sy - V.oy) / V.s];
   const toScreen = (u, v) => [V.ox + u * V.s, flipV() ? V.oy - v * V.s : V.oy + v * V.s];
   const sn = (pt) => {
@@ -274,7 +275,7 @@ export function openSketch(opts = {}) {
   function defaultView() {
     V.s = Math.max(0.2, Math.min(W, H) / 160);
     V.ox = mode === 'revolve' ? W * 0.2 : W / 2;
-    V.oy = plane === 'front' ? H * 0.8 : H / 2;
+    V.oy = plane !== 'top' ? H * 0.8 : H / 2;
   }
   function fitView() {
     const pts = allPts();
@@ -332,11 +333,13 @@ export function openSketch(opts = {}) {
     const on = (a, v) => { const b = root.querySelector(`[data-a="${a}"]`); if (b) b.classList.toggle('on', !!v); };
     on('plane-top', plane === 'top' && mode !== 'revolve');
     on('plane-front', plane === 'front' && mode !== 'revolve');
+    on('plane-right', plane === 'right' && mode !== 'revolve');
     on('mode-extrude', mode === 'extrude');
     on('mode-revolve', mode === 'revolve');
     for (const t of ['poly', 'rect', 'circle', 'arc', 'select', 'cons']) on('tool-' + t, tool === t);
     root.querySelector('[data-a="plane-top"]').disabled = mode === 'revolve' || lock;
     root.querySelector('[data-a="plane-front"]').disabled = mode === 'revolve' || lock;
+    root.querySelector('[data-a="plane-right"]').disabled = mode === 'revolve' || lock;
     root.querySelector('[data-a="mode-extrude"]').disabled = lock;
     root.querySelector('[data-a="mode-revolve"]').disabled = lock;
     root.querySelector('[data-a="close"]').disabled = !(shape && shape.kind === 'poly' && !shape.closed && shape.pts.length >= 3);
@@ -348,7 +351,7 @@ export function openSketch(opts = {}) {
     const f = (label, id, val) => `<label class="f"><span>${label} (${unit})</span><input type="number" step="any" data-f="${id}" value="${val}"></label>`;
     if (shape && shape.kind === 'rect') {
       h += f('Genişlik', 'rw', fmt(Math.abs(shape.b[0] - shape.a[0]))) + f('Yükseklik', 'rh', fmt(Math.abs(shape.b[1] - shape.a[1]))) + f('Köşe yuv.', 'cr', fmt(shape.cr || 0)) +
-        f('Sol kenar (orijinden)', 'rx', fmt(Math.min(shape.a[0], shape.b[0]))) + f(plane === 'front' ? 'Alt kenar (orijinden)' : 'Üst kenar (orijinden)', 'ry', fmt(Math.min(shape.a[1], shape.b[1])));
+        f('Sol kenar (orijinden)', 'rx', fmt(Math.min(shape.a[0], shape.b[0]))) + f(plane !== 'top' ? 'Alt kenar (orijinden)' : 'Üst kenar (orijinden)', 'ry', fmt(Math.min(shape.a[1], shape.b[1])));
     } else if (shape && shape.kind === 'circle') {
       h += f('Çap', 'cd', fmt(shape.r * 2)) + f('Merkez yatay (orijinden)', 'ccx', fmt(shape.c[0])) + f('Merkez dikey (orijinden)', 'ccy', fmt(shape.c[1]));
     }
@@ -449,7 +452,7 @@ export function openSketch(opts = {}) {
     if (mode === 'revolve') g.setLineDash([8, 5]);
     line(ox, 0, ox, H); g.stroke(); g.setLineDash([]);
     g.font = '11px system-ui, sans-serif'; g.fillStyle = '#94a3b8';
-    g.fillText(lock ? 'U' : 'X', W - 14, oy - 5);
+    g.fillText(lock ? 'U' : plane === 'right' ? 'Z' : 'X', W - 14, oy - 5);
     g.fillText(mode === 'revolve' ? 'dönme ekseni' : (lock ? 'V' : plane === 'top' ? 'Z' : 'Y'), ox + 5, 12);
 
     // kapalı şekillerin dolgusu: çift-tek kuralı (iç içe olan delik görünür)
@@ -848,6 +851,7 @@ export function openSketch(opts = {}) {
     if (a === 'done') { done(); return; }
     if (a === 'plane-top') { plane = 'top'; defaultViewKeep(); refresh(); return; }
     if (a === 'plane-front') { plane = 'front'; defaultViewKeep(); refresh(); return; }
+    if (a === 'plane-right') { plane = 'right'; defaultViewKeep(); refresh(); return; }
     if (a === 'mode-extrude') { mode = 'extrude'; refresh(); return; }
     if (a === 'mode-revolve') {
       mode = 'revolve'; plane = 'front';

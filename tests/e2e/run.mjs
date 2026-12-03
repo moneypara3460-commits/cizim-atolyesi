@@ -360,6 +360,44 @@ await T('Nasıl yaparım?: kullanıcı cümlesi doğru konuyu bulur, adımlar a�
   await page.locator('#sase [data-a="iptal"]').click();
 });
 
+/* ---------- C-DaireDesen: flanşta dairesel delik dizisi (PCD), yan düzlem kroki ---------- */
+await T('Dairesel delik dizisi: flanş yüzüne dokun → merkez flanş ekseni (Ø120), 4 × M8 geçiş deliği PCD 80, 45° başlangıç; yan düzlem kroki X boyunca kalınlık alır', 'C-DaireDesen', async ({ page }) => {
+  await act(page, 'guide'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-ex="flans"]').click());
+  await page.waitForFunction(() => window.__app.parts.length >= 9, null, { timeout: 20000 });
+  await page.evaluate(() => { const t = document.getElementById('tipcard'); if (t) t.style.display = 'none'; });
+  await act(page, 'fit'); await page.waitForTimeout(400);
+  await tab(page, 'face');
+  const [x, y] = await scrOf(page, [0, 12, 54]);
+  await page.mouse.click(x, y);
+  await page.waitForFunction(() => /Basit delik/.test(document.querySelector('#tabbody').textContent), null, { timeout: 10000 });
+  await act(page, 'fmode-hw');
+  await page.selectOption('#tabbody select[data-hw="tur"]', 'duz');
+  await page.selectOption('#tabbody select[data-hw="olcu"]', 'M8');
+  await act(page, 'pat-circ');
+  const set = async (k, v) => { const i = page.locator(`#tabbody input[data-c="${k}"]`); await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(80); };
+  await set('pn', 4); await set('pd', 80); await set('pa', 45);
+  const bt = await page.locator('#tabbody [data-act="pmerk-yuz"]').innerText();
+  expect(/Flanş/.test(bt) && /Ø120/.test(bt), 'merkez flanş ekseni: ' + bt);
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'face-hw'); await page.waitForTimeout(500);
+  const h = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => q.hole).map((q) => [Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100]), n0);
+  const r = 40 / Math.SQRT2;
+  const bek = [[r, r], [-r, r], [-r, -r], [r, -r]];
+  expect(h.length === 4 && bek.every(([bx, bz]) => h.some(([hx, hz]) => Math.abs(hx - bx) < 0.05 && Math.abs(hz - bz) < 0.05)), '4 delik PCD 80, 45°: ' + JSON.stringify(h));
+  // yan düzlem kroki: 40 × 30 dikdörtgen, kalınlık 12 → X boyunca 12, Z boyunca 40
+  const k = await page.evaluate(() => {
+    const A = window.__app, P = A.parts;
+    P.push({ id: 900, type: 'sketch', op: 'add', mode: 'extrude', plane: 'right', h: 12, x: 200, y: 0, z: 0, rx: 0, ry: 0, rz: 0, pts: [[-20, 0], [20, 0], [20, 30], [-20, 30]] });
+    A.refreshAll(true);
+    const T = A.THREE, b = new T.Box3();
+    const g = A.lastClean; const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); if (x > 150) b.expandByPoint(new T.Vector3(x, pos.getY(i), pos.getZ(i))); }
+    return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z].map((v) => Math.round(v * 100) / 100);
+  });
+  expect(Math.abs(k[1] - k[0] - 12) < 0.01 && Math.abs(k[3] - k[2] - 30) < 0.01 && Math.abs(k[5] - k[4] - 40) < 0.01 && Math.abs((k[0] + k[1]) / 2 - 200) < 0.01, 'yan kroki kutusu: ' + JSON.stringify(k));
+});
+
 /* ---------- C-Delik: delik sihirbazı (ISO tablolarından kılavuz / kademeli delik) ---------- */
 await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgisi), B-Rep hacmi kesin; sil (yardımcılarla), M6 kademeli boydan boya', 'C-Delik', async ({ page }) => {
   await tab(page, 'face');

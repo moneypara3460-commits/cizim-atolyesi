@@ -348,6 +348,8 @@ export function sketchFromDraw(d) {
     return withMore({ ...base, x: r4(cu), y: 0, z: r4(cv), pts: d.pts.map(f) }, f);
   }
   const f = ([u, v]) => [r4(u - cu), r4(v - bb.minV)];
+  // yan düzlem (Z-Y): u → Z, v → Y, kalınlık X boyunca (ortalı)
+  if (d.plane === 'right') return withMore({ ...base, x: 0, y: r4(bb.minV), z: r4(cu), pts: d.pts.map(f) }, f);
   return withMore({ ...base, x: r4(cu), y: r4(bb.minV), z: 0, pts: d.pts.map(f) }, f);
 }
 // Parçadan çizime (düzenlemek için mutlak koordinatlar)
@@ -356,6 +358,7 @@ export function sketchToDraw(p) {
   let f;
   if (p.mode === 'revolve') f = ([u, v]) => [u, v + y];
   else if (p.plane === 'top') f = ([u, v]) => [u + x, v + z];
+  else if (p.plane === 'right') f = ([u, v]) => [u + z, v + y];
   else f = ([u, v]) => [u + x, v + y];
   const d = { mode: p.mode, plane: p.mode === 'revolve' ? 'front' : p.plane, pts: p.pts.map(f), h: fin(p.h, 20) };
   if (p.mode !== 'revolve' && p.more && p.more.length) d.more = p.more.map((l) => l.map(f));
@@ -533,7 +536,8 @@ export function mirrorPart(p, id, axis, bx = 0, bz = 0) {
   }
   if (p.type === 'sketch' && p.mode !== 'revolve') {
     const fx = ([u, v]) => [-u, v], fz = ([u, v]) => [u, -v];
-    if (axis === 'x') { c.pts = p.pts.map(fx); if (p.more) c.more = p.more.map((l) => l.map(fx)); }
+    if (p.plane === 'right') { if (axis === 'z') { c.pts = p.pts.map(fx); if (p.more) c.more = p.more.map((l) => l.map(fx)); } }   // yan kroki: u = Z, kalınlık X
+    else if (axis === 'x') { c.pts = p.pts.map(fx); if (p.more) c.more = p.more.map((l) => l.map(fx)); }
     else if (p.plane === 'top') { c.pts = p.pts.map(fz); if (p.more) c.more = p.more.map((l) => l.map(fz)); }
   }
   if (c.name) c.name = c.name + ' ayna';

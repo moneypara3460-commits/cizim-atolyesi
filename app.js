@@ -13,8 +13,8 @@ import {
   VIEW_DIRS, sectionPlane, fovDistance, sheetLayout, scaleLabel, jpegToPdf,
   cornerCut, coneProfile, ringProfile, cornersAbove, classifyLoops, descendantsOf, wouldCycle, cleanLinks,
   sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, cleanViewLines, sectionFit, profileArea,
-} from './logic.js?v=20261202g';
-import { openSketch } from './sketch.js?v=20261202a';
+} from './logic.js?v=20261203a';
+import { openSketch } from './sketch.js?v=20261203a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
 import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261203a';
@@ -99,7 +99,7 @@ const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.strin
 
 const section = { on: false, axis: 'x', pos: 0, flip: false };
 const cp = { n: 3, dx: 40, dy: 0, dz: 0, cn: 6, ang: 360, touched: false, shape: 'round', fd: 10, fw: 10, fl: 10, depth: 5, es: 3,
-  pat: 'single', px: 3, py: 2, sx: 20, sy: 20, pn: 6, pr: 20,            // delik deseni
+  pat: 'single', px: 3, py: 2, sx: 20, sy: 20, pn: 6, pr: 20, pd: 40, pa: 0, pspan: 360, pmerk: 'yuz',            // delik deseni
   wall: 2, openTop: true, openBot: false,                                 // kabuk
   mgap: 0, mrot: 0, mcenter: true, mtype: 'coinc', mval: 0, mang: 90, mflip: false,
   fmode: 'basic',                                                         // yüz sekmesi: basit delik / delik sihirbazı / standart parça
@@ -690,6 +690,7 @@ function sketchGeo(p) {
     g = new THREE.ExtrudeGeometry(shapes, { depth: clamp(p.h), bevelEnabled: false });
     if (top) g.rotateX(-Math.PI / 2);
     else g.translate(0, 0, -clamp(p.h) / 2);
+    if (p.plane === 'right') g.rotateY(-Math.PI / 2);   // yan düzlem: kroki u → +Z, kalınlık X boyunca
   }
   g.clearGroups();
   g.translate(0, -H / 2, 0);
@@ -1295,7 +1296,7 @@ function renderPanel() {
         '<div class="lbl" style="flex:1 0 100%">Desen</div>' +
         btn('Tek', 'pat-single', cp.pat === 'single') + btn('Izgara', 'pat-grid', cp.pat === 'grid') + btn('Daire', 'pat-circ', cp.pat === 'circ') +
         (cp.pat === 'grid' ? cfield('Sütun', 'px', 'num') + cfield('Satır', 'py', 'num') + cfield('Aralık 1', 'sx') + cfield('Aralık 2', 'sy') : '') +
-        (cp.pat === 'circ' ? cfield('Adet', 'pn', 'num') + cfield('Daire yarıçapı', 'pr') : '') +
+        (cp.pat === 'circ' ? daireDesenHtml() : '') +
         btn('⬇ Delik aç (sihirbaz)', 'face-hw');
       hint = 'Ölçüler ISO tablolarından gelir (diş adımı ISO 261, geçiş deliği ISO 273, havşa ISO 15065 / ISO 10642, kademe ASME B18.3.1M). Diş modelde helis olarak çizilmez: delik matkap çapında açılır, diş bilgisi deliğe yazılır (SolidWorks\'teki gibi işaretli delik).';
     } else {
@@ -1306,11 +1307,11 @@ function renderPanel() {
         '<div class="lbl" style="flex:1 0 100%">Desen (delik / çıkıntı için)</div>' +
         btn('Tek', 'pat-single', cp.pat === 'single') + btn('Izgara', 'pat-grid', cp.pat === 'grid') + btn('Daire', 'pat-circ', cp.pat === 'circ') +
         (cp.pat === 'grid' ? cfield('Sütun', 'px', 'num') + cfield('Satır', 'py', 'num') + cfield('Aralık 1', 'sx') + cfield('Aralık 2', 'sy') : '') +
-        (cp.pat === 'circ' ? cfield('Adet', 'pn', 'num') + cfield('Daire yarıçapı', 'pr') : '') +
+        (cp.pat === 'circ' ? daireDesenHtml() : '') +
         btn('⬇ Delik aç', 'face-hole') + btn('⬆ Çıkıntı ekle', 'face-boss') +
         '<div class="lbl" style="flex:1 0 100%">Bu yüze kroki çiz (kalınlık = derinlik / yükseklik)</div>' +
         btn('✎ Kroki → oyuk', 'face-sk-cut') + btn('✎ Kroki → çıkıntı', 'face-sk-boss');
-      hint = 'Delik / çıkıntı dokunduğun noktada oluşur (desende dokunduğun nokta merkezdir). Sonra Konum sekmesinden ince ayar yapabilirsin.';
+      hint = 'Delik / çıkıntı dokunduğun noktada oluşur. Dairesel desende merkez yuvarlak yüzün ekseni (ya da yüzün ortası) olur; flanşta deliği değil flanşın yüzüne dokunman yeter. Sonra Konum sekmesinden ince ayar yapabilirsin.';
     }
   } else if (tab === 'edge') {
     if (edgeBusy) {
@@ -1812,6 +1813,7 @@ function editSketch() {
     const keep = { x: p.x, y: p.y, z: p.z };
     if (draw.mode === 'revolve') { delete f.x; delete f.z; }
     else if (draw.plane === 'top') { delete f.y; }
+    else if (draw.plane === 'right') { delete f.x; }
     else { delete f.z; }
     // düzenlemede silinen delik / kısıt / eğri bilgisi parçada kalmasın
     delete p.more; delete p.cons; delete p.egri;
@@ -3085,7 +3087,9 @@ function faceTap(cx, cy) {
   const n = h.face.normal.clone().normalize();
   face = { point: h.point.clone(), normal: n };
   // aynı düzlemdeki üçgenleri sarı göster
-  faceGroup.add(regionMesh(faceRegion(n, h.point, null).out, 0xfacc15, 0.55));
+  const reg = faceRegion(n, h.point, null);
+  faceGroup.add(regionMesh(reg.out, 0xfacc15, 0.55));
+  face.merkez = yuzMerkezi(n, h.point, reg.center);
   const dot = new THREE.Points(new THREE.BufferGeometry().setFromPoints([h.point]),
     new THREE.PointsMaterial({ color: 0xf43f5e, size: 11, sizeAttenuation: false, depthTest: false, transparent: true }));
   dot.userData.own = true; dot.layers.set(1); dot.renderOrder = 997;
@@ -3100,6 +3104,36 @@ function faceTransform(localX, localZ, inward) {
   const r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
   return { x: r4(p.x), y: r4(p.y), z: r4(p.z), rx, ry, rz };
 }
+function daireDesenHtml() {
+  return cfield('Adet', 'pn', 'num') + cfield('Delik dairesi Ø (PCD)', 'pd') + cfield('Başlangıç açısı°', 'pa', 'num') + cfield('Yay açısı° (360 = tam daire)', 'pspan', 'num') +
+    '<div class="lbl" style="flex:1 0 100%">Merkez</div>' + btn('Yüzün ortası' + (face && face.merkez ? ' (' + esc(face.merkez.kaynak) + (face.merkez.d ? ' Ø' + fmtNum(face.merkez.d, 1) : '') + ')' : ''), 'pmerk-yuz', cp.pmerk === 'yuz') + btn('Dokunduğum nokta', 'pmerk-nokta', cp.pmerk !== 'yuz');
+}
+// dairesel desen merkezi: dokunulan yüze dik eksenli yuvarlak parça (silindir / boru / koni / dişli) noktayı içeriyorsa onun ekseni,
+// yoksa aynı düzlemdeki yüz bölgesinin ağırlık merkezi. Dönüş: { p (dünya), kaynak, d? }
+const YUVARLAK = ['cylinder', 'tube', 'cone'];
+function yuzMerkezi(n, pt, bolgeMerkezi) {
+  let en = null;
+  for (const q of parts) {
+    if (q.hidden || q.op === 'sub' && parts.indexOf(q) > 0) continue;
+    const gear = q.type === 'sketch' && q.gear;
+    if (!YUVARLAK.includes(q.type) && !gear) continue;
+    const d = gear ? pos(q.gm) * (pos(q.gz) + 2) : Math.max(clamp(q.d), q.type === 'cone' ? clamp(q.d2) : 0);
+    const ax = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(pos(q.rx) * RAD, pos(q.ry) * RAD, pos(q.rz) * RAD, 'XYZ'));
+    if (Math.abs(ax.dot(n)) < 0.999) continue;
+    const o = new THREE.Vector3(pos(q.x), pos(q.y), pos(q.z));
+    const c = o.clone().addScaledVector(ax, pt.clone().sub(o).dot(ax));
+    const r = pt.distanceTo(c);
+    if (r <= d / 2 + 0.5 && (!en || d < en.d)) en = { p: c, kaynak: partName(q, parts.indexOf(q)), d };
+  }
+  if (en) return en;
+  return bolgeMerkezi ? { p: bolgeMerkezi.clone().addScaledVector(n, pt.clone().sub(bolgeMerkezi).dot(n)), kaynak: 'yüz' } : null;
+}
+// dünya noktasını yüzün yerel (X, Z) düzlemine çevir (faceTransform'un tersi)
+function yuzYerel(w) {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), face.normal).invert();
+  const v = w.clone().sub(face.point).applyQuaternion(q);
+  return [v.x, v.z];
+}
 // desen: dokunulan noktaya göre yüz düzlemindeki (yerel X, Z) kaymalar
 function faceOffsets() {
   if (cp.pat === 'grid') {
@@ -3109,8 +3143,12 @@ function faceOffsets() {
     return out;
   }
   if (cp.pat === 'circ') {
-    const n = Math.max(2, Math.min(60, Math.round(cp.pn)));
-    return Array.from({ length: n }, (_, i) => [cp.pr * Math.cos((i / n) * Math.PI * 2), cp.pr * Math.sin((i / n) * Math.PI * 2)]);
+    // delik dairesi Ø (PCD), başlangıç açısı, yay açısı (360 = eşit aralık tam daire; daha azsa iki uç dahil)
+    const n = Math.max(2, Math.min(60, Math.round(cp.pn))), R = Math.max(0.1, pos(cp.pd)) / 2;
+    const span = Math.max(1, Math.min(360, pos(cp.pspan) || 360)), a0 = pos(cp.pa) * RAD;
+    const adim = (span >= 359.999 ? span / n : span / (n - 1)) * RAD;
+    const [cx, cz] = cp.pmerk === 'yuz' && face && face.merkez ? yuzYerel(face.merkez.p) : [0, 0];
+    return Array.from({ length: n }, (_, i) => [cx + R * Math.cos(a0 + i * adim), cz + R * Math.sin(a0 + i * adim)]);
   }
   return [[0, 0]];
 }
@@ -5076,6 +5114,7 @@ document.addEventListener('click', (e) => {
   if (act === 'face-std') { faceStdPart(); return; }
   if (act === 'th-add') { threadAdd(); return; }
   if (act.startsWith('th-del-')) { const p = cur(), i = +act.slice(7); if (p && Array.isArray(p.threads) && p.threads[i]) { commit(); p.threads.splice(i, 1); if (!p.threads.length) delete p.threads; refreshAll(); renderPanel(); } return; }
+  if (act === 'pmerk-yuz' || act === 'pmerk-nokta') { cp.pmerk = act.slice(6); renderPanel(); return; }
   if (act === 'face-hw') { faceHoleWizard(); return; }
   if (act === 'hw-blind' || act === 'hw-thru') { cp.hwBoydan = act === 'hw-thru'; renderPanel(); return; }
   if (act === 'hw-uc') { cp.hwUc = !cp.hwUc; renderPanel(); return; }
