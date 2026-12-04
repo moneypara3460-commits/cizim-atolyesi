@@ -40,6 +40,7 @@ import { groupKey } from './cutopt.js?v=20261112u';
 import { createAssemblyUI } from './assembly-ui.js?v=20261202a';
 import { createSimUI } from './sim-ui.js?v=20261202a';
 import * as DTR from './disliler.js?v=20261203a';
+import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261202a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
@@ -1541,7 +1542,7 @@ function renderPanel() {
     if (p.type === 'sweep' && p.path === 'poly') {
       body += (p.pts || []).map((q, i) => '<div class="lbl h">Yol noktası ' + (i + 1) + '</div>' +
         ['X', 'Y', 'Z'].map((a, k) => `<label class="f"><span>${a} (${settings.unit})</span><input type="number" step="any" data-pt="${i},${k}" value="${lenVal(q[k])}"></label>`).join('')).join('') +
-        btn('+ Nokta ekle', 'pt-add') + btn('− Son noktayı sil', 'pt-del');
+        btn('+ Nokta ekle', 'pt-add') + btn('− Son noktayı sil', 'pt-del') + boruHattiHtml(p);
     }
     if (p.type === 'mesh') body = '<div class="lbl" style="flex:1 0 100%">Tek parça: ölçüleri artık değişmez. Konum ve Döndür sekmeleri çalışır; yeni parça ekleyip birleştirebilir ya da oyabilirsin.</div>';
     hint = (p.type === 'frame' && p.fr === 'serbest' ? 'Kendin çizdiğin şase: çizgiler profilin orta ekseni. Bir düğümde tam boy giden çubuk önce içinden geçen, yoksa dikme, sonra yatay; diğerleri onun yüzüne alınla (çapraz açılı) kesilir, köşede dikme diğerlerini örtecek kadar uzar. Ağırlık çelik (7,85) içindir. ' : p.type === 'frame' ? 'Konstrüksiyon: ölçüler dış ölçüdür. Dikmeler tam boy, kuşaklar dikmelerin arasına alın (düz) kesimle oturur. Ağırlık çelik (7,85) içindir. ' : p.type === 'sheet' ? 'Sac: ölçüler dış ölçüdür (sanal keskin köşeye kadar). Açınım boyu = düz kısımlar + büküm payları, büküm payı = açı × (R + K × kalınlık). K faktörü malzemeye ve kalıba göre değişir (çelik için 0,3–0,5). ' : p.type === 'sweep' ? 'Süpürme: profil, yol boyunca sürülür (boru, dirsek, yay, vida). Yol Tür sekmesinden seçilir; çok noktalı yolda köşeler Köşe yarıçapı ile yuvarlanır. Eğri yarıçapı profilden küçük olamaz. ' : p.type === 'loft' ? 'Loft: alttaki şekilden üstteki şekle geçiş (kare tabandan yuvarlak ağza gibi). Burulma üst şekli döndürür. ' : '') + 'Ölçüler (' + settings.unit + ')' + (p.type === 'box' || p.type === 'cylinder' ? '. Yuvarlama ve pah birlikte kullanılırsa yuvarlama geçerli olur. Eğim: üst yüz, her yönden yükseklik × tan(eğim) kadar daralır (döküm eğimi).' : '');
@@ -3123,6 +3124,23 @@ function faceTap(cx, cy) {
   dot.userData.own = true; dot.layers.set(1); dot.renderOrder = 997;
   faceGroup.add(dot);
   renderPanel();
+}
+const fmtNumG = (v, n) => fmtNum(v, n);
+// ---- 🛠 Boru hattı: standart boru seçimi ve bükme tablosu (LRA) ----
+function boruHattiHtml(p) {
+  const fmtNum = (v, n) => String(fmtNumG(v, n)).replace('.', ',');   // Türkçe ondalık
+  const secili = p.prof === 'tube' ? Object.values(BORU.BORULAR).flat().find(([, d, s]) => Math.abs(d - pos(p.d)) < 1e-6 && Math.abs(d - 2 * s - pos(p.di)) < 1e-6) : null;
+  let h = '<div class="lbl h" style="flex:1 0 100%">Standart boru</div><label class="f w2" style="flex:1 0 100%"><span>Boru (dış çap × et)</span><select data-boru="1"><option value="">' + (secili ? '' : '— elle —') + '</option>' +
+    Object.entries(BORU.BORULAR).map(([g, L]) => `<optgroup label="${esc(g)}">` + L.map(([a, d, s]) => `<option value="${d},${s}"${secili && secili[1] === d && secili[2] === s ? ' selected' : ''}>${esc(a)} · Ø${fmtNum(d, 1)} × ${fmtNum(s, 1)}</option>`).join('') + '</optgroup>').join('') + '</select></label>';
+  const R = pos(p.br), t = BORU.bukmeTablosu(p.pts || [], R);
+  h += '<div class="lbl h" style="flex:1 0 100%">Bükme tablosu (büküm makinesi için)</div>';
+  if (t.hata) h += `<div class="lbl" style="flex:1 0 100%;color:#f87171">⚠ ${esc(t.hata)}</div>`;
+  if (t.satir.length) {
+    h += '<div class="lbl" style="flex:1 0 100%;font-variant-numeric:tabular-nums;line-height:1.6">' +
+      t.satir.map((r, i) => `${i + 1}. düz <b>${fmtNum(r.L, 1)}</b> · dönüş <b>${fmtNum(r.rot, 1)}°</b> · büküm <b>${fmtNum(r.aci, 1)}°</b> (yay ${fmtNum(r.yay, 1)})`).join('<br>') +
+      `<br>Son düz <b>${fmtNum(t.son, 1)}</b><br>Açınım (kesim) boyu: <b>${fmtNum(t.toplam, 1)} mm</b> · büküm yarıçapı R ${fmtNum(R, 1)} (orta eksen)</div>` + btn('⬇ Bükme tablosu (CSV)', 'boru-csv');
+  }
+  return h + '<div class="lbl" style="flex:1 0 100%;color:#94a3b8">L: bükümden önceki düz boy, R: büküm düzleminin bir öncekine göre ilerleme ekseni etrafında dönüşü (sağ el kuralı), A: büküm açısı. Açınım boyuna bükümdeki uzama / kısalma payı dahil değildir: ilk parçada makinede doğrula.</div>';
 }
 // ---- 📐 Kaburga (nervür): iki dik yüzün iç köşesine üçgen takviye (kroki: u → zemin boyunca, v → duvar boyunca, kalınlık köşe boyunca) ----
 const kb = { y1: null, y2: null, a: 40, b: 40, t: 5, n: 1, s: 60 };
@@ -5316,6 +5334,8 @@ document.addEventListener('click', (e) => {
   if (act === 'fmode-kaburga') { cp.fmode = 'kaburga'; kb.y1 = face ? { point: face.point.clone(), normal: face.normal.clone() } : null; kb.y2 = null; renderPanel(); return; }
   if (act === 'kb-sifir') { kb.y1 = null; kb.y2 = null; face = null; disposeOverlay(faceGroup); renderPanel(); return; }
   if (act === 'kb-ekle') { kaburgaEkle(); return; }
+  if (act === 'boru-csv' && hasSel() && cur().type === 'sweep') { const q = cur(), t = BORU.bukmeTablosu(q.pts || [], pos(q.br)); saveBlob(new Blob(['\ufeff' + BORU.bukmeCsv(t, pos(q.br), q.name || 'Boru')], { type: 'text/csv;charset=utf-8' }), (q.name || 'boru').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_') + '-bukme.csv'); return; }
+  if (act === 'add-boru') { addPart('sweep', 'add'); const q = cur(); if (q && q.type === 'sweep') { Object.assign(q, { path: 'poly', prof: 'tube', d: 21.3, di: 16.1, br: 64, pts: [[0, 0, 0], [300, 0, 0], [300, 200, 0], [300, 200, 200]], name: 'Boru hattı' }); tab = 'dims'; refreshAll(true); scheduleSave(); } return; }
   if (act === 'tr-bul') { tirasBul(); return; }
   if (act === 'tr-kes-hep' && tiras.liste) { tirasKes(tiras.liste.map((x) => x.id)); return; }
   if (act.startsWith('tr-kes-') && tiras.liste) { const x = tiras.liste[+act.slice(7)]; if (x) tirasKes([x.id]); return; }
@@ -5675,6 +5695,11 @@ document.addEventListener('input', (e) => {
   }
   if (d.dh) { dhInput(el); return; }
   if (d.mc) { mechInput(el); return; }
+  if (d.boru && hasSel() && cur().type === 'sweep') {
+    if (!el.value) return;
+    const [D, s] = el.value.split(',').map(Number), q = cur();
+    commit(); q.prof = 'tube'; q.d = D; q.di = r4g(D - 2 * s); refreshAll(true); scheduleSave(); return;
+  }
   if (d.kb) { const v = parseFloat(String(el.value).replace(',', '.')); if (Number.isFinite(v) && v > 0) { kb[d.kb] = v; disposeOverlay(faceGroup); if (kb.y1 && kb.y2) { faceGroup.add(regionMesh(faceRegion(kb.y1.normal, kb.y1.point, null).out, 0xfacc15, 0.45)); kaburgaOnizle(); } } return; }
   if (d.an) {
     const [key, which] = d.an.split(','), st = anim.cfg[key], dd = animDrivers().find((x) => x.key === key);
