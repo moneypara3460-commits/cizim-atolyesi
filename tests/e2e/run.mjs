@@ -1001,6 +1001,17 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // hız: 61 parçalı model yeniden çizimi (önce ~80 sn idi, telefonu donduruyordu)
   const ms = await page.evaluate(() => { const s = performance.now(); window.__app.refreshAll(false); return performance.now() - s; });
   expect(ms < 10000, 'yeniden çizim ' + Math.round(ms) + ' ms');
+  // hacim: parçaların toplamını (57,8 dm³) aşamaz; bozuk birleştirme eskiden 67–160 dm³ veriyordu (çakışık yüzler)
+  const h = await page.evaluate(() => { const P = window.__app.lastClean.attributes.position.array; let v = 0; for (let i = 0; i + 8 < P.length; i += 9) v += P[i] * (P[i + 4] * P[i + 8] - P[i + 5] * P[i + 7]) - P[i + 1] * (P[i + 3] * P[i + 8] - P[i + 5] * P[i + 6]) + P[i + 2] * (P[i + 3] * P[i + 7] - P[i + 4] * P[i + 6]); return v / 6; });
+  expect(h > 55e6 && h < 57.8e6, 'model hacmi ' + Math.round(h));
+  // tek parça değişince yalnız onun girdiği işlemler yeniden yapılır; hepsi değişince (soğuk) de makul
+  const t = await page.evaluate(() => {
+    const A = window.__app, p = A.parts.find((q) => q.name === 'Kumanda panosu');
+    p.x += 5; let s = performance.now(); A.refreshAll(false); const tek = performance.now() - s; p.x -= 5; A.refreshAll(false);
+    A.parts.forEach((q) => { q.__soguk = 1; }); s = performance.now(); A.refreshAll(false); const soguk = performance.now() - s; A.parts.forEach((q) => { delete q.__soguk; });
+    return { tek: Math.round(tek), soguk: Math.round(soguk) };
+  });
+  expect(t.tek < 1500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 

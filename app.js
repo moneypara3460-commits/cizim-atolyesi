@@ -934,36 +934,120 @@ const modelParts = () => parts.filter((p, i) => !p.hidden && (rollTo == null || 
 const ADA_PAY = 0.01;   // kutular en az bu kadar iç içe girmeli: yalnız değen (yüz yüze oturan) parçalar ayrı ada kalır, kesişen parçalar birleşir
 const kutusu = (geo) => { if (!geo.boundingBox) geo.computeBoundingBox(); return geo.boundingBox.clone(); };
 const degerMi = (a, b) => a.min.x < b.max.x - ADA_PAY && b.min.x < a.max.x - ADA_PAY && a.min.y < b.max.y - ADA_PAY && b.min.y < a.max.y - ADA_PAY && a.min.z < b.max.z - ADA_PAY && b.min.z < a.max.z - ADA_PAY;
+// Hız için iki şey daha (sonuç yine aynı):
+// - Art arda gelen eklemeler toplanır, birbirine değen gruplar küçükten büyüğe ikişer ikişer birleştirilir
+//   (A ∪ B ∪ C sırasız; zincir halinde büyüyen tek gövdeye her parçayı tek tek katmaktan çok daha az iş).
+// - Her ara sonuç parça verisinden çıkan bir anahtarla saklanır; bir parça değişince yalnız onun girdiği işlemler yeniden yapılır.
+let csgBellek = new Map();   // anahtar → Brush (son kurulumun ara sonuçları)
+const ozet = (str) => {   // kısa, sabit karma (cyrb53)
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+};
+// kapalı yüzey ağının işaretli hacmi (dizinli ya da dizinsiz; CSG sonucunda çizim aralığı kadar)
+function hacim(g) {
+  const P = g.attributes.position.array, I = g.index ? g.index.array : null;
+  const n = I ? g.index.count : Math.min(g.attributes.position.count, isFinite(g.drawRange.count) ? g.drawRange.start + g.drawRange.count : Infinity);
+  const s0 = I ? 0 : g.drawRange.start || 0;
+  let v = 0;
+  for (let t = s0; t + 2 < n; t += 3) {
+    const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, c = (I ? I[t + 2] : t + 2) * 3;
+    v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+  }
+  return v / 6;
+}
+const malzemeAnahtari = (m) => (Array.isArray(m) ? m.map((x) => x.uuid).join(',') : m.uuid);
 function buildResult(useColors) {
   const vis = modelParts();
   evaluator.useGroups = useColors;
   const baseColor = vis[0].color;
   const brushes = [];
-  const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool }
+  const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool, a: anahtar }
+  const yeniBellek = new Map();
+  const isle = (anahtar, yap) => {   // anahtar yoksa (veri karmaya çevrilemedi) her zaman yeniden yapılır
+    let r = anahtar ? csgBellek.get(anahtar) : null;
+    if (!r) { r = yap(); r.updateMatrixWorld(); }
+    if (anahtar) yeniBellek.set(anahtar, r);
+    return r;
+  };
+  const vsay = (b) => b.geometry.attributes.position.count;
+  let bekleyen = [];   // { b, kutular, a } — henüz adalara katılmamış eklemeler
+  // birleştirme bozuk çıkarsa (çakışık / teğet yüzlerde CSG hacmi şişirebiliyor) null: iki gövde ayrı kalır, görünüş aynıdır
+  const birlestir = (x, y) => {
+    const a = x.a && y.a ? ozet('U' + x.a + '+' + y.a) : null;
+    const r = isle(a, () => {
+      const nx = evaluator.evaluate(x.b, y.b, ADDITION);
+      const vx = hacim(x.b.geometry), vy = hacim(y.b.geometry), vr = hacim(nx.geometry), pay = 0.002 * (Math.abs(vx) + Math.abs(vy)) + 1;
+      nx.saglam = vr <= vx + vy + pay && vr >= Math.max(vx, vy) - pay;
+      return nx;
+    });
+    if (!r.saglam) return null;
+    return { b: r, kutular: x.kutular.concat(y.kutular), kap: x.kap.clone().union(y.kap), uyeler: x.uyeler.concat(y.uyeler), a, bilesen: false };
+  };
+  // iki gövdenin üyelerinden en az birer kutu iç içe giriyor mu (önce tüm kutularla hızlı eleme)
+  const degiyor = (x, y) => degerMi(x.kap, y.kap) && x.kutular.some((k) => degerMi(k, y.kap) && y.kutular.some((q) => degerMi(k, q)));
+  const bosalt = () => {
+    if (!bekleyen.length) return;
+    // düğümler: bekleyen eklemeler + birleşebilen (bileşen olmayan) adalar; birbirine değenler komşu
+    const L = bekleyen.concat(adalar.filter((x) => !x.bilesen));
+    const kalan = adalar.filter((x) => x.bilesen);
+    L.forEach((x) => { x.kom = new Set(); });
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (degiyor(L[i], L[j])) { L[i].kom.add(L[j]); L[j].kom.add(L[i]); }
+    // her adımda birbirine değen çiftlerden en küçüğünü birleştir (değmeyenler hiç birleştirilmez: yan yana kalır).
+    // Birleştirme bozuk çıkarsa küçük olan ayrı gövde olarak bırakılır (bir daha denenmez); böylece en çok parça sayısı kadar boşa deneme olur
+    const canli = new Set(L);
+    const birak = (x) => { canli.delete(x); for (const z of x.kom) z.kom.delete(x); kalan.push(x); };
+    for (;;) {
+      let en = null;
+      for (const x of canli) for (const y of x.kom) {
+        if (x.b.id > y.b.id) continue;   // her çift bir kez
+        const t = vsay(x.b) + vsay(y.b);
+        if (!en || t < en.t) en = { x, y, t };
+      }
+      if (!en) break;
+      const kucuk = vsay(en.x.b) <= vsay(en.y.b) ? en.x : en.y, buyuk = kucuk === en.x ? en.y : en.x;
+      const u = birlestir(kucuk, buyuk);
+      if (!u) { birak(kucuk); continue; }
+      u.kom = new Set([...kucuk.kom, ...buyuk.kom]); u.kom.delete(kucuk); u.kom.delete(buyuk);
+      for (const z of u.kom) { z.kom.delete(kucuk); z.kom.delete(buyuk); z.kom.add(u); }
+      canli.delete(kucuk); canli.delete(buyuk); canli.add(u);
+    }
+    for (const x of canli) kalan.push(x);
+    for (const x of kalan) delete x.kom;
+    adalar.splice(0, adalar.length, ...kalan.map((x) => ({ b: x.b, kutular: x.kutular, kap: x.kap, uyeler: x.uyeler, a: x.a, bilesen: !!x.bilesen })));
+    bekleyen = [];
+  };
   vis.forEach((p, i) => {
-    const m = matFor(i > 0 && p.op === 'sub' ? baseColor : p.color, i > 0 && p.op === 'sub' ? vis[0] : p);
+    const sub = i > 0 && p.op === 'sub';
+    const m = matFor(sub ? baseColor : p.color, sub ? vis[0] : p);
     const b = makeBrush(p, m);
     brushes.push({ p, geo: b.geometry });
     const box = kutusu(b.geometry);
-    if (!adalar.length) { adalar.push({ b, kutular: [box], bilesen: p.type === 'mesh' }); return; }
-    if (i > 0 && p.op === 'sub') {
-      for (const a of adalar) {
-        if (!a.kutular.some((k) => degerMi(k, box))) continue;
-        const nx = evaluator.evaluate(a.b, b, SUBTRACTION); nx.updateMatrixWorld(); a.b = nx;
+    let a = null;
+    try { a = ozet((sub ? 'S' : 'P') + JSON.stringify(p) + '|' + malzemeAnahtari(m) + '|' + (useColors ? 1 : 0)); } catch (e) { a = null; }
+    if (sub) {
+      bosalt();
+      for (const x of adalar) {
+        if (!degerMi(x.kap, box) || !x.kutular.some((k) => degerMi(k, box))) continue;
+        const na = x.a && a ? ozet('S' + x.a + '-' + a) : null;
+        const onceki = x.b;
+        x.b = isle(na, () => evaluator.evaluate(onceki, b, SUBTRACTION)); x.a = na;
       }
       return;
     }
-    if (p.type === 'mesh') { adalar.push({ b, kutular: [box], bilesen: true }); return; }
-    let r = b, kutular = [box];
-    for (let k = adalar.length - 1; k >= 0; k--) {
-      const a = adalar[k];
-      if (a.bilesen || !a.kutular.some((k) => degerMi(k, box))) continue;   // yalnız üyelerinden birinin içine girdiği adalar
-      const nx = evaluator.evaluate(a.b, r, ADDITION); nx.updateMatrixWorld();
-      r = nx; kutular = kutular.concat(a.kutular);
-      adalar.splice(k, 1);
-    }
-    adalar.push({ b: r, kutular, bilesen: false });
+    if (p.type === 'mesh') { adalar.push({ b, kutular: [box], kap: box, uyeler: [i], bilesen: true, a }); return; }
+    // aynı yerde aynı şekil (ör. "+ Silindir"e art arda basılınca üst üste binen kopyalar): birleştirme sonucu değişmez, ama
+    // tıpatıp çakışan yüzler CSG'yi hem yavaşlatır hem bozar; sonraki kopya öncekinin yerine geçer (renk de sonrakinin)
+    let gk = null;
+    try { gk = ozet(JSON.stringify({ ...p, id: 0, name: '', color: 0, mat: 0, note: 0 })); } catch (e) { gk = null; }
+    const ayni = gk ? bekleyen.findIndex((x) => x.gk === gk) : -1;
+    const yeni = { b, kutular: [box], kap: box, uyeler: [i], a, gk };
+    if (ayni >= 0) { yeni.uyeler = bekleyen[ayni].uyeler.concat([i]); bekleyen.splice(ayni, 1, yeni); } else bekleyen.push(yeni);
   });
+  bosalt();
+  csgBellek = yeniBellek;
   if (adalar.length === 1) return { result: adalar[0].b, brushes };
   return { result: adalarıBirlestir(adalar, useColors), brushes };
 }
