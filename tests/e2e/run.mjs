@@ -68,6 +68,24 @@ const T = (title, area, fn, meta = {}) => { if (only.length && !only.some((o) =>
 }, { area }); };
 
 /* ---------- A. 2B CAD ---------- */
+await T('2B: DWG aç (AutoCAD 2000): katman ve renk gelir, yaylı çoklu çizgi yay olur, yeni sürüm DWG anlaşılır hata verir', 'A-DWG', async ({ page }) => {
+  const { ornekDwg } = await import('../dwg-yaz.mjs');
+  await act(page, 'cad2d'); await page.waitForSelector('#cad');
+  const A = async (a) => { await page.locator(`#cad [data-a="${a}"]`).first().click(); await page.waitForTimeout(60); };
+  await A('tab-file'); await A('f-clear'); await A('f-clear');
+  const u = ornekDwg();
+  await choose(page, () => A('f-open'), tmp('cizim.dwg', Buffer.from(u)));
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(() => ({ n: window.__cad2d.doc.ents.length, t: window.__cad2d.doc.ents.map((e) => e.t).sort().join(','), ly: window.__cad2d.doc.layers.find((l) => l.name === 'Kesim'), hint: document.querySelector('#cad').innerText }));
+  expect(r.n === 8 && r.t === 'arc,arc,circle,line,line,line,line,text' && r.ly && r.ly.aci === 1, 'DWG içe aktarıldı: ' + JSON.stringify({ n: r.n, t: r.t, ly: r.ly }));
+  expect(/8 varlık açıldı \(DWG AutoCAD 2000\)/.test(r.hint), 'bilgi: ' + r.hint.slice(0, 300));
+  const v = Buffer.from(u); v.write('AC1021', 0, 'latin1');
+  await choose(page, () => A('f-open'), tmp('yeni.dwg', v));
+  await page.waitForTimeout(600);
+  const h2 = await page.evaluate(() => document.querySelector('#cad').innerText);
+  expect(/AutoCAD 2007 biçiminde/.test(h2) && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, çizim bozulmaz');
+});
+
 await T('2B: dikdörtgen + daire + ölçü çiz, geri al / ileri al, kalıcılık, DXF dışa ve geri içe aktar', 'A-2B', async ({ page }) => {
   await act(page, 'cad2d');
   await page.waitForSelector('#cad');

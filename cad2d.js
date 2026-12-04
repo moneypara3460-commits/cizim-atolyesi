@@ -547,7 +547,7 @@ export function openCad2D(opts = {}) {
       }
       h += In('Yeni katman adı', 'nl', 'text') + B('+ Katman ekle', 'ly-add') + B('Seçilenleri etkin katmana taşı', 'ly-move', false, sel.size ? '' : 'disabled');
     } else if (tab === 'file') {
-      h += '<div class="lb">Dosya</div>' + B('⬇ DXF kaydet', 'f-dxf') + B('📂 DXF aç', 'f-open') + B('🖼 PNG kaydet', 'f-png') +
+      h += '<div class="lb">Dosya</div>' + B('⬇ DXF kaydet', 'f-dxf') + B('📂 DXF / DWG aç', 'f-open') + B('🖼 PNG kaydet', 'f-png') +
         '<div class="lb">Kağıttan çizim: el çiziminin fotoğrafını çek, çizgiler otomatik tanınsın</div>' + B('📷 Fotoğraftan çizim', 'f-photo') +
         '<div class="lb">3B parçaya çevir (kapalı şekiller kalınlık alır; iç içe olan delik olur)</div>' + In('Kalınlık (mm)', 'thick') + B('🧊 3B parça yap', 'f-3d') +
         '<div class="lb">Çizim</div>' + B(clearArm ? '⚠ Emin misin? Tekrar bas' : '🗑 Tümünü temizle', 'f-clear', false, clearArm ? 'class="danger"' : '');
@@ -913,20 +913,24 @@ export function openCad2D(opts = {}) {
     });
   }
   const fileIn = document.createElement('input');
-  fileIn.type = 'file'; fileIn.accept = '.dxf,application/dxf,text/plain';
+  fileIn.type = 'file'; fileIn.accept = '.dxf,.dwg,application/dxf,image/vnd.dwg,application/acad,text/plain';
   fileIn.addEventListener('change', () => {
     const f = fileIn.files && fileIn.files[0];
     if (!f) return;
-    if (f.size > 40 * 1024 * 1024) { setHint('DXF dosyası çok büyük (en çok 40 MB).', true); fileIn.value = ''; return; }
-    f.text().then((txt) => {
-      const r = parseDXF(txt);
-      if (!r.ents.length) { setHint('DXF içinde okunabilir çizgi / daire / yay bulunamadı.', true); return; }
+    const dwg = /\.dwg$/i.test(f.name);
+    if (f.size > 40 * 1024 * 1024) { setHint((dwg ? 'DWG' : 'DXF') + ' dosyası çok büyük (en çok 40 MB).', true); fileIn.value = ''; return; }
+    // DWG: kendi okuyucumuz (AutoCAD R13 … 2018 biçimleri; 2007 yok); bloklar açılır, ölçüler AutoCAD'in kaydettiği çizimle gelir
+    const oku = dwg ? f.arrayBuffer().then((b) => import('./dwg.js?v=20261204b').then((D) => { try { return D.dwgCizim2B(b); } catch (e) { setHint(String(e.message || e), true); return null; } })) : f.text().then((txt) => parseDXF(txt));
+    oku.then((r) => {
+      if (!r) return;
+      if (!r.ents.length) { setHint((dwg ? 'DWG' : 'DXF') + ' içinde okunabilir çizgi / daire / yay bulunamadı.', true); return; }
       commit();
       for (const L of r.layers) if (!doc.layers.some((l) => l.name === L.name)) doc.layers.push(L);
       for (const en of r.ents) { if (!doc.layers.some((l) => l.name === en.layer)) doc.layers.push({ name: en.layer, aci: 7, lt: 'CONTINUOUS' }); addEnt(en); }
       changed(); fit(); refresh();
       const sk = Object.entries(r.skipped).map(([k, v]) => k + ' ×' + v).join(', ');
-      setHint(r.ents.length + ' varlık açıldı.' + (sk ? ' Okunamayanlar: ' + sk : ''));
+      const dn = r.donusen ? Object.entries(r.donusen).map(([k, v]) => k + ' ×' + v).join(', ') : '';
+      setHint(r.ents.length + ' varlık açıldı' + (r.surum ? ' (DWG ' + ({ AC1032: 'AutoCAD 2018', AC1027: 'AutoCAD 2013', AC1024: 'AutoCAD 2010', AC1018: 'AutoCAD 2004', AC1015: 'AutoCAD 2000', AC1014: 'R14', AC1012: 'R13' }[r.surum] || r.surum) + ')' : '') + '.' + (dn ? ' Kısa çizgilere çevrilen: ' + dn + '.' : '') + (sk ? ' Okunamayanlar: ' + sk : ''));
     }).catch(() => setHint('Dosya okunamadı.', true));
     fileIn.value = '';
   });
