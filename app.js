@@ -2259,33 +2259,63 @@ const weldUI = createWeldUI({
 /* ---- Akıllı Ağırlık ve Ağırlık Merkezi ---- */
 // her parçanın kendine ait katısı: parça − (sıralamada kendinden sonra gelen bütün parçalar). Birleştirme sırayla yapıldığı için
 // bir noktadaki malzeme, o noktayı kapsayan son parçaya aittir; böylece oyuklar düşülür, iç içe hacim iki kez sayılmaz.
+// Hız: kutuları yalnız değen (yüz yüze oturan) parçalar çıkarılmaz; hazır bileşenler (ağ parçaları) modeldeki gibi ayrı gövdedir,
+// başka eklemeyle kesişmez (yalnız oyma parçalar onlardan düşülür); her parçanın sonucu anahtarıyla saklanır (bir parça değişince
+// yalnız onu etkileyenler yeniden hesaplanır). Sonuç hacmi tutarsızsa (CSG bozulursa) parçanın kendi hacmi kullanılır (yaklaşık).
+let agirlikBellek = new Map();
 function weightItems() {
-  const B = lastBrushes.map(({ p, geo }) => { if (!geo.boundingBox) geo.computeBoundingBox(); return { p, geo, sub: parts.indexOf(p) > 0 && p.op === 'sub', box: geo.boundingBox }; });
+  const B = lastBrushes.map(({ p, geo }) => {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    let k = null; try { k = ozet(JSON.stringify(p)); } catch (e) { k = null; }
+    return { p, geo, sub: parts.indexOf(p) > 0 && p.op === 'sub', box: geo.boundingBox, k };
+  });
   const keep = evaluator.useGroups;
   evaluator.useGroups = false;
-  const items = [];
+  const items = [], yeni = new Map();
   try {
     B.forEach((b, i) => {
       if (b.sub) return;
       let tris, exact = true;
-      try {
-        const later = B.slice(i + 1).filter((o) => o.box.intersectsBox(b.box));
-        if (!later.length) tris = geoTris(b.geo);
-        else {
-          let res = new Brush(b.geo.clone()); res.updateMatrixWorld();
-          for (const o of later) {
-            const ob = new Brush(o.geo.clone()); ob.updateMatrixWorld();
-            const nx = evaluator.evaluate(res, ob, SUBTRACTION);
-            res.geometry.dispose(); ob.geometry.dispose();
-            res = nx; res.updateMatrixWorld();
+      const later = B.slice(i + 1).filter((o) => degerMi(o.box, b.box) && (o.sub || (b.p.type !== 'mesh' && o.p.type !== 'mesh')));
+      const anahtar = b.k && later.every((o) => o.k) ? ozet(b.k + '>' + later.map((o) => (o.sub ? 'S' : 'A') + o.k).join(',')) : null;
+      const eski = anahtar && agirlikBellek.get(anahtar);
+      if (eski) { tris = eski.tris; exact = eski.exact; }
+      else {
+        try {
+          if (!later.length) tris = geoTris(b.geo);
+          else {
+            const v0 = hacim(b.geo);
+            // başka bir eklemeyle çakışma hacmi (kutuların kesişimi, üst sınır) parçanın %0,5'inden azsa CSG'ye girilmez:
+            // ör. 3 mm sacdan geçen Ø12 mil 432 mm³ (1 dm³ sacın %0,04'ü) ama çakışık yüzlerde saniyeler sürebiliyor.
+            // Atlanan toplam %0,1'i aşarsa parça "tahmini" görünür.
+            let atlanan = 0;
+            const kes = later.filter((o) => {
+              if (o.sub) return true;
+              const k = o.box.clone().intersect(b.box), kv = Math.max(0, k.max.x - k.min.x) * Math.max(0, k.max.y - k.min.y) * Math.max(0, k.max.z - k.min.z);
+              if (kv < 0.005 * Math.abs(v0)) { atlanan += kv; return false; }
+              return true;
+            });
+            if (atlanan > 0.001 * Math.abs(v0)) exact = false;
+            let res = new Brush(b.geo.clone()); res.updateMatrixWorld();
+            for (const o of kes) {
+              const ob = new Brush(o.geo.clone()); ob.updateMatrixWorld();
+              const nx = evaluator.evaluate(res, ob, SUBTRACTION);
+              res.geometry.dispose(); ob.geometry.dispose();
+              res = nx; res.updateMatrixWorld();
+            }
+            const v1 = hacim(res.geometry);
+            if (v1 >= -1 && v1 <= v0 + 0.002 * Math.abs(v0) + 1) tris = geoTris(res.geometry);
+            else { tris = geoTris(b.geo); exact = false; }
+            res.geometry.dispose();
           }
-          tris = geoTris(res.geometry); res.geometry.dispose();
-        }
-      } catch (err) { tris = geoTris(b.geo); exact = false; }
+        } catch (err) { tris = geoTris(b.geo); exact = false; }
+      }
+      if (anahtar) yeni.set(anahtar, { tris, exact });
       const m = partMat(b.p), custom = Number(b.p.rho) > 0 ? Number(b.p.rho) : null;
       items.push({ id: b.p.id, name: partName(b.p, parts.indexOf(b.p)), type: b.p.type, p: b.p, tris, exact, material: { id: m.id, name: m.name, rho: m.rho, kind: m.kind }, rho: custom ?? m.rho, rhoSrc: custom != null ? 'özel' : b.p.mat ? 'malzeme' : 'varsayılan' });
     });
   } finally { evaluator.useGroups = keep; }
+  agirlikBellek = yeni;
   return items;
 }
 let wgtCache = { key: null, res: null };

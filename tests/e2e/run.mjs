@@ -1012,6 +1012,10 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
     return { tek: Math.round(tek), soguk: Math.round(soguk) };
   });
   expect(t.tek < 1500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));
+  // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
+  const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
+  const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
+  expect(wms < 3000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
   // ağır kurulumdan sonra yazarken her tuşta değil, yazma durunca bir kez çizilir; son değer modele yansır
   await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 2; }); A.refreshAll(false); A.parts.forEach((q) => { delete q.__soguk; }); });
   await page.locator('#chips .chip', { hasText: 'Kumanda panosu' }).first().click(); await page.waitForTimeout(300);
