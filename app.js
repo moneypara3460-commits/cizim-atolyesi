@@ -24,7 +24,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261204a';
 import { ustaGozu } from './ustagozu.js?v=20261129k';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204b';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261204a';
@@ -43,7 +43,13 @@ import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261204a';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261204a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261204a';
+import { aracKatmani } from './muhendis/araclar.js?v=20261204a';
+import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261204a';
+import * as KLP from './kalip.js?v=20261204a';
+import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261204b';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -1338,7 +1344,9 @@ function partBBox(id) {
 
 /* ================= Bildirim ================= */
 let toastT;
+const sonMesajlar = [];   // AI Mühendis "nerede takıldı" için: son uyarı / hata mesajları
 function toast(m) {
+  sonMesajlar.push({ metin: String(m).slice(0, 300), saniye_once: Date.now() }); if (sonMesajlar.length > 8) sonMesajlar.shift();
   const t = $('toast');
   t.textContent = m;
   t.style.opacity = 1;
@@ -1903,22 +1911,24 @@ function aiKutular() {
   }
   return m;
 }
+// yapay zekânın değişiklik listesini modele uygular (tek "geri al" adımı); Yazıyla düzenle ve AI Mühendis ortak kullanır
+function aiOneriUygula(sonuc) {
+  const kt = [...aiKutular().values()], mn = [0, 1, 2].map((i) => Math.min(...kt.map((b) => b.min[i]))), mx = [0, 1, 2].map((i) => Math.max(...kt.map((b) => b.max[i])));
+  const boydan = kt.length ? 2 * Math.hypot(...mx.map((v, i) => Math.max(Math.abs(v), Math.abs(mn[i])))) + 4 : 0;   // dünya merkezinden her yöne yetecek boy
+  const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS, boydan);
+  if (!r.eklenen.length && !r.degisen && !r.silinen) return { ok: false, yazi: 'Yapay zekânın önerisi uygulanamadı' };
+  commit();
+  parts = r.parts;
+  cleanLinks(parts);
+  selOff = null; sel = r.eklenen[0] || (parts.some((q) => q.id === sel) ? sel : parts.length ? parts[0].id : 0);
+  refreshAll();
+  return { ok: true, yazi: duzenOzeti(r) };
+}
 function aiDuzenleAc() {
   if (!needPart()) return;
   openAiDuzenle({
     ozet: () => modelOzeti(parts, aiKutular()),
-    uygula: (sonuc) => {
-      const kt = [...aiKutular().values()], mn = [0, 1, 2].map((i) => Math.min(...kt.map((b) => b.min[i]))), mx = [0, 1, 2].map((i) => Math.max(...kt.map((b) => b.max[i])));
-      const boydan = kt.length ? 2 * Math.hypot(...mx.map((v, i) => Math.max(Math.abs(v), Math.abs(mn[i])))) + 4 : 0;   // dünya merkezinden her yöne yetecek boy
-      const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS, boydan);
-      if (!r.eklenen.length && !r.degisen && !r.silinen) return { ok: false, yazi: 'Yapay zekânın önerisi uygulanamadı' };
-      commit();
-      parts = r.parts;
-      cleanLinks(parts);
-      selOff = null; sel = r.eklenen[0] || (parts.some((q) => q.id === sel) ? sel : parts.length ? parts[0].id : 0);
-      refreshAll();
-      return { ok: true, yazi: duzenOzeti(r) };
-    },
+    uygula: aiOneriUygula,
     geriAl: doUndo,
     toast,
   });
@@ -2557,6 +2567,102 @@ var kalipUI = createKalipUI({   // var: modelChanged modül yüklenirken çağr�
   toast,
   name: () => projName || 'model',
 });
+
+/* ---- AI Mühendis: araçların uygulamadaki karşılıkları (salt okunur; değişiklik yalnız kullanıcı onayıyla aiOneriUygula) ---- */
+const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : v);
+let yardimDizini = null;
+const PENCERE_ADI = { cad: '2B çizim', elm: 'Makine elemanları', aid: 'Yazıyla düzenle', yardim: 'Nasıl yaparım?', sk: 'Kroki çizimi', cutopt: 'Kesim optimizasyonu', sase: 'Şase çizimi', dlg: 'Proje penceresi', guide: 'Rehber ve örnekler', pal: 'Komut paleti' };
+function muhEkran() {
+  const yeni = !!window.__shell;
+  const pencereler = [...document.body.children].filter((e) => e.id && e.id !== 'muh' && e.id !== 'app' && e.offsetParent !== null && /fixed|absolute/.test(getComputedStyle(e).position) && +getComputedStyle(e).zIndex >= 40).map((e) => PENCERE_ADI[e.id] || e.id).slice(0, 8);
+  const govde = ($('tabbody') && $('tabbody').innerText || '').replace(/\n{2,}/g, '\n').slice(0, 1800);
+  return {
+    arayuz: yeni ? 'yeni arayüz (üstte Tasarım / Analiz / Üretim / Mekatronik bölümleri, sekmeler bölümün içinde)' : 'klasik arayüz (üst sıra düğmeler, altta sekmeler)',
+    acik_sekme: tab, acik_sekme_adi: (TABS.find(([k]) => k === tab) || [tab, tab])[1], sekme_aciklamasi: ($('tabhint') && $('tabhint').textContent || '').slice(0, 600),
+    sekmede_gorunen_metin: govde, secili_parca: hasSel() ? partName(cur(), parts.indexOf(cur())) : null, parca_sayisi: parts.length,
+    son_mesajlar: sonMesajlar.map((x) => ({ metin: x.metin, saniye_once: Math.round((Date.now() - x.saniye_once) / 1000) })).reverse(),
+    acik_pencereler: pencereler, sekmeler: TABS.map(([k, l]) => ({ anahtar: k, ad: l.replace(/^[^\p{L}]+/u, '') })),
+  };
+}
+function muhMontaj() {
+  const r = analyzeAssembly(asmModel(), { answers: asmAnswers });
+  return {
+    sorunlar: r.problems.map((x) => ({ onem: x.sev === 'crit' ? 'kritik' : x.sev === 'warn' ? 'uyarı' : 'bilgi', baslik: x.title, aciklama: x.text })).slice(0, 30),
+    adim_sayisi: r.steps.length, adimlar: r.steps.slice(0, 25).map((x) => x.text), cevap_bekleyen_soru: r.questions.length, ornek_sorular: r.questions.slice(0, 5).map((q) => q.text),
+    baglanti_elemanlari: r.bom.slice(0, 20), delik: r.holes, mil_gecis_deligi: r.milDelik, takilamayan: r.stuck.length,
+    kaynak: 'Uygulamanın montaj motoru (gerçek geometri, ışın / çakışma testi). Bağlantı türü bilinmeyen değen parçalar soru olarak kalır; Montaj planı sekmesinde cevaplanır.',
+  };
+}
+function muhAgirlik() {
+  const R = weightCompute();
+  if (!R || !R.parts.length) return { hata: 'Görünür katı parça yok' };
+  const T = R.total;
+  return {
+    toplam_kg: r1(T.kg), hacim_cm3: r1(T.volume / 1000), agirlik_merkezi_mm: T.com ? T.com.map(Math.round) : null, tahmini: !!R.estimate,
+    malzemeye_gore: R.byMat.map(([k, v]) => ({ malzeme: k, kg: r1(v) })), denge: R.balance ? { durum: R.balance.status, aciklama: R.balance.text, devrilme_acisi: r1(R.balance.tipDeg) } : null,
+    notlar: R.notes.map((n) => n.text), parcalar: R.parts.slice().sort((a, b) => (b.kg || 0) - (a.kg || 0)).slice(0, 25).map((p) => ({ ad: p.name, kg: r1(p.kg), kesin: !!p.exact })),
+    kaynak: 'Gerçek 3B hacim × parçaların malzeme yoğunluğu. Malzemesi seçilmeyen parça varsayılan malzemeyle hesaplanır.',
+  };
+}
+async function muhUretim() {
+  const model = mfgModel();
+  if (!model.parts.length) return { hata: 'Görünür parça yok' };
+  const R = await mfgAnalyze(model, { mode: 'auto', tick: () => new Promise((r) => setTimeout(r, 0)) });
+  let U = { issues: [] };
+  try { U = ustaGozu(ustaModel()); } catch (e) { /* usta gözü çalışmazsa yalnız üretilebilirlik */ }
+  const oz = (x) => ({ onem: x.sev === 'crit' ? 'kritik' : x.sev === 'warn' ? 'uyarı' : 'öneri', tur: x.cat, baslik: x.title, aciklama: String(x.text || x.desc || '').slice(0, 400), cozum: x.fix ? String(x.fix).slice(0, 300) : undefined });
+  return { bulgular: [...R.issues, ...U.issues].slice(0, 40).map(oz), toplam: R.issues.length + U.issues.length, kaynak: 'Uygulamanın üretilebilirlik kontrolü ve Usta gözü (gerçek geometri). Ön kontroldür; Üretim sekmesinde bulguya dokununca bölge gösterilir.' };
+}
+function muhKalip({ eksen, minAci, plastik }) {
+  if (!lastClean) return { hata: 'Model yok' };
+  const T = geoTris(lastClean), A = KLP.analiz(T, { eksen, minAci });
+  const top = A.alan.toplam || 1, yuz = (v) => r1(v / top * 100);
+  const iz = KLP.izdusumAlani(T, eksen), K = KLP.kapamaKuvveti(iz, plastik), P = KLP.PLASTIKLER[plastik] || KLP.PLASTIKLER.abs, V = Math.abs(KLP.hacim(T));
+  return {
+    eksen, en_az_cikma_acisi: minAci, yuzde: { disi_taraf: yuz(A.alan.disi), erkek_taraf: yuz(A.alan.erkek), cikma_acisi_yetersiz: yuz(A.alan.yetersiz), ters_aci: yuz(A.alan.ters) },
+    ters_aci_ucgen: A.tersSay, en_kucuk_cikma_acisi: A.enKucukAci == null ? null : r1(A.enKucukAci), izdusum_cm2: r1(iz / 100),
+    kapama_kuvveti_ton: [r1(K.min), r1(K.max)], plastik: P.ad, parca_hacmi_cm3: r1(V / 1000), parca_agirligi_g: r1(V / 1000 * P.yog), cekme_payi_tipik: P.cekme,
+    kaynak: 'Uygulamanın kalıp analizi (yüz normalleri + ışın testi). Kapama kuvveti kaba kuraldır. Kalıp sekmesinde renkli gösterilir.',
+  };
+}
+function muhDayanim(p) {
+  const m = partMat(p), out = { parca: partName(p, parts.indexOf(p)), malzeme: { ad: m.name, E_GPa: m.E, akma_MPa: m.sy, uzama_yuzde: m.A }, uyarilar: bendWarnings(p) };
+  if (p.type === 'sheet') { const c = sheetCalc(p), r = minBendRadius(m, c.T); out.sac = { kalinlik: c.T, ic_bukum_yaricapi: c.R, en_kucuk_guvenli_yaricap: r1(r.R) }; }
+  out.not = 'Yük testi (gerilme, sehim, burkulma) için yük, mesnet ve açıklık gerekir: Dayanım sekmesinde yük girilir; sonlu elemanlar analizi Analiz sekmesindedir.';
+  return out;
+}
+function muhKomutlar(q) {
+  const t = tabFold(q).split(/\s+/).filter((w) => w.length > 1);
+  const puan = (c) => { const metin = tabFold([c.names.tr, ...c.aliases.tr, c.description.tr, c.id].join(' ')); return t.reduce((n, w) => n + (metin.includes(w) ? 1 : 0), 0); };
+  return commandRegistry.list().map((c) => [c, puan(c)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 12)
+    .map(([c]) => ({ id: c.id, ad: c.names.tr, aciklama: c.description.tr || undefined, kisayol: c.shortcuts.length ? c.shortcuts : undefined }));
+}
+var muhAraclar = aracKatmani({
+  baglamIzni: muhBaglamIzni,
+  proje: () => ({ ad: projName || 'model', birim: settings.unit || 'mm', surum: rebuildCount }),
+  parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), malzeme: (p) => partMat(p), kutular: aiKutular,
+  secili: () => (hasSel() ? cur().id : null), ozet: () => modelOzeti(parts, aiKutular()),
+  modelKutusu: () => (lastClean && lastClean.boundingBox ? { min: lastClean.boundingBox.min.toArray().map(r1), max: lastClean.boundingBox.max.toArray().map(r1) } : null),
+  ekran: muhEkran,
+  rehber: (q) => { if (!yardimDizini) yardimDizini = YARDIM_KONULAR.map(yardimDizinle); return yardimAra(q, yardimDizini, { en: 5 }).map((r) => { const k = r.k || r; return { baslik: k.baslik, ozet: k.ozet, adimlar: k.adimlar, ipucu: k.ipucu, gider: k.git }; }); },
+  komutlar: muhKomutlar, sekmeVar: (k) => TABS.some(([t]) => t === k), komutVar: (id) => !!commandRegistry.get(id),
+  montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
+  dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
+});
+function muhendisAc() {
+  openMuhendis({
+    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts),
+    oneriUygula: aiOneriUygula, geriAl: doUndo, toast,
+    sekmeAc: (k) => { gotoTab(k); renderPanel(); },
+    komutCalistir: (id) => { commandDispatcher.dispatch(id, {}, { source: 'muhendis' }).catch((e) => toast(e.message || 'Komut çalıştırılamadı')); },
+    parcaGoster: (id) => {
+      const b = lastBrushes.find((x) => x.p.id === id), p = parts.find((q) => q.id === id);
+      if (!p) { toast('Parça artık yok'); return; }
+      selOff = null; sel = id; refreshOverlays(); renderPanel();
+      if (b) { if (!b.geo.boundingBox) b.geo.computeBoundingBox(); fit(b.geo.boundingBox.clone().expandByScalar(b.geo.boundingBox.getSize(new THREE.Vector3()).length() * 0.3)); }
+    },
+  });
+}
 
 /* ---- Akıllı Üretim Maliyeti: modelden miktarlar ---- */
 function costModel() {
@@ -5888,6 +5994,7 @@ document.addEventListener('click', (e) => {
   if (act === 'projects') { openDialog(); return; }
   if (act === 'guide') { openGuide(); return; }
   if (act === 'yardim') { yardimAc(); return; }
+  if (act === 'muhendis') { muhendisAc(); return; }
   if (act === 'tip-close') { const el = $('tipcard'); if (el) el.style.display = 'none'; return; }
   if (act === 'dlg-close') { closeDialog(); return; }
   if (act === 'dlg-save') { saveProject(($('pname').value || '').trim() || 'model'); renderDialog(); return; }
@@ -6589,6 +6696,9 @@ registerCadCommand({
   description: { tr: 'Seçili parça diğerlerinden oyulur', en: 'Selected part cuts the others' },
   category: 'features', canExecute: (ctx) => ctx.hasSelection, execute: () => { commit(); cur().op = 'sub'; refreshAll(); }
 });
+try {
+  registerCadCommand({ id: 'help.muhendis', names: { tr: 'AI Mühendis', en: 'AI Engineer' }, aliases: { tr: ['yapay zeka mühendis', 'ai asistan', 'mühendis asistanı'], en: ['ai engineer', 'ai assistant'] }, description: { tr: 'Uygulamayı kullanırken ve tasarımda yardım eden yapay zekâ; projeyi uygulamanın kendi araçlarıyla inceler', en: 'AI assistant for the app and engineering' }, category: 'help', execute: () => muhendisAc() });
+} catch (e) { console.warn('AI Mühendis komutu kaydedilemedi', e); }
 simpleAdd('model.bake', 'Tek parça yap', 'Combine to one part', ['tek parça', 'tek parça yap'], ['combine', 'bake'], () => bakeAll());
 registerCadCommand({
   id: 'view.measure', names: { tr: 'Ölçüm aracı', en: 'Measure tool' }, aliases: { tr: ['ölç', 'ölçüm', 'mesafe'], en: ['measure', 'dist'] },

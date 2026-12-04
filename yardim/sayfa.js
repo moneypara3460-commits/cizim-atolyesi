@@ -1,6 +1,6 @@
 // Tekstil, ayakkabı ve ana ekran sayfalarına "🔎 Nasıl yaparım?" düğmesini ekler. Bölüm, betik adresindeki ?b= ile gelir.
 // <script type="module" src="./yardim/sayfa.js?b=tekstil&v=…"></script>
-import { openYardim, adrestenYardim } from './ui.js?v=20261204b';
+import { openYardim, adrestenYardim } from './ui.js?v=20261204c';
 
 const bolum = new URL(import.meta.url).searchParams.get('b') || null;
 const $ = (s) => document.querySelector(s);
