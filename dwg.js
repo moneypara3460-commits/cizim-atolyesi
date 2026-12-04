@@ -44,7 +44,12 @@ class Bitler {
   BE() { if (!this.R15) return this.BD3(); return this.B() ? [0, 0, 1] : this.BD3(); }   // R2000+: ekstrüzyon (1 → 0,0,1); R13–R14 3BD
   MS() { let v = 0, s = 0; for (let i = 0; i < 4; i++) { const w = this.RS(); v += (w & 0x7fff) * 2 ** s; s += 15; if (!(w & 0x8000)) break; } return v; }
   H() { const b = this.RC(), kod = b >> 4, n = b & 15; let v = 0; for (let i = 0; i < n; i++) v = v * 256 + this.RC(); return { kod, v }; }
-  T(cozucu) { const n = this.BS(); if (n <= 0) return ''; const b = this.bytes(n); let e = b.length; while (e > 0 && b[e - 1] === 0) e--; return cozucu(b.subarray(0, e)); }
+  T(cozucu) {
+    if (this.yazi) return this.yazi.TU();   // 2007+: metinler ayrı "dizgi akışında" (UTF-16)
+    if (this.utf16) return this.TU();   // 2007+ akışsız
+    const n = this.BS(); if (n <= 0) return ''; const b = this.bytes(n); let e = b.length; while (e > 0 && b[e - 1] === 0) e--; return cozucu(b.subarray(0, e));
+  }
+  TU() { const n = this.BS(); let s = ''; for (let i = 0; i < n; i++) { const c = this.RS(); if (c) s += String.fromCharCode(c); } return s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))); }   // BS boy + UTF-16
 }
 // modüler karakter (bayt hizalı, nesne haritasında)
 // isaretli: son baytın 0x40 biti eksi işareti (konum farkı); işaretsiz (tutamak farkı) 7 bitin hepsi değer
@@ -79,31 +84,100 @@ function cozucuYap(kodSayfasi) {
 const TUR = { 1: 'TEXT', 2: 'ATTRIB', 3: 'ATTDEF', 4: 'BLOCK', 5: 'ENDBLK', 6: 'SEQEND', 7: 'INSERT', 8: 'MINSERT', 10: 'VERTEX_2D', 11: 'VERTEX_3D', 15: 'POLYLINE_2D', 16: 'POLYLINE_3D', 17: 'ARC', 18: 'CIRCLE', 19: 'LINE', 20: 'DIMENSION_ORDINATE', 21: 'DIMENSION_LINEAR', 22: 'DIMENSION_ALIGNED', 23: 'DIMENSION_ANG3PT', 24: 'DIMENSION_ANG2LN', 25: 'DIMENSION_RADIUS', 26: 'DIMENSION_DIAMETER', 27: 'POINT', 28: '3DFACE', 29: 'POLYLINE_PFACE', 30: 'POLYLINE_MESH', 31: 'SOLID', 32: 'TRACE', 33: 'SHAPE', 34: 'VIEWPORT', 35: 'ELLIPSE', 36: 'SPLINE', 37: 'REGION', 38: '3DSOLID', 39: 'BODY', 40: 'RAY', 41: 'XLINE', 42: 'DICTIONARY', 44: 'MTEXT', 45: 'LEADER', 46: 'TOLERANCE', 47: 'MLINE', 48: 'BLOCK_CONTROL', 49: 'BLOCK_HEADER', 50: 'LAYER_CONTROL', 51: 'LAYER', 77: 'LWPOLYLINE', 78: 'HATCH' };
 const VARLIK = new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 77, 78]);
 
+// ---------- R2004+ kap: şifreli başlık, sayfalar, LZ77 türevi sıkıştırma ----------
+// ODA belgesi bölüm 4: 0x80'deki 0x6C bayt LCG anahtar akışıyla (tohum 1, × 0x343FD + 0x269EC3, >> 16) XOR'lanır;
+// sistem sayfaları (sayfa haritası 0x41630E3B, bölüm haritası 0x4163003B) ve veri sayfaları (başlığı 0x4164536B ^ adres ile
+// maskeli, 0x4163043B) sıkıştırılmıştır (tür 2).
+export function lz77Ac(src, o, n, boy) {
+  const out = new Uint8Array(boy);
+  let i = o, w = 0;
+  const son = o + n;
+  const oku = () => { if (i >= son) throw new DwgHatasi('sıkıştırılmış veri bitti'); return src[i++]; };
+  const harf = (k) => { if (w + k > boy || i + k > son) throw new DwgHatasi('sıkıştırma: taşma'); out.set(src.subarray(i, i + k), w); i += k; w += k; };
+  const uzun = (taban) => { let t = taban; for (;;) { const b = oku(); if (b) return t + b; t += 0xff; } };
+  const uzunOfs = () => { const b = oku(); return b ? b : uzun(0xff); };
+  // ilk bayt / maçtan sonra okunan bayt: 0x01–0x0F → +3 harf; 0x00 → uzun (0x0F + …) + 3; üst dört bit doluysa harf yok, bayt sonraki işlem kodu
+  let geri = -1;
+  const harfBoyu = (b) => { if (b >= 1 && b <= 0x0f) return b + 3; if (b === 0) return uzun(0x0f) + 3; geri = b; return 0; };
+  harf(harfBoyu(oku()));
+  for (;;) {
+    const op = geri >= 0 ? geri : oku(); geri = -1;
+    if (op === 0x11) break;
+    let len, uz, lit;
+    const ikiBayt = () => { const a = oku(), b = oku(); return [(a >> 2) | (b << 6), a & 3]; };
+    if (op < 0x10) throw new DwgHatasi('sıkıştırma: geçersiz kod ' + op);
+    if (op === 0x10) { len = uzunOfs() + 9; const t = ikiBayt(); uz = t[0] + 0x3fff; lit = t[1]; }
+    else if (op <= 0x1f) { len = (op & 0x0f) + 2; const t = ikiBayt(); uz = t[0] + 0x3fff; lit = t[1]; }
+    else if (op === 0x20) { len = uzunOfs() + 0x21; const t = ikiBayt(); uz = t[0]; lit = t[1]; }
+    else if (op <= 0x3f) { len = op - 0x1e; const t = ikiBayt(); uz = t[0]; lit = t[1]; }
+    else { len = ((op & 0xf0) >> 4) - 1; const b2 = oku(); uz = (b2 << 2) | ((op & 0x0c) >> 2); lit = op & 3; }
+    // geri kopya: uz + 1 bayt geriden (bindirmeli olabilir)
+    let k = w - uz - 1;
+    if (k < 0 || w + len > boy) throw new DwgHatasi('sıkıştırma: geri başvuru dışarıda');
+    for (let j = 0; j < len; j++) out[w++] = out[k++];
+    if (lit === 0) lit = harfBoyu(oku());
+    harf(lit);
+  }
+  return w === boy ? out : out.subarray(0, w);
+}
+function lcg(n) { const a = new Uint8Array(n); let s = 1; for (let i = 0; i < n; i++) { s = (Math.imul(s, 0x343fd) + 0x269ec3) >>> 0; a[i] = (s >>> 16) & 0xff; } return a; }
+function r2004Bolumler(u) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const k = lcg(0x6c), h = new Uint8Array(0x6c);
+  for (let i = 0; i < 0x6c; i++) h[i] = u[0x80 + i] ^ k[i];
+  const hv = new DataView(h.buffer);
+  if (String.fromCharCode(...h.subarray(0, 11)) !== 'AcFssFcAJMB') throw new DwgHatasi('DWG 2004+ başlığı çözülemedi (dosya bozuk ya da şifreli)');
+  const sayfaHaritaAdr = Number(hv.getBigUint64(0x54, true)) + 0x100, bolumHaritaId = hv.getUint32(0x5c, true);
+  const sistem = (adr, tip) => {
+    if (dv.getUint32(adr, true) !== tip) throw new DwgHatasi('DWG sistem sayfası bozuk');
+    const acik = dv.getUint32(adr + 4, true), sikisik = dv.getUint32(adr + 8, true), tur = dv.getUint32(adr + 12, true);
+    return tur === 2 ? lz77Ac(u, adr + 20, sikisik, acik) : u.slice(adr + 20, adr + 20 + acik);
+  };
+  // sayfa haritası: (sayfa no, boy); adresler 0x100'den art arda
+  const sh = sistem(sayfaHaritaAdr, 0x41630e3b), sv = new DataView(sh.buffer, sh.byteOffset, sh.byteLength);
+  const sayfa = new Map(); let adr = 0x100;
+  for (let o = 0; o + 8 <= sh.length;) {
+    const no = sv.getInt32(o, true), boy = sv.getUint32(o + 4, true); o += 8;
+    if (no < 0) o += 16; else sayfa.set(no, adr);
+    adr += boy;
+  }
+  if (!sayfa.has(bolumHaritaId)) throw new DwgHatasi('DWG bölüm haritası bulunamadı');
+  const bm = sistem(sayfa.get(bolumHaritaId), 0x4163003b), bv = new DataView(bm.buffer, bm.byteOffset, bm.byteLength);
+  const nd = bv.getUint32(0, true), bolumler = {};
+  let o = 20;
+  for (let d = 0; d < nd; d++) {
+    const boy = Number(bv.getBigUint64(o, true)), sayi = bv.getUint32(o + 8, true), enBuyuk = bv.getUint32(o + 12, true), sik = bv.getUint32(o + 20, true), sifreli = bv.getUint32(o + 28, true);
+    const ad = String.fromCharCode(...bm.subarray(o + 32, o + 96)).replace(/\0.*$/s, '');
+    o += 96;
+    const sayfalar = [];
+    for (let j = 0; j < sayi; j++) { sayfalar.push({ no: bv.getUint32(o, true), veri: bv.getUint32(o + 4, true), bas: Number(bv.getBigUint64(o + 8, true)) }); o += 16; }
+    if (!ad || !boy) continue;
+    if (sifreli === 1) { bolumler[ad] = null; continue; }
+    const out = new Uint8Array(boy);
+    for (const P of sayfalar) {
+      const a = sayfa.get(P.no); if (a == null) continue;
+      // 32 baytlık sayfa başlığı: her 4 bayt 0x4164536B ^ adres ile XOR
+      const m = (0x4164536b ^ a) >>> 0, sv2 = new DataView(u.buffer, u.byteOffset + a, 32), hd = [];
+      for (let w = 0; w < 8; w++) hd.push((sv2.getUint32(w * 4, true) ^ m) >>> 0);
+      const veriBoy = hd[2], bas = hd[4] + hd[5] * 2 ** 32;
+      const kac = Math.min(enBuyuk, boy - bas);
+      if (kac <= 0) continue;
+      const parca = sik === 2 ? lz77Ac(u, a + 32, veriBoy, enBuyuk) : u.subarray(a + 32, a + 32 + kac);
+      out.set(parca.subarray(0, Math.min(kac, parca.length)), bas);
+    }
+    bolumler[ad] = out;
+  }
+  return bolumler;
+}
+
 // ---------- dosya düzeni ----------
 export function dwgSurumu(buf) {
   const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   return String.fromCharCode(...u.subarray(0, 6));
 }
 
-export function dwgOku(buf) {
-  const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  const ver = dwgSurumu(u);
-  const ADLAR = { AC1012: 'R13', AC1014: 'R14', AC1015: '2000', AC1018: '2004', AC1021: '2007', AC1024: '2010', AC1027: '2013', AC1032: '2018' };
-  if (!['AC1012', 'AC1014', 'AC1015'].includes(ver)) {
-    if (ADLAR[ver]) throw new DwgHatasi('Bu DWG AutoCAD ' + ADLAR[ver] + ' biçiminde. Şimdilik AutoCAD 2000 (ve R13 / R14) DWG okunuyor: dosyayı AutoCAD / ücretsiz DWG dönüştürücüyle "AutoCAD 2000 DWG" ya da DXF olarak kaydet.');
-    throw new DwgHatasi('DWG dosyası tanınmadı (' + ver.replace(/[^\x20-\x7e]/g, '?') + ').');
-  }
-  const R15 = ver === 'AC1015';
-  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
-  const kodSayfasi = dv.getUint16(0x13, true), coz = cozucuYap(kodSayfasi);
-  const n = dv.getUint32(0x15, true);
-  const bolum = {};
-  for (let i = 0; i < n; i++) { const o = 0x19 + i * 9; bolum[u[o]] = { yer: dv.getUint32(o + 1, true), boy: dv.getUint32(o + 5, true) }; }
-  if (!bolum[2]) throw new DwgHatasi('nesne haritası bulunamadı');
-  // nesne haritası: bölüm bölüm (RS büyük sonlu boy, MC tutamak farkı, MC konum farkı, CRC)
+function haritaOku(u, o, son) {   // nesne haritası: bölüm bölüm (RS büyük sonlu boy, MC tutamak farkı, MC konum farkı, CRC)
   const harita = new Map();
-  let o = bolum[2].yer;
-  const son = bolum[2].yer + bolum[2].boy;
   while (o < son) {
     const boy = (u[o] << 8) | u[o + 1];
     if (boy <= 2) break;
@@ -115,23 +189,55 @@ export function dwgOku(buf) {
     }
     o = bitis + 2;   // CRC
   }
-  // sınıflar (500+ türler): ad ve varlık mı
+  return harita;
+}
+function sinifOku(u, b0, coz, R18) {   // b0: sınıf bölümü (16 bayt sentinelden sonra RL boy)
   const siniflar = new Map();
-  if (bolum[1] && bolum[1].boy > 34) {
-    try {
-      const b0 = bolum[1].yer + 16, boy = dv.getUint32(b0, true), r = new Bitler(u, b0 + 4), bit = (b0 + 4 + boy) * 8;
-      while (r.p < bit - 8) {
-        const no = r.BS(); r.BS(); r.T(coz); r.T(coz); const dxf = r.T(coz); r.B(); const id = r.BS();
-        siniflar.set(no, { ad: dxf, varlik: id === 0x1f2 });
-      }
-    } catch (e) { /* sınıf bölümü okunamadı: sınıf varlıkları adsız kalır */ }
+  try {
+    const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), boy = dv.getUint32(b0, true), r = new Bitler(u, b0 + 4), bit = (b0 + 4 + boy) * 8;
+    if (R18) { r.BS(); r.RC(); r.RC(); r.B(); }   // 2004+: en büyük sınıf no, 0, 0, doğru
+    while (r.p < bit - 8) {
+      const no = r.BS(); r.BS(); r.T(coz); r.T(coz); const dxf = r.T(coz); r.B(); const id = r.BS();
+      if (R18) { r.BL(); r.BL(); r.BL(); r.BL(); r.BL(); }   // örnek sayısı, sürüm, bakım sürümü, bilinmeyen × 2
+      siniflar.set(no, { ad: dxf, varlik: id === 0x1f2 });
+    }
+  } catch (e) { /* sınıf bölümü okunamadı: sınıf varlıkları adsız kalır */ }
+  return siniflar;
+}
+export function dwgOku(buf) {
+  const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const ver = dwgSurumu(u);
+  const ADLAR = { AC1012: 'R13', AC1014: 'R14', AC1015: '2000', AC1018: '2004', AC1021: '2007', AC1024: '2010', AC1027: '2013', AC1032: '2018' };
+  if (!['AC1012', 'AC1014', 'AC1015', 'AC1018', 'AC1024', 'AC1027', 'AC1032'].includes(ver)) {
+    if (ADLAR[ver]) throw new DwgHatasi('Bu DWG AutoCAD ' + ADLAR[ver] + ' biçiminde. Bu biçim henüz okunmuyor (okunanlar: AutoCAD 2018, 2013, 2010, 2004, 2000, R14, R13). Dosyayı AutoCAD / ücretsiz DWG dönüştürücüyle "AutoCAD 2018 DWG" ya da DXF olarak kaydet.');
+    throw new DwgHatasi('DWG dosyası tanınmadı (' + ver.replace(/[^\x20-\x7e]/g, '?') + ').');
   }
-  const opts = { R15, coz, siniflar };
+  const R24 = ['AC1024', 'AC1027', 'AC1032'].includes(ver), R27 = ver === 'AC1027' || ver === 'AC1032';
+  const R18 = ver === 'AC1018' || R24, R15 = ver === 'AC1015' || R18;
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const kodSayfasi = dv.getUint16(0x13, true), coz = cozucuYap(kodSayfasi);
+  let nesneU, harita, siniflar;
+  if (R18) {
+    const B = r2004Bolumler(u);
+    if (!B['AcDb:Handles'] || !B['AcDb:AcDbObjects']) throw new DwgHatasi(B['AcDb:AcDbObjects'] === null ? 'DWG parolayla şifrelenmiş: açılamaz.' : 'DWG 2004: nesne bölümleri bulunamadı');
+    harita = haritaOku(B['AcDb:Handles'], 0, B['AcDb:Handles'].length);
+    siniflar = !R24 && B['AcDb:Classes'] && B['AcDb:Classes'].length > 20 ? sinifOku(B['AcDb:Classes'], 16, coz, true) : new Map();   // 2010+ sınıf adları dizgi akışında: yalnız numara
+    nesneU = B['AcDb:AcDbObjects'];
+  } else {
+    const n = dv.getUint32(0x15, true);
+    const bolum = {};
+    for (let i = 0; i < n; i++) { const o = 0x19 + i * 9; bolum[u[o]] = { yer: dv.getUint32(o + 1, true), boy: dv.getUint32(o + 5, true) }; }
+    if (!bolum[2]) throw new DwgHatasi('nesne haritası bulunamadı');
+    harita = haritaOku(u, bolum[2].yer, bolum[2].yer + bolum[2].boy);
+    siniflar = bolum[1] && bolum[1].boy > 34 ? sinifOku(u, bolum[1].yer + 16, coz, false) : new Map();
+    nesneU = u;
+  }
+  const opts = { R15, R18, R24, R27, coz, siniflar };
   const nesneler = new Map();
   const hatalar = [];
   for (const [h, yer] of harita) {
-    try { const ob = nesneOku(u, yer, h, opts); if (ob) nesneler.set(h, ob); }
-    catch (e) { hatalar.push({ h, mesaj: String(e.message || e) }); }
+    try { const ob = nesneOku(nesneU, yer, h, opts); if (ob) nesneler.set(h, ob); }
+    catch (e) { hatalar.push({ h, mesaj: String(e.message || e), tur: e.tur }); }
   }
   return cizimeCevir(nesneler, hatalar, ver);
 }
@@ -147,46 +253,79 @@ function tutamak(ref, sahip) {   // göreli tutamak çözümü
   }
 }
 
-function nesneOku(u, yer, h, { R15, coz, siniflar }) {
+function nesneOku(u, yer, h, { R15, R18, R24, R27, coz, siniflar }) {
   const m = MSb(u, yer);
-  const bas = yer + m.n, boy = m.v;
-  const r = new Bitler(u, bas);
-  const tur = r.BS();
-  let bitBoyu = 0;
-  if (R15) bitBoyu = r.RL();   // tutamaklardan önceki veri (bit), nesne başından
+  let bas = yer + m.n;
+  const boy = m.v;
+  let tur, bitBoyu = 0;
+  let r;
+  if (R24) {
+    // 2010+: MC tutamak akışı boyu (bit), nesne türü BOT; tutamaklar = boy × 8 − tutamak akışı
+    const hs = MC(u, bas, false); bas += hs.n;
+    r = new Bitler(u, bas); r.utf16 = true;
+    const k = r.BB(); tur = k === 0 ? r.RC() : k === 1 ? r.RC() + 0x1f0 : r.RS();
+    bitBoyu = boy * 8 - hs.v;   // MS boyu MC'den sonraki baytlar
+    // dizgi akışı: tutamaklardan önceki son bit "var" bayrağı; boyu ondan 16 bit önce (0x8000 → 16 bit daha)
+    let son = bitBoyu - 1;
+    const sb = new Bitler(u, bas); sb.p = bas * 8 + son;
+    if (sb.B()) {
+      sb.p = bas * 8 + son - 16; son -= 16;
+      let n = sb.RS();
+      if (n & 0x8000) { son -= 16; sb.p = bas * 8 + son; const hi = sb.RS(); n = (n & 0x7fff) | (hi << 15); }
+      const ys = new Bitler(u, bas); ys.p = bas * 8 + son - n;
+      r.yazi = ys;
+    }
+  } else {
+    r = new Bitler(u, bas);
+    tur = r.BS();
+    if (R15) bitBoyu = r.RL();   // tutamaklardan önceki veri (bit), nesne başından
+  }
   const kendi = r.H().v;
   // genişletilmiş varlık verisi (EED): atla
   for (let g = 0; g < 4096; g++) { const n = r.BS(); if (!n) break; r.H(); r.p += n * 8; }
   const sinif = tur >= 500 ? siniflar.get(tur) : null;
+  try { return nesneGovde(u, bas, r, tur, bitBoyu, kendi || h, R15, R18, coz, sinif, R24, R27); } catch (e) { e.tur = TUR[tur] || (sinif && sinif.ad) || tur; throw e; }
+}
+function nesneGovde(u, bas, r, tur, bitBoyu, h, R15, R18, coz, sinif, R24, R27) {
   const varlikMi = VARLIK.has(tur) || !!(sinif && sinif.varlik);
   if (!R15 && !varlikMi) bitBoyu = r.RL();   // R13–R14 nesne: boy (bit) EED'den sonra
   const SINIF_KOD = { LWPLINE: 77, LWPOLYLINE: 77, HATCH: 78 };   // R14'te sınıf olarak kayıtlı bilinen varlıklar
-  const ob = { h: kendi || h, tur: sinif && SINIF_KOD[sinif.ad] ? SINIF_KOD[sinif.ad] : tur, ad: TUR[tur] || (sinif ? sinif.ad : tur >= 500 ? 'SINIF_' + tur : 'TUR_' + tur) };
+  const ob = { h, tur: sinif && SINIF_KOD[sinif.ad] ? SINIF_KOD[sinif.ad] : tur, ad: TUR[tur] || (sinif ? sinif.ad : tur >= 500 ? 'SINIF_' + tur : 'TUR_' + tur) };
   if (sinif && SINIF_KOD[sinif.ad]) ob.ad = TUR[SINIF_KOD[sinif.ad]];
   if (varlikMi) {
     if (r.B()) { const n = r.RL(); r.p += n * 8; }   // önizleme resmi
     if (!R15) bitBoyu = r.RL();   // R13–R14 varlık: boy (bit) resimden sonra
     const entmode = r.BB();
     const nReakt = r.BL();
+    const xdicYok = R18 ? r.B() : 0;   // 2004+: genişletilmiş sözlük yok
+    if (R27) r.B();   // 2013+: ikili veri (DS) var mı
     const ltKatmandan = R15 ? 1 : r.B();   // R13–R14: çizgi tipi katmandan mı
-    const baglantisiz = r.B();   // R13–R2000: nolinks
-    const renk = r.BS();
+    const baglantisiz = R18 ? 1 : r.B();   // R13–R2000: nolinks (2004+ önceki / sonraki bağlantısı yok)
+    let renk = r.BS(), renkKitabi = false;
+    if (R18) {   // ENC: üst bitler bayrak — 0x8000 RGB (BL) + ad bayt; 0x4000 renk kitabı tutamağı; 0x2000 saydamlık (BL)
+      const f = renk & 0xe000; renk &= 0x1ff;
+      if (f & 0x8000) { r.BL(); r.RC(); }
+      if (f & 0x4000) renkKitabi = true;
+      if (f & 0x2000) r.BL();
+    }
     r.BD();   // çizgi tipi ölçeği
-    let ltFlag = 0, psFlag = 0;
+    let ltFlag = 0, psFlag = 0, matFlag = 0, gs = [0, 0, 0];
     if (R15) { ltFlag = r.BB(); psFlag = r.BB(); }
+    if (R24) { matFlag = r.BB(); r.RC(); gs = [r.B(), r.B(), r.B()]; }   // 2007+: malzeme bayrağı, gölge; 2010+: görsel stiller
     r.BS();   // görünmezlik
     if (R15) r.RC();   // çizgi kalınlığı
     Object.assign(ob, { varlik: true, entmode, renk: renk < 0 ? -renk : renk, kapali: renk < 0 });
-    r.R15 = R15;
+    r.R15 = R15; r.R27 = R27;
     varlikVerisi(r, ob, coz);
     // tutamaklar
     const t = new Bitler(u, bas); t.p = bas * 8 + bitBoyu;
     try {
       if (entmode === 0) ob.sahip = tutamak(t.H(), ob.h);
       for (let i = 0; i < nReakt; i++) t.H();
-      t.H();   // xdic
+      if (!xdicYok) t.H();   // xdic
+      if (renkKitabi) t.H();
       if (!R15) { ob.katmanH = tutamak(t.H(), ob.h); if (!ltKatmandan) t.H(); if (!baglantisiz) { t.H(); t.H(); } }
-      else { ob.katmanH = tutamak(t.H(), ob.h); if (ltFlag === 3) t.H(); if (!baglantisiz) { t.H(); t.H(); } if (psFlag === 3) t.H(); }
+      else { ob.katmanH = tutamak(t.H(), ob.h); if (ltFlag === 3) t.H(); if (!baglantisiz) { t.H(); t.H(); } if (matFlag === 3) t.H(); if (psFlag === 3) t.H(); for (const g of gs) if (g) t.H(); }
       tutamakVerisi(t, ob);
     } catch (e) { /* tutamak bölümü okunamadı: katman 0 sayılır */ }
     return ob;
@@ -194,15 +333,22 @@ function nesneOku(u, yer, h, { R15, coz, siniflar }) {
   // tablo nesneleri: yalnız gerekenler
   if (tur === 49 || tur === 51) {
     r.BL();   // reaktör sayısı
+    if (R18) r.B();   // 2004+: xdic yok bayrağı
+    if (R27) r.B();   // 2013+: ikili veri var mı
     if (tur === 51) {
-      ob.ad2 = r.T(coz); r.B(); r.BS(); r.B();   // 64-bit, xref indeksi, xdep
+      ob.ad2 = r.T(coz); r.B(); if (!R24) r.BS(); r.B();   // 64-bit, xref indeksi (2007+ yok), xdep
       const f = r.BS(); ob.donuk = !!(f & 1); ob.kapali = false;
       ob.renk = r.BS();
       if (ob.renk < 0) { ob.kapali = true; ob.renk = -ob.renk; }
+      if (R18) {   // CMC (2004+): RGB alanının üst baytı 0xC3 → ACI rengi alt baytta; 0xC2 → gerçek renk (ACI yok, 7 sayılır)
+        const rgb = r.BL() >>> 0, bt = r.RC(); if (bt & 1) r.T(coz); if (bt & 2) r.T(coz);
+        if (rgb >>> 24 === 0xc3) ob.renk = rgb & 0xff; else if (rgb >>> 24 === 0xc2) ob.renk = 7;
+      }
     } else {
-      ob.ad2 = r.T(coz); r.B(); r.BS(); r.B();   // ad, 64-bit, xref indeksi, xdep
+      ob.ad2 = r.T(coz); r.B(); if (!R24) r.BS(); r.B();   // ad, 64-bit, xref indeksi (2007+ yok), xdep
       r.B(); r.B(); r.B(); r.B();   // anonim, özellikli, xref, üstüne bindirilmiş
       if (R15) r.B();   // yüklü
+      if (R18) r.BL();   // 2004+: sahip olunan nesne sayısı
       ob.taban = r.BD3();
     }
     return ob;
@@ -235,12 +381,16 @@ function varlikVerisi(r, ob, coz) {
       ob.kose = k; return;
     }
     case 36: {   // SPLINE
-      const sen = r.BL(); ob.derece = r.BL();
-      if (sen === 2) {
+      const sen = r.BL();
+      let sf = 0;
+      if (r.R27) { sf = r.BL(); r.BL(); }   // 2013+: spline bayrakları, düğüm parametresi
+      ob.derece = r.BL();
+      if (sen === 2 || (r.R27 && (sf & 1))) {   // uydurma noktalı (2013+: yöntem bayrakta)
         r.BD(); r.BD3(); r.BD3(); const n = r.BL(); if (n > 1e5) throw new DwgHatasi('SPLINE bozuk');
         ob.uydur = []; for (let i = 0; i < n; i++) ob.uydur.push(r.BD3());
       } else {
-        r.B(); ob.kapaliS = r.B(); r.B(); r.BD(); r.BD();
+        if (r.R27) ob.kapaliS = !!(sf & 4); else { r.B(); ob.kapaliS = r.B(); r.B(); }   // 2013+: rasyonel / kapalı / periyodik bayraklarda
+        r.BD(); r.BD();
         const nk = r.BL(), nc = r.BL(), w = r.B();
         if (nk > 1e5 || nc > 1e5) throw new DwgHatasi('SPLINE bozuk');
         ob.dugum = []; for (let i = 0; i < nk; i++) ob.dugum.push(r.BD());

@@ -79,11 +79,11 @@ await T('2B: DWG aç (AutoCAD 2000): katman ve renk gelir, yaylı çoklu çizgi 
   const r = await page.evaluate(() => ({ n: window.__cad2d.doc.ents.length, t: window.__cad2d.doc.ents.map((e) => e.t).sort().join(','), ly: window.__cad2d.doc.layers.find((l) => l.name === 'Kesim'), hint: document.querySelector('#cad').innerText }));
   expect(r.n === 8 && r.t === 'arc,arc,circle,line,line,line,line,text' && r.ly && r.ly.aci === 1, 'DWG içe aktarıldı: ' + JSON.stringify({ n: r.n, t: r.t, ly: r.ly }));
   expect(/8 varlık açıldı \(DWG AutoCAD 2000\)/.test(r.hint), 'bilgi: ' + r.hint.slice(0, 300));
-  const v = Buffer.from(u); v.write('AC1032', 0, 'latin1');
+  const v = Buffer.from(u); v.write('AC1021', 0, 'latin1');
   await choose(page, () => A('f-open'), tmp('yeni.dwg', v));
   await page.waitForTimeout(600);
   const h2 = await page.evaluate(() => document.querySelector('#cad').innerText);
-  expect(/AutoCAD 2018 biçiminde/.test(h2) && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, çizim bozulmaz');
+  expect(/AutoCAD 2007 biçiminde/.test(h2) && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, çizim bozulmaz');
 });
 
 await T('2B: dikdörtgen + daire + ölçü çiz, geri al / ileri al, kalıcılık, DXF dışa ve geri içe aktar', 'A-2B', async ({ page }) => {
