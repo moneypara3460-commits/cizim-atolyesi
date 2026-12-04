@@ -38,7 +38,7 @@ t('fotoğraf: yalnız kullanıcıda, izinli türler, boyut ve adet sınırı', (
   const img = (mt, n = 100) => ({ type: 'image', source: { type: 'base64', media_type: mt, data: 'A'.repeat(n) } });
   const r = mesajlarTemizle([{ role: 'user', content: [img('image/jpeg'), img('image/gif'), img('image/png', SINIR.RESIM_B64 + 10), { type: 'text', text: 'bak' }] }]);
   assert.equal(r.mesajlar[0].content.filter((b) => b.type === 'image').length, 1);
-  const cok = mesajlarTemizle([{ role: 'user', content: [...Array(10)].map(() => img('image/jpeg')).concat([{ type: 'text', text: 'x' }]) }]);
+  const cok = mesajlarTemizle([{ role: 'user', content: [...Array(SINIR.RESIM + 5)].map(() => img('image/jpeg')).concat([{ type: 'text', text: 'x' }]) }]);
   assert.equal(cok.mesajlar[0].content.filter((b) => b.type === 'image').length, SINIR.RESIM);
   const asis = mesajlarTemizle([U('a'), { role: 'assistant', content: [img('image/jpeg'), { type: 'text', text: 'x' }] }, U('b')]);
   assert.ok(asis.mesajlar[1].content.every((b) => b.type !== 'image'));
@@ -62,11 +62,13 @@ t('güvenli metin: HTML / betik kaçırılır, kalın, madde, adım ve başlık 
   assert.equal(esc('"\'<>&'), '&quot;&#39;&lt;&gt;&amp;');
   assert.ok(!/<b>/.test(bicimle('**"><img src=x>**').replace('<b>&quot;&gt;&lt;img src=x&gt;</b>', '')));
 });
-t('istek mesajları: fotoğraf yalnız son soruda gider; saklarken fotoğraf verisi tutulmaz', () => {
+t('istek mesajları: fotoğraflar bütçe içinde sonraki sorularda da gider (bütçe aşılınca eskiler düşer); saklarken fotoğraf verisi tutulmaz', () => {
   const img = { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } };
   const k = [{ role: 'user', content: [img, { type: 'text', text: 'ilk' }] }, { role: 'assistant', content: [{ type: 'text', text: 'c' }] }, { role: 'user', content: [img, { type: 'text', text: 'ikinci' }] }];
   const m = istekMesajlari(k);
-  assert.equal(m[0].content[0].type, 'text'); assert.equal(m[2].content[0].type, 'image');
+  assert.equal(m[0].content[0].type, 'image'); assert.equal(m[2].content[0].type, 'image');
+  const m1 = istekMesajlari(k, { resim: 1, belge: 0, bayt: 1e9 });
+  assert.equal(m1[0].content[0].type, 'text'); assert.equal(m1[2].content[0].type, 'image');
   const s = saklanacak(k);
   assert.ok(s.every((x) => x.content.every((b) => b.type !== 'image')));
 });

@@ -71,6 +71,13 @@ for (const [file, occt] of PAGES) {
         }));
         expect(r && r.ok, '3B çekirdek: ' + JSON.stringify(r).slice(0, 200));
       }
+      // AI Mühendis video eki: seçilen dosya blob: adresinden <video> ile açılır (media-src blob: izinli olmalı)
+      const vid = await page.evaluate(async (u) => {
+        const b = await (await fetch(u)).blob(), v = document.createElement('video'), url = URL.createObjectURL(b);
+        v.muted = true; v.src = url;
+        return await new Promise((res) => { const to = setTimeout(() => res('zaman aşımı'), 15000); v.onloadeddata = () => { clearTimeout(to); res(v.videoWidth + 'x' + v.videoHeight); }; v.onerror = () => { clearTimeout(to); res('hata'); }; });
+      }, new URL('tests/fixtures/muh-video.webm', page.url().replace(/(yeni\/)?[^/]*$/, '')).href);
+      expect(vid === '160x120', 'video blob açılmalı: ' + vid);
       if (HAS_MP) {
         await page.evaluate(() => { window.__hand.start(); });
         const s = await poll(page, () => { const h = window.__hand; return (h.track === 'on' && h.fps >= 1) || h.cam === 'error' || h.track === 'error' ? { track: h.track, cam: h.cam, err: h.error, fps: h.fps, d: h.delegate } : null; }, null, 180000, 'el algılama başlamadı');

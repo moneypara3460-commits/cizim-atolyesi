@@ -44,9 +44,10 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261204a';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261204a';
-import { aracKatmani } from './muhendis/araclar.js?v=20261204a';
-import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261204a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261205a';
+import { aracKatmani } from './muhendis/araclar.js?v=20261205a';
+import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261205a';
+import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261204a';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
 import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261204b';
@@ -167,7 +168,7 @@ function restore(s) {
   if (!Array.isArray(parts)) parts = [];
   if (!parts.find((p) => p.id === sel)) sel = parts.length ? parts[0].id : 0;
 }
-const commit = () => hist.push(snapshot());
+const commit = () => { if (muhOnizleme) { muhOnizlemeKapat(); toast('Önizleme kapatıldı'); } hist.push(snapshot()); };
 
 /* ================= 3D sahne ================= */
 const view = $('view');
@@ -1750,6 +1751,7 @@ let saveT;
 function scheduleSave() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
+    if (muhOnizleme) { scheduleSave(); return; }   // AI önizlemesi açıkken önizlenen model kaydedilmez
     try { localStorage.setItem('cizim:auto', JSON.stringify({ snap: snapshotSave(), projName })); } catch (e) { /* dolu/engelli */ }
   }, 500);
 }
@@ -1912,10 +1914,13 @@ function aiKutular() {
   return m;
 }
 // yapay zekânın değişiklik listesini modele uygular (tek "geri al" adımı); Yazıyla düzenle ve AI Mühendis ortak kullanır
-function aiOneriUygula(sonuc) {
+function aiBoydan() {
   const kt = [...aiKutular().values()], mn = [0, 1, 2].map((i) => Math.min(...kt.map((b) => b.min[i]))), mx = [0, 1, 2].map((i) => Math.max(...kt.map((b) => b.max[i])));
-  const boydan = kt.length ? 2 * Math.hypot(...mx.map((v, i) => Math.max(Math.abs(v), Math.abs(mn[i])))) + 4 : 0;   // dünya merkezinden her yöne yetecek boy
-  const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS, boydan);
+  return kt.length ? 2 * Math.hypot(...mx.map((v, i) => Math.max(Math.abs(v), Math.abs(mn[i])))) + 4 : 0;   // dünya merkezinden her yöne yetecek boy
+}
+function aiOneriUygula(sonuc) {
+  if (muhOnizleme) muhOnizlemeKapat();
+  const r = duzenUygula(parts, sonuc, () => nextId++, DEFAULTS, aiBoydan());
   if (!r.eklenen.length && !r.degisen && !r.silinen) return { ok: false, yazi: 'Yapay zekânın önerisi uygulanamadı' };
   commit();
   parts = r.parts;
@@ -1932,6 +1937,44 @@ function aiDuzenleAc() {
     geriAl: doUndo,
     toast,
   });
+}
+
+// AI Mühendis önizlemesi: öneri parçaların KOPYASINA uygulanır ve çizilir; geri alma geçmişine girmez, kaydedilmez.
+// Yeşil = eklenen, turuncu = değişen parça; değişen / silinen parçanın eski hâli kırmızı yarı saydam gösterilir.
+var muhOnizleme = null;
+const ONZ_RENK = { ekle: '#22c55e', degis: '#f59e0b' };
+const onzEskiMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+function muhOnizle(sonuc) {
+  if (muhOnizleme) muhOnizlemeKapat();
+  let tid = nextId;
+  const r = duzenUygula(parts, sonuc, () => tid++, DEFAULTS, aiBoydan());
+  if (!r.eklenen.length && !r.degisen && !r.silinen) return { ok: false, yazi: 'Önerinin uygulanabilir bir işlemi yok' };
+  const eski = new Map(parts.map((p) => [p.id, p])), yeniId = new Set(r.parts.map((p) => p.id)), ekl = new Set(r.eklenen);
+  const anahtar = (p) => JSON.stringify(p, (k, v) => (k === 'color' || k === 'name' ? undefined : v));
+  const degisen = new Set(r.parts.filter((p) => !ekl.has(p.id) && eski.has(p.id) && anahtar(eski.get(p.id)) !== anahtar(p)).map((p) => p.id));
+  const grup = new THREE.Group();
+  for (const { p, geo } of lastBrushes) {
+    if (p.op === 'sub' && parts.indexOf(p) > 0) continue;
+    if (!yeniId.has(p.id) || degisen.has(p.id)) { const m = new THREE.Mesh(geo.clone(), onzEskiMat); m.layers.set(1); m.renderOrder = 3; grup.add(m); }
+  }
+  muhOnizleme = { parts, sel, selOff, move: settings.move, grup };
+  settings.move = false;
+  parts = r.parts.map((p) => (p.op === 'sub' ? p : ekl.has(p.id) ? { ...p, color: ONZ_RENK.ekle } : degisen.has(p.id) ? { ...p, color: ONZ_RENK.degis } : p));
+  cleanLinks(parts);
+  selOff = null; sel = r.eklenen.find((id) => parts.some((q) => q.id === id && q.op !== 'sub')) ?? (degisen.size ? [...degisen][0] : sel);
+  scene.add(grup);
+  try { rebuild(false); } catch (e) { muhOnizlemeKapat(); return { ok: false, yazi: 'Önizleme çizilemedi: ' + e.message }; }
+  return { ok: true, yazi: duzenOzeti(r) };
+}
+function muhOnizlemeKapat() {
+  const o = muhOnizleme;
+  if (!o) return;
+  muhOnizleme = null;
+  parts = o.parts; selOff = null; sel = o.sel;
+  if (o.selOff != null) selOff = o.selOff;   // seçim kapalıysa kapalı kalsın
+  settings.move = o.move;
+  scene.remove(o.grup); o.grup.traverse((x) => { if (x.geometry) x.geometry.dispose(); });
+  rebuild(false);
 }
 
 // model boşken parça isteyen işlem: kullanıcıya söyle, hiçbir şey yapma
@@ -2657,12 +2700,14 @@ var muhAraclar = aracKatmani({
   rehber: (q) => { if (!yardimDizini) yardimDizini = YARDIM_KONULAR.map(yardimDizinle); return yardimAra(q, yardimDizini, { en: 5 }).map((r) => { const k = r.k || r; return { baslik: k.baslik, ozet: k.ozet, adimlar: k.adimlar, ipucu: k.ipucu, gider: k.git }; }); },
   komutlar: muhKomutlar, sekmeVar: (k) => TABS.some(([t]) => t === k), komutVar: (id) => !!commandRegistry.get(id),
   montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
+  yukTesti: (g) => yukTesti(ownItems().map((it) => { const q = parts.find((x) => x.id === it.id); return { id: it.id, name: it.name, tris: it.tris, matId: partMat(q || it.p).id }; }), MATERIALS, g, cozWorker),
   dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
 });
 function muhendisAc() {
   openMuhendis({
     araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts),
-    oneriUygula: aiOneriUygula, geriAl: doUndo, toast,
+    bolum: 'makine', tuval: renderer.domElement,
+    oneriUygula: aiOneriUygula, oneriOnizle: muhOnizle, onizlemeKapat: muhOnizlemeKapat, geriAl: doUndo, toast,
     sekmeAc: (k) => { gotoTab(k); renderPanel(); },
     komutCalistir: (id) => { commandDispatcher.dispatch(id, {}, { source: 'muhendis' }).catch((e) => toast(e.message || 'Komut çalıştırılamadı')); },
     parcaGoster: (id) => {
@@ -6937,7 +6982,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();

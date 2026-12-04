@@ -29,13 +29,16 @@ export function bicimle(metin) {
   return out.filter(Boolean).join('');
 }
 
-// Saklanacak konuşma: fotoğrafların verisi atılır (yer tutucu kalır), en son SAKLA_MESAJ mesaj tutulur
+// Saklanacak konuşma: fotoğraf / PDF verisi atılır (yer tutucu kalır), en son SAKLA_MESAJ mesaj tutulur
+const yerTutucu = (b) => (b.type === 'image' ? { type: 'text', text: '[Kullanıcı bir fotoğraf ekledi]' } : b.type === 'document' ? { type: 'text', text: '[Kullanıcı bir PDF ekledi' + (b.title ? ': ' + b.title : '') + ']' } : b);
 export function saklanacak(konusma) {
-  const k = konusma.slice(-SAKLA_MESAJ).map((m) => ({
-    role: m.role,
-    content: m.content.map((b) => (b.type === 'image' ? { type: 'text', text: '[Kullanıcı bir fotoğraf ekledi]' } : b)),
-    ...(m.meta ? { meta: m.meta } : {}),
-  }));
+  const k = konusma.slice(-SAKLA_MESAJ).map((m) => {
+    // video kareleri tek yer tutucuya iner
+    const c = []; let kare = 0;
+    for (const b of m.content) { if (b.type === 'image' && m.meta && m.meta.video) { kare++; continue; } c.push(yerTutucu(b)); }
+    if (kare && !c.some((b) => b.type === 'text' && /^\[Ek video/.test(b.text))) c.unshift({ type: 'text', text: '[Kullanıcı bir video ekledi]' });
+    return { role: m.role, content: c, ...(m.meta ? { meta: m.meta } : {}) };
+  });
   return baslangicDuzelt(k);
 }
 // konuşmanın başı kırpılınca araç sonucu / yapay zekâ mesajıyla başlamasın
@@ -45,19 +48,29 @@ function baslangicDuzelt(k) {
   return k.slice(i);
 }
 
-// Sunucuya gidecek mesajlar: yalnız rol ve içerik; fotoğraflar yalnız son kullanıcı sorusunda (eski fotoğraflar
-// her turda yeniden gönderilmesin), en son ISTEK_MESAJ mesaj.
-export function istekMesajlari(konusma) {
-  let son = -1;
-  konusma.forEach((m, i) => { if (m.role === 'user' && m.content.some((b) => b.type === 'text') && !m.content.some((b) => b.type === 'tool_result')) son = i; });
-  const k = konusma.map((m, i) => ({ role: m.role, content: m.content.map((b) => (b.type === 'image' && i !== son ? { type: 'text', text: '[Daha önce eklenen fotoğraf]' } : b)) }));
-  return baslangicDuzelt(k.slice(-ISTEK_MESAJ));
+// Sunucuya gidecek mesajlar: yalnız rol ve içerik, en son ISTEK_MESAJ mesaj. Fotoğraf / PDF / video kareleri en yeniden
+// eskiye bütçe içinde kalır (sonraki sorularda da "bu resimdeki…" diye sorulabilsin); bütçeyi aşan eskiler yer tutucuya iner.
+// Bütçe sunucu sınırlarının altındadır (sunucu fazlasını eskiden başlayarak değil sırayla atar; burada en yeni korunur).
+export const EK_BUTCE = { resim: 20, belge: 3, bayt: 11_000_000 };
+export function istekMesajlari(konusma, butce = EK_BUTCE) {
+  const k = baslangicDuzelt(konusma.slice(-ISTEK_MESAJ).map((m) => ({ role: m.role, content: m.content.slice() })));
+  let resim = 0, belge = 0, bayt = 0;
+  for (let i = k.length - 1; i >= 0; i--) {
+    const c = k[i].content;
+    // bir mesajın ekleri birlikte kalır ya da birlikte düşer (video kareleri yarım gitmesin)
+    const ekler = c.filter((b) => b.type === 'image' || b.type === 'document');
+    if (!ekler.length) continue;
+    const r = ekler.filter((b) => b.type === 'image').length, d = ekler.length - r, y = ekler.reduce((s, b) => s + ((b.source && b.source.data) || '').length, 0);
+    if (resim + r <= butce.resim && belge + d <= butce.belge && bayt + y <= butce.bayt) { resim += r; belge += d; bayt += y; continue; }
+    k[i].content = c.map((b) => (b.type === 'image' ? { type: 'text', text: '[Daha önce eklenen resim]' } : b.type === 'document' ? { type: 'text', text: '[Daha önce eklenen PDF' + (b.title ? ': ' + b.title : '') + ']' } : b));
+  }
+  return k;
 }
 
 // Araç sonucunu yapay zekâya gidecek kısa metne çevirir (çok büyükse kısaltır)
 export function sonucMetni(sonuc, sinir = 30000) {
   let s;
-  try { s = JSON.stringify(sonuc, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)); } catch (e) { s = JSON.stringify({ hata: 'sonuç okunamadı' }); }
+  try { s = JSON.stringify(sonuc, (k, v) => (typeof v === 'number' ? (v !== 0 && Math.abs(v) < 0.01 ? Number(v.toPrecision(3)) : Math.round(v * 1000) / 1000) : v)); } catch (e) { s = JSON.stringify({ hata: 'sonuç okunamadı' }); }
   if (s.length > sinir) s = s.slice(0, sinir) + '…(kısaltıldı)';
   return s;
 }
