@@ -17,7 +17,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261204a';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261204b';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -34,11 +34,11 @@ import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
-import { analyzeAssembly } from './assembly.js?v=20261204a';
+import { analyzeAssembly } from './assembly.js?v=20261204b';
 import { planReport as weldReport } from './welds.js?v=20261204a';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261204a';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261204a';
+import { createAssemblyUI } from './assembly-ui.js?v=20261204b';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -64,8 +64,8 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261204a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
-import * as ELM from './elemanlar.js?v=20261204a';
-import { openElemanlar } from './eleman-ui.js?v=20261204a';
+import * as ELM from './elemanlar.js?v=20261204b';
+import { openElemanlar } from './eleman-ui.js?v=20261204b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -3942,8 +3942,9 @@ function elemanEkle(o, yer = null, sessiz = false) {
     const p = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: c[0] + dx, y: k.min[1] - minY, z: c[2], h: Math.max(k.max[1] - k.min[1], 0.01), mk: key, name: q.ad };
     if (q.renk) p.color = q.renk;
     if (q.mat) p.mat = q.mat;
-    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ad: e.bilgi.ad }; }
-    else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
+    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ad: e.bilgi.ad }; }
+    else if (!q.ayri) Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
+    // bağlantı takımı (cıvata, somun) elemanın parçası değildir: montajda ayrı adımda takılır, ayrı satın alınır
     parts.push(p);
   });
   if (sessiz) return main;

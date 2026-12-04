@@ -138,8 +138,10 @@ export function analyzeAssembly(model, opts = {}) {
     if (milGecer) { milDelik++; continue; }
     const std = boltForHole(d);
     // delikte duran cıvata parçası (eş eksenli silindir)
-    const inHole = solids.filter((q) => { const r = info.get(q.id); if (r.kind !== 'Cıvata' && r.kind !== 'Pim') return false; const B = holeAxis(q.p); const ang = Math.acos(Math.min(1, Math.abs(dot(B.axis, H.axis)))) * 180 / Math.PI; const off = len(cross(sub(B.base, H.base), H.axis)); return off < H.r && (ang < 2 || off < H.r * 0.5); });
-    for (const b of inHole) { const B = holeAxis(b.p), ang = Math.acos(Math.min(1, Math.abs(dot(B.axis, H.axis)))) * 180 / Math.PI; if (ang >= 2) problems.push({ sev: 'warn', title: 'Yanlış yönlendirilmiş parça', text: name(b) + ' delik eksenine göre ' + f1(ang) + '° eğik duruyor; deliğe takılamaz.', parts: [b.id, hq.id] }); }
+    // hazır elemanla gelen bağlantı takımı (ör. UCF'nin 4 cıvatası tek ağ): delik ekseninin ilk parçadaki orta noktası ağın içindeyse cıvata deliktedir
+    const ortaNokta = add(H.base, mul(H.axis, hosts[0].s0 + hosts[0].t / 2));
+    const inHole = solids.filter((q) => { const r = info.get(q.id); if (r.kind !== 'Cıvata' && r.kind !== 'Pim') return false; if (q.p && q.p.type === 'mesh') return M(q).contains(ortaNokta); const B = holeAxis(q.p); const ang = Math.acos(Math.min(1, Math.abs(dot(B.axis, H.axis)))) * 180 / Math.PI; const off = len(cross(sub(B.base, H.base), H.axis)); return off < H.r && (ang < 2 || off < H.r * 0.5); });
+    for (const b of inHole) { if (b.p && b.p.type === 'mesh') continue; const B = holeAxis(b.p), ang = Math.acos(Math.min(1, Math.abs(dot(B.axis, H.axis)))) * 180 / Math.PI; if (ang >= 2) problems.push({ sev: 'warn', title: 'Yanlış yönlendirilmiş parça', text: name(b) + ' delik eksenine göre ' + f1(ang) + '° eğik duruyor; deliğe takılamaz.', parts: [b.id, hq.id] }); }
     const grip = hosts.reduce((s, x) => s + x.t, 0);
     const F = { hole: hq.id, holeName: name(hq), d, hosts: hosts.map((x) => x.q.id), hostNames: hosts.map((x) => name(x.q)), grip, std, present: inHole.map((q) => q.id), axis: H.axis, at: add(H.base, mul(H.axis, hosts[0].s0)) };
     if (hosts.length >= 2) {
@@ -231,7 +233,7 @@ export function analyzeAssembly(model, opts = {}) {
     const H = { base: F.at, axis: F.axis }, m = F.bolt.m;
     for (const [s, sg, what] of [[-0.6 * m, -1, 'cıvata başı'], [F.grip + 0.6 * m, 1, 'somun']]) {
       const pnt = add(H.base, mul(H.axis, s));
-      const blk = solids.find((q) => !F.hosts.includes(q.id) && !F.present.includes(q.id) && M(q).contains(pnt));
+      const blk = solids.find((q) => !F.hosts.includes(q.id) && !F.present.includes(q.id) && !(F.present.length && FASTENER_KINDS.has(info.get(q.id).kind)) && M(q).contains(pnt));   // takılı cıvatanın kendi somunu / pulu erişimi kapatmaz
       if (blk) { const later = (placedAt.get(blk.id) ?? 0) > k; problems.push({ sev: 'warn', title: 'Erişilemeyen montaj noktası', text: F.holeName + ' (M' + m + ') ' + what + ' tarafı ' + name(blk) + ' ile kapalı' + (later ? '; ' + name(blk) + ' sonra takıldığı için önce bu cıvata sıkılmalı (sıra buna göre).' : '; anahtar / lokma giremez.'), parts: [F.hole, blk.id] }); }
     }
   }
