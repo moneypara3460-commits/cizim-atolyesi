@@ -1,6 +1,6 @@
 // Akıllı Kaynak Planlama — "Kaynak" sekmesi arayüzü.
 // api: { getModel(), getPlan(), setPlan(p), commit(), changed(), render(), focus(w|null), toast(m), name(), parts(), bbox(), version(), openSheet(), snapshot()? }
-import { detectWelds, mergePlan, setSide, actualLen, planReport, weldSequence, weldSummary, weldAccess, labelOf, fmtMM, WELD_TYPES, SIDES, METHODS, WELD_DEFAULTS, SEQ_TIPS } from './welds.js?v=20261202a';
+import { detectWelds, mergePlan, setSide, actualLen, planReport, weldSequence, weldSummary, weldAccess, labelOf, fmtMM, WELD_TYPES, SIDES, METHODS, WELD_DEFAULTS, SEQ_TIPS } from './welds.js?v=20261204a';
 import { Mesh, minDistance } from './mfgcheck.js?v=20261204a';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 

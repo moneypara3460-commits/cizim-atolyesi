@@ -1,7 +1,7 @@
 // Serbest şase çizimi: tam ekran 2B düzenleyici. Parmakla çizgi çekilir; uygulama yamukları düzeltir (yatay / dikey / 45°'ye
 // oturtur, ızgaraya ve var olan uçlara / çizgilere yapıştırır). Çizgi profilin orta eksenidir. Hesap sase.js'te.
 // openSase({ dg, ck, adim, onDone({ dg, ck }), onCancel() })
-import { SASE_HAZIR, saseSanitize } from './sase.js?v=20261202a';
+import { SASE_HAZIR, saseSanitize } from './sase.js?v=20261204a';
 
 const CSS = `#sase{position:fixed;inset:0;z-index:60;background:#0b1220;color:#e2e8f0;display:flex;flex-direction:column;font:14px system-ui,sans-serif}
 #sase .r{display:flex;gap:6px;padding:6px 8px;flex-wrap:wrap;align-items:center}#sase button,#sase select,#sase input{font:inherit;padding:9px 10px;border-radius:9px;border:1px solid #334155;background:#0f172a;color:inherit}

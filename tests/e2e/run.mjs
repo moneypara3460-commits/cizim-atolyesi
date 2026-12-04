@@ -2531,6 +2531,24 @@ await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde
   await page.evaluate(() => { window.__app.drawCfg.tol = 'm'; window.__app.rebuild(); });
 });
 
+await T('Açık profil şase: çizerek kurulan masada IPE 100 seçilir (model katı, kesim listesi IPE 100, ağırlık 8,1 kg/m), hazır masa iskeletinde açık profiller kapalı', 'S-AcikProfil', async (a) => {
+  const { page } = a;
+  await act(page, 'add-sase'); await page.waitForSelector('#sase canvas');
+  await page.locator('#sase select[data-a="hazir"]').selectOption('masa'); await page.waitForTimeout(200);
+  await page.locator('#sase [data-a="tamam"]').click(); await page.waitForTimeout(800);
+  await tab(page, 'type');
+  await page.locator('#tabbody select[data-pf]').selectOption('ipe100'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { const A = window.__app, p = A.parts.find((q) => q.type === 'frame'); return { pf: p.pf, tri: A.lastClean ? A.lastClean.attributes.position.count / 3 : 0 }; });
+  expect(r.pf === 'ipe100' && r.tri > 100, 'IPE şase çizildi: ' + JSON.stringify(r));
+  const tx = await body(page);
+  expect(/IPE 100/.test(tx) && /Açık profil/.test(tx), 'kesim listesi / not: ' + tx.slice(0, 400));
+  await page.locator('#tabbody [data-act="frt-table"]').click(); await page.waitForTimeout(500);
+  const dis = await page.evaluate(() => [...document.querySelectorAll('#tabbody select[data-pf] option')].filter((o) => o.disabled).map((o) => o.value));
+  expect(dis.includes('ipe100') && dis.includes('l40') && !dis.includes('k40'), 'hazır iskelette açık profiller kapalı: ' + dis.join(','));
+  expect(await page.evaluate(() => window.__app.parts.find((q) => q.type === 'frame').pf) === 'k40', 'hazır iskelete geçince kutu profile döner');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- Şase çiz: çizgi → profil ---------- */
 await T('Şase çiz: hazır masa şekli profile döner (kesim listesi, dış ölçü), parmakla çizilen çizgiler yataya / dikeye oturur ve uçlar yapışır, derinlik bağlantısı seçimi, gönye', 'S-Sase', async ({ page }) => {
   await act(page, 'add-sase'); await page.waitForSelector('#sase canvas');

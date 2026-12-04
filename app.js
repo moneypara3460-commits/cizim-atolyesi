@@ -12,33 +12,33 @@ import {
   duplicatePart, mirrorPart, linearArray, circularArray, quatToEulerXYZ,
   VIEW_DIRS, sectionPlane, fovDistance, sheetLayout, scaleLabel, jpegToPdf,
   cornerCut, coneProfile, ringProfile, cornersAbove, classifyLoops, descendantsOf, wouldCycle, cleanLinks,
-  sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, cleanViewLines, sectionFit, profileArea,
-} from './logic.js?v=20261203a';
-import { openSketch } from './sketch.js?v=20261203a';
+  sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, acikProfil, sectionProps, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, cleanViewLines, sectionFit, profileArea,
+} from './logic.js?v=20261204a';
+import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
 import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261204a';
-import { openCad2D } from './cad2d.js?v=20261202a';
+import { openCad2D } from './cad2d.js?v=20261204a';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
-import { openCutOpt } from './cutopt-ui.js?v=20261202a';
-import { createMfg } from './mfg-ui.js?v=20261129k';
+import { openCutOpt } from './cutopt-ui.js?v=20261204a';
+import { createMfg } from './mfg-ui.js?v=20261204a';
 import { ustaGozu } from './ustagozu.js?v=20261129k';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261129a';
-import { openSase } from './sase-ui.js?v=20261202a';
-import { SASE_HAZIR } from './sase.js?v=20261202a';
-import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261202a';
-import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261202a';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204a';
+import { openSase } from './sase-ui.js?v=20261204a';
+import { SASE_HAZIR } from './sase.js?v=20261204a';
+import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261204a';
+import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261204a';
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
 import { analyzeAssembly } from './assembly.js?v=20261204a';
-import { planReport as weldReport } from './welds.js?v=20261202a';
-import { altCons as weldAltCons } from './weld-ui.js?v=20261202a';
+import { planReport as weldReport } from './welds.js?v=20261204a';
+import { altCons as weldAltCons } from './weld-ui.js?v=20261204a';
 import { groupKey } from './cutopt.js?v=20261112u';
 import { createAssemblyUI } from './assembly-ui.js?v=20261204a';
-import { createSimUI } from './sim-ui.js?v=20261202a';
+import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
@@ -51,19 +51,20 @@ import { createOcctUI } from './occt-ui.js?v=20261203a';
 import * as DLK from './delik.js?v=20261120b';
 import * as SACD from './sac-delik.js?v=20261204a';
 import * as ABK from './abkant.js?v=20261204a';
+import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
-import { createFemUI } from './fem-ui.js?v=20261202a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203b';
+import { createFemUI } from './fem-ui.js?v=20261204a';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
-import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
-import { createMekaUI } from './meka/ui.js?v=20261129b';
+import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261204a';
+import { createMekaUI } from './meka/ui.js?v=20261204a';
 import * as ELM from './elemanlar.js?v=20261204a';
-import { openElemanlar } from './eleman-ui.js?v=20261203c';
+import { openElemanlar } from './eleman-ui.js?v=20261204a';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -1419,7 +1420,8 @@ function renderPanel() {
     body = p.type === 'frame'
       ? '<div class="lbl h">İskelet</div>' + [['serbest', '✏ Kendin çiz (çizgi → profil)'], ['table', 'Masa iskeleti'], ['box', 'Kutu çerçeve'], ['shelf', 'Raf / sehpa'], ['rect', 'Pano çerçeve']].map(([k, l]) => btn(l, 'frt-' + k, p.fr === k)).join('') +
         (p.fr === 'serbest' ? saseHtml(p) : '') +
-        `<label class="f w2" style="flex:1 0 100%"><span>Profil</span><select data-pf="1">${Object.entries(PROFILES).map(([k, v]) => `<option value="${k}"${p.pf === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>` +
+        `<label class="f w2" style="flex:1 0 100%"><span>Profil</span><select data-pf="1">${profilSecenekleri(p)}</select></label>` +
+        (acikProfil(PROFILES[p.pf]) ? '<div class="lbl" style="flex:1 0 100%">Açık profil (köşebent, UPN, IPE, lama): kesit standart ölçüde, kök yarıçapları çizilmez; ağırlık standart tablodaki kg/m ile. Uçlar düz kesilir (gönye yok).</div>' : '') +
         '<div class="lbl h">Köşe birleşimi</div>' + btn('Alın (90°)', 'frj-butt', p.fj !== 'miter' || !miterOK(p)) + (miterOK(p) ? btn('Gönye (45°)', 'frj-miter', p.fj === 'miter') : '<div class="lbl" style="flex:1 0 100%">Gönye: kendin çizdiğin şasede, pano ve kutu çerçevede, kare ya da yuvarlak profille yapılır.</div>') +
         cutListHtml(p) + btn('📋 Kesim listesi (CSV)', 'fr-csv') + btn('✂ Kesim optimizasyonu (6 m boylara böl)', 'cut-opt') + opBtns
       : p.type === 'sheet'
@@ -3014,6 +3016,15 @@ function abkantHtml(p) {
     P.uyarilar.map((u) => `<div style="flex:1 0 100%;font-size:13px;color:${u.sev === 'warn' ? '#fbbf24' : '#94a3b8'};margin:2px 0">${u.sev === 'warn' ? '⚠ ' : 'ℹ '}${esc(u.metin)}</div>`).join('') +
     '<div class="lbl" style="flex:1 0 100%">Yaklaşık değerler (Amada tablosu, F = 1,42 × Rm × T² × L / V). Makinenin ve kalıbın ton sınırını aşma; kesin değer için kalıp üreticisinin tablosuna bak.</div>';
 }
+// profil seçimi gruplu; açık profiller (L, U, I, lama) yalnız çizerek kurulan şasede (hazır iskeletler kutu / boru için tasarlandı)
+function profilSecenekleri(p) {
+  const G = [['Kutu ve dikdörtgen', (v) => v.kind === 'rect'], ['Boru', (v) => v.kind === 'round'], ['Köşebent (EN 10056-1)', (v) => v.kind === 'L'], ['U profil (UPN)', (v) => v.kind === 'U'], ['I profil (IPE)', (v) => v.kind === 'I'], ['Lama', (v) => v.kind === 'flat']];
+  return G.map(([ad, f]) => {
+    const L = Object.entries(PROFILES).filter(([, v]) => f(v));
+    if (!L.length) return '';
+    return `<optgroup label="${esc(ad)}">` + L.map(([k, v]) => { const kapali = acikProfil(v) && p.fr !== 'serbest'; return `<option value="${k}"${p.pf === k ? ' selected' : ''}${kapali ? ' disabled' : ''}>${esc(v.name)}${kapali ? ' (yalnız ✏ Kendin çiz)' : ''}</option>`; }).join('') + '</optgroup>';
+  }).join('');
+}
 function sacDelikHtml(p) {
   let D = null;
   try { D = sacAcinimDelikleri(p); } catch (e) { return ''; }
@@ -4279,14 +4290,17 @@ function strengthPanel(p) {
   const F = Math.max(Number(cp.lkg) || 0, 0) * 9.81;
   if (p.type === 'frame') {
     const c = frameCalc(p), Fm = frameMembers(p), pr = c.pr;
-    const sec = pr.kind === 'round' ? { kind: 'round', d: pr.w, t: pr.t } : { kind: 'rect', b: pr.h, h: pr.w, t: pr.t };
-    const span = Math.max(...Fm.members.filter((x) => x.role !== 'Dikme').map((x) => Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1], x.b[2] - x.a[2])), 1);
+    const yatay = Fm.members.filter((x) => x.role !== 'Dikme'), uzun = yatay.reduce((b0, x) => (!b0 || Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1], x.b[2] - x.a[2]) > Math.hypot(b0.b[0] - b0.a[0], b0.b[1] - b0.a[1], b0.b[2] - b0.a[2]) ? x : b0), null);
+    // açık profil: kesit konturundan, yük (düşey) kesitte hangi yöndeyse o yönde eğilme (u, v: çubuğun kesit eksenleri)
+    const sec = acikProfil(pr) ? { kind: 'poly', P: kesitKontur(pr), g: uzun && uzun.u && uzun.v && (Math.abs(uzun.u[1]) + Math.abs(uzun.v[1]) > 1e-6) ? [uzun.u[1], uzun.v[1]] : [0, 1] }
+      : pr.kind === 'round' ? { kind: 'round', d: pr.w, t: pr.t } : { kind: 'rect', b: pr.h, h: pr.w, t: pr.t };
+    const span = Math.max(...yatay.map((x) => Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1], x.b[2] - x.a[2])), 1);
     h += '<div class="lbl h">Yük testi</div>' + cfield('Üstteki toplam yük (kg)', 'lkg', 'deg');
     const rr = beamCheck(span, sec, m, F / 2, 'simple', 'udl');
     h += res('En uzun kuşak (' + lenText(span) + ', yükün yarısı yayılı)', rr);
     const legs = Fm.members.filter((x) => x.role === 'Dikme'), legL = legs.length ? Math.hypot(legs[0].b[1] - legs[0].a[1], 0) : 0;
     if (legs.length) {
-      const Pcr = eulerBuckling(legL, sec, m, 1), per = F / legs.length, A = (sec.kind === 'round' ? Math.PI * (sec.d ** 2 - Math.max(sec.d - 2 * sec.t, 0) ** 2) / 4 : sec.b * sec.h - Math.max(sec.b - 2 * sec.t, 0) * Math.max(sec.h - 2 * sec.t, 0));
+      const Pcr = eulerBuckling(legL, sec, m, 1), per = F / legs.length, A = sec.kind === 'poly' ? sectionProps(sec).A : (sec.kind === 'round' ? Math.PI * (sec.d ** 2 - Math.max(sec.d - 2 * sec.t, 0) ** 2) / 4 : sec.b * sec.h - Math.max(sec.b - 2 * sec.t, 0) * Math.max(sec.h - 2 * sec.t, 0));
       const sfB = per > 0 ? Pcr / per : Infinity, sfC = per > 0 ? m.sy * A / per : Infinity, sfL = Math.min(sfB, sfC);
       const col = sfL >= 3 ? '#4ade80' : sfL >= 1.5 ? '#facc15' : '#f87171';
       h += `<div style="flex:1 0 100%;border:1px solid ${col};border-radius:8px;padding:6px 8px;margin-top:4px;font-size:13px"><b>Dikmeler (${legs.length} adet, ${lenText(legL)})</b> — burkulma güvenliği <b style="color:${col}">${isFinite(sfL) ? f(sfL, 1) : '∞'}</b> · en fazla yaklaşık <b>${f(Math.min(Pcr, m.sy * A) * legs.length / 3 / 9.81, 0)} kg</b> (3 kat güvenlikle)</div>`;
@@ -5698,7 +5712,7 @@ document.addEventListener('click', (e) => {
   if (act === 'frt-serbest') { commit(); if (!(p.dg && p.dg.length)) { const H = SASE_HAZIR.masa; p.dg = H.dg.map((q) => q.slice()); p.ck = H.ck.map((c) => c.slice()); p.fd = H.fd; } p.fr = 'serbest'; refreshAll(true); saseAc(p); return; }
   if (act === 'fr-sase') { if (p && p.type === 'frame') saseAc(p); return; }
   if (act.startsWith('frb-')) { commit(); p.fb = act.slice(4); refreshAll(); return; }
-  if (act.startsWith('frt-')) { commit(); p.fr = act.slice(4); refreshAll(); return; }
+  if (act.startsWith('frt-')) { commit(); p.fr = act.slice(4); if (acikProfil(PROFILES[p.pf])) { p.pf = 'k40'; toast('Hazır iskelet kutu / boru profil içindir: Kutu 40×40×2 seçildi'); } refreshAll(); return; }
   if (act === 'fr-csv') { exportCutList(p); return; }
   if (act === 'cut-opt') { openCutOpt({ name: fileBase(), fromCad: cadCutPieces }); return; }
   if (act.startsWith('frj-')) { commit(); p.fj = act.slice(4); refreshAll(); return; }

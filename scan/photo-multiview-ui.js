@@ -1,5 +1,5 @@
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261202f';
-import { photoToParts, partsBounds } from './photo-parts.js?v=20261203b';
+import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 import { kimlikKarti, kutuphaneKarsiligi } from './parca-kimlik.js?v=20261202j';
 import { olcuyeOturt, olcuDenetle, kesinlikOzeti } from './olcu-oturt.js?v=20261203b';

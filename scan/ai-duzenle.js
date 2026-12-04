@@ -1,7 +1,7 @@
 // Yazıyla model düzenleme (sunucu: supabase/functions/model-duzenle). Saf fonksiyonlar (tests/ai-duzenle.test.mjs):
 // modelin yapay zekâya giden özeti ve dönen değişiklik listesinin parçalara uygulanması.
 
-import { photoToParts } from './photo-parts.js?v=20261203b';
+import { photoToParts } from './photo-parts.js?v=20261204a';
 
 const ALANLAR = ['w', 'h', 'l', 'd', 'd2', 'di', 'x', 'y', 'z', 'r', 'c', 'rx', 'ry', 'rz'];
 // türün anlamlı alanları (parçada DEFAULTS'tan gelen diğer alanlar yapay zekâyı yanıltmasın)
