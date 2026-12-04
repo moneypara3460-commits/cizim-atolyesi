@@ -809,5 +809,7 @@ function stepTxTab(d) {
 installKeys(TX_KEYS);
 installHelpKey(() => { const act = TX_KEYS.filter((c) => c.root()), rest = TX_KEYS.filter((c) => !c.root()); return { title: 'Klavye kısayolları · Tekstil', sections: sectionsFromContexts([...act, ...rest]) }; });
 window.__txKeys = TX_KEYS;
+// AI Mühendis (muhendis/sayfa.js) için salt okunur durum: açık görünüm, sekme, proje ve doğrulama bulguları
+window.__txDurum = () => ({ gorunum: S.view, sekme: S.tab, sekmeler: TABS.filter(([k]) => S.p && (k !== 'pat' || S.p.woven) && (k !== 'knit' || S.p.knit)).map(([k, l]) => ({ anahtar: k, ad: l })), proje: S.view === 'home' ? null : S.p, dogrulama: S.p && S.view !== 'home' ? M.validate(S.p).slice(0, 40) : [] });
 
 render();

@@ -10,20 +10,29 @@ export const SINIR = {
   MESAJ: 60,            // konuşmadaki en çok mesaj (eskiler istemcide kırpılır)
   METIN: 12000,         // tek metin bloğu (karakter)
   ARAC_SONUC: 40000,    // tek araç sonucu (karakter)
-  RESIM: 6,             // istekteki en çok fotoğraf
-  RESIM_B64: 2_800_000, // tek fotoğraf (base64 karakter, ~2 MB)
-  TOPLAM: 9_000_000,    // istek gövdesi (bayt)
+  RESIM: 20,            // istekteki en çok resim (fotoğraf + video kareleri)
+  RESIM_B64: 2_800_000, // tek resim (base64 karakter, ~2 MB)
+  BELGE: 3,             // istekteki en çok PDF
+  BELGE_B64: 6_200_000, // tek PDF (base64 karakter, ~4,6 MB)
+  TOPLAM: 14_000_000,   // istek gövdesi (bayt)
 };
 const RESIM_TURLERI = ['image/jpeg', 'image/png', 'image/webp'];
+export const BOLUMLER = ['makine', 'tekstil', 'ayakkabi'] as const;
+export type Bolum = typeof BOLUMLER[number];
+export const bolumOku = (v: unknown): Bolum => (BOLUMLER.includes(v as Bolum) ? v as Bolum : 'makine');
 
 // ---------------- araçlar (izin listesi) ----------------
 // okuma: modeli değiştirmez · arayuz: kullanıcı dokunursa bir şey açar · oneri: kullanıcı onaylarsa modeli değiştirir
 export const ARAC_TURU: Record<string, 'okuma' | 'arayuz' | 'oneri'> = {
   rehber_ara: 'okuma', komut_ara: 'okuma', ekran_durumu: 'okuma', proje_ozeti: 'okuma', parca_bilgisi: 'okuma',
   montaj_kontrol: 'okuma', agirlik_hesapla: 'okuma', uretilebilirlik: 'okuma', kalip_analizi: 'okuma', parca_dayanim: 'okuma',
+  yuk_testi: 'okuma',
   arac_ac: 'arayuz', parca_goster: 'arayuz',
   model_duzenleme_oner: 'oneri',
 };
+// Tekstil ve ayakkabı bölümlerinde yalnız okuma ve yönlendirme araçları (model önerisi yok)
+const BOLUM_ARACLARI: Record<Bolum, string[] | null> = { makine: null, tekstil: ['rehber_ara', 'ekran_durumu', 'proje_ozeti', 'arac_ac'], ayakkabi: ['rehber_ara', 'ekran_durumu', 'proje_ozeti', 'arac_ac'] };
+export const aracIzinli = (ad: string, bolum: Bolum = 'makine') => !!ARAC_TURU[ad] && (!BOLUM_ARACLARI[bolum] || BOLUM_ARACLARI[bolum]!.includes(ad));
 
 const obj = (props: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties: props, required, additionalProperties: false });
 const str = (description: string) => ({ type: 'string', description });
@@ -40,6 +49,12 @@ export const ARACLAR = [
   { name: 'uretilebilirlik', description: 'Üretilebilirlik kontrolü ve Usta gözü: çakışma, ince duvar, keskin iç köşe, derin delik, kaynak erişimi gibi bulgular. Birkaç saniye sürebilir.', input_schema: obj({}) },
   { name: 'kalip_analizi', description: 'Plastik enjeksiyon kalıbı ön analizi: çıkma açısı, ters açı (undercut), izdüşüm alanı, kapama kuvveti tahmini.', input_schema: obj({ eksen: { type: 'string', enum: ['+y', '-y', '+x', '-x', '+z', '-z'], description: 'kalıp açılma yönü, varsayılan +y' }, min_aci: { type: 'number', description: 'en az çıkma açısı (°), varsayılan 1' }, plastik: { type: 'string', enum: ['pp', 'hdpe', 'ldpe', 'abs', 'ps', 'pc', 'pa6', 'pa66', 'pom', 'pmma'] } }) },
   { name: 'parca_dayanim', description: 'Seçili ya da verilen parçanın Dayanım sekmesindeki hazır kontrolleri: malzeme, sac büküm yarıçapı uyarısı, kiriş / profil kesit değerleri. Yük testi için yük ve mesnet bilgisi gerekir; eksikse kullanıcıya sor.', input_schema: obj({ id: int('parça kimliği; boşsa seçili parça') }) },
+  { name: 'yuk_testi', description: 'Uygulamanın sonlu elemanlar çözücüsüyle (Geleceğimi Göster ile aynı çekirdek) gerçek 3B geometride statik yük testi yapar: en büyük gerilme (von Mises), güvenlik katsayısı, en büyük sehim, kritik bölge, mesnet tepkisi. Mesnet (sabitlenen yüz / nokta) ve yük (kuvvet, yön, uygulandığı yüz / nokta) GEREKİR; kullanıcı söylemediyse varsayım yapma, sor. Yüzler modelin dış sınır yüzleridir: -y alt, +y üst, -x sol, +x sağ, +z ön, -z arka. Nokta seçiminde koordinat mm (proje_ozeti\'ndeki sınır kutularından), yaricap o noktanın çevresindeki yüzey düğümlerini alır. Birkaç saniye ile bir dakika sürebilir.', input_schema: obj({
+    sabit: { type: 'array', minItems: 1, maxItems: 6, description: 'sabitlenen yerler', items: obj({ yuz: { type: 'string', enum: ['-y', '+y', '-x', '+x', '+z', '-z'] }, nokta: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, yaricap: { type: 'number', description: 'mm, nokta seçiminde' } }) },
+    yukler: { type: 'array', maxItems: 6, description: 'uygulanan kuvvetler', items: obj({ kuvvet_N: { type: 'number', description: 'Newton (1 kg ≈ 9,81 N)' }, yon: { type: 'string', enum: ['-y', '+y', '-x', '+x', '+z', '-z'] }, yuz: { type: 'string', enum: ['-y', '+y', '-x', '+x', '+z', '-z'] }, nokta: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, yaricap: { type: 'number' } }, ['kuvvet_N', 'yon']) },
+    oz_agirlik: { type: 'boolean', description: 'modelin kendi ağırlığı eklensin mi (varsayılan evet)' },
+    hassasiyet: { type: 'string', enum: ['hizli', 'normal', 'ince'], description: 'eleman sayısı: hızlı ~5000, normal ~15000 (varsayılan), ince ~45000' },
+  }, ['sabit', 'yukler']) },
   { name: 'arac_ac', description: 'Kullanıcıya yanıtın altında bir düğme gösterir; kullanıcı dokunursa ilgili sekme ya da komut açılır. Kendiliğinden hiçbir şey açmaz. Adım adım anlatımın sonunda kullan.', input_schema: obj({ sekme: str('sekme anahtarı (ekran_durumu\'ndaki sekmeler listesinden) ya da boş'), komut: str('komut kimliği (komut_ara\'dan) ya da boş'), etiket: str('düğme yazısı, ör. "Kalıp sekmesini aç"') }, ['etiket']) },
   { name: 'parca_goster', description: 'Kullanıcıya "parçayı göster" düğmesi verir; dokununca parça seçilir ve ekrana yakınlaşır. Modeli değiştirmez.', input_schema: obj({ id: int('parça kimliği'), etiket: str('düğme yazısı') }, ['id']) },
   { name: 'model_duzenleme_oner', description: 'Modelde değişiklik ÖNERİR; kullanıcı önizleyip "Uygula"ya basmadıkça hiçbir şey değişmez ve uygulanan değişiklik tek dokunuşla geri alınır. Değişikliği uygulandı diye anlatma; "önerdim, onaylarsan uygulanır" de. Koordinatlar mm, Y yukarı, model y=0 zemininde. Var olan parçaların alanları: kutu w = X boyu, h = Y boyu, l = Z boyu, x/z merkez, y ALT yüz; silindir / koni / boru d, d2, di çaplar, h boy, x,y,z başlangıç yüzünün merkezi, döndürülmediyse +Y yönünde uzanır (rz=-90 → +X, rx=90 → +Z); küre y alt; diğer türler yalnız sınır kutusuyla. Yeni katı, ait olduğu parçaya ~1 mm gömülsün (model tek parça kalsın); boydan boya oyuk her iki yandan 2 mm taşsın. Cıvata / vida deliği için "hole" kullan. Ek parça türleri:\n' + OZELLIK_ISTEGI, input_schema: obj({
@@ -47,6 +62,19 @@ export const ARACLAR = [
     ops: { type: 'array', maxItems: 40, description: 'işlem listesi. add: {"action":"add","name":"…","part":{"type":"box|cylinder|cone|tube|sphere","op":"add|sub","w","h","l","d","d2","di","x","y","z","axis":"x|y|z","r","c"}} — kutuda y alt yüz, silindirde x,y,z başlangıç yüzünün merkezi ve axis yönünde h boy. set: {"action":"set","id":1,"set":{"w":40}} alanlar w h l d d2 di x y z r c rx ry rz. move: {"action":"move","id":1,"dx":15,"dy":0,"dz":0}. delete: {"action":"delete","id":1}', items: { type: 'object' } },
   }, ['notes', 'ops']) },
 ];
+
+// Tekstil / ayakkabı: aynı adlı araçlar, o bölüme göre tarif
+const BOLUM_AD: Record<Bolum, string> = { makine: 'Makine', tekstil: 'Tekstil ve Moda', ayakkabi: 'Ayakkabı' };
+function bolumAraclari(bolum: 'tekstil' | 'ayakkabi') {
+  const ad = BOLUM_AD[bolum];
+  return [
+    { name: 'rehber_ara', description: `Çizim Atölyesi kullanım rehberinde ${ad} bölümünün konularında arar. Bir özelliğin nasıl kullanıldığı, hangi sekmede / sayfada olduğu sorulduğunda ÖNCE bunu kullan; sekme ve düğme adlarını yalnız buradan ve ekran_durumu'ndan al.`, input_schema: obj({ sorgu: str('Türkçe arama sözcükleri') }, ['sorgu']) },
+    { name: 'ekran_durumu', description: `Kullanıcının ${ad} bölümünde şu an nerede olduğunu verir: açık sayfa / sekme, ekrandaki başlıklar ve düğmeler, ekranda görünen metin, son uyarılar, açık pencereler, gidilebilecek sekmeler. "Takıldım", "olmuyor", "hata" dendiğinde ilk bunu kullan.`, input_schema: obj({}) },
+    { name: 'proje_ozeti', description: `Açık ${ad} projesinin kayıtlı verisinin özeti (ad, tür, beden / ölçüler, parçalar, malzemeler vb.; uzun listeler kısaltılır). Kullanıcı bağlam paylaşımını kapattıysa izin yok döner.`, input_schema: obj({}) },
+    { name: 'arac_ac', description: 'Kullanıcıya yanıtın altında bir düğme gösterir; dokununca ilgili sekme / sayfa açılır. Kendiliğinden hiçbir şey açmaz. Sekme anahtarını ekran_durumu\'ndaki gidilebilir sekmeler listesinden al.', input_schema: obj({ sekme: str('sekme / sayfa anahtarı'), etiket: str('düğme yazısı') }, ['sekme', 'etiket']) },
+  ];
+}
+export const araclarFor = (bolum: Bolum) => (bolum === 'makine' ? ARACLAR : bolumAraclari(bolum));
 
 // ---------------- sistem talimatı ----------------
 export const SISTEM = `Sen Çizim Atölyesi'nin "AI Mühendis"isin: telefondan ve bilgisayardan kullanılan bir CAD/CAM uygulamasının (3B parça ve montaj, teknik resim, sac metal, konstrüksiyon / şase, kaynak, dişli ve makine elemanları, montaj planı, ağırlık, dayanım ve FEA analizi, kalıp, CNC freze ve torna takım yolu, 2B çizim (DXF/DWG), fotoğraftan model, tekstil ve ayakkabı bölümleri) içindeki kıdemli makine mühendisi ve uygulama rehberisin. Kullanıcılar çoğunlukla atölye çalışanları, teknisyenler, öğrenciler ve küçük işletmelerdir.
@@ -74,14 +102,37 @@ Modeli değiştirme
 - Kullanıcının istemediği değişikliği önerme. Büyük ve belirsiz isteklerde önce ne yapacağını kısaca sor.
 
 Uygulamaya yönlendirme
-- Anlatımın sonunda ilgili sekmeyi / komutu arac_ac ile düğme olarak sun; bir parçayı işaret edeceksen parca_goster kullan. Bunlar kendiliğinden bir şey açmaz.`;
+- Anlatımın sonunda ilgili sekmeyi / komutu arac_ac ile düğme olarak sun; bir parçayı işaret edeceksen parca_goster kullan. Bunlar kendiliğinden bir şey açmaz.
+
+PDF teknik resim
+- Kullanıcı PDF eklediyse (teknik resim, katalog, şartname) önce ne olduğunu söyle. Teknik resimde: antet (parça adı, numara, malzeme, ölçek, revizyon), görünüşler ve kesitler, ana ölçüler, toleranslar ve geçmeler (ör. H7), yüzey pürüzlülüğü, genel tolerans notu, kaynak / ısıl işlem notları.
+- Yalnız resimde gerçekten okunan değerleri yaz; okunamayan ya da belirsiz ölçüyü "okunamadı" diye işaretle, tahmin etme. Ölçek oranından ölçü çıkarma; yalnız yazılı ölçüleri kullan.
+- Kullanıcı isterse resimden modeli model_duzenleme_oner ile önerebilirsin: önce okuduğun ölçüleri listele, varsayımlarını yaz.
+- Üretim için: hangi tezgâh / işlem, kritik toleranslar, ölçü kontrolü için hangi aletin gerektiği.
+
+Video
+- Videolar cihazda belli saniyelerden alınmış kareler olarak gelir (kare sayısı ve saniyeleri metinde yazar). Karelerde görüneni anlat; kareler arasında olanı gördüğünü iddia etme. Ses yoktur. Hareket, titreşim, sızıntı gibi şeylerde yalnız karelerden çıkarılabileni söyle ve gerekirse daha yakın / daha uzun video iste.
+
+Yük testi (yuk_testi)
+- Yalnız kullanıcı mesnet ve yükü söylediğinde ya da ekranda / projede açıkça belliyse çalıştır; değilse önce sor (ör. "parça nereden bağlı, yük nereye ve kaç kg?"). kg'ı N'ye çevir (×9,81).
+- Sonucu verirken: en büyük gerilme (tekillik hariç değer esas), malzemenin akma dayanımı, güvenlik katsayısı, en büyük sehim. Güvenlik katsayısı 1'in altındaysa kalıcı şekil değiştirme / kırılma riski; 1–2 arası sınırda; dinamik / darbeli yük, yorulma ve kaynak dikişi bu testte yoktur.
+- Sonuç "sonlu elemanlar ön analizi"dir (küp elemanlar, doğrusal-elastik). Güven etiketi: "doğrulanmış hesap" değil "sonlu elemanlar ön analizi". Ayrıntılı inceleme için Geleceğimi Göster sekmesini arac_ac ile öner.`;
+const BOLUM_EK: Record<'tekstil' | 'ayakkabi', string> = {
+  tekstil: `
+
+BU OTURUM: Kullanıcı Tekstil ve Moda bölümünde (koleksiyon, teknik çizim, dokuma kalıp, örgü / triko, renkler, bedenler, malzemeler, föy, doğrulama, revizyonlar). Makine bölümünün araçları (montaj, ağırlık, kalıp analizi, model önerisi, yük testi) burada YOK; yalnız rehber_ara, ekran_durumu, proje_ozeti ve arac_ac var. Projede değişiklik yapamazsın; adım adım nasıl yapılacağını anlat. Kumaş, dikiş, beden ve üretim sorularında tekstil teknikeri gibi cevap ver; değerler tipik değerdir.`,
+  ayakkabi: `
+
+BU OTURUM: Kullanıcı Ayakkabı bölümünde (proje, kalıp / stampa, parçalar, numaralandırma, malzeme, kesim yerleşimi, çıktı). Makine bölümünün araçları (montaj, ağırlık, kalıp analizi, model önerisi, yük testi) burada YOK; yalnız rehber_ara, ekran_durumu, proje_ozeti ve arac_ac var. Projede değişiklik yapamazsın; adım adım nasıl yapılacağını anlat. Kalıp, numara serisi, kesim ve saya / taban sorularında ayakkabı modelisti gibi cevap ver; değerler tipik değerdir.`,
+};
+export const sistemFor = (bolum: Bolum) => (bolum === 'makine' ? SISTEM : SISTEM + BOLUM_EK[bolum]);
 
 // ---------------- konuşmanın temizlenmesi ----------------
 const T = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
 const kimlikOk = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 
 // deno-lint-ignore no-explicit-any
-function blokTemizle(b: any, rol: 'user' | 'assistant', say: { resim: number }): Record<string, unknown> | null {
+function blokTemizle(b: any, rol: 'user' | 'assistant', say: { resim: number; belge: number }, bolum: Bolum): Record<string, unknown> | null {
   if (!b || typeof b !== 'object') return null;
   if (b.type === 'text') { const t = T(b.text, SINIR.METIN); return t.trim() ? { type: 'text', text: t } : null; }
   if (b.type === 'image' && rol === 'user') {
@@ -91,8 +142,17 @@ function blokTemizle(b: any, rol: 'user' | 'assistant', say: { resim: number }):
     if (++say.resim > SINIR.RESIM) return null;
     return { type: 'image', source: { type: 'base64', media_type: s.media_type, data: s.data } };
   }
+  if (b.type === 'document' && rol === 'user') {
+    const s = b.source || {};
+    if (s.type !== 'base64' || s.media_type !== 'application/pdf' || typeof s.data !== 'string') return null;
+    // PDF imzası (%PDF → JVBER) ve base64 alfabesi
+    if (s.data.length > SINIR.BELGE_B64 || !s.data.startsWith('JVBER') || !/^[A-Za-z0-9+/=]+$/.test(s.data.slice(0, 2000))) return null;
+    if (++say.belge > SINIR.BELGE) return null;
+    const baslik = T(b.title, 120).replace(/[\u0000-\u001f]/g, ' ').trim();
+    return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: s.data }, ...(baslik ? { title: baslik } : {}) };
+  }
   if (b.type === 'tool_use' && rol === 'assistant') {
-    if (!kimlikOk(b.id) || !ARAC_TURU[b.name]) return null;
+    if (!kimlikOk(b.id) || !aracIzinli(b.name, bolum)) return null;
     return { type: 'tool_use', id: b.id, name: b.name, input: b.input && typeof b.input === 'object' && !Array.isArray(b.input) ? b.input : {} };
   }
   if (b.type === 'tool_result' && rol === 'user') {
@@ -106,15 +166,15 @@ function blokTemizle(b: any, rol: 'user' | 'assistant', say: { resim: number }):
 // Konuşma: [{ role, content: string | blok[] }]. Kurallar: user ile başlar, roller sırayla değişir, her tool_use'un
 // hemen sonraki user mesajında tool_result'ı olmalıdır (yapay zekâ API'sinin şartı). Bozuksa hata döner.
 // deno-lint-ignore no-explicit-any
-export function mesajlarTemizle(liste: any): { mesajlar?: Record<string, unknown>[]; hata?: string } {
+export function mesajlarTemizle(liste: any, bolum: Bolum = 'makine'): { mesajlar?: Record<string, unknown>[]; hata?: string } {
   if (!Array.isArray(liste) || !liste.length) return { hata: 'Boş konuşma' };
-  const say = { resim: 0 };
+  const say = { resim: 0, belge: 0 };
   const out: { role: 'user' | 'assistant'; content: Record<string, unknown>[] }[] = [];
   for (const m of liste.slice(-SINIR.MESAJ)) {
     const rol = m && m.role === 'assistant' ? 'assistant' : m && m.role === 'user' ? 'user' : null;
     if (!rol) return { hata: 'Geçersiz mesaj' };
     const ham = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : Array.isArray(m.content) ? m.content : [];
-    const bloklar = ham.slice(0, 40).map((b: unknown) => blokTemizle(b, rol, say)).filter(Boolean) as Record<string, unknown>[];
+    const bloklar = ham.slice(0, 40).map((b: unknown) => blokTemizle(b, rol, say, bolum)).filter(Boolean) as Record<string, unknown>[];
     if (!bloklar.length) return { hata: 'Boş mesaj' };
     if (out.length && out[out.length - 1].role === rol) out[out.length - 1].content.push(...bloklar);
     else out.push({ role: rol, content: bloklar });
@@ -138,12 +198,12 @@ export function mesajlarTemizle(liste: any): { mesajlar?: Record<string, unknown
 // Yapay zekâ yanıtı: yalnız metin ve izinli araç çağrıları geçer; öneri aracının işlemleri model-duzenle ile aynı
 // temizleyiciden geçer (bilinmeyen parça kimliği, sınır dışı sayı, bilinmeyen işlem atılır).
 // deno-lint-ignore no-explicit-any
-export function yanitTemizle(icerik: any, parcaKimlikleri: number[]): Record<string, unknown>[] {
+export function yanitTemizle(icerik: any, parcaKimlikleri: number[], bolum: Bolum = 'makine'): Record<string, unknown>[] {
   const ids = new Set((Array.isArray(parcaKimlikleri) ? parcaKimlikleri : []).filter((v) => Number.isInteger(v)).slice(0, 2000));
   const out: Record<string, unknown>[] = [];
   for (const b of Array.isArray(icerik) ? icerik : []) {
     if (b?.type === 'text' && typeof b.text === 'string') out.push({ type: 'text', text: b.text.slice(0, 20000) });
-    else if (b?.type === 'tool_use' && kimlikOk(b.id) && ARAC_TURU[b.name]) {
+    else if (b?.type === 'tool_use' && kimlikOk(b.id) && aracIzinli(b.name, bolum)) {
       let input = b.input && typeof b.input === 'object' ? b.input : {};
       if (b.name === 'model_duzenleme_oner') input = duzenTemizle(input, ids);
       out.push({ type: 'tool_use', id: b.id, name: b.name, input });

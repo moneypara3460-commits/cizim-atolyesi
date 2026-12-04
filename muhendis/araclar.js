@@ -5,7 +5,7 @@
 //   kutular() → Map(id → {min,max}), secili() → id|null, modelKutusu() → {min,max}|null, ozet() → modelOzeti listesi,
 //   ekran() → { arayuz, sekme, sekmeAdi, ipucu, sekmeler, mesajlar, pencereler },
 //   rehber(sorgu) → konular, komutlar(sorgu) → komutlar, sekmeVar(k), komutVar(id),
-//   montaj(), agirlik(), uretim() (async), kalip(o), dayanim(p),
+//   montaj(), agirlik(), uretim() (async), kalip(o), dayanim(p), yukTesti(g) (async),
 //   dugme(tur, veri, kimlik) arayüze düğme / kart ekler
 // }
 const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
@@ -77,6 +77,11 @@ export function aracKatmani(api) {
       if (!q) return { hata: sid == null ? 'Seçili parça yok; parça kimliği ver.' : 'Bu kimlikte parça yok: ' + sid };
       return api.dayanim(q);
     },
+    async yuk_testi(g) {
+      if (!izin()) return IZIN_YOK;
+      if (!api.yukTesti) return { hata: 'Yük testi bu ekranda kullanılamıyor' };
+      return await api.yukTesti(g);
+    },
     arac_ac(g, kimlik) {
       const sekme = typeof g.sekme === 'string' && g.sekme ? g.sekme : null, komut = typeof g.komut === 'string' && g.komut ? g.komut : null;
       if (sekme && !api.sekmeVar(sekme)) return { hata: 'Böyle bir sekme yok: ' + sekme + '. ekran_durumu sekmeler listesine bak.' };
@@ -109,4 +114,65 @@ export function aracKatmani(api) {
       return await f(girdi && typeof girdi === 'object' ? girdi : {}, kimlik);
     },
   };
+}
+
+// Tekstil / ayakkabı sayfaları: yalnız rehber, ekran, proje özeti ve sekme kısayolu (proje değiştirilmez).
+// api: { baglamIzni(), rehber(sorgu), ekran(), proje() → düz veri ya da null, sekmeler() → [{anahtar, ad}], dugme(tur, veri, kimlik) }
+export function sayfaAraclari(api) {
+  const izin = () => !!api.baglamIzni();
+  const A = {
+    rehber_ara({ sorgu }) {
+      const q = String(sorgu || '').slice(0, 200).trim();
+      if (!q) return { hata: 'sorgu boş' };
+      const r = api.rehber(q);
+      return { sorgu: q, sonuc: r, not: r.length ? 'Uygulamanın kendi rehberi. Adımları bu adlarla anlat.' : 'Rehberde bulunamadı; ekran_durumu ile ekrandaki düğmelere bak, orada da yoksa özelliğin olmadığını söyle.' };
+    },
+    ekran_durumu() { return api.ekran(); },
+    proje_ozeti() {
+      if (!izin()) return IZIN_YOK;
+      const p = api.proje();
+      if (!p) return { proje: null, not: 'Açık proje yok (kullanıcı proje listesinde ya da ana sayfada).' };
+      return { proje: veriOzeti(p), not: 'Kayıtlı proje verisi; uzun listeler kısaltıldı. Alan adları uygulamanın iç adlarıdır, kullanıcıya ekrandaki adlarla anlat.' };
+    },
+    arac_ac(g, kimlik) {
+      const k = typeof g.sekme === 'string' ? g.sekme : '';
+      const s = api.sekmeler().find((x) => x.anahtar === k);
+      if (!s) return { hata: 'Böyle bir sekme yok: ' + k + '. ekran_durumu\'ndaki gidilebilir_sekmeler listesine bak.' };
+      api.dugme('ac', { sekme: k, etiket: kisalt(String(g.etiket || s.ad + ' sekmesini aç'), 60) }, kimlik);
+      return { durum: 'düğme gösterildi; kullanıcı dokunursa açılır' };
+    },
+  };
+  return {
+    adlar: Object.keys(A),
+    async calistir(ad, girdi, kimlik) {
+      const f = A[ad];
+      if (!f) return { hata: 'Bu araç bu bölümde yok: ' + ad };
+      return await f(girdi && typeof girdi === 'object' ? girdi : {}, kimlik);
+    },
+  };
+}
+
+// Büyük bir proje nesnesini yapay zekâya gidecek boyuta indirir: derinlik, dizi uzunluğu, metin uzunluğu sınırlı;
+// resim / veri adresleri (data:) ve uzun sayı dizileri atılır.
+export function veriOzeti(v, derinlik = 0, butce = { n: 0 }) {
+  if (++butce.n > 4000) return '…';
+  if (v == null || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+  if (typeof v === 'string') return v.startsWith('data:') ? '[resim]' : v.length > 300 ? v.slice(0, 300) + '…' : v;
+  if (typeof v !== 'object') return undefined;
+  if (derinlik >= 6) return Array.isArray(v) ? '[' + v.length + ' öğe]' : '{…}';
+  if (Array.isArray(v) || ArrayBuffer.isView(v)) {
+    const a = Array.from(v);
+    if (a.length > 12 && a.every((x) => typeof x === 'number')) return '[' + a.length + ' sayı]';
+    const out = a.slice(0, 30).map((x) => veriOzeti(x, derinlik + 1, butce));
+    if (a.length > 30) out.push('… +' + (a.length - 30) + ' öğe');
+    return out;
+  }
+  const o = {};
+  for (const [k, x] of Object.entries(v).slice(0, 60)) {
+    if (k.startsWith('_') || typeof x === 'function') continue;
+    const y = veriOzeti(x, derinlik + 1, butce);
+    if (y !== undefined) o[k] = y;
+  }
+  return o;
 }
