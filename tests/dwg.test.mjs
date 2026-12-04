@@ -29,8 +29,8 @@ t('2B editör biçimi: yaylı kenar yay olur, katman rengi gelir', () => {
   assert.ok(r.ents.every((e) => e.layer === 'Kesim'));
 });
 t('yeni sürümler açık hata mesajı verir (tahmin yok)', () => {
-  const u = dosya.slice(); u.set([...'AC1032'].map((c) => c.charCodeAt(0)), 0);
-  assert.throws(() => dwgOku(u), (e) => e instanceof DwgHatasi && /AutoCAD 2018 biçiminde/.test(e.message) && /AutoCAD 2000 DWG/.test(e.message));
+  const u = dosya.slice(); u.set([...'AC1021'].map((c) => c.charCodeAt(0)), 0);
+  assert.throws(() => dwgOku(u), (e) => e instanceof DwgHatasi && /AutoCAD 2007 biçiminde/.test(e.message) && /AutoCAD 2018 DWG/.test(e.message));
   assert.throws(() => dwgOku(new TextEncoder().encode('0\nSECTION\n')), (e) => e instanceof DwgHatasi && /tanınmadı/.test(e.message));
 });
 t('bozuk nesne tüm dosyayı düşürmez', () => {

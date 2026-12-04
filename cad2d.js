@@ -919,8 +919,8 @@ export function openCad2D(opts = {}) {
     if (!f) return;
     const dwg = /\.dwg$/i.test(f.name);
     if (f.size > 40 * 1024 * 1024) { setHint((dwg ? 'DWG' : 'DXF') + ' dosyası çok büyük (en çok 40 MB).', true); fileIn.value = ''; return; }
-    // DWG: kendi okuyucumuz (AutoCAD 2000 / R14 / R13 biçimi); bloklar açılır, ölçüler AutoCAD'in kaydettiği çizimle gelir
-    const oku = dwg ? f.arrayBuffer().then((b) => import('./dwg.js?v=20261204a').then((D) => { try { return D.dwgCizim2B(b); } catch (e) { setHint(String(e.message || e), true); return null; } })) : f.text().then((txt) => parseDXF(txt));
+    // DWG: kendi okuyucumuz (AutoCAD R13 … 2018 biçimleri; 2007 yok); bloklar açılır, ölçüler AutoCAD'in kaydettiği çizimle gelir
+    const oku = dwg ? f.arrayBuffer().then((b) => import('./dwg.js?v=20261204b').then((D) => { try { return D.dwgCizim2B(b); } catch (e) { setHint(String(e.message || e), true); return null; } })) : f.text().then((txt) => parseDXF(txt));
     oku.then((r) => {
       if (!r) return;
       if (!r.ents.length) { setHint((dwg ? 'DWG' : 'DXF') + ' içinde okunabilir çizgi / daire / yay bulunamadı.', true); return; }
@@ -930,7 +930,7 @@ export function openCad2D(opts = {}) {
       changed(); fit(); refresh();
       const sk = Object.entries(r.skipped).map(([k, v]) => k + ' ×' + v).join(', ');
       const dn = r.donusen ? Object.entries(r.donusen).map(([k, v]) => k + ' ×' + v).join(', ') : '';
-      setHint(r.ents.length + ' varlık açıldı' + (r.surum ? ' (DWG ' + ({ AC1015: 'AutoCAD 2000', AC1014: 'R14', AC1012: 'R13' }[r.surum] || r.surum) + ')' : '') + '.' + (dn ? ' Kısa çizgilere çevrilen: ' + dn + '.' : '') + (sk ? ' Okunamayanlar: ' + sk : ''));
+      setHint(r.ents.length + ' varlık açıldı' + (r.surum ? ' (DWG ' + ({ AC1032: 'AutoCAD 2018', AC1027: 'AutoCAD 2013', AC1024: 'AutoCAD 2010', AC1018: 'AutoCAD 2004', AC1015: 'AutoCAD 2000', AC1014: 'R14', AC1012: 'R13' }[r.surum] || r.surum) + ')' : '') + '.' + (dn ? ' Kısa çizgilere çevrilen: ' + dn + '.' : '') + (sk ? ' Okunamayanlar: ' + sk : ''));
     }).catch(() => setHint('Dosya okunamadı.', true));
     fileIn.value = '';
   });
