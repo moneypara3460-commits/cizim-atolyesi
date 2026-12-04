@@ -496,16 +496,20 @@ function drawEdges() {
 /* ---- malzemeler, CSG ---- */
 const DEFAULT_COLOR = '#38bdf8';
 const matCache = new Map();
+const malzemeYuvasi = new WeakMap();   // malzeme → yuva anahtarı
 function matFor(color, p) {
   const sunum = settings.gorunum === 'sunum';
   const mid = p && p.mat || settings.mat || '';
-  const key = sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR;
+  // renksiz parçada malzeme türü normal görünüşte de ayrı nesne (görünüşü aynı): malzeme ↔ yuva bire bir kalsın
+  const key = sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR + '|' + mid;
   let m = matCache.get(key);
   if (!m) {
-    m = sunum ? sunumMalzeme(color, mid) : new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.5, metalness: 0.1 });
+    m = sunum ? sunumMalzeme(color, mid) : new THREE.MeshStandardMaterial({ color: new THREE.Color(color || DEFAULT_COLOR), roughness: 0.5, metalness: 0.1 });
     matCache.set(key, m);
     applySectionTo(m);
   }
+  // yuva: görünüş kipinden bağımsız malzeme kimliği (renk; renksizse malzeme türü). Saklı CSG sonuçları kip değişince yuvadan yeni malzemeye bağlanır
+  malzemeYuvasi.set(m, (color || '') + '|' + (color ? '' : mid));
   return m;
 }
 const capMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.BackSide });
@@ -958,7 +962,7 @@ function hacim(g) {
   }
   return v / 6;
 }
-const malzemeAnahtari = (m) => (Array.isArray(m) ? m.map((x) => x.uuid).join(',') : m.uuid);
+const malzemeAnahtari = (m) => (Array.isArray(m) ? m.map((x) => malzemeYuvasi.get(x) || x.uuid).join(',') : malzemeYuvasi.get(m) || m.uuid);
 function buildResult(useColors) {
   const vis = modelParts();
   evaluator.useGroups = useColors;
@@ -966,8 +970,11 @@ function buildResult(useColors) {
   const brushes = [];
   const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool, a: anahtar }
   const yeniBellek = new Map();
+  const yuvaMalzeme = new Map();   // bu kurulumun yuva → malzeme eşlemesi (görünüş kipi değiştiyse saklı sonuçların malzemesi yenilenir)
+  const yenile = (x) => { const y = malzemeYuvasi.get(x); return (y != null && yuvaMalzeme.get(y)) || x; };
   const isle = (anahtar, yap) => {   // anahtar yoksa (veri karmaya çevrilemedi) her zaman yeniden yapılır
     let r = anahtar ? csgBellek.get(anahtar) : null;
+    if (r) r.material = Array.isArray(r.material) ? r.material.map(yenile) : yenile(r.material);
     if (!r) { r = yap(); r.updateMatrixWorld(); }
     if (anahtar) yeniBellek.set(anahtar, r);
     return r;
@@ -1022,6 +1029,7 @@ function buildResult(useColors) {
   vis.forEach((p, i) => {
     const sub = i > 0 && p.op === 'sub';
     const m = matFor(sub ? baseColor : p.color, sub ? vis[0] : p);
+    yuvaMalzeme.set(malzemeYuvasi.get(m), m);
     const b = makeBrush(p, m);
     brushes.push({ p, geo: b.geometry });
     const box = kutusu(b.geometry);
