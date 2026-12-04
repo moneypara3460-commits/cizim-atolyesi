@@ -24,10 +24,11 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261204a';
 import { ustaGozu } from './ustagozu.js?v=20261129k';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204a';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204b';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261204a';
+import { createKalipUI, RENK as KALIP_RENK } from './kalip-ui.js?v=20261204a';
 import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261204a';
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
@@ -1209,6 +1210,7 @@ function modelChanged() {
   if (typeof cam5UI !== 'undefined' && cam5UI && cam5UI.active) { cam5UI.invalidate(); if (tab === 'cam') setTimeout(renderPanel, 0); }
   if (typeof occtUI !== 'undefined' && occtUI && occtUI.active) { occtUI.invalidate(); if (tab === 'occt') setTimeout(renderPanel, 0); }
   if (asmUI && asmUI.active) { asmUI.invalidate(); if (tab === 'asm') setTimeout(renderPanel, 0); }
+  if (typeof kalipUI !== 'undefined' && kalipUI) { kalipUI.invalidate(); if (tab === 'kalip') setTimeout(renderPanel, 0); }
 }
 
 /* ---- yardımcı nesneler: hayalet (oyuk), seçim, ölçü etiketleri ---- */
@@ -1348,7 +1350,7 @@ function toast(m) {
 const TYPES = ['box', 'cylinder', 'sphere', 'cone', 'tube'];
 const COLORS = ['#38bdf8', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#6366f1', '#a855f7', '#ec4899', '#f1f5f9', '#94a3b8', '#475569'];
 const SNAPS = [0, 1, 5, 10, 50];
-const TABS = [['dims', 'Ölçü'], ['param', 'ƒx Değişken'], ['type', 'Tür'], ['pos', 'Konum'], ['rot', 'Döndür'], ['copy', 'Çoğalt'], ['face', 'Yüz'], ['edge', 'Kenar'], ['shell', 'Kabuk'], ['mate', 'Montaj'], ['link', 'Bağ'], ['part', 'Parça'], ['view', 'Görünüm'], ['sheet', 'Resim'], ['anim', 'Hareket'], ['str', 'Dayanım'], ['calc', 'Hesap'], ['wgt', 'Ağırlık'], ['cost', 'Maliyet'], ['mfg', 'Üretim'], ['weld', 'Kaynak'], ['asm', 'Montaj planı'], ['sim', '🔮 Gelecek'], ['fem', '📐 Analiz'], ['cam', '⚙ CNC'], ['occt', '🧱 B-Rep'], ['meka', '⚡ Mekatronik']];
+const TABS = [['dims', 'Ölçü'], ['param', 'ƒx Değişken'], ['type', 'Tür'], ['pos', 'Konum'], ['rot', 'Döndür'], ['copy', 'Çoğalt'], ['face', 'Yüz'], ['edge', 'Kenar'], ['shell', 'Kabuk'], ['mate', 'Montaj'], ['link', 'Bağ'], ['part', 'Parça'], ['view', 'Görünüm'], ['sheet', 'Resim'], ['anim', 'Hareket'], ['str', 'Dayanım'], ['calc', 'Hesap'], ['wgt', 'Ağırlık'], ['cost', 'Maliyet'], ['mfg', 'Üretim'], ['weld', 'Kaynak'], ['kalip', 'Kalıp'], ['asm', 'Montaj planı'], ['sim', '🔮 Gelecek'], ['fem', '📐 Analiz'], ['cam', '⚙ CNC'], ['occt', '🧱 B-Rep'], ['meka', '⚡ Mekatronik']];
 
 function fieldsFor(p) {
   switch (p.type) {
@@ -1644,6 +1646,9 @@ function renderPanel() {
   } else if (tab === 'weld') {
     body = weldUI.html();
     hint = 'Kaynak planı: bulunan birleşimler öneridir, sen onaylarsın. Renkler: turuncu köşe, kırmızı alın, mor T kaynağı; soluk = onaylanmamış öneri, sarı = seçili. Sarf ve süre değerleri tahminidir; kaynak ölçüsü ve dayanımı mühendis onayı gerektirir.';
+  } else if (tab === 'kalip') {
+    body = kalipUI ? kalipUI.html() : '';
+    hint = 'Kalıp: plastik enjeksiyon için çıkma açısı ve ters açı analizi, kapama kuvveti tahmini ve erkek / dişi kalıp yarıları. Renkler: yeşil dişi taraf, mavi erkek taraf, sarı çıkma açısı yetersiz, kırmızı ters açı. Sayılar ön tasarım içindir; kalıpçı ve malzeme veri sayfasıyla doğrula.';
   } else if (tab === 'mfg') {
     body = mfg.html();
     hint = 'Üretilebilirlik kontrolü gerçek geometriyle yapılır ama bir ön kontroldür: kesin hata demek değildir, yapısal dayanımı göstermez. Sonuca dokununca kamera o bölgeye gider; kırmızı kutu problem bölgesi, turuncu parçalar ilgili parçalardır.';
@@ -1714,6 +1719,7 @@ function renderPanel() {
   $('tabbody').classList.add('grid'); // tüm sekmelerde düğmeler okunur boyutta, satıra en fazla 2 tane
   if (typeof weldGroup !== 'undefined') { weldGroup.visible = tab === 'weld'; if (tab === 'weld') drawWelds(); }
   if (typeof wgtGroup !== 'undefined') drawWeightMarker();
+  if (typeof kalipGroup !== 'undefined' && tab !== 'kalip') kalipGroup.visible = false;
   $('tabhint').textContent = hint;
   $('b-move').classList.toggle('on', settings.move);
 }
@@ -2466,6 +2472,92 @@ const weightUI = createWeightUI({
   snapshot: shot3D,
 });
 
+/* ---- Kalıp tasarımı (plastik enjeksiyon): analiz renkleri, ayırma düzlemi, erkek / dişi kalıp önizlemesi ---- */
+var kalipGroup = new THREE.Group();   // var: yeniden çizim modül yüklenirken çağrılırsa henüz tanımsız olabilir
+kalipGroup.visible = false;
+scene.add(kalipGroup);
+var kalipCizim = { tris: null, A: null, renk: null, yarilar: null, yariMesh: [] };
+function kalipTemizle(obj) { kalipGroup.remove(obj); obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); }
+function kalipCiz(d) {
+  if (!d || tab !== 'kalip') { kalipGroup.visible = false; return; }
+  kalipGroup.visible = true;
+  // yüz renkleri (analiz değişince yeniden kurulur)
+  if (kalipCizim.renk && (kalipCizim.A !== d.A || kalipCizim.tris !== d.tris)) { kalipTemizle(kalipCizim.renk); kalipCizim.renk = null; }
+  if (!kalipCizim.renk && d.A && d.tris) {
+    const n = d.A.n, col = new Float32Array(n * 9), c = new THREE.Color();
+    for (let i = 0; i < n; i++) { c.setHex(KALIP_RENK[d.A.sinif[i]] || 0x64748b); for (let v = 0; v < 3; v++) { col[i * 9 + v * 3] = c.r; col[i * 9 + v * 3 + 1] = c.g; col[i * 9 + v * 3 + 2] = c.b; } }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(d.tris.slice(0, n * 9), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }));
+    m.renderOrder = 3; m.name = 'kalip-renk'; m.layers.set(1);
+    kalipGroup.add(m); kalipCizim.renk = m; kalipCizim.A = d.A; kalipCizim.tris = d.tris;
+  }
+  if (kalipCizim.renk) kalipCizim.renk.visible = !!d.renkli;
+  // ayırma düzlemi
+  const eski = kalipGroup.getObjectByName('kalip-duzlem');
+  if (eski) kalipTemizle(eski);
+  if (d.blok && d.A) {
+    const k = 'xyz'.indexOf(d.eksen[1]), B = d.blok.erkek, i0 = (k + 1) % 3, j0 = (k + 2) % 3;
+    const pos = [], cor = (u, v) => { const p = [0, 0, 0]; p[k] = d.A.seviye; p[i0] = u; p[j0] = v; return p; };
+    const a = cor(B.min[i0], B.min[j0]), b = cor(B.max[i0], B.min[j0]), cc = cor(B.max[i0], B.max[j0]), dd = cor(B.min[i0], B.max[j0]);
+    pos.push(...a, ...b, ...cc, ...a, ...cc, ...dd);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: d.yarilar ? 0.08 : 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    m.name = 'kalip-duzlem'; m.renderOrder = 2; m.layers.set(1);
+    kalipGroup.add(m);
+  }
+  // kalıp yarıları
+  if (kalipCizim.yarilar !== d.yarilar) {
+    for (const m of kalipCizim.yariMesh) kalipTemizle(m);
+    kalipCizim.yariMesh = []; kalipCizim.yarilar = d.yarilar;
+    if (d.yarilar) {
+      for (const [t, renk, ad] of [[d.yarilar.erkek, 0x60a5fa, 'kalip-erkek'], [d.yarilar.disi, 0xf59e0b, 'kalip-disi']]) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(t, 3)); g.computeVertexNormals();
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: renk, metalness: 0.2, roughness: 0.55 }));
+        // katman 1: modelin kenar geçişine (derinlik aralığı modele göre) girmez. Kenar çizgisi çizilmez: CSG çıktısındaki
+        // T kavşakları düz yüzlerde sahte çizgi bırakır; düz gölgelendirme yüzleri zaten ayırır
+        m.name = ad; m.layers.set(1);
+        g.computeBoundingBox();
+        const cerceve = new THREE.Box3Helper(g.boundingBox.clone(), 0x0f172a); cerceve.layers.set(1); m.add(cerceve);   // blok dış kenarları
+        kalipGroup.add(m); kalipCizim.yariMesh.push(m);
+      }
+    }
+  }
+  const yeniYari = kalipCizim.yariMesh.length && kalipCizim.sigdi !== d.yarilar;
+  if (kalipCizim.yariMesh.length && d.blok) {
+    const k = 'xyz'.indexOf(d.eksen[1]), sg = d.eksen[0] === '-' ? -1 : 1;
+    const H = (d.blok.disi.max[k] - d.blok.disi.min[k]) + (d.blok.erkek.max[k] - d.blok.erkek.min[k]);
+    const ac = d.acik ? H * 0.6 : 0;
+    const [er, di] = kalipCizim.yariMesh;
+    er.position.set(0, 0, 0); di.position.set(0, 0, 0);
+    er.position.setComponent(k, -sg * ac); di.position.setComponent(k, sg * ac);
+  }
+  if (yeniYari) {   // yeni oluşan kalıp bütünüyle görünsün (açık hâliyle)
+    kalipCizim.sigdi = d.yarilar;
+    const kb = new THREE.Box3();
+    for (const m of kalipCizim.yariMesh) { m.geometry.computeBoundingBox(); kb.union(m.geometry.boundingBox.clone().translate(m.position)); }
+    if (!kb.isEmpty()) fit(kb);
+  }
+}
+// parçalar sırasıyla (ekle / oy) dünya üçgenleri: kalıp boşluğu bunlardan, temas yüzü kalmadan yeniden kurulur
+function kalipParcalar() {
+  return lastBrushes.map(({ p, geo }, i) => ({ op: i > 0 && p.op === 'sub' ? 'sub' : 'add', tris: geoTris(geo) })).filter((x) => x.tris.length >= 36);
+}
+var kalipUI = createKalipUI({   // var: modelChanged modül yüklenirken çağrılabilir
+  parcalar: kalipParcalar,
+  tris() {   // aynı model için aynı dizi (analiz önbelleği kimliğe bakar)
+    if (!lastClean || !lastClean.attributes.position.count) return null;
+    if (kalipCizim.kaynak !== lastClean) { kalipCizim.kaynak = lastClean; kalipCizim.ucgen = geoTris(lastClean); }
+    return kalipCizim.ucgen;
+  },
+  ciz: kalipCiz,
+  stl(t, ad) { saveBlob(new Blob([toSTLBinary(t, true)], { type: 'model/stl' }), ad.replace(/[^\w\-çğıöşüÇĞİÖŞÜ ]+/g, '_') + '.stl'); toast('STL indirildi (' + Math.floor(t.length / 9) + ' üçgen)'); },
+  render: () => { if (tab === 'kalip') renderPanel(); },
+  toast,
+  name: () => projName || 'model',
+});
+
 /* ---- Akıllı Üretim Maliyeti: modelden miktarlar ---- */
 function costModel() {
   const R = weightCompute();
@@ -3010,8 +3102,8 @@ function abkantHtml(p) {
     P.satir.map((r) => `<tr><td>${esc(r.ad)}</td><td>${f(r.L, 0)} mm</td><td style="color:${r.flansOk ? '#22c55e' : '#f87171'}">${f(r.kisa)} mm${r.flansOk ? '' : ' ✗'}</td><td>${r.ton != null ? f(r.ton, 2) + ' ton (' + f(r.kN, 1) + ' kN)' : '—'}</td></tr>`).join('') + '</table>';
   return '<div class="lbl h">🔧 Abkant (havada büküm)</div>' +
     `<label class="f"><span>V kalıp ağzı (mm)</span><select data-abv="1"><option value="0"${p.abV ? '' : ' selected'}>Otomatik (V${ABK.vSec(c.T)} ≈ ${c.T < 12.7 ? 8 : 10} × T)</option>${ABK.V_STANDART.map((v) => `<option value="${v}"${p.abV === v ? ' selected' : ''}>V${v}</option>`).join('')}</select></label>` +
-    `<label class="f"><span>Rm çekme dayanımı (MPa)</span><input type="number" step="any" data-abrm="1" value="${p.abRm || ''}" placeholder="${P.rmAralik ? P.rmAralik[0] + '–' + P.rmAralik[1] + ' (üst sınır alındı)' : 'gir'}"></label>` +
-    `<div style="flex:1 0 100%;font-size:13.5px">V${P.V} · oluşan iç yarıçap ≈ <b>${f(P.ri, 2)} mm</b> · en kısa kanat ≈ <b>${f(P.b)} mm</b>` + (P.rm ? ` · en büyük kuvvet <b>${f(P.enBuyukTon, 2)} ton</b> (Rm ${P.rm} MPa)` : '') + '</div>' +
+    `<label class="f"><span>Rm çekme dayanımı (MPa)</span><input type="number" step="any" data-abrm="1" value="${Number(p.abRm) > 0 ? Number(p.abRm) : ''}" placeholder="${P.rmAralik ? Number(P.rmAralik[0]) + '–' + Number(P.rmAralik[1]) + ' (üst sınır alındı)' : 'gir'}"></label>` +
+    `<div style="flex:1 0 100%;font-size:13.5px">V${Number(P.V)} · oluşan iç yarıçap ≈ <b>${f(P.ri, 2)} mm</b> · en kısa kanat ≈ <b>${f(P.b)} mm</b>` + (P.rm ? ` · en büyük kuvvet <b>${f(P.enBuyukTon, 2)} ton</b> (Rm ${Number(P.rm)} MPa)` : '') + '</div>' +
     `<div style="flex:1 0 100%">${tablo}</div>` +
     P.uyarilar.map((u) => `<div style="flex:1 0 100%;font-size:13px;color:${u.sev === 'warn' ? '#fbbf24' : '#94a3b8'};margin:2px 0">${u.sev === 'warn' ? '⚠ ' : 'ℹ '}${esc(u.metin)}</div>`).join('') +
     '<div class="lbl" style="flex:1 0 100%">Yaklaşık değerler (Amada tablosu, F = 1,42 × Rm × T² × L / V). Makinenin ve kalıbın ton sınırını aşma; kesin değer için kalıp üreticisinin tablosuna bak.</div>';
@@ -4173,6 +4265,7 @@ document.addEventListener('change', (e) => {
   if (el.dataset && el.dataset.abrm !== undefined) { const c = cur(); commit(); const v = el.valueAsNumber; if (v > 0) c.abRm = v; else delete c.abRm; renderPanel(); scheduleSave(); return; }
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
+  if (el.dataset && el.dataset.kl) { kalipUI.input(el); return; }
   if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc || el.dataset.mkg)) { mekaUI.input(el); return; }
   if (el.dataset && el.dataset.cf) { costUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.as) { asmUI.input(el, 'change'); return; }
@@ -5601,6 +5694,7 @@ document.addEventListener('click', (e) => {
   if (act && act.startsWith('wd-') && weldUI.act(act)) return;
   if (act === 'wg-go') { tab = 'wgt'; renderPanel(); return; }
   if (act && act.startsWith('wg-') && weightUI.act(act)) return;
+  if (act && act.startsWith('kl-') && kalipUI.act(act)) return;
   if (act && act.startsWith('mk-') && mekaUI.act(act)) return;
   if (act === 'cs-go') { tab = 'cost'; renderPanel(); return; }
   if (act === 'sm-go-tab') { tab = 'sim'; renderPanel(); return; }
@@ -5857,6 +5951,7 @@ document.addEventListener('input', (e) => {
   const d = el.dataset || {};
   if (d.wf) { weldUI.input(el, 'input'); return; }
   if (d.wg) { if (d.wg === 'mat') weightUI.input(el, 'change'); return; }
+  if (d.kl) { if (d.kl === 'plastik') kalipUI.input(el); return; }   // sayılar değişince (change) işlenir
   if (d.cf) return;   // maliyet girdileri değişince (change) işlenir
   if (d.as) { asmUI.input(el, 'input'); return; }
   if (d.cs === 'speed') { camUI.input(el, 'input'); return; }
@@ -6721,7 +6816,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { get rebuildCount() { return rebuildCount; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();

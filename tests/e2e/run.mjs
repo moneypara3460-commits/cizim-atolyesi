@@ -1939,6 +1939,59 @@ await T('Abkant: U kanalda V16 otomatik (8 × T), iç yarıçap ~2,5, büküm ku
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Kalıp: cepli kutu → çıkma açısı yetersiz, ters açı yok, izdüşüm 24 cm², erkek + dişi kalıp tutarlı; yan delikte ters açı → kalıp ayrılmaz', 'E-Kalip', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const A = window.__app, P = A.parts;
+    P.splice(0, P.length,
+      { id: 901, type: 'box', op: 'add', w: 60, l: 40, h: 20, d: 30, d2: 0, di: 20, r: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, c: 0 },
+      { id: 902, type: 'box', op: 'sub', w: 50, l: 30, h: 16, d: 30, d2: 0, di: 20, r: 0, x: 0, y: -1, z: 0, rx: 0, ry: 0, rz: 0, c: 0 });
+    A.refreshAll(true);
+  });
+  await page.waitForTimeout(600);
+  await tab(page, 'kalip'); await page.waitForTimeout(400);
+  let tx = await body(page);
+  expect(/Kalıp tasarımı/.test(tx) && /Çıkma açısı yetersiz yüzler var/.test(tx), 'durum: çıkma açısı yetersiz — ' + tx.slice(0, 200));
+  expect(/Tersaçı\(kırmızı\)%0·/.test(tx.replace(/\s+/g, '')), 'ters açı yok: ' + (tx.match(/Ters açı \(kırmızı\)[^\n]*\n?[^\n]*/) || [''])[0]);
+  expect(/İzdüşüm alanı \(çekme yönünde\)\s*24 cm²/.test(tx), 'izdüşüm 60 × 40 = 24 cm²: ' + (tx.match(/İzdüşüm[^\n]*\n?[^\n]*/) || [''])[0]);
+  expect(/Parça hacmi\s*25,5 cm³/.test(tx), 'hacim 60·40·20 − 50·30·15 = 25,5 cm³');
+  const renk = await page.evaluate(() => { const g = window.__app.kalipGroup; return { vis: g.visible, ad: g.children.map((c) => c.name) }; });
+  expect(renk.vis && renk.ad.includes('kalip-renk') && renk.ad.includes('kalip-duzlem'), '3B renk katmanı ve ayırma düzlemi: ' + JSON.stringify(renk));
+  await act(page, 'kl-ayir'); await page.waitForFunction(() => document.querySelector('[data-act="kl-stl-disi"]'), null, { timeout: 30000 });
+  tx = await body(page);
+  expect(/Denetim: erkek \+ dişi \+ boşluk = blok\s*✓ tutuyor/.test(tx), 'kalıp yarıları tutarlı: ' + (tx.match(/Denetim[^\n]*/) || [''])[0]);
+  const y = await page.evaluate(() => { const g = window.__app.kalipGroup; const e = g.getObjectByName('kalip-erkek'), d = g.getObjectByName('kalip-disi'); return e && d ? { e: e.geometry.attributes.position.count, d: d.geometry.attributes.position.count, ey: e.position.y, dy: d.position.y } : null; });
+  expect(y && y.e > 36 && y.d > 36 && y.ey < 0 && y.dy > 0, 'erkek altta, dişi üstte, açık gösterim: ' + JSON.stringify(y));
+  expect(await page.locator('#tabbody [data-act="kl-stl-erkek"]').count() === 1 && await page.locator('#tabbody [data-act="kl-stl-disi"]').count() === 1, 'STL düğmeleri');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), act(page, 'kl-stl-disi')]);
+  expect(/disi kalip\.stl$/.test(dl.suggestedFilename()), 'dişi kalıp STL indirildi: ' + dl.suggestedFilename());
+  // çekme yönü −Y: tavan bu kez dişi tarafta; yine ters açı yok
+  await act(page, 'kl-e-y'); await page.waitForTimeout(300);
+  tx = await body(page);
+  expect(/Çıkma açısı yetersiz/.test(tx) && !/Ters açı var/.test(tx), '−Y yönünde de ters açı yok');
+  // yan delik (X ekseninde silindir): ters açı → kalıp ayrılmaz
+  await page.evaluate(() => {
+    const A = window.__app;
+    A.parts.push({ id: 903, type: 'cylinder', op: 'sub', w: 30, l: 30, h: 80, d: 6, d2: 0, di: 20, r: 0, x: 0, y: 10, z: 0, rx: 0, ry: 0, rz: 90, c: 0 });
+    A.refreshAll(true);
+  });
+  await page.waitForTimeout(800);
+  await act(page, 'kl-e+y'); await page.waitForTimeout(300);
+  tx = await body(page);
+  expect(/Ters açı var: düz çekmeyle kalıptan çıkmaz/.test(tx) && await page.locator('#tabbody [data-act="kl-ayir"]').count() === 0 && /Ters açı giderilmeden kalıp yarıları oluşturulmaz/.test(tx), 'yan delik ters açı, ayırma kapalı');
+  await tab(page, 'view'); await page.waitForTimeout(200);
+  expect(await page.evaluate(() => !window.__app.kalipGroup.visible), 'başka sekmede kalıp katmanı gizli');
+  // gerçek örnek: flanşa oturan göbek (değen gövdeler, 6 cıvata deliği): temas yüzü ters açı sayılmaz, kalıp tutarlı ayrılır
+  await act(page, 'guide'); await page.locator('[data-ex="flans"]').click(); await page.waitForTimeout(1200);
+  await tab(page, 'kalip'); await page.waitForTimeout(400);
+  tx = await body(page);
+  expect(!/Ters açı var/.test(tx) && /Tersaçı\(kırmızı\)%0·/.test(tx.replace(/\s+/g, '')), 'flanş: ters açı yok');
+  await act(page, 'kl-ayir'); await page.waitForFunction(() => document.querySelector('[data-act="kl-stl-disi"]') || /Kalıp ayrılamadı/.test(document.body.innerText), null, { timeout: 90000 });
+  tx = await body(page);
+  expect(/Denetim: erkek \+ dişi \+ boşluk = blok\s*✓ tutuyor/.test(tx), 'flanş kalıbı tutarlı: ' + (tx.match(/Denetim[^\n]*\n?[^\n]*/) || [''])[0]);
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- D. Montaj ---------- */
 await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası planı, kaydet / aç', 'D-Montaj', async ({ page }) => {
   await act(page, 'guide'); await page.locator('[data-ex="mil"]').click(); await page.waitForTimeout(800);

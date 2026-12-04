@@ -11,7 +11,7 @@ const chipsEl = $('chips');
 const MODES = {
   tasarim: ['dims', 'param', 'type', 'pos', 'rot', 'copy', 'face', 'edge', 'shell', 'mate', 'link', 'part', 'view', 'sheet', 'anim', 'occt'],
   analiz: ['fem', 'sim', 'str', 'wgt'],
-  uretim: ['cam', 'mfg', 'cost', 'weld', 'asm', 'calc'],
+  uretim: ['cam', 'mfg', 'kalip', 'cost', 'weld', 'asm', 'calc'],
   mekatronik: ['meka'],
 };
 const TAB_MODE = {};
@@ -22,7 +22,7 @@ const TAB_LABEL = {
   dims: 'Ölçü', param: 'Değişken', type: 'Tür', pos: 'Konum', rot: 'Döndür', copy: 'Çoğalt', face: 'Yüz', edge: 'Kenar', shell: 'Kabuk', mate: 'Montaj',
   link: 'Bağ', part: 'Parça', view: 'Görünüm', sheet: 'Teknik resim', anim: 'Hareket', occt: 'B-Rep',
   fem: 'FEA analizi', sim: 'Sanal test', str: 'Dayanım', wgt: 'Ağırlık',
-  cam: 'CNC', mfg: 'Üretilebilirlik', cost: 'Maliyet', weld: 'Kaynak', asm: 'Montaj sırası', calc: 'Hesap ve dışa aktarma',
+  cam: 'CNC', mfg: 'Üretilebilirlik', kalip: 'Kalıp', cost: 'Maliyet', weld: 'Kaynak', asm: 'Montaj sırası', calc: 'Hesap ve dışa aktarma',
 };
 let mode = 'tasarim';
 const isDesk = () => matchMedia('(min-width: 1000px)').matches;
@@ -210,6 +210,7 @@ const CMDS = [
   T('cam', 'CNC freze', '3 eksen takım yolu, simülasyon, G-kodu', 'cnc freze g-kodu gkod takım yolu cam 3 eksen', 'cnc'),
   C('Üretim', 'CNC torna', '11 operasyon, simülasyon, Fanuc G-kodu', 'cnc torna lathe mil vida g-kodu', { lathe: true }, 'lathe', 'Torna'),
   T('mfg', 'Üretilebilirlik kontrolü', '', 'üretilebilirlik üretim kontrol', 'check'),
+  T('kalip', 'Kalıp tasarımı (plastik enjeksiyon)', 'Çıkma açısı, ters açı, kapama kuvveti, erkek / dişi kalıp', 'kalıp enjeksiyon plastik çıkma açısı draft ters açı undercut erkek dişi maça boşluk çekme payı kapama kuvveti ayırma düzlemi', 'stack'),
   T('cost', 'Maliyet', '', 'maliyet fiyat para', 'coin'),
   T('weld', 'Kaynak planı', '', 'kaynak dikiş', 'flame'),
   T('asm', 'Montaj sırası', 'Patlatılmış görünüm, montaj adımları', 'montaj sırası patlatılmış', 'stack'),
