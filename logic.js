@@ -1104,7 +1104,12 @@ export function sheetCalc(p) {
     const rm = R + T / 2;
     let h = num(p.sa0, 0) * D2R, x = 0, y = 0;
     const mid = [[x, y, h]];
+    // segs: düz kısımların orta hat başlangıcı / yönü / boyu ve açınımdaki başlangıcı (delikleri açınıma aktarmak için)
+    const segs = [];
+    let s0 = 0;
     for (let i = 0; i < seg.length; i++) {
+      segs.push({ tur: 'duz', x, y, h, L: straights[i], s0 });
+      s0 += straights[i] + (i + 1 < seg.length ? Math.abs(ang[i + 1]) * D2R * (R + K * T) : 0);
       x += Math.cos(h) * straights[i]; y += Math.sin(h) * straights[i]; mid.push([x, y, h]);
       if (i + 1 < seg.length) {
         const a = ang[i + 1] * D2R, sgn = a >= 0 ? 1 : -1;
@@ -1123,7 +1128,7 @@ export function sheetCalc(p) {
     const poly = [...clean(left), ...clean(right).reverse()];
     const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]);
     const size = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), W];
-    return { ok: !err, err, flatL: pos, W, T, R, K, bends, straights, poly, h: Math.max(size[1], 0.001), size };
+    return { ok: !err, err, flatL: pos, W, T, R, K, bends, straights, segs, poly, h: Math.max(size[1], 0.001), size };
   });
 }
 // Açınım DXF çizgileri (mm): dış kontur + büküm çizgileri
@@ -1297,6 +1302,7 @@ export function dxfFromLayers(layers) {
       g(0, 'LINE'); g(8, L.name);
       g(10, n(l[0])); g(20, n(l[1])); g(30, 0); g(11, n(l[2])); g(21, n(l[3])); g(31, 0);
     }
+    for (const c of L.circles || []) { g(0, 'CIRCLE'); g(8, L.name); g(10, n(c[0])); g(20, n(c[1])); g(30, 0); g(40, n(c[2])); }
   }
   g(0, 'ENDSEC'); g(0, 'EOF');
   return o.join('\r\n') + '\r\n';

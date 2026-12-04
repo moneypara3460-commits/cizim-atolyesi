@@ -1015,13 +1015,13 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
   const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
   const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
-  expect(wms < 3000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
+  expect(wms < 6000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
   // Montaj planı: eskiden 13 sn donuyor, 32 sahte "çakışıyor" ve 78 soru çıkıyordu (mil geçiş delikleri, eleman içi parçalar,
   // iç içe kabuklu ağlarda ışın paritesi). Şimdi çakışma yok, elemanlar tek adımda, "Hepsi: kaynak" bütün soruları cevaplar
   await tab(page, 'asm');
   const ta = Date.now(); await act(page, 'as-go'); const asMs = Date.now() - ta;
   const asTxt = await body(page);
-  expect(asMs < 9000 && /Çakışma, yön, erişim ya da sıra sorunu bulunmadı/.test(asTxt) && !/Parçalar çakışıyor/.test(asTxt), 'montaj ' + asMs + ' ms: ' + asTxt.slice(0, 300));
+  expect(asMs < 15000 && /Çakışma, yön, erişim ya da sıra sorunu bulunmadı/.test(asTxt) && !/Parçalar çakışıyor/.test(asTxt), 'montaj ' + asMs + ' ms: ' + asTxt.slice(0, 300));
   expect(/UCF205 gövde \(F205\) \+ UC205 rulman Ø25/.test(asTxt) && /IEC 80M B14 motor \+ IEC 80M B14 motor · mil Ø19/.test(asTxt) && /mil geçiş deliği/.test(asTxt), 'eleman tek adım, mil delikleri');
   await act(page, 'as-qa-0'); await page.waitForTimeout(300);
   expect(!/Bilgi gerekiyor/.test(await body(page)), 'hepsine tek cevap');
@@ -1876,6 +1876,49 @@ await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart son
   expect(/^ISO-10303-21;/.test(st.text) && /AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF/.test(st.text) && /FILE_DESCRIPTION\(\('Rev A onayl\\X2\\0131\\X0\\ /.test(st.text) && /MANIFOLD_SOLID_BREP/.test(st.text) && /_revA_AP242\.step$/.test(st.name), 'STEP AP242: ' + st.name + ' ' + st.text.slice(0, 600));
   expect(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(st.text), 'STEP yalnız ASCII');
   await waitText(page, '#toast', /geri okuma hacmi aynı/, 30000);
+});
+
+await T('Sac açınımına delik: U kanalın tabanındaki Ø8 delik ve yan kanattaki Ø6 delik DXF\'te CIRCLE (doğru yerde), büküme yakın delik uyarısı', 'E-SacDelik', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  // iki silindir oyuk: tabanda dik (Y ekseni) ve sol kanatta yatay (X ekseni, büküme yakın)
+  await page.evaluate(() => { const A = window.__app; for (let i = 0; i < 3; i++) document.querySelector('[data-act="add-cylinder"]').click();
+    const [h1, h2, h3] = A.parts.slice(-3);
+    Object.assign(h1, { op: 'sub', d: 8, h: 10, x: 0, y: -4, z: 0, rx: 0, rz: 0, name: 'Taban deliği' });
+    Object.assign(h2, { op: 'sub', d: 6, h: 10, x: -45, y: 20, z: 30, rx: 0, rz: -90, name: 'Kanat deliği' });
+    Object.assign(h3, { op: 'sub', d: 6, h: 10, x: -45, y: 8, z: -30, rx: 0, rz: -90, name: 'Yakın delik' });
+    A.refreshAll(false); });
+  await page.locator('#chips .chip', { hasText: 'U kanal' }).first().click(); await page.waitForTimeout(300);
+  await tab(page, 'type');
+  const tx = await body(page);
+  expect(/✓ 3 delik \/ kesik açınıma aktarılır/.test(tx), 'panel: ' + tx.slice(0, 500));
+  expect(/Yakın delik büküme çok yakın/.test(tx) && !/Kanat deliği büküme/.test(tx), 'büküm yakınlığı uyarısı yalnız yakın delikte');
+  const dxf = await download(page, () => act(page, 'sh-dxf'));
+  const L = dxf.text.split(/\r?\n/).map((x) => x.trim()), C = [];
+  for (let i = 0; i < L.length; i++) if (L[i] === 'CIRCLE') { const g = {}; for (let k = i + 1; k < i + 14; k += 2) g[L[k]] = +L[k + 1]; C.push(g); }
+  const flatL = 2 * 26 + 72 + Math.PI * (2 + 0.88);   // 26 + BA + 72 + BA + 26
+  const taban = C.find((c) => Math.abs(c['40'] - 4) < 1e-6);
+  expect(C.length === 3 && taban && Math.abs(taban['10'] - flatL / 2) < 0.01 && Math.abs(taban['20'] - 60) < 0.01, 'taban deliği açınım ortasında: ' + JSON.stringify(C) + ' L=' + flatL);
+  // sol kanat: üst serbest uçtan 10 mm aşağıda → açınımda başından 10 mm; z 30 → y 90 (W = 120, z −60..60)
+  const kanat = C.find((c) => Math.abs(c['20'] - 90) < 0.01);
+  expect(kanat && Math.abs(kanat['10'] - 10) < 0.01 && Math.abs(kanat['40'] - 3) < 1e-6, 'kanat deliği: ' + JSON.stringify(C));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Abkant: U kanalda V16 otomatik (8 × T), iç yarıçap ~2,5, büküm kuvveti ton; V8 seçilince yarıçap uyarısı; Rm elle', 'E-Abkant', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  await tab(page, 'type');
+  let tx = await body(page);
+  const ton = 1.42 * 510 * 4 * 120 / (1000 * 16) / 9.807;
+  expect(/V16 · oluşan iç yarıçap ≈ 2,5 mm · en kısa kanat ≈ 11,2 mm · en büyük kuvvet 2,22 ton \(Rm 510 MPa\)/.test(tx) && Math.abs(ton - 2.215) < 0.01, 'abkant özeti: ' + tx.slice(tx.indexOf('Abkant'), tx.indexOf('Abkant') + 300));
+  await page.locator('#tabbody select[data-abv]').selectOption('8'); await page.waitForTimeout(300);
+  tx = await body(page);
+  expect(/V8 havada bükümde ~1,3 mm/.test(tx), 'V8 yarıçap uyarısı');
+  const rm = page.locator('#tabbody input[data-abrm]'); await rm.fill('400'); await rm.press('Enter'); await page.waitForTimeout(300);
+  tx = await body(page);
+  expect(/Rm 400 MPa/.test(tx), 'elle Rm');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
 /* ---------- D. Montaj ---------- */

@@ -49,6 +49,8 @@ import { createLatheUI } from './lathe-ui.js?v=20261127m';
 import { machinePose } from './kin.js?v=20261112u';
 import { createOcctUI } from './occt-ui.js?v=20261203a';
 import * as DLK from './delik.js?v=20261120b';
+import * as SACD from './sac-delik.js?v=20261204a';
+import * as ABK from './abkant.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
@@ -1423,7 +1425,7 @@ function renderPanel() {
       : p.type === 'sheet'
       ? '<div class="lbl h">Hazır profil</div>' + [['L', 'L köşebent'], ['U', 'U kanal'], ['Z', 'Z profil'], ['hat', 'Şapka'], ['C', 'C (dudaklı)']].map(([k, l]) => btn(l, 'shp-' + k, p.sh === k && p.sm !== 'tava')).join('') +
         '<div class="lbl h">Flanşlı sac</div>' + btn('▭ Tava / kutu (kenar flanşları)', 'shp-tava', p.sm === 'tava') +
-        '<div class="lbl h">Açınım</div>' + btn(p.flat ? '📐 Bükülmüş göster' : '📄 Düz (açınım) göster', 'sh-flat', p.flat) + btn('⬇ Açınım DXF', 'sh-dxf') + opBtns
+        '<div class="lbl h">Açınım</div>' + btn(p.flat ? '📐 Bükülmüş göster' : '📄 Düz (açınım) göster', 'sh-flat', p.flat) + btn('⬇ Açınım DXF', 'sh-dxf') + sacDelikHtml(p) + abkantHtml(p) + opBtns
       : p.type === 'sweep'
       ? '<div class="lbl h">Profil (kesit şekli)</div>' + btn('Daire', 'prof-circle', p.prof === 'circle') + btn('Dikdörtgen', 'prof-rect', p.prof === 'rect') + btn('Boru (içi boş)', 'prof-tube', p.prof === 'tube') +
         '<div class="lbl h">Yol</div>' + btn('Dirsek / yay', 'path-arc', p.path === 'arc') + btn('Helis (yay, vida)', 'path-helix', p.path === 'helix') + btn('Çok noktalı (boru hattı)', 'path-poly', p.path === 'poly') + opBtns
@@ -2997,16 +2999,85 @@ function exportCutList(p) {
   saveBlob(new Blob([csvFromRows(rows)], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
   toast('Kesim listesi indirildi');
 }
+function abkantHtml(p) {
+  const c = sheetCalc(p);
+  if (!c.ok || !c.bends.length) return '';
+  const P = ABK.abkantPlani(ABK.sacBukumleri(c), { T: c.T, R: c.R, mat: p.mat || settings.mat || 'celik', Rm: p.abRm, V: p.abV });
+  const f = (v, n = 1) => fmtNum(v, n).replace('.', ',');   // Türkçe ondalık virgül
+  const tablo = '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:4px"><tr style="color:#94a3b8;text-align:left"><th>Büküm</th><th>Boy</th><th>Kısa kanat</th><th>Kuvvet</th></tr>' +
+    P.satir.map((r) => `<tr><td>${esc(r.ad)}</td><td>${f(r.L, 0)} mm</td><td style="color:${r.flansOk ? '#22c55e' : '#f87171'}">${f(r.kisa)} mm${r.flansOk ? '' : ' ✗'}</td><td>${r.ton != null ? f(r.ton, 2) + ' ton (' + f(r.kN, 1) + ' kN)' : '—'}</td></tr>`).join('') + '</table>';
+  return '<div class="lbl h">🔧 Abkant (havada büküm)</div>' +
+    `<label class="f"><span>V kalıp ağzı (mm)</span><select data-abv="1"><option value="0"${p.abV ? '' : ' selected'}>Otomatik (V${ABK.vSec(c.T)} ≈ ${c.T < 12.7 ? 8 : 10} × T)</option>${ABK.V_STANDART.map((v) => `<option value="${v}"${p.abV === v ? ' selected' : ''}>V${v}</option>`).join('')}</select></label>` +
+    `<label class="f"><span>Rm çekme dayanımı (MPa)</span><input type="number" step="any" data-abrm="1" value="${p.abRm || ''}" placeholder="${P.rmAralik ? P.rmAralik[0] + '–' + P.rmAralik[1] + ' (üst sınır alındı)' : 'gir'}"></label>` +
+    `<div style="flex:1 0 100%;font-size:13.5px">V${P.V} · oluşan iç yarıçap ≈ <b>${f(P.ri, 2)} mm</b> · en kısa kanat ≈ <b>${f(P.b)} mm</b>` + (P.rm ? ` · en büyük kuvvet <b>${f(P.enBuyukTon, 2)} ton</b> (Rm ${P.rm} MPa)` : '') + '</div>' +
+    `<div style="flex:1 0 100%">${tablo}</div>` +
+    P.uyarilar.map((u) => `<div style="flex:1 0 100%;font-size:13px;color:${u.sev === 'warn' ? '#fbbf24' : '#94a3b8'};margin:2px 0">${u.sev === 'warn' ? '⚠ ' : 'ℹ '}${esc(u.metin)}</div>`).join('') +
+    '<div class="lbl" style="flex:1 0 100%">Yaklaşık değerler (Amada tablosu, F = 1,42 × Rm × T² × L / V). Makinenin ve kalıbın ton sınırını aşma; kesin değer için kalıp üreticisinin tablosuna bak.</div>';
+}
+function sacDelikHtml(p) {
+  let D = null;
+  try { D = sacAcinimDelikleri(p); } catch (e) { return ''; }
+  if (p.sm === 'tava') return '<div class="lbl" style="flex:1 0 100%">Tava açınımına delik aktarımı henüz yok: delikleri açınım DXF\'inde kendin işaretle.</div>';
+  if (!D || !(D.ok.length + D.disarida.length)) return '<div class="lbl" style="flex:1 0 100%">Delik yok. Sacı kesen silindir / kutu oyuklar (Yüz sekmesi → delik) açınım DXF\'ine kendiliğinden geçer.</div>';
+  const satir = (renk, t) => `<div style="flex:1 0 100%;font-size:13px;color:${renk};margin:2px 0">${t}</div>`;
+  return satir('#22c55e', '✓ ' + D.ok.length + ' delik / kesik açınıma aktarılır (DELIK katmanı)') +
+    D.uyarilar.map((u) => satir(u.sev === 'warn' ? '#fbbf24' : '#94a3b8', (u.sev === 'warn' ? '⚠ ' : 'ℹ ') + esc(u.metin))).join('') +
+    D.disarida.map((x) => satir('#f87171', '✗ ' + esc(x.ad) + ': ' + esc(x.neden))).join('');
+}
+// sac parçayı kesen oyuklar (kendisinden sonra gelen, kutusu sacın kutusuna giren silindir / kutu oyuklar) sacın kendi
+// koordinatında: kesit (x, y) + derinlik z (0..W). Dönüş: { kesikler, desteksiz: [ad] } ya da tava / bilinmeyen için null
+function sacKesikleri(p) {
+  const c = sheetCalc(p);
+  if (!c.ok || c.tava) return null;
+  const i0 = parts.indexOf(p), sb = lastBrushes.find((b) => b.p === p);
+  if (!sb) return { kesikler: [], desteksiz: [] };
+  if (!sb.geo.boundingBox) sb.geo.computeBoundingBox();
+  const kutuS = sb.geo.boundingBox;
+  const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pos(p.rx) * RAD, pos(p.ry) * RAD, pos(p.rz) * RAD, 'XYZ'));
+  const Rt = R.clone().transpose();
+  const hgt = partHeight(p);
+  // düz gösterimde (açınım) yerel x = s − L/2, z = y − W/2; bükülmüşte kesit kutusunun ortası
+  const xs = c.poly.map((q) => q[0]), ys = c.poly.map((q) => q[1]);
+  const orta = p.flat ? [c.flatL / 2, 0, c.W / 2] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, c.W / 2];
+  const yerel = (v) => { const q = new THREE.Vector3(v[0] - pos(p.x), v[1] - pos(p.y), v[2] - pos(p.z)).applyMatrix4(Rt); return [q.x + orta[0], q.y - hgt / 2 + orta[1], q.z + orta[2]]; };
+  const yon = (v) => { const q = new THREE.Vector3(...v).applyMatrix4(Rt).normalize(); return [q.x, q.y, q.z]; };
+  const kesikler = [], desteksiz = [];
+  for (const b of lastBrushes) {
+    const q = b.p, j = parts.indexOf(q);
+    if (j <= i0 || q.op !== 'sub') continue;
+    if (!b.geo.boundingBox) b.geo.computeBoundingBox();
+    if (!degerMi(b.geo.boundingBox, kutuS)) continue;
+    const ad = partName(q, j);
+    const Rq = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pos(q.rx) * RAD, pos(q.ry) * RAD, pos(q.rz) * RAD, 'XYZ'));
+    const ek = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(Rq); return [v.x, v.y, v.z]; };
+    const h = partHeight(q), merkez = (() => { const v = ek(0, h / 2, 0); return [pos(q.x) + v[0], pos(q.y) + v[1], pos(q.z) + v[2]]; })();
+    if (q.type === 'cylinder' && !(pos(q.r) > 0.05 || pos(q.c) > 0.05)) kesikler.push({ ad, tur: 'daire', c: yerel(merkez), n: yon(ek(0, 1, 0)), r: clamp(q.d) / 2 });
+    else if (q.type === 'box' && !(pos(q.tp) > 0.01)) kesikler.push({ ad, tur: 'kutu', c: yerel(merkez), eksenler: [[yon(ek(1, 0, 0)), clamp(q.w) / 2], [yon(ek(0, 1, 0)), h / 2], [yon(ek(0, 0, 1)), clamp(q.l) / 2]] });
+    else desteksiz.push(ad);
+  }
+  return { kesikler, desteksiz };
+}
+// açınım düz gösterimdeyse sacın kendi "düz" düzlemi: tek düz kısım (s, z) — delikler doğrudan
+function sacAcinimDelikleri(p) {
+  const c = sheetCalc(p), K = sacKesikleri(p);
+  if (!K) return null;
+  const cc = p.flat ? { ...c, segs: [{ tur: 'duz', x: 0, y: 0, h: 0, L: c.flatL, s0: 0 }] } : c;
+  const r = SACD.sacDelikleri(cc, K.kesikler);
+  for (const ad of K.desteksiz) r.disarida.push({ ad, neden: 'şekilli oyuk (yalnız silindir ve kutu oyuklar aktarılıyor)' });
+  return r;
+}
 function exportFlatDXF(p) {
   const c = sheetCalc(p);
   if (!c.ok) { toast('Açınım hesaplanamadı: ' + c.err); return; }
   const fl = sheetFlatLines(c);
+  const D = sacAcinimDelikleri(p), dc = D ? SACD.delikCizgileri(D) : { daireler: [], cizgiler: [] };
   const dxf = dxfFromLayers([
     { name: 'KONTUR', color: 7, linetype: 'CONTINUOUS', lines: fl.outline },
     { name: 'BUKUM', color: 1, linetype: 'CENTER', lines: fl.bendLines },
+    ...(dc.daireler.length || dc.cizgiler.length ? [{ name: 'DELIK', color: 7, linetype: 'CONTINUOUS', lines: dc.cizgiler, circles: dc.daireler }] : []),
   ]);
   saveBlob(new Blob([dxf], { type: 'application/dxf' }), fileBase() + '-' + (p.name || 'sac').replace(/[^\w\-çğıöşüÇĞİÖŞÜ ]+/g, '_') + '-acinim.dxf');
-  toast('Açınım DXF indirildi: ' + fmtNum(c.flatL, 2) + ' × ' + fmtNum(c.W, 2) + ' mm, ' + c.bends.length + ' büküm (kırmızı eksen çizgileri)');
+  toast('Açınım DXF indirildi: ' + fmtNum(c.flatL, 2) + ' × ' + fmtNum(c.W, 2) + ' mm, ' + c.bends.length + ' büküm (kırmızı eksen çizgileri)' + (D && D.ok.length ? ', ' + D.ok.length + ' delik / kesik' : '') + (D && D.disarida.length ? '; ' + D.disarida.length + ' oyuk aktarılamadı (Tür sekmesinde nedeni)' : ''));
 }
 function exportDXF() {
   if (!lastClean || !lastClean.boundingBox) { toast('Önce bir model olmalı'); return; }
@@ -4088,6 +4159,7 @@ function linkTap(cx, cy) {
 document.addEventListener('change', (e) => {
   if (canliZaman) rebuild(false);   // yazma bitti (Enter / alan değişti): bekleyen canlı çizimi hemen yap
   const el = e.target;
+  if (el.dataset && el.dataset.abrm !== undefined) { const c = cur(); commit(); const v = el.valueAsNumber; if (v > 0) c.abRm = v; else delete c.abRm; renderPanel(); scheduleSave(); return; }
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc || el.dataset.mkg)) { mekaUI.input(el); return; }
@@ -5887,6 +5959,8 @@ document.addEventListener('input', (e) => {
     scheduleSave();
     return;
   }
+  if (d.abv !== undefined) { const c = cur(); commit(); if (+el.value) c.abV = +el.value; else delete c.abV; renderPanel(); scheduleSave(); return; }
+  if (d.abrm !== undefined) return;   // Enter / alan değişince (change) işlenir: yazarken panel yeniden çizilmesin
   if (d.pmat) { commit(); cur().mat = el.value; refreshAll(); return; }
   if (d.pf) { commit(); cur().pf = el.value; refreshAll(); return; }
   if (d.dc) { commit(); drawCfg = drawSan({ ...drawCfg, [d.dc]: d.dc === 'ra' ? +el.value : el.value }); renderPanel(); scheduleSave(); return; }
