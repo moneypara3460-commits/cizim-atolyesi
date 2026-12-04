@@ -1,7 +1,7 @@
 // Akıllı Otomatik Montaj Sırası ve 3B Patlatılmış Görünüm — "Montaj planı" sekmesi arayüzü.
 // api: { model() → analyzeAssembly girdisi, size() → model köşegeni (mm), getAnswers(), setAnswers(o), enter(res), leave(),
 //        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()? }
-import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261202a';
+import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261204a';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -76,9 +76,13 @@ export function createAssemblyUI(api) {
     // sorular
     if (R.questions.length) {
       h += '<div class="lbl h" style="color:#fbbf24">❓ Bilgi gerekiyor (' + R.questions.length + ')</div>';
-      R.questions.forEach((q, i) => {
+      // çok soru varsa: hepsine tek cevap (ör. kaynaklı şase) ve listenin ilk 6'sı; kalanı "hepsini göster" ile
+      if (R.questions.length > 3) h += card('<div style="font-size:14px;margin-bottom:6px">Hepsi aynı şekilde mi bağlı? Tek dokunuşla ' + R.questions.length + ' soruyu cevapla (sonra tek tek değiştirebilirsin):</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + R.questions[0].options.map((o, j) => btn('Hepsi: ' + esc(o), 'as-qa-' + j, false, 'flex:1 1 40%')).join('') + '</div>');
+      const goster = S.open.q || R.questions.length <= 6 ? R.questions.length : 6;
+      R.questions.slice(0, goster).forEach((q, i) => {
         h += card(`<div style="font-size:14px;margin-bottom:6px">${esc(q.text)} Nasıl bağlı?</div><div style="display:flex;gap:6px;flex-wrap:wrap">` + q.options.map((o, j) => btn(esc(o), 'as-q-' + i + '-' + j, false, 'flex:1 1 40%')).join('') + '</div>');
       });
+      if (goster < R.questions.length) h += btn('Kalan ' + (R.questions.length - goster) + ' soruyu göster', 'as-qall', false, 'flex:1 0 100%');
       h += note('Cevaplar projeye kaydedilir. "kaynak": iki parça tek grup olarak takılır; "cıvata" / "geçme": ayrı adımda; "yok": sadece değiyor, bağlantı yok. Bilinmeyen bağlantı tahmin edilmez.');
     }
     // sorunlar
@@ -94,7 +98,7 @@ export function createAssemblyUI(api) {
     if (R.bom.length) h += card(R.bom.map((b) => row(esc(b.what), b.need + ' adet' + (b.present ? ' · modelde ' + b.present : ''), b.present >= b.need ? '#22c55e' : '#f97316')).join(''));
     if (R.fasteners.length) h += card(R.fasteners.map((F) => row(esc(F.holeName) + ' · Ø' + f1(F.d) + ' · ' + esc(F.hostNames.join(' + ') || '—') + (F.hosts.length >= 2 ? ' · sıkma boyu ' + f1(F.grip) + ' mm' : ''), esc(F.status) + (F.bolt ? ' · M' + F.bolt.m + '×' + F.bolt.len : ''), ST_COL[F.status])).join('') +
       R.fasteners.filter((F) => F.note).map((F) => `<div style="font-size:12.5px;color:#94a3b8;margin-top:4px">${esc(F.holeName)}: ${esc(F.note)}</div>`).join(''));
-    if (!R.fasteners.length) h += note('Modelde delik (oyuk silindir) yok; cıvatalı bağlantı bulunmadı.');
+    if (!R.fasteners.length) h += note(R.milDelik ? 'Modeldeki delikler mil geçiş deliği (içinden aynı çapta mil geçiyor); cıvata deliği yok.' : 'Modelde delik (oyuk silindir) yok; cıvatalı bağlantı bulunmadı.');
     if (R.recognizedFasteners.length) h += card('<div style="font-size:13px;color:#94a3b8;margin-bottom:4px">Modelde çizili bağlantı elemanı / rulman</div>' + R.recognizedFasteners.map((x) => row(esc(x.name), esc(x.kind) + (x.detail ? ' · ' + esc(x.detail) : ''))).join(''));
     h += note('Ölçüler ISO 273 geçiş deliği (orta seri) ve ISO 7089 / 4032 tablolarından; delik bu tabloda yoksa ölçü tahmin edilmez ("ölçü belirlenemedi"). Cıvata boyu = sıkma boyu + 2 rondela + somun + 2 diş payı, standart boya yuvarlanır.');
     // parçalar
@@ -141,6 +145,8 @@ export function createAssemblyUI(api) {
     let m = a.match(/^as-st-(\d+)$/); if (m) { S.playing = false; go(+m[1], true); S.playing = true; S.oneShot = true; return true; }
     m = a.match(/^as-p-(\d+)$/); if (m) { select(+m[1], true); return true; }
     m = a.match(/^as-pr-(\d+)$/); if (m) { const p = S.res.problems[+m[1]]; if (p && p.parts.length) { S.sel = p.parts[0]; push(); api.focus(p.parts); api.render(); } return true; }
+    if (a === 'as-qall') { S.open.q = true; api.render(); return true; }
+    m = a.match(/^as-qa-(\d+)$/); if (m) { const R0 = S.res; if (R0 && R0.questions.length) { const o = R0.questions[0].options[+m[1]], A = { ...api.getAnswers() }; for (const q of R0.questions) A[q.key] = o; api.setAnswers(A); const keep = S.mode; run(); S.mode = keep; api.enter(S.res); push(); api.toast(R0.questions.length + ' bağlantı kaydedildi: ' + o); api.render(); } return true; }
     m = a.match(/^as-q-(\d+)-(\d+)$/); if (m) { const q = S.res.questions[+m[1]]; if (q) { const A = { ...api.getAnswers(), [q.key]: q.options[+m[2]] }; api.setAnswers(A); const keep = S.mode; run(); S.mode = keep; api.enter(S.res); push(); api.toast('Kaydedildi: ' + q.options[+m[2]]); api.render(); } return true; }
     return false;
   }

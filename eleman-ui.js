@@ -1,6 +1,6 @@
 // Makine elemanları kütüphanesi penceresi: tür → ölçü → (varyant) seç, ölçü kartını gör, modele ekle.
 // api: { ekle(o) → void, toast }
-import * as E from './elemanlar.js?v=20261203b';
+import * as E from './elemanlar.js?v=20261204a';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SIMGE = { motor: '⚙️', ucp: '🛞', ucf: '🔲', nmrv: '🧱', ayak: '🦶', teker: '🛒', sigma: '📏' };

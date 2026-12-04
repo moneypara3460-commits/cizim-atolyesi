@@ -17,7 +17,7 @@ import {
 import { openSketch } from './sketch.js?v=20261203a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261203a';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261204a';
 import { openCad2D } from './cad2d.js?v=20261202a';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -33,16 +33,16 @@ import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
-import { analyzeAssembly } from './assembly.js?v=20261202a';
+import { analyzeAssembly } from './assembly.js?v=20261204a';
 import { planReport as weldReport } from './welds.js?v=20261202a';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261202a';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261202a';
+import { createAssemblyUI } from './assembly-ui.js?v=20261204a';
 import { createSimUI } from './sim-ui.js?v=20261202a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261202a';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261204a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -60,7 +60,7 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
 import { createMekaUI } from './meka/ui.js?v=20261129b';
-import * as ELM from './elemanlar.js?v=20261203b';
+import * as ELM from './elemanlar.js?v=20261204a';
 import { openElemanlar } from './eleman-ui.js?v=20261203c';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
@@ -2275,11 +2275,11 @@ function weightItems() {
   try {
     B.forEach((b, i) => {
       if (b.sub) return;
-      let tris, exact = true;
+      let tris, exact = true, ortak = [];   // ortak: düşülmeden bırakılan küçük çakışmalar (montajda birleşik gövde sayılır)
       const later = B.slice(i + 1).filter((o) => degerMi(o.box, b.box) && (o.sub || (b.p.type !== 'mesh' && o.p.type !== 'mesh')));
       const anahtar = b.k && later.every((o) => o.k) ? ozet(b.k + '>' + later.map((o) => (o.sub ? 'S' : 'A') + o.k).join(',')) : null;
       const eski = anahtar && agirlikBellek.get(anahtar);
-      if (eski) { tris = eski.tris; exact = eski.exact; }
+      if (eski) { tris = eski.tris; exact = eski.exact; ortak = eski.ortak; }
       else {
         try {
           if (!later.length) tris = geoTris(b.geo);
@@ -2289,30 +2289,45 @@ function weightItems() {
             // ör. 3 mm sacdan geçen Ø12 mil 432 mm³ (1 dm³ sacın %0,04'ü) ama çakışık yüzlerde saniyeler sürebiliyor.
             // Atlanan toplam %0,1'i aşarsa parça "tahmini" görünür.
             let atlanan = 0;
+            const kutuHacmi = (o) => { const k = o.box.clone().intersect(b.box); return Math.max(0, k.max.x - k.min.x) * Math.max(0, k.max.y - k.min.y) * Math.max(0, k.max.z - k.min.z); };
             const kes = later.filter((o) => {
               if (o.sub) return true;
-              const k = o.box.clone().intersect(b.box), kv = Math.max(0, k.max.x - k.min.x) * Math.max(0, k.max.y - k.min.y) * Math.max(0, k.max.z - k.min.z);
-              if (kv < 0.005 * Math.abs(v0)) { atlanan += kv; return false; }
+              const kv = kutuHacmi(o);
+              if (kv < 0.005 * Math.abs(v0)) { atlanan += kv; ortak.push(o.p.id); return false; }
               return true;
             });
-            if (atlanan > 0.001 * Math.abs(v0)) exact = false;
-            let res = new Brush(b.geo.clone()); res.updateMatrixWorld();
-            for (const o of kes) {
-              const ob = new Brush(o.geo.clone()); ob.updateMatrixWorld();
-              const nx = evaluator.evaluate(res, ob, SUBTRACTION);
-              res.geometry.dispose(); ob.geometry.dispose();
-              res = nx; res.updateMatrixWorld();
+            const dus = (liste) => {   // b − liste; hacim tutarsızsa null (çakışık yüzlerde CSG bozulabiliyor)
+              let res = new Brush(b.geo.clone()); res.updateMatrixWorld();
+              for (const o of liste) {
+                const ob = new Brush(o.geo.clone()); ob.updateMatrixWorld();
+                const nx = evaluator.evaluate(res, ob, SUBTRACTION);
+                res.geometry.dispose(); ob.geometry.dispose();
+                res = nx; res.updateMatrixWorld();
+              }
+              // sağlamlık: hacim artmamalı ve sonuç parçanın kendi kutusundan taşmamalı (bozuk CSG başıboş köşe üretebiliyor)
+              res.geometry.computeBoundingBox();
+              const kb = res.geometry.boundingBox, pay = 0.01;
+              const icinde = kb.isEmpty() || (kb.min.x >= b.box.min.x - pay && kb.min.y >= b.box.min.y - pay && kb.min.z >= b.box.min.z - pay && kb.max.x <= b.box.max.x + pay && kb.max.y <= b.box.max.y + pay && kb.max.z <= b.box.max.z + pay);
+              const v1 = hacim(res.geometry), ok = icinde && v1 >= -1 && v1 <= v0 + 0.002 * Math.abs(v0) + 1;
+              const t = ok ? geoTris(res.geometry) : null;
+              res.geometry.dispose();
+              return t;
+            };
+            tris = kes.length ? dus(kes) : geoTris(b.geo);
+            if (!tris) {
+              // hepsi birden olmadı: yalnız oyuklar (delikler doğru düşülsün); eklemelerle çakışma birleşik gövde sayılır
+              const oyuk = kes.filter((o) => o.sub), ek = kes.filter((o) => !o.sub);
+              tris = oyuk.length ? dus(oyuk) : geoTris(b.geo);
+              if (!tris) { tris = geoTris(b.geo); exact = false; }   // delikler de düşülemedi
+              for (const o of ek) { ortak.push(o.p.id); atlanan += kutuHacmi(o); }
             }
-            const v1 = hacim(res.geometry);
-            if (v1 >= -1 && v1 <= v0 + 0.002 * Math.abs(v0) + 1) tris = geoTris(res.geometry);
-            else { tris = geoTris(b.geo); exact = false; }
-            res.geometry.dispose();
+            if (atlanan > 0.001 * Math.abs(v0)) exact = false;
           }
         } catch (err) { tris = geoTris(b.geo); exact = false; }
       }
-      if (anahtar) yeni.set(anahtar, { tris, exact });
+      if (anahtar) yeni.set(anahtar, { tris, exact, ortak });
       const m = partMat(b.p), custom = Number(b.p.rho) > 0 ? Number(b.p.rho) : null;
-      items.push({ id: b.p.id, name: partName(b.p, parts.indexOf(b.p)), type: b.p.type, p: b.p, tris, exact, material: { id: m.id, name: m.name, rho: m.rho, kind: m.kind }, rho: custom ?? m.rho, rhoSrc: custom != null ? 'özel' : b.p.mat ? 'malzeme' : 'varsayılan' });
+      items.push({ id: b.p.id, name: partName(b.p, parts.indexOf(b.p)), type: b.p.type, p: b.p, tris, exact, ortak, material: { id: m.id, name: m.name, rho: m.rho, kind: m.kind }, rho: custom ?? m.rho, rhoSrc: custom != null ? 'özel' : b.p.mat ? 'malzeme' : 'varsayılan' });
     });
   } finally { evaluator.useGroups = keep; }
   agirlikBellek = yeni;
@@ -2493,7 +2508,7 @@ function ownItems() {
 }
 function asmModel() {
   ownItems();
-  const solids = asmItemsCache.items.map((it) => ({ id: it.id, name: it.name, type: it.type, op: 'add', tris: it.tris, p: it.p, material: it.material }));
+  const solids = asmItemsCache.items.map((it) => ({ id: it.id, name: it.name, type: it.type, op: 'add', tris: it.tris, p: it.p, material: it.material, ortak: it.ortak }));
   const holes = lastBrushes.filter(({ p }) => parts.indexOf(p) > 0 && p.op === 'sub').map(({ p, geo }) => ({ id: p.id, name: partName(p, parts.indexOf(p)), type: p.type, op: 'sub', tris: geoTris(geo), p }));
   const mates = [];
   for (const A of parts) for (const m of A.mates || []) mates.push([A.id, m.b, m.t]);

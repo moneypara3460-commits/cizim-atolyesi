@@ -1016,6 +1016,15 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
   const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
   expect(wms < 3000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
+  // Montaj planı: eskiden 13 sn donuyor, 32 sahte "çakışıyor" ve 78 soru çıkıyordu (mil geçiş delikleri, eleman içi parçalar,
+  // iç içe kabuklu ağlarda ışın paritesi). Şimdi çakışma yok, elemanlar tek adımda, "Hepsi: kaynak" bütün soruları cevaplar
+  await tab(page, 'asm');
+  const ta = Date.now(); await act(page, 'as-go'); const asMs = Date.now() - ta;
+  const asTxt = await body(page);
+  expect(asMs < 9000 && /Çakışma, yön, erişim ya da sıra sorunu bulunmadı/.test(asTxt) && !/Parçalar çakışıyor/.test(asTxt), 'montaj ' + asMs + ' ms: ' + asTxt.slice(0, 300));
+  expect(/UCF205 gövde \(F205\) \+ UC205 rulman Ø25/.test(asTxt) && /IEC 80M B14 motor \+ IEC 80M B14 motor · mil Ø19/.test(asTxt) && /mil geçiş deliği/.test(asTxt), 'eleman tek adım, mil delikleri');
+  await act(page, 'as-qa-0'); await page.waitForTimeout(300);
+  expect(!/Bilgi gerekiyor/.test(await body(page)), 'hepsine tek cevap');
   // ağır kurulumdan sonra yazarken her tuşta değil, yazma durunca bir kez çizilir; son değer modele yansır
   await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 2; }); A.refreshAll(false); A.parts.forEach((q) => { delete q.__soguk; }); });
   await page.locator('#chips .chip', { hasText: 'Kumanda panosu' }).first().click(); await page.waitForTimeout(300);

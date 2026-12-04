@@ -1,7 +1,7 @@
 // Hazır örnek projeler: tek dokunuşla yüklenir, özellikleri denemek ve öğrenmek için.
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
 import { newPart } from './logic.js?v=20261203a';
-import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261203b';
+import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261204a';
 
 export const EXAMPLES = [
   { key: 'braket', name: 'L braket', icon: '📐', about: 'Kutu + delikler, pah ve yuvarlama. Teknik resim ve Dayanım için iyi örnek.' },
@@ -81,6 +81,8 @@ export function buildExample(key) {
       const boyali = { mat: 'paslanmaz' };
       for (const s of [-1, 1]) {
         parts.push(P('box', 'add', { name: 'Yan sac ' + (s > 0 ? 'ön' : 'arka'), w: 2000, h: 170, l: t, x: 0, y: yD - 110, z: s * (wz + t / 2), ...boyali }));
+        // mil geçiş delikleri (tambur mili Ø25 → Ø26, rulo mili Ø12 → Ø13): mil sacın içinden değil deliğinden geçer
+        for (const [x, y, d] of [[-xT, yD, 26], [xT, yD, 26], [-450, yD - 80, 13], [450, yD - 80, 13]]) parts.push(P('cylinder', 'sub', { name: 'Mil geçiş deliği Ø' + d, d, h: t + 2, x, y, z: s > 0 ? wz - 1 : -(wz + t) - 1, rx: 90 }));
         parts.push(P('box', 'add', { name: 'Yan sac üst kenar', w: 2000, h: t, l: 35, x: 0, y: yD + 57, z: s * (wz + 17.5), ...boyali }));
         parts.push(P('box', 'add', { name: 'Yan sac alt kenar', w: 2000, h: t, l: 35, x: 0, y: yD - 110, z: s * (wz + 17.5), ...boyali }));
         parts.push(P('box', 'add', { name: 'Yan kılavuz', w: 1900, h: 40, l: 4, x: 0, y: yD + 66, z: s * 195, mat: 'naylon', color: '#e5e7eb' }));
@@ -89,10 +91,12 @@ export function buildExample(key) {
       parts.push(P('box', 'add', { name: 'Kayma tablası', w: 1700, h: 3, l: 2 * wz, x: 0, y: yD + 47, z: 0, ...boyali }));
       for (const x of [-xT, xT]) {
         parts.push(P('cylinder', 'add', { name: x > 0 ? 'Tahrik tamburu Ø102' : 'Gergi tamburu Ø102', d: 102, h: 430, x, y: yD, z: -215, rx: 90, mat: 'celik' }));
+        parts.push(P('cylinder', 'sub', { name: 'Tambur mil deliği Ø25', d: 25, h: 432, x, y: yD, z: -216, rx: 90 }));
         parts.push(P('cylinder', 'add', { name: 'Tambur mili Ø25', d: 25, h: x > 0 ? 706 : 600, x, y: yD, z: -300, rx: 90, mat: 'celik' }));
       }
       for (const x of [-450, 450]) {
         parts.push(P('cylinder', 'add', { name: 'Dönüş rulosu Ø50', d: 50, h: 430, x, y: yD - 80, z: -215, rx: 90, mat: 'celik' }));
+        parts.push(P('cylinder', 'sub', { name: 'Rulo mil deliği Ø12', d: 12, h: 432, x, y: yD - 80, z: -216, rx: 90 }));
         parts.push(P('cylinder', 'add', { name: 'Rulo mili Ø12', d: 12, h: 2 * wz + 6, x, y: yD - 80, z: -wz - 3, rx: 90, mat: 'celik' }));
       }
       const bant = { color: '#1f3d2b', mat: 'naylon' };

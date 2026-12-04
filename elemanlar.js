@@ -284,9 +284,10 @@ function ucf(olcu) {
   // kare flanş (köşeleri pahlı): XZ'de L × L, kalınlık A1, J karesinde 4 × N delik; flanş yüzü y = 0
   const k = L * 0.16, sq = [[-L / 2 + k, -L / 2], [L / 2 - k, -L / 2], [L / 2, -L / 2 + k], [L / 2, L / 2 - k], [L / 2 - k, L / 2], [-L / 2 + k, L / 2], [-L / 2, L / 2 - k], [-L / 2, -L / 2 + k]];
   const del = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => daire(a * J / 2, b * J / 2, N / 2, 20));
-  g.ekle(prizma(sq, del, 0, A1));
-  // göbek: yatak yuvası (eksen Y): flanştan A yüksekliğine kubbe
   const Ro = L * 0.36, Ri = Ro * 0.74;
+  // flanşın ortası rulman yuvası kadar açık (rulman ve mil flanştan geçer)
+  g.ekle(prizma(sq, [...del, daire(0, 0, Ri, 64)], 0, A1));
+  // göbek: yatak yuvası (eksen Y): flanştan A yüksekliğine kubbe
   g.ekle(torna([[Ri, A1 - 1], [Ro, A1 - 1], [Ro * 0.97, A2 + 3], [Ro * 0.86, A - 1], [Ri, A]], 64));
   // delik çevresi kabartmaları
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.ekle(torna(halka(N / 2, N * 0.95, A1 - 0.5, A1 + 2.2), 20), T(a * J / 2, 0, b * J / 2));
@@ -326,14 +327,19 @@ function nmrv(olcu) {
   }
   // sonsuz vida yuvası: gövdenin altında X boyunca; +X ucunda kapak, −X ucunda motor boynu ve giriş flanşı (B14, 4 delik)
   const yv = -a, rw = Math.max(S * 0.26, a * 0.55), xL = -S / 2 - X * 0.12, xR = S / 2 + X * 0.06;
-  xEkseni([[0, xL], [rw, xL], [rw, xR], [0, xR]], 48, 0, yv, 0)(g);
-  g.ekle(kutu(0, (yv + 0) / 2 - rw * 0.2, 0, S * 0.9, a - rw * 0.2, D * 0.72));            // vida yuvasını gövdeye bağlayan döküm
+  // giriş: sonsuz vida delik mil (motor mili kamasıyla girer), girişten X·0,45 derinliğe
+  const rIn = rw * 0.42, xIn = xL + X * 0.45;
+  xEkseni([[rIn, xL], [rw, xL], [rw, xR], [0, xR], [0, xIn], [rIn, xIn]], 48, 0, yv, 0)(g);
+  // vida yuvasını gövdeye bağlayan döküm: çıkış deliğine (Ø dc · 1,24) girmez
+  const yUst = -dc * 0.62 - 1;
+  g.ekle(kutu(0, (yv + yUst) / 2, 0, S * 0.9, yUst - yv, D * 0.72));
   xEkseni([[0, xR], [rw * 1.08, xR], [rw * 1.08, xR + 6], [rw * 0.6, xR + 9], [0, xR + 9]], 48, 0, yv, 0)(g);
   for (let i = 0; i < 4; i++) g.ekle(torna([[0, 0], [2.6, 0], [2.6, 2], [0, 2]], 10), ZN(RZ(-PI / 2), T(xR + 6, rw * 0.8, 0), RX(PI / 4 + i * PI / 2), T(0, yv, 0)));
   const xN = xL - 8;
-  xEkseni([[0, xN], [rw * 0.95, xN], [rw * 1.05, xL], [0, xL]], 48, 0, yv, 0)(g);
+  xEkseni([[rIn, xN], [rw * 0.95, xN], [rw * 1.05, xL], [rIn, xL]], 48, 0, yv, 0)(g);
+  // giriş flanşı: ortası motorun B14 merkezleme bileziği (N) için açık
   const fl = [0, 1, 2, 3].map((i) => daire(Math.cos(PI / 4 + i * PI / 2) * Fd * 0.42, Math.sin(PI / 4 + i * PI / 2) * Fd * 0.42, Math.max(3.5, Fd * 0.035), 18));
-  g.ekle(prizma(daire(0, 0, Fd / 2, 64), [...fl, daire(0, 0, Fd * 0.3, 40)], 0, 10), ZN(RZ(PI / 2), T(xN, yv, 0)));
+  g.ekle(prizma(daire(0, 0, Fd / 2, 64), [...fl, daire(0, 0, Fd * 0.36, 48)], 0, 10), ZN(RZ(PI / 2), T(xN, yv, 0)));
   // havalandırma tapası (üst)
   g.ekle(torna([[0, 0], [6, 0], [6, 5], [4, 5], [4, 10], [0, 10]], 6), T(S * 0.18, S / 2 - 0.5, 0));
   return {
