@@ -1088,7 +1088,20 @@ function setMsg(text, err) {
 }
 
 let ownedGeos = [];
+// yazarken canlı yeniden çizim: hafif modelde hemen; ağır modelde (son kurulum uzun sürdüyse) yazma durunca bir kez
+// (her tuşta ağır kurulum telefonu kilitliyordu). Başka her yeniden çizim bekleyen işi iptal eder, sonuç hep en güncel veriyle.
+let sonKurulumMs = 0, canliZaman = null;
+function rebuildCanli() {
+  if (sonKurulumMs < 120) { rebuild(false); return; }
+  clearTimeout(canliZaman);
+  canliZaman = setTimeout(() => { canliZaman = null; rebuild(false); }, 250);
+}
 function rebuild(refit) {
+  clearTimeout(canliZaman); canliZaman = null;
+  const kurT0 = performance.now();
+  try { return rebuild0(refit); } finally { sonKurulumMs = performance.now() - kurT0; }
+}
+function rebuild0(refit) {
   const badBefore = mateErr > 1e-2;
   const moved = solveMates();
   if (tab === 'mate' && badBefore !== (mateErr > 1e-2) && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tabbody'))) setTimeout(renderPanel, 0);
@@ -4020,6 +4033,7 @@ function linkTap(cx, cy) {
   toast('Eksen noktası belirlendi.');
 }
 document.addEventListener('change', (e) => {
+  if (canliZaman) rebuild(false);   // yazma bitti (Enter / alan değişti): bekleyen canlı çizimi hemen yap
   const el = e.target;
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
@@ -5750,7 +5764,7 @@ document.addEventListener('input', (e) => {
     if (key !== lastKey || now - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = key; lastAt = now;
     setJointVal(c, el.valueAsNumber);
-    rebuild(false);
+    rebuildCanli();
     const isH = c.joint.type === 'hinge';
     const jl = document.querySelector('[data-jl]');
     if (jl) jl.textContent = (isH ? 'Açı: ' + fmtNum(c.joint.val, 1) + '°' : 'Kayma: ' + lenText(c.joint.val));
@@ -5773,12 +5787,12 @@ document.addEventListener('input', (e) => {
     v.deg = { ...(v.deg || {}) };
     const x = el.value.trim();
     if (x) v.deg[vad] = x.slice(0, 500); else delete v.deg[vad];
-    applyParams(); rebuild(false); paramInfoUpdate(cur()); scheduleSave();
+    applyParams(); rebuildCanli(); paramInfoUpdate(cur()); scheduleSave();
     return;
   }
   if (d.pv || d.pe || d.roll) {
     const c = cur();
-    if (d.roll) { const v = Math.round(el.valueAsNumber); rollTo = v >= parts.length ? null : Math.max(1, v); const rv = document.getElementById('roll-v'); if (rv) rv.textContent = (rollTo ?? parts.length) + ' / ' + parts.length; rebuild(false); return; }
+    if (d.roll) { const v = Math.round(el.valueAsNumber); rollTo = v >= parts.length ? null : Math.max(1, v); const rv = document.getElementById('roll-v'); if (rv) rv.textContent = (rollTo ?? parts.length) + ' / ' + parts.length; rebuildCanli(); return; }
     const skey = (d.pv ? 'pv.' + d.pv : c.id + '.pe.' + d.pe), snow = Date.now();
     if (skey !== lastKey || snow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = skey; lastAt = snow;
@@ -5792,7 +5806,7 @@ document.addEventListener('input', (e) => {
       if (ex) c.eq[d.pe] = ex; else delete c.eq[d.pe];
       if (!Object.keys(c.eq).length) delete c.eq;
     }
-    applyParams(); rebuild(false); paramInfoUpdate(c); scheduleSave();
+    applyParams(); rebuildCanli(); paramInfoUpdate(c); scheduleSave();
     return;
   }
   if (d.fl || d.tkg) {
@@ -5802,7 +5816,7 @@ document.addEventListener('input', (e) => {
     if (skey !== lastKey || snow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = skey; lastAt = snow;
     if (d.fl) { c.fl = { ...(c.fl || {}), [d.fl]: Math.max(fromUnit(v, settings.unit), 0) }; } else c.kg = Math.max(fromUnit(v, settings.unit), 0);
-    rebuild(false); tavaInfoUpdate(c); scheduleSave();
+    rebuildCanli(); tavaInfoUpdate(c); scheduleSave();
     return;
   }
   if (d.seg) {
@@ -5813,7 +5827,7 @@ document.addEventListener('input', (e) => {
     lastKey = skey; lastAt = snow;
     c.seg[+si][key] = key === 'L' ? fromUnit(v, settings.unit) : v;
     c.sh = 'custom';
-    rebuild(false);
+    rebuildCanli();
     const info = document.querySelector('#tabbody .lbl:last-of-type');
     const sc = sheetCalc(c);
     if (info) { info.innerHTML = sc.ok ? 'Açınım boyu: <b>' + lenText(sc.flatL) + '</b> × ' + lenText(sc.W) + ' · ' + sc.bends.length + ' büküm' : '⚠ ' + sc.err; info.style.color = sc.ok ? '#cbd5e1' : '#f87171'; }
@@ -5852,7 +5866,7 @@ document.addEventListener('input', (e) => {
     if (mkey !== lastKey || mnow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = mkey; lastAt = mnow;
     m.v = d.u === 'len' ? fromUnit(el.valueAsNumber, settings.unit) : el.valueAsNumber;
-    rebuild(false); scheduleSave();
+    rebuildCanli(); scheduleSave();
     return;
   }
   if (d.pt) {
@@ -5862,7 +5876,7 @@ document.addEventListener('input', (e) => {
     if (pkey !== lastKey || pnow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = pkey; lastAt = pnow;
     c.pts[pi][ax] = fromUnit(el.valueAsNumber, settings.unit);
-    rebuild(false);
+    rebuildCanli();
     scheduleSave();
     return;
   }
@@ -5875,7 +5889,7 @@ document.addEventListener('input', (e) => {
   const setv = () => { cur()[k] = d.u === 'deg' ? el.valueAsNumber : fromUnit(el.valueAsNumber, settings.unit); };
   if (POSE_KEYS.includes(k)) carry(cur(), setv); else setv();
   if (cur().gear && DISLI_ANAHTAR.includes(k)) { const once = cur().h; regenGear(cur()); if (cur().h !== once) syncInputs(); }
-  rebuild(false);
+  rebuildCanli();
   if (cur().sm === 'tava') tavaInfoUpdate(cur());
   scheduleSave();
 });
@@ -6566,7 +6580,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { get rebuildCount() { return rebuildCount; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();
