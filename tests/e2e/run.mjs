@@ -1090,7 +1090,7 @@ await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalı�
   expect(istekler.length === 3, 'üç tur: ' + istekler.length);
   // ikinci istekte araç sonuçları gerçek uygulama verisiyle gitti
   const sonuc = Object.fromEntries(istekler[1].mesajlar[2].content.map((b) => [b.tool_use_id, JSON.parse(b.content.replace(/…\(kısaltıldı\)$/, '') || '{}')]));
-  expect(sonuc.toolu_e1.acik_sekme && Array.isArray(sonuc.toolu_e1.sekmeler) && sonuc.toolu_e1.sekmeler.some((x) => x.anahtar === 'kalip'), 'ekran durumu: ' + JSON.stringify(sonuc.toolu_e1).slice(0, 200));
+  expect(sonuc.toolu_e1.acik_sekme && Array.isArray(sonuc.toolu_e1.sekmeler) && sonuc.toolu_e1.sekmeler.some((x) => x.anahtar === 'kalip') && typeof sonuc.toolu_e1.ekran_duzeni === 'string' && sonuc.toolu_e1.ekran_duzeni.includes('Rehber'), 'ekran durumu: ' + JSON.stringify(sonuc.toolu_e1).slice(0, 200));
   expect(sonuc.toolu_p1.parca_sayisi >= 1 && sonuc.toolu_p1.parcalar[0].box && sonuc.toolu_p1.parcalar[0].w === w0, 'proje özeti gerçek ölçüyle: ' + JSON.stringify(sonuc.toolu_p1).slice(0, 200));
   expect(Array.isArray(sonuc.toolu_m1.sorunlar) && typeof sonuc.toolu_m1.adim_sayisi === 'number', 'montaj motoru çalıştı: ' + JSON.stringify(sonuc.toolu_m1).slice(0, 200));
   expect(sonuc.toolu_r1.sonuc.length > 0 && sonuc.toolu_r1.sonuc.some((k) => /Kalıp/.test(k.baslik)), 'rehber gerçek konuyu buldu: ' + JSON.stringify(sonuc.toolu_r1).slice(0, 200));

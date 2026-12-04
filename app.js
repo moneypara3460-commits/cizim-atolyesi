@@ -2572,12 +2572,22 @@ var kalipUI = createKalipUI({   // var: modelChanged modül yüklenirken çağr�
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : v);
 let yardimDizini = null;
 const PENCERE_ADI = { cad: '2B çizim', elm: 'Makine elemanları', aid: 'Yazıyla düzenle', yardim: 'Nasıl yaparım?', sk: 'Kroki çizimi', cutopt: 'Kesim optimizasyonu', sase: 'Şase çizimi', dlg: 'Proje penceresi', guide: 'Rehber ve örnekler', pal: 'Komut paleti' };
+// Düğmelerin gerçek yeri ve simgesi: model "➕ menüsü" ya da "❓ Rehber" gibi ekranda olmayan şeyler uydurmasın.
+function muhDuzen(yeni) {
+  if (!yeni) return 'Klasik arayüz. Üst sıra soldan sağa: ↶ Geri, ↷ İleri, 🎤 Sesli komut, 💾 Projeler, ⬇ STL, ✋Taşı, 🔎 Nasıl yaparım?, 🤖 AI (AI Mühendis), ❓ Rehber ve örnekler, ▲ paneli aç/kapat. Panelin içinde ekleme düğmeleri (+ Kutu, + Silindir, + Küre, + Koni, + Boru, Süpürme, Loft…) ve altında sekmeler (Ölçü, Konum vb.). Komut ara düğmesi bu arayüzde yok.';
+  const masaustu = matchMedia('(min-width: 1000px)').matches;
+  const ust = masaustu
+    ? 'Üst çubuk: ☰ menü, proje adı, bölüm düğmeleri (Tasarım / Analiz / Üretim / Mekatronik), Komut ara (büyüteç), Geri al, İleri al, Projeler (klasör), Sesli komut (mikrofon), mor AI yazısı (AI Mühendis), kitap simgesi (Nasıl yaparım?), Rehber ve örnekler (soru işareti daire), STL indir.'
+    : 'Telefon ekranı. Üst çubuk soldan sağa: ☰ menü, proje adı, büyüteç (Komut ara), Geri al, İleri al, mor AI yazısı (AI Mühendis), kitap simgesi (Nasıl yaparım?). Bölüm düğmeleri (Tasarım / Analiz / Üretim / Mekatronik) EN ALTTA. Onların hemen üstünde hızlı araç çubuğu: Kutu, Silindir, Kroki, Delik, Tümü (Tümü bölümün bütün araçlarını açar). Sağ kenarda dikey çubuk yukarıdan aşağı: Ekrana sığdır, Taşı, Özellikler paneli (Ölçü / Konum vb. sekmeler burada), el simgesi (Parmakla kontrol). Parça seçilince özellikler paneli alttan açılır.';
+  return ust + ' ☰ menü içinde: Nasıl yaparım?, Projeler: kaydet, aç, Rehber ve hazır örnekler, STL indir, Sesli komut, Komut ara, Komut kılavuzu, Ana ekran. Ekranda "➕ menüsü" ya da "❓" düğmesi YOK; bunları söyleme.';
+}
 function muhEkran() {
   const yeni = !!window.__shell;
   const pencereler = [...document.body.children].filter((e) => e.id && e.id !== 'muh' && e.id !== 'app' && e.offsetParent !== null && /fixed|absolute/.test(getComputedStyle(e).position) && +getComputedStyle(e).zIndex >= 40).map((e) => PENCERE_ADI[e.id] || e.id).slice(0, 8);
   const govde = ($('tabbody') && $('tabbody').innerText || '').replace(/\n{2,}/g, '\n').slice(0, 1800);
   return {
-    arayuz: yeni ? 'yeni arayüz (üstte Tasarım / Analiz / Üretim / Mekatronik bölümleri, sekmeler bölümün içinde)' : 'klasik arayüz (üst sıra düğmeler, altta sekmeler)',
+    arayuz: yeni ? 'yeni arayüz (Tasarım / Analiz / Üretim / Mekatronik bölümleri, sekmeler bölümün içinde)' : 'klasik arayüz (üst sıra düğmeler, altta sekmeler)',
+    ekran_duzeni: muhDuzen(yeni),
     acik_sekme: tab, acik_sekme_adi: (TABS.find(([k]) => k === tab) || [tab, tab])[1], sekme_aciklamasi: ($('tabhint') && $('tabhint').textContent || '').slice(0, 600),
     sekmede_gorunen_metin: govde, secili_parca: hasSel() ? partName(cur(), parts.indexOf(cur())) : null, parca_sayisi: parts.length,
     son_mesajlar: sonMesajlar.map((x) => ({ metin: x.metin, saniye_once: Math.round((Date.now() - x.saniye_once) / 1000) })).reverse(),
