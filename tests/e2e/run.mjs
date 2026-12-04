@@ -1057,6 +1057,79 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalışır (ekran, proje, montaj, rehber); öneri onaysız uygulanmaz, Uygula / Geri al çalışır; kısayol düğmesi sekmeyi açar; zararlı metin çalışmaz; izin kapanınca proje okunmaz', 'AI-Muhendis', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  const yanitlar = [
+    { icerik: [{ type: 'text', text: 'Bakıyorum.' }, { type: 'tool_use', id: 'toolu_e1', name: 'ekran_durumu', input: {} }, { type: 'tool_use', id: 'toolu_p1', name: 'proje_ozeti', input: {} }, { type: 'tool_use', id: 'toolu_m1', name: 'montaj_kontrol', input: {} }, { type: 'tool_use', id: 'toolu_r1', name: 'rehber_ara', input: { sorgu: 'kalıp çıkma açısı' } }], bitis: 'tool_use' },
+    null,   // ikinci yanıt, ilk kutunun kimliğiyle aşağıda kurulur
+    { icerik: [{ type: 'text', text: '### Sonuç\n**Genişliği** 120 yapmayı önerdim. <img src=x onerror="window.__xss=1">\n- Uygula\'ya basarsan uygulanır.' }], bitis: 'end_turn' },
+    { icerik: [{ type: 'tool_use', id: 'toolu_p2', name: 'proje_ozeti', input: {} }], bitis: 'tool_use' },
+    { icerik: [{ type: 'text', text: 'Proje bilgisine iznim yok.' }], bitis: 'end_turn' },
+  ];
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    istekler.push(body);
+    let y = yanitlar.shift();
+    if (y === null) {
+      const id = body.parcaKimlikleri[0];
+      y = { icerik: [{ type: 'tool_use', id: 'toolu_o1', name: 'model_duzenleme_oner', input: { notes: 'Genişlik 120', ops: [{ action: 'set', id, set: { w: 120 } }] } }, { type: 'tool_use', id: 'toolu_a1', name: 'arac_ac', input: { sekme: 'kalip', etiket: 'Kalıp sekmesini aç' } }], bitis: 'tool_use' };
+    }
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => { localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })); localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam'); });
+  if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
+  const w0 = await page.evaluate(() => window.__app.parts[0].w);
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  expect(/Merhaba/.test(await page.locator('#muh').innerText()) && /Projemi görür/.test(await page.locator('#muh').innerText()), 'karşılama ve izin anahtarı');
+  await page.fill('#muh-k', 'Bu modeli kalıpla üretmek istiyorum, genişliği 120 yap');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForSelector('#muh [data-a="uygula"]', { timeout: 20000 });
+  await page.waitForFunction(() => /Genişliği/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  expect(istekler.length === 3, 'üç tur: ' + istekler.length);
+  // ikinci istekte araç sonuçları gerçek uygulama verisiyle gitti
+  const sonuc = Object.fromEntries(istekler[1].mesajlar[2].content.map((b) => [b.tool_use_id, JSON.parse(b.content.replace(/…\(kısaltıldı\)$/, '') || '{}')]));
+  expect(sonuc.toolu_e1.acik_sekme && Array.isArray(sonuc.toolu_e1.sekmeler) && sonuc.toolu_e1.sekmeler.some((x) => x.anahtar === 'kalip'), 'ekran durumu: ' + JSON.stringify(sonuc.toolu_e1).slice(0, 200));
+  expect(sonuc.toolu_p1.parca_sayisi >= 1 && sonuc.toolu_p1.parcalar[0].box && sonuc.toolu_p1.parcalar[0].w === w0, 'proje özeti gerçek ölçüyle: ' + JSON.stringify(sonuc.toolu_p1).slice(0, 200));
+  expect(Array.isArray(sonuc.toolu_m1.sorunlar) && typeof sonuc.toolu_m1.adim_sayisi === 'number', 'montaj motoru çalıştı: ' + JSON.stringify(sonuc.toolu_m1).slice(0, 200));
+  expect(sonuc.toolu_r1.sonuc.length > 0 && sonuc.toolu_r1.sonuc.some((k) => /Kalıp/.test(k.baslik)), 'rehber gerçek konuyu buldu: ' + JSON.stringify(sonuc.toolu_r1).slice(0, 200));
+  const k3 = istekler[2].mesajlar[istekler[2].mesajlar.length - 1].content;
+  expect(k3.every((b) => b.type === 'tool_result' && !b.is_error), 'öneri ve kısayol araçları hatasız: ' + JSON.stringify(k3).slice(0, 300));
+  // öneri henüz uygulanmadı
+  const tx = await page.locator('#muh').innerText();
+  expect(await page.evaluate(() => window.__app.parts[0].w) === w0 && /genişlik 80 → 120|genişlik [\d,]+ → 120/.test(tx), 'onaysız değişiklik yok, kartta eski → yeni değer: ' + tx.slice(-400));
+  expect(await page.evaluate(() => !window.__xss && !document.querySelector('#muh img[src="x"]')), 'yapay zekâ metnindeki HTML çalışmadı');
+  await page.locator('#muh [data-a="uygula"]').click();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__app.parts[0].w) === 120 && /Uygulandı/.test(await page.locator('#muh').innerText()), 'Uygula sonrası genişlik 120');
+  await page.locator('#muh [data-a="geri"]').click();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__app.parts[0].w) === w0, 'Geri al eski ölçü');
+  // kısayol düğmesi: Kalıp sekmesi
+  await page.locator('#muh [data-a="ac"]').click();
+  await page.waitForTimeout(300);
+  if (await page.locator('#muh').count()) await page.locator('#muh [data-a="kapat"]').click();
+  expect(await page.evaluate(() => window.__app.tab) === 'kalip', 'Kalıp sekmesi açıldı');
+  // yeniden açınca konuşma duruyor; izin kapatılınca proje okunmaz ve karar notu gider
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  expect(/Genişliği/.test(await page.locator('#muh').innerText()) && /Geri alındı/.test(await page.locator('#muh').innerText()), 'konuşma saklandı');
+  await page.locator('#muh [data-a="izin"]').click();
+  expect(/Projemi görmez/.test(await page.locator('#muh').innerText()), 'izin kapandı');
+  await page.fill('#muh-k', 'Projem hakkında ne düşünüyorsun?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /iznim yok/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  const sonIstek = istekler[istekler.length - 1].mesajlar, izinsiz = JSON.parse(sonIstek[sonIstek.length - 1].content[0].content);
+  expect(izinsiz.izin === false, 'izin kapalıyken proje özeti verilmedi');
+  const soru = istekler[3].mesajlar[istekler[3].mesajlar.length - 1].content.map((b) => b.text || '').join(' ');
+  expect(/geri aldı/.test(soru), 'önceki karar (geri alma) yapay zekâya not olarak gitti: ' + soru);
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.evaluate(() => { localStorage.removeItem('cizim:oturum'); localStorage.removeItem('cizim:muhendis:baglam'); });
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Yazıyla düzenle: "köşelere M6 havşa delik, ortaya kılavuz" → standart delikler ISO ölçüleriyle (Ø6,6, havşa, M8 kılavuz Ø6,8), modelden gerçekten oyulur', 'C-AiDelik', async (a) => {
   const { page } = a;
   await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle', async (r) => {
