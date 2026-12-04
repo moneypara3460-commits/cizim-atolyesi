@@ -518,6 +518,27 @@ await T('Kaburga: tabana ve duvara dokun → köşede 40×40×5 üçgen kaburga 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+/* ---------- C-Boru: boru hattı — standart boru, bükme tablosu (LRA) ---------- */
+await T('Boru hattı: EN 10255 DN25 seçilir (Ø33,7 × 3,2), 200 + 150 L hattında R50 bükme tablosu: düz 150, büküm 90°, son 100, açınım 328,5; CSV iner', 'C-Boru', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const A = window.__app, P = A.parts; P.splice(0);
+    P.push({ id: 701, type: 'sweep', op: 'add', prof: 'circle', path: 'poly', d: 20, di: 0, br: 50, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, pts: [[0, 0, 0], [200, 0, 0], [200, 150, 0]], name: 'Hidrolik hat' });
+    A.refreshAll(true);
+  });
+  await page.locator('#chips .chip').filter({ hasText: 'Hidrolik hat' }).first().click();
+  await tab(page, 'dims');
+  await page.selectOption('#tabbody select[data-boru]', '33.7,3.2');
+  await page.waitForTimeout(500);
+  const q = await page.evaluate(() => { const P = window.__app.parts; const q = P[P.length - 1]; return [q.prof, q.d, q.di]; });
+  expect(q[0] === 'tube' && q[1] === 33.7 && Math.abs(q[2] - 27.3) < 1e-9, 'boru: ' + JSON.stringify(q));
+  const tx = await body(page);
+  expect(/1\. düz 150 · dönüş 0° · büküm 90° \(yay 78,5\)/.test(tx) && /Son düz 100/.test(tx) && /Açınım \(kesim\) boyu: 328,5 mm/.test(tx), 'tablo: ' + tx.slice(tx.indexOf('Bükme tablosu'), tx.indexOf('Bükme tablosu') + 300));
+  const csv = await download(page, () => act(page, 'boru-csv'));
+  expect(/1;150,0;0,0;90,0;78,5/.test(csv.text) && /;328,5/.test(csv.text), 'csv: ' + csv.text);
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- C-Delik: delik sihirbazı (ISO tablolarından kılavuz / kademeli delik) ---------- */
 await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgisi), B-Rep hacmi kesin; sil (yardımcılarla), M6 kademeli boydan boya', 'C-Delik', async ({ page }) => {
   await tab(page, 'face');
