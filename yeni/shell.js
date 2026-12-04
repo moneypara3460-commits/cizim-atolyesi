@@ -163,6 +163,7 @@ const CMDS = [
   C('Tasarım', 'Boru ekle', 'İçi boş silindir', 'boru tüp', { act: 'add-tube' }, 'tube'),
   C('Tasarım', 'Kroki çiz', '2B şekil çiz, kalınlık ver ya da döndür', 'kroki sketch ekstrüzyon döndür profil çiz', { act: 'sketch-new' }, 'pen'),
   C('Tasarım', 'Süpürme', 'Profili bir yol boyunca süpür', 'süpürme sweep dirsek yol', { act: 'add-sweep' }, 'sweep'),
+  C('Tasarım', 'Boru hattı', 'Noktalardan geçen bükümlü boru: standart borular, bükme tablosu (LRA)', 'boru hattı güzergâh hortum kablo bükme tablosu lra hidrolik boru', { act: 'add-boru' }, 'sweep'),
   C('Tasarım', 'Loft', 'İki kesit arasında geçiş', 'loft geçiş', { act: 'add-loft' }, 'loft'),
   C('Tasarım', 'Sac metal', 'Bükümlü sac, açınım', 'sac metal büküm açınım', { act: 'add-sheet' }, 'sheet'),
   C('Tasarım', 'Konstrüksiyon', 'Profil iskelet, kaynaklı çerçeve', 'konstrüksiyon profil iskelet kaynak çerçeve masa', { act: 'add-frame' }, 'frame'),
