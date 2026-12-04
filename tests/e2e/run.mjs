@@ -476,6 +476,48 @@ await T('Dişli türleri: düz dişliyi helis / konik / sonsuz vida / kremayer /
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+/* ---------- C-Kaburga: iki dik yüz arasına üçgen takviye ---------- */
+await T('Kaburga: tabana ve duvara dokun → köşede 40×40×5 üçgen kaburga (x = −70 noktasında eğik yüz y = 30, kalınlık z ±2,5); 3 adet 30 aralıkla', 'C-Kaburga', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const A = window.__app, P = A.parts; P.splice(0);
+    P.push({ id: 601, type: 'box', op: 'add', w: 200, h: 10, l: 100, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, r: 0, c: 0, name: 'Taban' });
+    P.push({ id: 602, type: 'box', op: 'add', w: 10, h: 80, l: 100, x: -95, y: 0, z: 0, rx: 0, ry: 0, rz: 0, r: 0, c: 0, name: 'Duvar' });
+    A.refreshAll(true);
+  });
+  await act(page, 'view-iso').catch(() => {}); await act(page, 'fit'); await page.waitForTimeout(400);
+  await tab(page, 'face');
+  let [x, y] = await scrOf(page, [20, 10, 0]); await page.mouse.click(x, y);
+  await page.waitForTimeout(300);
+  await act(page, 'fmode-kaburga');
+  expect(/Şimdi buna dik duvara/.test(await body(page)), 'taban seçildi');
+  [x, y] = await scrOf(page, [-90, 45, 0]); await page.mouse.click(x, y);
+  await page.waitForTimeout(300);
+  expect(/Taban ve duvar seçildi/.test(await body(page)), 'duvar seçildi');
+  await act(page, 'kb-ekle'); await page.waitForTimeout(600);
+  // yukarıdan aşağı ışın: kaburga üstünde (eğik yüz) çarpma yüksekliği
+  const kut = () => page.evaluate(() => {
+    const A = window.__app, T = A.THREE, rc = new T.Raycaster(), y = (x, z) => { rc.set(new T.Vector3(x, 500, z), new T.Vector3(0, -1, 0)); const h = rc.intersectObject(A.modelMesh, false); return h.length ? Math.round(h[0].point.y * 100) / 100 : null; };
+    return [y(-70, 0), y(-70, 2.4), y(-70, 2.6), y(-70, -2.4), y(-45, 0), y(-70, 32.4), y(-70, -32.4), y(-70, 20)];
+  });
+  let k = await kut();
+  // x = −70'te eğik yüz y = 30 (köşe (−90, 10), uçlar 40 mm); kalınlık z ±2,5; kaburga dışında taban y = 10
+  const ok1 = Math.abs(k[0] - 30) < 0.4 && Math.abs(k[1] - 30) < 0.4 && k[2] === 10 && Math.abs(k[3] - 30) < 0.4 && k[4] === 10;
+  expect(ok1, 'kaburga yüksekliği: ' + JSON.stringify(k));
+  // üç kaburga, 30 aralık: z −32,5 … 32,5
+  await act(page, 'undo');
+  await page.waitForTimeout(400);
+  await act(page, 'kb-sifir'); await page.waitForTimeout(300);
+  [x, y] = await scrOf(page, [20, 10, 0]); await page.mouse.click(x, y); await page.waitForTimeout(300);
+  [x, y] = await scrOf(page, [-90, 45, 0]); await page.mouse.click(x, y); await page.waitForTimeout(300);
+  for (const [kk, v] of [['n', 3], ['s', 30]]) { const i = page.locator(`#tabbody input[data-kb="${kk}"]`); await i.fill(String(v)); await i.dispatchEvent('change'); }
+  await act(page, 'kb-ekle'); await page.waitForTimeout(600);
+  const n = await page.evaluate(() => window.__app.parts.filter((q) => /^Kaburga/.test(q.name || '')).length);
+  k = await kut();
+  expect(n === 3 && Math.abs(k[0] - 30) < 0.4 && Math.abs(k[5] - 30) < 0.4 && Math.abs(k[6] - 30) < 0.4 && k[7] === 10, '3 kaburga (z 0, ±30): ' + n + ' ' + JSON.stringify(k));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- C-Delik: delik sihirbazı (ISO tablolarından kılavuz / kademeli delik) ---------- */
 await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgisi), B-Rep hacmi kesin; sil (yardımcılarla), M6 kademeli boydan boya', 'C-Delik', async ({ page }) => {
   await tab(page, 'face');
