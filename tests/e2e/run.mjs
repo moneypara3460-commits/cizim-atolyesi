@@ -998,6 +998,9 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // motor mili dikey, NMRV063 sonsuz vida ekseni x = 900 + 63, z = 350
   expect(Math.abs(r.mil.x - 963) < 0.5 && Math.abs(r.mil.z - 350) < 3, 'motor mili eksende (z kutusunu kama 2 mm kaydırır): ' + JSON.stringify(r.mil));
   expect(r.ucf.length === 4 && r.ucf.every((u) => Math.abs(u.y + u.h / 2 - 745) < 0.5), 'yatak eksenleri tambur ekseninde: ' + JSON.stringify(r.ucf));
+  // hız: 61 parçalı model yeniden çizimi (önce ~80 sn idi, telefonu donduruyordu)
+  const ms = await page.evaluate(() => { const s = performance.now(); window.__app.refreshAll(false); return performance.now() - s; });
+  expect(ms < 10000, 'yeniden çizim ' + Math.round(ms) + ' ms');
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 

@@ -925,22 +925,76 @@ function modelRange(axis) {
 /* ================= CSG + sahne kurma ================= */
 // modele katılan parçalar: gizli olmayanlar; geri sarılmışsa yalnız ilk rollTo adım
 const modelParts = () => parts.filter((p, i) => !p.hidden && (rollTo == null || i < rollTo));
+// Model: parçalar sırayla birleşir / oyulur. Hız için (sonuç aynı):
+// - Birbirinin içine girmeyen parça grupları ayrı "ada" kalır; ekleme yalnız kutusu içine giren adalarla birleşir,
+//   oyma yalnız kutusu içine giren adalardan yapılır (A ∪ B − C = (A − C) ∪ (B − C)). Adalar sonda yan yana konur
+//   (yalnız yüz yüze değen parçaların ortak yüzü içeride kalır; görünüşü, hacmi ve ağırlığı değiştirmez).
+// - Hazır bileşenler (ağ parçaları: makine elemanları, STEP / tarama, tek parça) montaj gövdesi gibi ayrı kalır, başka parçayla
+//   birleştirilmez (ağır üçgen ağlarını her değişiklikte birleştirmek telefonu kilitliyordu); onları kesen oyma parçaları yine uygulanır.
+const ADA_PAY = 0.01;   // kutular en az bu kadar iç içe girmeli: yalnız değen (yüz yüze oturan) parçalar ayrı ada kalır, kesişen parçalar birleşir
+const kutusu = (geo) => { if (!geo.boundingBox) geo.computeBoundingBox(); return geo.boundingBox.clone(); };
+const degerMi = (a, b) => a.min.x < b.max.x - ADA_PAY && b.min.x < a.max.x - ADA_PAY && a.min.y < b.max.y - ADA_PAY && b.min.y < a.max.y - ADA_PAY && a.min.z < b.max.z - ADA_PAY && b.min.z < a.max.z - ADA_PAY;
 function buildResult(useColors) {
   const vis = modelParts();
   evaluator.useGroups = useColors;
   const baseColor = vis[0].color;
   const brushes = [];
-  let result = null;
+  const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool }
   vis.forEach((p, i) => {
     const m = matFor(i > 0 && p.op === 'sub' ? baseColor : p.color, i > 0 && p.op === 'sub' ? vis[0] : p);
     const b = makeBrush(p, m);
     brushes.push({ p, geo: b.geometry });
-    if (!result) { result = b; return; }
-    const next = evaluator.evaluate(result, b, p.op === 'sub' ? SUBTRACTION : ADDITION);
-    next.updateMatrixWorld();
-    result = next;
+    const box = kutusu(b.geometry);
+    if (!adalar.length) { adalar.push({ b, kutular: [box], bilesen: p.type === 'mesh' }); return; }
+    if (i > 0 && p.op === 'sub') {
+      for (const a of adalar) {
+        if (!a.kutular.some((k) => degerMi(k, box))) continue;
+        const nx = evaluator.evaluate(a.b, b, SUBTRACTION); nx.updateMatrixWorld(); a.b = nx;
+      }
+      return;
+    }
+    if (p.type === 'mesh') { adalar.push({ b, kutular: [box], bilesen: true }); return; }
+    let r = b, kutular = [box];
+    for (let k = adalar.length - 1; k >= 0; k--) {
+      const a = adalar[k];
+      if (a.bilesen || !a.kutular.some((k) => degerMi(k, box))) continue;   // yalnız üyelerinden birinin içine girdiği adalar
+      const nx = evaluator.evaluate(a.b, r, ADDITION); nx.updateMatrixWorld();
+      r = nx; kutular = kutular.concat(a.kutular);
+      adalar.splice(k, 1);
+    }
+    adalar.push({ b: r, kutular, bilesen: false });
   });
-  return { result, brushes };
+  if (adalar.length === 1) return { result: adalar[0].b, brushes };
+  return { result: adalarıBirlestir(adalar, useColors), brushes };
+}
+// adaları tek geometride yan yana koy (konum + normal; renkli modelde her ada kendi malzeme gruplarıyla)
+function adalarıBirlestir(adalar, useColors) {
+  const mats = [], parcalar = [];
+  let toplam = 0;
+  for (const { b } of adalar) {
+    let g = b.geometry;
+    if (g.index) g = g.toNonIndexed();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const n = g.attributes.position.count;
+    const bm = Array.isArray(b.material) ? b.material : [b.material];
+    const ofs = mats.length; mats.push(...bm);
+    // tek malzemeli fırçanın geometri grupları (ör. kutunun 6 yüzü) malzeme sırası değildir: tek grup sayılır
+    const gr = useColors && Array.isArray(b.material) && g.groups && g.groups.length ? g.groups.map((x) => ({ start: x.start, count: Math.min(x.count, n - x.start), mi: ofs + (x.materialIndex || 0) })) : [{ start: 0, count: n, mi: ofs }];
+    parcalar.push({ g, n, gr, own: g !== b.geometry });
+    toplam += n;
+  }
+  const P = new Float32Array(toplam * 3), N = new Float32Array(toplam * 3), out = new THREE.BufferGeometry();
+  let o = 0;
+  for (const x of parcalar) {
+    P.set(x.g.attributes.position.array.subarray(0, x.n * 3), o * 3);
+    N.set(x.g.attributes.normal.array.subarray(0, x.n * 3), o * 3);
+    if (useColors) for (const r of x.gr) if (r.count > 0) out.addGroup(o + r.start, r.count, r.mi);
+    o += x.n;
+    if (x.own) x.g.dispose();
+  }
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return { geometry: out, material: useColors ? mats : mats[0] };
 }
 
 function setMsg(text, err) {
