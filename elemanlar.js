@@ -278,7 +278,18 @@ function ucp(olcu) {
   };
 }
 
-function ucf(olcu) {
+// Bağlantı takımı: ISO 4017 altıgen başlı cıvata, ISO 7089 düz pul, ISO 4032 altıgen somun. [s, k (baş), m (somun), pul d1, d2, h]
+// Kaynak: ISO 4017 / ISO 4032 / ISO 7089 çizelgeleri (stdparca.js ile aynı satırlar: M10 somun 16 / 8,4, pul 10,5 / 20 / 2).
+export const BAGLANTI = { M10: [16, 6.4, 8.4, 10.5, 20, 2], M12: [18, 7.5, 10.8, 13, 24, 2.5], M14: [21, 8.8, 12.8, 15, 28, 2.5] };
+export const BOY_4017 = [16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120];
+const ADIM = { M10: 1.5, M12: 1.75, M14: 2 };
+// Cıvata boyu: baş altı + sıkılan kalınlık + pul + somun + en az 2 diş taşma → en yakın büyük standart boy
+export function civataBoyu(m, sikilan) {
+  const [, , mS, , , hP] = BAGLANTI[m];
+  const gerek = sikilan + hP + mS + 2 * ADIM[m];
+  return BOY_4017.find((l) => l >= gerek) || BOY_4017[BOY_4017.length - 1];
+}
+function ucf(olcu, sac = 0) {
   const [d, L, J, A2, A1, A, N, B, S, civ] = UCF[olcu] || UCF[205];
   const g = new Ag();
   // kare flanş (köşeleri pahlı): XZ'de L × L, kalınlık A1, J karesinde 4 × N delik; flanş yüzü y = 0
@@ -295,9 +306,28 @@ function ucf(olcu) {
   const r = rulmanUC(d, B, S, Ri);
   // rulman: Z ekseninde üretildi → Y eksenine çevir, merkez y = A2
   const rp = new Ag(); rp.p = r.p; const ry = new Ag().ekle(rp, ZN(RX(-PI / 2), T(0, A2, 0)));
+  const parcalar = [{ ad: 'UCF' + olcu + ' gövde (F' + olcu + ')', rol: 'govde', renk: '#3b4047', pos: g.p }, { ad: 'UC' + olcu + ' rulman Ø' + d, rol: 'rulman', mat: 'celik', pos: ry.p }];
+  const olc = [['Mil Ø d', d], ['Flanş L × L', L + ' × ' + L], ['Delik karesi J', J + ' (4 × Ø' + N + ', ' + civ + ')'], ['Flanş → rulman ortası A2', A2], ['Toplam A', A], ['İç bilezik eni B', B]];
+  if (sac > 0 && BAGLANTI[civ]) {
+    // 4 cıvata: baş flanştaki kabartmanın üstünde (y = A1 + 2,2), gövde flanş + sacdan geçer; sacın arkasında pul + somun
+    const [sA, k, mS, d1, d2, hP] = BAGLANTI[civ], dn = parseFloat(civ.slice(1)), ust = A1 + 2.2;
+    const l = civataBoyu(civ, ust + sac);
+    const cv = new Ag(), sm = new Ag();
+    const alti = (r) => daire(0, 0, r, 6);
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const yer = T(a * J / 2, 0, b * J / 2);
+      cv.ekle(prizma(alti(sA / Math.sqrt(3)), [], ust, ust + k), yer);
+      cv.ekle(torna([[0, ust - l], [dn / 2, ust - l], [dn / 2, ust + 0.01], [0, ust + 0.01]], 20), yer);
+      sm.ekle(torna(halka(d1 / 2, d2 / 2, -sac - hP, -sac), 24), yer);
+      sm.ekle(prizma(alti(sA / Math.sqrt(3)), [daire(0, 0, dn / 2, 20)], -sac - hP - mS, -sac - hP), yer);
+    }
+    parcalar.push({ ad: '4 × ISO 4017 ' + civ + '×' + l + ' cıvata', rol: 'civata', mat: 'celik', renk: '#9ca3af', pos: cv.p, ayri: true },
+      { ad: '4 × ISO 7089 pul + ISO 4032 ' + civ + ' somun', rol: 'somun', mat: 'celik', renk: '#9ca3af', pos: sm.p, ayri: true });
+    olc.push(['Bağlantı (sac ' + sac + ' mm)', '4 × ' + civ + '×' + l + ' + pul + somun']);
+  }
   return {
-    parcalar: [{ ad: 'UCF' + olcu + ' gövde (F' + olcu + ')', rol: 'govde', renk: '#3b4047', pos: g.p }, { ad: 'UC' + olcu + ' rulman Ø' + d, rol: 'rulman', mat: 'celik', pos: ry.p }],
-    bilgi: { ad: 'UCF' + olcu, olcu: [['Mil Ø d', d], ['Flanş L × L', L + ' × ' + L], ['Delik karesi J', J + ' (4 × Ø' + N + ', ' + civ + ')'], ['Flanş → rulman ortası A2', A2], ['Toplam A', A], ['İç bilezik eni B', B]], kaynak: 'HPC Europe UCF, USA Roller Chain, NSK UCF204D1, Schaeffler UCF208', not: 'Mil ekseni Y yönünde (flanş yere yatık); saca bağlamak için Döndür X 90°.' },
+    parcalar,
+    bilgi: { ad: 'UCF' + olcu, olcu: olc, kaynak: 'HPC Europe UCF, USA Roller Chain, NSK UCF204D1, Schaeffler UCF208', not: 'Mil ekseni Y yönünde (flanş yere yatık); saca bağlamak için Döndür X 90°.' },
   };
 }
 // UC iç bilezikli rulman (Z ekseni): dış bilezik küresel, iç bilezik B genişliğinde, S tarafında 2 setskur
@@ -425,7 +455,7 @@ export function eleman(o = {}) {
   const tur = TURLER[o.tur] ? o.tur : 'motor', ol = OLCULER[tur].includes(String(o.olcu)) ? String(o.olcu) : OLCULER[tur][Math.min(2, OLCULER[tur].length - 1)];
   if (tur === 'motor') return motor(ol, ['b3', 'b5', 'b14', 'b35'].includes(o.varyant) ? o.varyant : 'b3');
   if (tur === 'ucp') return ucp(ol);
-  if (tur === 'ucf') return ucf(ol);
+  if (tur === 'ucf') return ucf(ol, Math.max(0, Math.min(50, +o.sac || 0)));
   if (tur === 'nmrv') return nmrv(ol);
   if (tur === 'ayak') return ayak(ol);
   if (tur === 'teker') return teker(ol, o.varyant === 'sabit' ? 'sabit' : 'oynak');

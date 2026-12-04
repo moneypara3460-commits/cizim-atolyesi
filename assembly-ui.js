@@ -1,7 +1,7 @@
 // Akıllı Otomatik Montaj Sırası ve 3B Patlatılmış Görünüm — "Montaj planı" sekmesi arayüzü.
 // api: { model() → analyzeAssembly girdisi, size() → model köşegeni (mm), getAnswers(), setAnswers(o), enter(res), leave(),
 //        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()? }
-import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261204a';
+import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261204b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -99,6 +99,7 @@ export function createAssemblyUI(api) {
     if (R.fasteners.length) h += card(R.fasteners.map((F) => row(esc(F.holeName) + ' · Ø' + f1(F.d) + ' · ' + esc(F.hostNames.join(' + ') || '—') + (F.hosts.length >= 2 ? ' · sıkma boyu ' + f1(F.grip) + ' mm' : ''), esc(F.status) + (F.bolt ? ' · M' + F.bolt.m + '×' + F.bolt.len : ''), ST_COL[F.status])).join('') +
       R.fasteners.filter((F) => F.note).map((F) => `<div style="font-size:12.5px;color:#94a3b8;margin-top:4px">${esc(F.holeName)}: ${esc(F.note)}</div>`).join(''));
     if (!R.fasteners.length) h += note(R.milDelik ? 'Modeldeki delikler mil geçiş deliği (içinden aynı çapta mil geçiyor); cıvata deliği yok.' : 'Modelde delik (oyuk silindir) yok; cıvatalı bağlantı bulunmadı.');
+    else if (R.milDelik) h += note(R.milDelik + ' delik mil geçiş deliği (içinden aynı çapta mil geçiyor): cıvata listesine alınmadı.');
     if (R.recognizedFasteners.length) h += card('<div style="font-size:13px;color:#94a3b8;margin-bottom:4px">Modelde çizili bağlantı elemanı / rulman</div>' + R.recognizedFasteners.map((x) => row(esc(x.name), esc(x.kind) + (x.detail ? ' · ' + esc(x.detail) : ''))).join(''));
     h += note('Ölçüler ISO 273 geçiş deliği (orta seri) ve ISO 7089 / 4032 tablolarından; delik bu tabloda yoksa ölçü tahmin edilmez ("ölçü belirlenemedi"). Cıvata boyu = sıkma boyu + 2 rondela + somun + 2 diş payı, standart boya yuvarlanır.');
     // parçalar

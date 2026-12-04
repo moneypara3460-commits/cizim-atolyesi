@@ -1,7 +1,7 @@
 // Hazır örnek projeler: tek dokunuşla yüklenir, özellikleri denemek ve öğrenmek için.
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
 import { newPart } from './logic.js?v=20261204a';
-import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261204a';
+import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261204b';
 
 export const EXAMPLES = [
   { key: 'braket', name: 'L braket', icon: '📐', about: 'Kutu + delikler, pah ve yuvarlama. Teknik resim ve Dayanım için iyi örnek.' },
@@ -77,8 +77,17 @@ export function buildExample(key) {
     }
     case 'konveyor': {
       // Ölçüler mm. X: bant yönü, Z: bant eni, Y: yukarı. Tambur eksen yüksekliği yD, eksenler arası 1800, bant 400.
-      const yD = 745, xT = 900, Bz = 400, wz = 225, t = 3;
+      const yD = 745, xT = 900, Bz = 400, wz = 225, t = 3, Lt = 410;   // Lt: tambur boyu (yatak cıvatalarının somunlarına ~4 mm pay)
       const boyali = { mat: 'paslanmaz' };
+      const bant = { color: '#1f3d2b', mat: 'naylon' };
+      // Bant tambur sarımı: yarım boru (dışa bakan yarı). Oyuk kendinden öncekileri keser: bu yüzden sarım ve onu yarıya
+      // indiren oyuk listenin başında; düz bant parçaları sarımın kesik yüzüne alından değer (teğet ya da çakışık yüz kalmaz).
+      // Sarımın iç çapı tamburdan 0,4 mm büyük: iki yüzey üst üste binmez (ekranda titreşen çizgi olmaz).
+      for (const x of [xT, -xT]) {
+        parts.push(P('tube', 'add', { name: 'Bant (tambur sarımı)', d: 110, di: 102.4, h: Bz, x, y: yD, z: -Bz / 2, rx: 90, ...bant }));
+        // oyuk kutusu bant halkasının içinde kalır (yan saclar arasında, tamburun arkasında görünmez); kalan ince uçlar düz bandın içindedir
+        parts.push(P('box', 'sub', { name: 'Sarımın iç yarısı (oyuk)', w: 55, h: 109, l: Bz + 2, x: x - Math.sign(x) * 27.5, y: yD - 54.5, z: 0 }));
+      }
       for (const s of [-1, 1]) {
         parts.push(P('box', 'add', { name: 'Yan sac ' + (s > 0 ? 'ön' : 'arka'), w: 2000, h: 170, l: t, x: 0, y: yD - 110, z: s * (wz + t / 2), ...boyali }));
         // mil geçiş delikleri (tambur mili Ø25 → Ø26, rulo mili Ø12 → Ø13): mil sacın içinden değil deliğinden geçer
@@ -90,8 +99,8 @@ export function buildExample(key) {
       }
       parts.push(P('box', 'add', { name: 'Kayma tablası', w: 1700, h: 3, l: 2 * wz, x: 0, y: yD + 47, z: 0, ...boyali }));
       for (const x of [-xT, xT]) {
-        parts.push(P('cylinder', 'add', { name: x > 0 ? 'Tahrik tamburu Ø102' : 'Gergi tamburu Ø102', d: 102, h: 430, x, y: yD, z: -215, rx: 90, mat: 'celik' }));
-        parts.push(P('cylinder', 'sub', { name: 'Tambur mil deliği Ø25', d: 25, h: 432, x, y: yD, z: -216, rx: 90 }));
+        parts.push(P('cylinder', 'add', { name: x > 0 ? 'Tahrik tamburu Ø102' : 'Gergi tamburu Ø102', d: 102, h: Lt, x, y: yD, z: -Lt / 2, rx: 90, mat: 'celik' }));
+        parts.push(P('cylinder', 'sub', { name: 'Tambur mil deliği Ø25', d: 25, h: Lt + 2, x, y: yD, z: -Lt / 2 - 1, rx: 90 }));
         parts.push(P('cylinder', 'add', { name: 'Tambur mili Ø25', d: 25, h: x > 0 ? 706 : 600, x, y: yD, z: -300, rx: 90, mat: 'celik' }));
       }
       for (const x of [-450, 450]) {
@@ -99,22 +108,25 @@ export function buildExample(key) {
         parts.push(P('cylinder', 'sub', { name: 'Rulo mil deliği Ø12', d: 12, h: 432, x, y: yD - 80, z: -216, rx: 90 }));
         parts.push(P('cylinder', 'add', { name: 'Rulo mili Ø12', d: 12, h: 2 * wz + 6, x, y: yD - 80, z: -wz - 3, rx: 90, mat: 'celik' }));
       }
-      const bant = { color: '#1f3d2b', mat: 'naylon' };
-      parts.push(P('box', 'add', { name: 'Bant (üst)', w: 2 * xT, h: 4, l: Bz, x: 0, y: yD + 51, z: 0, ...bant }));
-      parts.push(P('box', 'add', { name: 'Bant (dönüş)', w: 2 * xT, h: 4, l: Bz, x: 0, y: yD - 55, z: 0, ...bant }));
-      for (const x of [-xT, xT]) parts.push(P('tube', 'add', { name: 'Bant (tambur sarımı)', d: 110, di: 102, h: Bz, x, y: yD, z: -Bz / 2, rx: 90, ...bant }));
+      parts.push(P('box', 'add', { name: 'Bant (üst)', w: 2 * xT, h: 3.8, l: Bz, x: 0, y: yD + 51.2, z: 0, ...bant }));
+      parts.push(P('box', 'add', { name: 'Bant (dönüş)', w: 2 * xT, h: 3.8, l: Bz, x: 0, y: yD - 55, z: 0, ...bant }));
       for (const [x, w] of [[-520, 220], [120, 260]]) parts.push(P('box', 'add', { name: 'Koli', w, h: 170, l: 180, x, y: yD + 55, z: 0, color: '#c49a5c', mat: 'ahsap' }));
       // pano ve acil stop
       parts.push(P('box', 'add', { name: 'Kumanda panosu', w: 200, h: 250, l: 110, x: -800, y: 330, z: 330, color: '#d1d5db' }));
       parts.push(P('cylinder', 'add', { name: 'Acil stop halkası', d: 62, h: 4, x: -800, y: 520, z: 385, rx: 90, color: '#facc15' }));
       parts.push(P('cylinder', 'add', { name: 'Acil stop', d: 40, h: 22, x: -800, y: 520, z: 389, rx: 90, color: '#dc2626' }));
       for (const [y, c] of [[455, '#16a34a'], [400, '#1f2937']]) parts.push(P('cylinder', 'add', { name: 'Buton', d: 22, h: 12, x: -830, y, z: 385, rx: 90, color: c }));
+      // UCF205 bağlantı cıvataları (M10) için Ø11 delikler (ISO 273 orta), 70 mm karede. Oyuklar en sonda: sac önce kenar
+      // bantları ve tablayla birleşir, delikler sonra açılır (delikli uzun sacı her birleştirmede yeniden işlemek yavaştı).
+      // Oyuk flanş ve kabartmasını da kapsar (1 + sac 3 + flanş 14 + kabartma 2,2 + 0,5): montaj analizi sıkma boyunu doğru bulur.
+      for (const s of [-1, 1]) for (const x of [-xT, xT]) for (const a of [-35, 35]) for (const b of [-35, 35])
+        parts.push(P('cylinder', 'sub', { name: 'Cıvata deliği Ø11 (M10)', d: 11, h: 1 + t + 16.2 + 0.5, x: x + a, y: yD + b, z: s > 0 ? wz - 1 : -(wz + t) - 16.7, rx: 90 }));
       // gerçek makine elemanları (uygulama ekler): yataklar, redüktör, motor, ayaklar, sigma iskelet
       const yE = Math.max(IEC_B14['80M'][2], IEC_MOTOR['80M'][9]) / 2, aR = NMRV['063'][0], Xr = NMRV['063'][1];
       const xFl = -(Xr * 0.84 / 2 + Xr * 0.12 + 8 + 10);            // NMRV kendi çerçevesinde giriş flanşı dış yüzü
       const zR = 350;
       elemanlar = [];
-      for (const x of [-xT, xT]) for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'ucf', olcu: 205 }, yer: { x, y: yD, z: s * (wz + t), rx: s * 90 } });
+      for (const x of [-xT, xT]) for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'ucf', olcu: 205, sac: t }, yer: { x, y: yD, z: s * (wz + t), rx: s * 90 } });
       elemanlar.push({ o: { tur: 'nmrv', olcu: '063' }, yer: { x: xT, y: yD, z: zR, rz: 90 } });
       elemanlar.push({ o: { tur: 'motor', olcu: '80M', varyant: 'b14' }, yer: { x: xT + aR, y: yD + xFl, z: zR - yE, rx: 90, rz: 90 } });   // mil yukarı, klemens kutusu dışa
       const yA = yD - 110, yB = 60, xL = 800, zL = wz + t + 22.5;
@@ -130,7 +142,8 @@ export function buildExample(key) {
     default: return null;
   }
   const ex = EXAMPLES.find((e) => e.key === key);
-  return { parts, nextId: id, sel: parts[0].id, name: ex ? ex.name : key, tip, anim, elemanlar };
+  const ilk = parts.find((q) => q.op !== 'sub' && !/^Bant/.test(q.name || '')) || parts[0];   // açılışta seçili parça: bant sarımı değil gövde
+  return { parts, nextId: id, sel: ilk.id, name: ex ? ex.name : key, tip, anim, elemanlar };
 }
 
 // Rehber konuları: { t: başlık, s: [adımlar] }
