@@ -12,56 +12,59 @@ import {
   duplicatePart, mirrorPart, linearArray, circularArray, quatToEulerXYZ,
   VIEW_DIRS, sectionPlane, fovDistance, sheetLayout, scaleLabel, jpegToPdf,
   cornerCut, coneProfile, ringProfile, cornersAbove, classifyLoops, descendantsOf, wouldCycle, cleanLinks,
-  sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, cleanViewLines, sectionFit, profileArea,
-} from './logic.js?v=20261203a';
-import { openSketch } from './sketch.js?v=20261203a';
+  sweepTris, loftTris, frameCalc, frameMembers, miterOK, PROFILES, acikProfil, sectionProps, matById, minBendRadius, minTubeCLR, beamCheck, eulerBuckling, judge, sheetCalc, sheetFlatLines, SHEET_PRESETS, MATERIALS, meshProps, massGrams, bomRows, partDims, csvFromRows, dxfFromLayers, packMesh, unpackMesh, VIEW_TO_VIEWER, sheetProject, holeList, viewEdges, chainPolylines, cleanViewLines, sectionFit, profileArea,
+} from './logic.js?v=20261204a';
+import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261203a';
-import { openCad2D } from './cad2d.js?v=20261202a';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261204a';
+import { openCad2D } from './cad2d.js?v=20261204a';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
-import { openCutOpt } from './cutopt-ui.js?v=20261202a';
-import { createMfg } from './mfg-ui.js?v=20261129k';
+import { openCutOpt } from './cutopt-ui.js?v=20261204a';
+import { createMfg } from './mfg-ui.js?v=20261204a';
 import { ustaGozu } from './ustagozu.js?v=20261129k';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261129a';
-import { openSase } from './sase-ui.js?v=20261202a';
-import { SASE_HAZIR } from './sase.js?v=20261202a';
-import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261202a';
-import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261202a';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204a';
+import { openSase } from './sase-ui.js?v=20261204a';
+import { SASE_HAZIR } from './sase.js?v=20261204a';
+import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261204a';
+import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261204a';
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
-import { analyzeAssembly } from './assembly.js?v=20261202a';
-import { planReport as weldReport } from './welds.js?v=20261202a';
-import { altCons as weldAltCons } from './weld-ui.js?v=20261202a';
+import { analyzeAssembly } from './assembly.js?v=20261204a';
+import { planReport as weldReport } from './welds.js?v=20261204a';
+import { altCons as weldAltCons } from './weld-ui.js?v=20261204a';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261202a';
-import { createSimUI } from './sim-ui.js?v=20261202a';
+import { createAssemblyUI } from './assembly-ui.js?v=20261204a';
+import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261202a';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis } from './mfgcheck.js?v=20261204a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
 import { machinePose } from './kin.js?v=20261112u';
 import { createOcctUI } from './occt-ui.js?v=20261203a';
 import * as DLK from './delik.js?v=20261120b';
+import * as SACD from './sac-delik.js?v=20261204a';
+import * as ABK from './abkant.js?v=20261204a';
+import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
-import { createFemUI } from './fem-ui.js?v=20261202a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261203b';
+import { createFemUI } from './fem-ui.js?v=20261204a';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
-import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261203b';
-import { createMekaUI } from './meka/ui.js?v=20261129b';
-import * as ELM from './elemanlar.js?v=20261203b';
-import { openElemanlar } from './eleman-ui.js?v=20261203c';
+import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261204a';
+import { createMekaUI } from './meka/ui.js?v=20261204a';
+import * as ELM from './elemanlar.js?v=20261204a';
+import { openElemanlar } from './eleman-ui.js?v=20261204a';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -496,16 +499,20 @@ function drawEdges() {
 /* ---- malzemeler, CSG ---- */
 const DEFAULT_COLOR = '#38bdf8';
 const matCache = new Map();
+const malzemeYuvasi = new WeakMap();   // malzeme → yuva anahtarı
 function matFor(color, p) {
   const sunum = settings.gorunum === 'sunum';
   const mid = p && p.mat || settings.mat || '';
-  const key = sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR;
+  // renksiz parçada malzeme türü normal görünüşte de ayrı nesne (görünüşü aynı): malzeme ↔ yuva bire bir kalsın
+  const key = sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR + '|' + mid;
   let m = matCache.get(key);
   if (!m) {
-    m = sunum ? sunumMalzeme(color, mid) : new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.5, metalness: 0.1 });
+    m = sunum ? sunumMalzeme(color, mid) : new THREE.MeshStandardMaterial({ color: new THREE.Color(color || DEFAULT_COLOR), roughness: 0.5, metalness: 0.1 });
     matCache.set(key, m);
     applySectionTo(m);
   }
+  // yuva: görünüş kipinden bağımsız malzeme kimliği (renk; renksizse malzeme türü). Saklı CSG sonuçları kip değişince yuvadan yeni malzemeye bağlanır
+  malzemeYuvasi.set(m, (color || '') + '|' + (color ? '' : mid));
   return m;
 }
 const capMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.BackSide });
@@ -934,36 +941,124 @@ const modelParts = () => parts.filter((p, i) => !p.hidden && (rollTo == null || 
 const ADA_PAY = 0.01;   // kutular en az bu kadar iç içe girmeli: yalnız değen (yüz yüze oturan) parçalar ayrı ada kalır, kesişen parçalar birleşir
 const kutusu = (geo) => { if (!geo.boundingBox) geo.computeBoundingBox(); return geo.boundingBox.clone(); };
 const degerMi = (a, b) => a.min.x < b.max.x - ADA_PAY && b.min.x < a.max.x - ADA_PAY && a.min.y < b.max.y - ADA_PAY && b.min.y < a.max.y - ADA_PAY && a.min.z < b.max.z - ADA_PAY && b.min.z < a.max.z - ADA_PAY;
+// Hız için iki şey daha (sonuç yine aynı):
+// - Art arda gelen eklemeler toplanır, birbirine değen gruplar küçükten büyüğe ikişer ikişer birleştirilir
+//   (A ∪ B ∪ C sırasız; zincir halinde büyüyen tek gövdeye her parçayı tek tek katmaktan çok daha az iş).
+// - Her ara sonuç parça verisinden çıkan bir anahtarla saklanır; bir parça değişince yalnız onun girdiği işlemler yeniden yapılır.
+let csgBellek = new Map();   // anahtar → Brush (son kurulumun ara sonuçları)
+const ozet = (str) => {   // kısa, sabit karma (cyrb53)
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+};
+// kapalı yüzey ağının işaretli hacmi (dizinli ya da dizinsiz; CSG sonucunda çizim aralığı kadar)
+function hacim(g) {
+  const P = g.attributes.position.array, I = g.index ? g.index.array : null;
+  const n = I ? g.index.count : Math.min(g.attributes.position.count, isFinite(g.drawRange.count) ? g.drawRange.start + g.drawRange.count : Infinity);
+  const s0 = I ? 0 : g.drawRange.start || 0;
+  let v = 0;
+  for (let t = s0; t + 2 < n; t += 3) {
+    const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, c = (I ? I[t + 2] : t + 2) * 3;
+    v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+  }
+  return v / 6;
+}
+const malzemeAnahtari = (m) => (Array.isArray(m) ? m.map((x) => malzemeYuvasi.get(x) || x.uuid).join(',') : malzemeYuvasi.get(m) || m.uuid);
 function buildResult(useColors) {
   const vis = modelParts();
   evaluator.useGroups = useColors;
   const baseColor = vis[0].color;
   const brushes = [];
-  const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool }
+  const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool, a: anahtar }
+  const yeniBellek = new Map();
+  const yuvaMalzeme = new Map();   // bu kurulumun yuva → malzeme eşlemesi (görünüş kipi değiştiyse saklı sonuçların malzemesi yenilenir)
+  const yenile = (x) => { const y = malzemeYuvasi.get(x); return (y != null && yuvaMalzeme.get(y)) || x; };
+  const isle = (anahtar, yap) => {   // anahtar yoksa (veri karmaya çevrilemedi) her zaman yeniden yapılır
+    let r = anahtar ? csgBellek.get(anahtar) : null;
+    if (r) r.material = Array.isArray(r.material) ? r.material.map(yenile) : yenile(r.material);
+    if (!r) { r = yap(); r.updateMatrixWorld(); }
+    if (anahtar) yeniBellek.set(anahtar, r);
+    return r;
+  };
+  const vsay = (b) => b.geometry.attributes.position.count;
+  let bekleyen = [];   // { b, kutular, a } — henüz adalara katılmamış eklemeler
+  // birleştirme bozuk çıkarsa (çakışık / teğet yüzlerde CSG hacmi şişirebiliyor) null: iki gövde ayrı kalır, görünüş aynıdır
+  const birlestir = (x, y) => {
+    const a = x.a && y.a ? ozet('U' + x.a + '+' + y.a) : null;
+    const r = isle(a, () => {
+      const nx = evaluator.evaluate(x.b, y.b, ADDITION);
+      const vx = hacim(x.b.geometry), vy = hacim(y.b.geometry), vr = hacim(nx.geometry), pay = 0.002 * (Math.abs(vx) + Math.abs(vy)) + 1;
+      nx.saglam = vr <= vx + vy + pay && vr >= Math.max(vx, vy) - pay;
+      return nx;
+    });
+    if (!r.saglam) return null;
+    return { b: r, kutular: x.kutular.concat(y.kutular), kap: x.kap.clone().union(y.kap), uyeler: x.uyeler.concat(y.uyeler), a, bilesen: false };
+  };
+  // iki gövdenin üyelerinden en az birer kutu iç içe giriyor mu (önce tüm kutularla hızlı eleme)
+  const degiyor = (x, y) => degerMi(x.kap, y.kap) && x.kutular.some((k) => degerMi(k, y.kap) && y.kutular.some((q) => degerMi(k, q)));
+  const bosalt = () => {
+    if (!bekleyen.length) return;
+    // düğümler: bekleyen eklemeler + birleşebilen (bileşen olmayan) adalar; birbirine değenler komşu
+    const L = bekleyen.concat(adalar.filter((x) => !x.bilesen));
+    const kalan = adalar.filter((x) => x.bilesen);
+    L.forEach((x) => { x.kom = new Set(); });
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (degiyor(L[i], L[j])) { L[i].kom.add(L[j]); L[j].kom.add(L[i]); }
+    // her adımda birbirine değen çiftlerden en küçüğünü birleştir (değmeyenler hiç birleştirilmez: yan yana kalır).
+    // Birleştirme bozuk çıkarsa küçük olan ayrı gövde olarak bırakılır (bir daha denenmez); böylece en çok parça sayısı kadar boşa deneme olur
+    const canli = new Set(L);
+    const birak = (x) => { canli.delete(x); for (const z of x.kom) z.kom.delete(x); kalan.push(x); };
+    for (;;) {
+      let en = null;
+      for (const x of canli) for (const y of x.kom) {
+        if (x.b.id > y.b.id) continue;   // her çift bir kez
+        const t = vsay(x.b) + vsay(y.b);
+        if (!en || t < en.t) en = { x, y, t };
+      }
+      if (!en) break;
+      const kucuk = vsay(en.x.b) <= vsay(en.y.b) ? en.x : en.y, buyuk = kucuk === en.x ? en.y : en.x;
+      const u = birlestir(kucuk, buyuk);
+      if (!u) { birak(kucuk); continue; }
+      u.kom = new Set([...kucuk.kom, ...buyuk.kom]); u.kom.delete(kucuk); u.kom.delete(buyuk);
+      for (const z of u.kom) { z.kom.delete(kucuk); z.kom.delete(buyuk); z.kom.add(u); }
+      canli.delete(kucuk); canli.delete(buyuk); canli.add(u);
+    }
+    for (const x of canli) kalan.push(x);
+    for (const x of kalan) delete x.kom;
+    adalar.splice(0, adalar.length, ...kalan.map((x) => ({ b: x.b, kutular: x.kutular, kap: x.kap, uyeler: x.uyeler, a: x.a, bilesen: !!x.bilesen })));
+    bekleyen = [];
+  };
   vis.forEach((p, i) => {
-    const m = matFor(i > 0 && p.op === 'sub' ? baseColor : p.color, i > 0 && p.op === 'sub' ? vis[0] : p);
+    const sub = i > 0 && p.op === 'sub';
+    const m = matFor(sub ? baseColor : p.color, sub ? vis[0] : p);
+    yuvaMalzeme.set(malzemeYuvasi.get(m), m);
     const b = makeBrush(p, m);
     brushes.push({ p, geo: b.geometry });
     const box = kutusu(b.geometry);
-    if (!adalar.length) { adalar.push({ b, kutular: [box], bilesen: p.type === 'mesh' }); return; }
-    if (i > 0 && p.op === 'sub') {
-      for (const a of adalar) {
-        if (!a.kutular.some((k) => degerMi(k, box))) continue;
-        const nx = evaluator.evaluate(a.b, b, SUBTRACTION); nx.updateMatrixWorld(); a.b = nx;
+    let a = null;
+    try { a = ozet((sub ? 'S' : 'P') + JSON.stringify(p) + '|' + malzemeAnahtari(m) + '|' + (useColors ? 1 : 0)); } catch (e) { a = null; }
+    if (sub) {
+      bosalt();
+      for (const x of adalar) {
+        if (!degerMi(x.kap, box) || !x.kutular.some((k) => degerMi(k, box))) continue;
+        const na = x.a && a ? ozet('S' + x.a + '-' + a) : null;
+        const onceki = x.b;
+        x.b = isle(na, () => evaluator.evaluate(onceki, b, SUBTRACTION)); x.a = na;
       }
       return;
     }
-    if (p.type === 'mesh') { adalar.push({ b, kutular: [box], bilesen: true }); return; }
-    let r = b, kutular = [box];
-    for (let k = adalar.length - 1; k >= 0; k--) {
-      const a = adalar[k];
-      if (a.bilesen || !a.kutular.some((k) => degerMi(k, box))) continue;   // yalnız üyelerinden birinin içine girdiği adalar
-      const nx = evaluator.evaluate(a.b, r, ADDITION); nx.updateMatrixWorld();
-      r = nx; kutular = kutular.concat(a.kutular);
-      adalar.splice(k, 1);
-    }
-    adalar.push({ b: r, kutular, bilesen: false });
+    if (p.type === 'mesh') { adalar.push({ b, kutular: [box], kap: box, uyeler: [i], bilesen: true, a }); return; }
+    // aynı yerde aynı şekil (ör. "+ Silindir"e art arda basılınca üst üste binen kopyalar): birleştirme sonucu değişmez, ama
+    // tıpatıp çakışan yüzler CSG'yi hem yavaşlatır hem bozar; sonraki kopya öncekinin yerine geçer (renk de sonrakinin)
+    let gk = null;
+    try { gk = ozet(JSON.stringify({ ...p, id: 0, name: '', color: 0, mat: 0, note: 0 })); } catch (e) { gk = null; }
+    const ayni = gk ? bekleyen.findIndex((x) => x.gk === gk) : -1;
+    const yeni = { b, kutular: [box], kap: box, uyeler: [i], a, gk };
+    if (ayni >= 0) { yeni.uyeler = bekleyen[ayni].uyeler.concat([i]); bekleyen.splice(ayni, 1, yeni); } else bekleyen.push(yeni);
   });
+  bosalt();
+  csgBellek = yeniBellek;
   if (adalar.length === 1) return { result: adalar[0].b, brushes };
   return { result: adalarıBirlestir(adalar, useColors), brushes };
 }
@@ -1004,7 +1099,20 @@ function setMsg(text, err) {
 }
 
 let ownedGeos = [];
+// yazarken canlı yeniden çizim: hafif modelde hemen; ağır modelde (son kurulum uzun sürdüyse) yazma durunca bir kez
+// (her tuşta ağır kurulum telefonu kilitliyordu). Başka her yeniden çizim bekleyen işi iptal eder, sonuç hep en güncel veriyle.
+let sonKurulumMs = 0, canliZaman = null;
+function rebuildCanli() {
+  if (sonKurulumMs < 120) { rebuild(false); return; }
+  clearTimeout(canliZaman);
+  canliZaman = setTimeout(() => { canliZaman = null; rebuild(false); }, 250);
+}
 function rebuild(refit) {
+  clearTimeout(canliZaman); canliZaman = null;
+  const kurT0 = performance.now();
+  try { return rebuild0(refit); } finally { sonKurulumMs = performance.now() - kurT0; }
+}
+function rebuild0(refit) {
   const badBefore = mateErr > 1e-2;
   const moved = solveMates();
   if (tab === 'mate' && badBefore !== (mateErr > 1e-2) && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tabbody'))) setTimeout(renderPanel, 0);
@@ -1312,13 +1420,14 @@ function renderPanel() {
     body = p.type === 'frame'
       ? '<div class="lbl h">İskelet</div>' + [['serbest', '✏ Kendin çiz (çizgi → profil)'], ['table', 'Masa iskeleti'], ['box', 'Kutu çerçeve'], ['shelf', 'Raf / sehpa'], ['rect', 'Pano çerçeve']].map(([k, l]) => btn(l, 'frt-' + k, p.fr === k)).join('') +
         (p.fr === 'serbest' ? saseHtml(p) : '') +
-        `<label class="f w2" style="flex:1 0 100%"><span>Profil</span><select data-pf="1">${Object.entries(PROFILES).map(([k, v]) => `<option value="${k}"${p.pf === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>` +
+        `<label class="f w2" style="flex:1 0 100%"><span>Profil</span><select data-pf="1">${profilSecenekleri(p)}</select></label>` +
+        (acikProfil(PROFILES[p.pf]) ? '<div class="lbl" style="flex:1 0 100%">Açık profil (köşebent, UPN, IPE, lama): kesit standart ölçüde, kök yarıçapları çizilmez; ağırlık standart tablodaki kg/m ile. Uçlar düz kesilir (gönye yok).</div>' : '') +
         '<div class="lbl h">Köşe birleşimi</div>' + btn('Alın (90°)', 'frj-butt', p.fj !== 'miter' || !miterOK(p)) + (miterOK(p) ? btn('Gönye (45°)', 'frj-miter', p.fj === 'miter') : '<div class="lbl" style="flex:1 0 100%">Gönye: kendin çizdiğin şasede, pano ve kutu çerçevede, kare ya da yuvarlak profille yapılır.</div>') +
         cutListHtml(p) + btn('📋 Kesim listesi (CSV)', 'fr-csv') + btn('✂ Kesim optimizasyonu (6 m boylara böl)', 'cut-opt') + opBtns
       : p.type === 'sheet'
       ? '<div class="lbl h">Hazır profil</div>' + [['L', 'L köşebent'], ['U', 'U kanal'], ['Z', 'Z profil'], ['hat', 'Şapka'], ['C', 'C (dudaklı)']].map(([k, l]) => btn(l, 'shp-' + k, p.sh === k && p.sm !== 'tava')).join('') +
         '<div class="lbl h">Flanşlı sac</div>' + btn('▭ Tava / kutu (kenar flanşları)', 'shp-tava', p.sm === 'tava') +
-        '<div class="lbl h">Açınım</div>' + btn(p.flat ? '📐 Bükülmüş göster' : '📄 Düz (açınım) göster', 'sh-flat', p.flat) + btn('⬇ Açınım DXF', 'sh-dxf') + opBtns
+        '<div class="lbl h">Açınım</div>' + btn(p.flat ? '📐 Bükülmüş göster' : '📄 Düz (açınım) göster', 'sh-flat', p.flat) + btn('⬇ Açınım DXF', 'sh-dxf') + sacDelikHtml(p) + abkantHtml(p) + opBtns
       : p.type === 'sweep'
       ? '<div class="lbl h">Profil (kesit şekli)</div>' + btn('Daire', 'prof-circle', p.prof === 'circle') + btn('Dikdörtgen', 'prof-rect', p.prof === 'rect') + btn('Boru (içi boş)', 'prof-tube', p.prof === 'tube') +
         '<div class="lbl h">Yol</div>' + btn('Dirsek / yay', 'path-arc', p.path === 'arc') + btn('Helis (yay, vida)', 'path-helix', p.path === 'helix') + btn('Çok noktalı (boru hattı)', 'path-poly', p.path === 'poly') + opBtns
@@ -2162,33 +2271,78 @@ const weldUI = createWeldUI({
 /* ---- Akıllı Ağırlık ve Ağırlık Merkezi ---- */
 // her parçanın kendine ait katısı: parça − (sıralamada kendinden sonra gelen bütün parçalar). Birleştirme sırayla yapıldığı için
 // bir noktadaki malzeme, o noktayı kapsayan son parçaya aittir; böylece oyuklar düşülür, iç içe hacim iki kez sayılmaz.
+// Hız: kutuları yalnız değen (yüz yüze oturan) parçalar çıkarılmaz; hazır bileşenler (ağ parçaları) modeldeki gibi ayrı gövdedir,
+// başka eklemeyle kesişmez (yalnız oyma parçalar onlardan düşülür); her parçanın sonucu anahtarıyla saklanır (bir parça değişince
+// yalnız onu etkileyenler yeniden hesaplanır). Sonuç hacmi tutarsızsa (CSG bozulursa) parçanın kendi hacmi kullanılır (yaklaşık).
+let agirlikBellek = new Map();
 function weightItems() {
-  const B = lastBrushes.map(({ p, geo }) => { if (!geo.boundingBox) geo.computeBoundingBox(); return { p, geo, sub: parts.indexOf(p) > 0 && p.op === 'sub', box: geo.boundingBox }; });
+  const B = lastBrushes.map(({ p, geo }) => {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    let k = null; try { k = ozet(JSON.stringify(p)); } catch (e) { k = null; }
+    return { p, geo, sub: parts.indexOf(p) > 0 && p.op === 'sub', box: geo.boundingBox, k };
+  });
   const keep = evaluator.useGroups;
   evaluator.useGroups = false;
-  const items = [];
+  const items = [], yeni = new Map();
   try {
     B.forEach((b, i) => {
       if (b.sub) return;
-      let tris, exact = true;
-      try {
-        const later = B.slice(i + 1).filter((o) => o.box.intersectsBox(b.box));
-        if (!later.length) tris = geoTris(b.geo);
-        else {
-          let res = new Brush(b.geo.clone()); res.updateMatrixWorld();
-          for (const o of later) {
-            const ob = new Brush(o.geo.clone()); ob.updateMatrixWorld();
-            const nx = evaluator.evaluate(res, ob, SUBTRACTION);
-            res.geometry.dispose(); ob.geometry.dispose();
-            res = nx; res.updateMatrixWorld();
+      let tris, exact = true, ortak = [];   // ortak: düşülmeden bırakılan küçük çakışmalar (montajda birleşik gövde sayılır)
+      const later = B.slice(i + 1).filter((o) => degerMi(o.box, b.box) && (o.sub || (b.p.type !== 'mesh' && o.p.type !== 'mesh')));
+      const anahtar = b.k && later.every((o) => o.k) ? ozet(b.k + '>' + later.map((o) => (o.sub ? 'S' : 'A') + o.k).join(',')) : null;
+      const eski = anahtar && agirlikBellek.get(anahtar);
+      if (eski) { tris = eski.tris; exact = eski.exact; ortak = eski.ortak; }
+      else {
+        try {
+          if (!later.length) tris = geoTris(b.geo);
+          else {
+            const v0 = hacim(b.geo);
+            // başka bir eklemeyle çakışma hacmi (kutuların kesişimi, üst sınır) parçanın %0,5'inden azsa CSG'ye girilmez:
+            // ör. 3 mm sacdan geçen Ø12 mil 432 mm³ (1 dm³ sacın %0,04'ü) ama çakışık yüzlerde saniyeler sürebiliyor.
+            // Atlanan toplam %0,1'i aşarsa parça "tahmini" görünür.
+            let atlanan = 0;
+            const kutuHacmi = (o) => { const k = o.box.clone().intersect(b.box); return Math.max(0, k.max.x - k.min.x) * Math.max(0, k.max.y - k.min.y) * Math.max(0, k.max.z - k.min.z); };
+            const kes = later.filter((o) => {
+              if (o.sub) return true;
+              const kv = kutuHacmi(o);
+              if (kv < 0.005 * Math.abs(v0)) { atlanan += kv; ortak.push(o.p.id); return false; }
+              return true;
+            });
+            const dus = (liste) => {   // b − liste; hacim tutarsızsa null (çakışık yüzlerde CSG bozulabiliyor)
+              let res = new Brush(b.geo.clone()); res.updateMatrixWorld();
+              for (const o of liste) {
+                const ob = new Brush(o.geo.clone()); ob.updateMatrixWorld();
+                const nx = evaluator.evaluate(res, ob, SUBTRACTION);
+                res.geometry.dispose(); ob.geometry.dispose();
+                res = nx; res.updateMatrixWorld();
+              }
+              // sağlamlık: hacim artmamalı ve sonuç parçanın kendi kutusundan taşmamalı (bozuk CSG başıboş köşe üretebiliyor)
+              res.geometry.computeBoundingBox();
+              const kb = res.geometry.boundingBox, pay = 0.01;
+              const icinde = kb.isEmpty() || (kb.min.x >= b.box.min.x - pay && kb.min.y >= b.box.min.y - pay && kb.min.z >= b.box.min.z - pay && kb.max.x <= b.box.max.x + pay && kb.max.y <= b.box.max.y + pay && kb.max.z <= b.box.max.z + pay);
+              const v1 = hacim(res.geometry), ok = icinde && v1 >= -1 && v1 <= v0 + 0.002 * Math.abs(v0) + 1;
+              const t = ok ? geoTris(res.geometry) : null;
+              res.geometry.dispose();
+              return t;
+            };
+            tris = kes.length ? dus(kes) : geoTris(b.geo);
+            if (!tris) {
+              // hepsi birden olmadı: yalnız oyuklar (delikler doğru düşülsün); eklemelerle çakışma birleşik gövde sayılır
+              const oyuk = kes.filter((o) => o.sub), ek = kes.filter((o) => !o.sub);
+              tris = oyuk.length ? dus(oyuk) : geoTris(b.geo);
+              if (!tris) { tris = geoTris(b.geo); exact = false; }   // delikler de düşülemedi
+              for (const o of ek) { ortak.push(o.p.id); atlanan += kutuHacmi(o); }
+            }
+            if (atlanan > 0.001 * Math.abs(v0)) exact = false;
           }
-          tris = geoTris(res.geometry); res.geometry.dispose();
-        }
-      } catch (err) { tris = geoTris(b.geo); exact = false; }
+        } catch (err) { tris = geoTris(b.geo); exact = false; }
+      }
+      if (anahtar) yeni.set(anahtar, { tris, exact, ortak });
       const m = partMat(b.p), custom = Number(b.p.rho) > 0 ? Number(b.p.rho) : null;
-      items.push({ id: b.p.id, name: partName(b.p, parts.indexOf(b.p)), type: b.p.type, p: b.p, tris, exact, material: { id: m.id, name: m.name, rho: m.rho, kind: m.kind }, rho: custom ?? m.rho, rhoSrc: custom != null ? 'özel' : b.p.mat ? 'malzeme' : 'varsayılan' });
+      items.push({ id: b.p.id, name: partName(b.p, parts.indexOf(b.p)), type: b.p.type, p: b.p, tris, exact, ortak, material: { id: m.id, name: m.name, rho: m.rho, kind: m.kind }, rho: custom ?? m.rho, rhoSrc: custom != null ? 'özel' : b.p.mat ? 'malzeme' : 'varsayılan' });
     });
   } finally { evaluator.useGroups = keep; }
+  agirlikBellek = yeni;
   return items;
 }
 let wgtCache = { key: null, res: null };
@@ -2366,7 +2520,7 @@ function ownItems() {
 }
 function asmModel() {
   ownItems();
-  const solids = asmItemsCache.items.map((it) => ({ id: it.id, name: it.name, type: it.type, op: 'add', tris: it.tris, p: it.p, material: it.material }));
+  const solids = asmItemsCache.items.map((it) => ({ id: it.id, name: it.name, type: it.type, op: 'add', tris: it.tris, p: it.p, material: it.material, ortak: it.ortak }));
   const holes = lastBrushes.filter(({ p }) => parts.indexOf(p) > 0 && p.op === 'sub').map(({ p, geo }) => ({ id: p.id, name: partName(p, parts.indexOf(p)), type: p.type, op: 'sub', tris: geoTris(geo), p }));
   const mates = [];
   for (const A of parts) for (const m of A.mates || []) mates.push([A.id, m.b, m.t]);
@@ -2847,16 +3001,94 @@ function exportCutList(p) {
   saveBlob(new Blob([csvFromRows(rows)], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
   toast('Kesim listesi indirildi');
 }
+function abkantHtml(p) {
+  const c = sheetCalc(p);
+  if (!c.ok || !c.bends.length) return '';
+  const P = ABK.abkantPlani(ABK.sacBukumleri(c), { T: c.T, R: c.R, mat: p.mat || settings.mat || 'celik', Rm: p.abRm, V: p.abV });
+  const f = (v, n = 1) => fmtNum(v, n).replace('.', ',');   // Türkçe ondalık virgül
+  const tablo = '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:4px"><tr style="color:#94a3b8;text-align:left"><th>Büküm</th><th>Boy</th><th>Kısa kanat</th><th>Kuvvet</th></tr>' +
+    P.satir.map((r) => `<tr><td>${esc(r.ad)}</td><td>${f(r.L, 0)} mm</td><td style="color:${r.flansOk ? '#22c55e' : '#f87171'}">${f(r.kisa)} mm${r.flansOk ? '' : ' ✗'}</td><td>${r.ton != null ? f(r.ton, 2) + ' ton (' + f(r.kN, 1) + ' kN)' : '—'}</td></tr>`).join('') + '</table>';
+  return '<div class="lbl h">🔧 Abkant (havada büküm)</div>' +
+    `<label class="f"><span>V kalıp ağzı (mm)</span><select data-abv="1"><option value="0"${p.abV ? '' : ' selected'}>Otomatik (V${ABK.vSec(c.T)} ≈ ${c.T < 12.7 ? 8 : 10} × T)</option>${ABK.V_STANDART.map((v) => `<option value="${v}"${p.abV === v ? ' selected' : ''}>V${v}</option>`).join('')}</select></label>` +
+    `<label class="f"><span>Rm çekme dayanımı (MPa)</span><input type="number" step="any" data-abrm="1" value="${p.abRm || ''}" placeholder="${P.rmAralik ? P.rmAralik[0] + '–' + P.rmAralik[1] + ' (üst sınır alındı)' : 'gir'}"></label>` +
+    `<div style="flex:1 0 100%;font-size:13.5px">V${P.V} · oluşan iç yarıçap ≈ <b>${f(P.ri, 2)} mm</b> · en kısa kanat ≈ <b>${f(P.b)} mm</b>` + (P.rm ? ` · en büyük kuvvet <b>${f(P.enBuyukTon, 2)} ton</b> (Rm ${P.rm} MPa)` : '') + '</div>' +
+    `<div style="flex:1 0 100%">${tablo}</div>` +
+    P.uyarilar.map((u) => `<div style="flex:1 0 100%;font-size:13px;color:${u.sev === 'warn' ? '#fbbf24' : '#94a3b8'};margin:2px 0">${u.sev === 'warn' ? '⚠ ' : 'ℹ '}${esc(u.metin)}</div>`).join('') +
+    '<div class="lbl" style="flex:1 0 100%">Yaklaşık değerler (Amada tablosu, F = 1,42 × Rm × T² × L / V). Makinenin ve kalıbın ton sınırını aşma; kesin değer için kalıp üreticisinin tablosuna bak.</div>';
+}
+// profil seçimi gruplu; açık profiller (L, U, I, lama) yalnız çizerek kurulan şasede (hazır iskeletler kutu / boru için tasarlandı)
+function profilSecenekleri(p) {
+  const G = [['Kutu ve dikdörtgen', (v) => v.kind === 'rect'], ['Boru', (v) => v.kind === 'round'], ['Köşebent (EN 10056-1)', (v) => v.kind === 'L'], ['U profil (UPN)', (v) => v.kind === 'U'], ['I profil (IPE)', (v) => v.kind === 'I'], ['Lama', (v) => v.kind === 'flat']];
+  return G.map(([ad, f]) => {
+    const L = Object.entries(PROFILES).filter(([, v]) => f(v));
+    if (!L.length) return '';
+    return `<optgroup label="${esc(ad)}">` + L.map(([k, v]) => { const kapali = acikProfil(v) && p.fr !== 'serbest'; return `<option value="${k}"${p.pf === k ? ' selected' : ''}${kapali ? ' disabled' : ''}>${esc(v.name)}${kapali ? ' (yalnız ✏ Kendin çiz)' : ''}</option>`; }).join('') + '</optgroup>';
+  }).join('');
+}
+function sacDelikHtml(p) {
+  let D = null;
+  try { D = sacAcinimDelikleri(p); } catch (e) { return ''; }
+  if (p.sm === 'tava') return '<div class="lbl" style="flex:1 0 100%">Tava açınımına delik aktarımı henüz yok: delikleri açınım DXF\'inde kendin işaretle.</div>';
+  if (!D || !(D.ok.length + D.disarida.length)) return '<div class="lbl" style="flex:1 0 100%">Delik yok. Sacı kesen silindir / kutu oyuklar (Yüz sekmesi → delik) açınım DXF\'ine kendiliğinden geçer.</div>';
+  const satir = (renk, t) => `<div style="flex:1 0 100%;font-size:13px;color:${renk};margin:2px 0">${t}</div>`;
+  return satir('#22c55e', '✓ ' + D.ok.length + ' delik / kesik açınıma aktarılır (DELIK katmanı)') +
+    D.uyarilar.map((u) => satir(u.sev === 'warn' ? '#fbbf24' : '#94a3b8', (u.sev === 'warn' ? '⚠ ' : 'ℹ ') + esc(u.metin))).join('') +
+    D.disarida.map((x) => satir('#f87171', '✗ ' + esc(x.ad) + ': ' + esc(x.neden))).join('');
+}
+// sac parçayı kesen oyuklar (kendisinden sonra gelen, kutusu sacın kutusuna giren silindir / kutu oyuklar) sacın kendi
+// koordinatında: kesit (x, y) + derinlik z (0..W). Dönüş: { kesikler, desteksiz: [ad] } ya da tava / bilinmeyen için null
+function sacKesikleri(p) {
+  const c = sheetCalc(p);
+  if (!c.ok || c.tava) return null;
+  const i0 = parts.indexOf(p), sb = lastBrushes.find((b) => b.p === p);
+  if (!sb) return { kesikler: [], desteksiz: [] };
+  if (!sb.geo.boundingBox) sb.geo.computeBoundingBox();
+  const kutuS = sb.geo.boundingBox;
+  const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pos(p.rx) * RAD, pos(p.ry) * RAD, pos(p.rz) * RAD, 'XYZ'));
+  const Rt = R.clone().transpose();
+  const hgt = partHeight(p);
+  // düz gösterimde (açınım) yerel x = s − L/2, z = y − W/2; bükülmüşte kesit kutusunun ortası
+  const xs = c.poly.map((q) => q[0]), ys = c.poly.map((q) => q[1]);
+  const orta = p.flat ? [c.flatL / 2, 0, c.W / 2] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, c.W / 2];
+  const yerel = (v) => { const q = new THREE.Vector3(v[0] - pos(p.x), v[1] - pos(p.y), v[2] - pos(p.z)).applyMatrix4(Rt); return [q.x + orta[0], q.y - hgt / 2 + orta[1], q.z + orta[2]]; };
+  const yon = (v) => { const q = new THREE.Vector3(...v).applyMatrix4(Rt).normalize(); return [q.x, q.y, q.z]; };
+  const kesikler = [], desteksiz = [];
+  for (const b of lastBrushes) {
+    const q = b.p, j = parts.indexOf(q);
+    if (j <= i0 || q.op !== 'sub') continue;
+    if (!b.geo.boundingBox) b.geo.computeBoundingBox();
+    if (!degerMi(b.geo.boundingBox, kutuS)) continue;
+    const ad = partName(q, j);
+    const Rq = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pos(q.rx) * RAD, pos(q.ry) * RAD, pos(q.rz) * RAD, 'XYZ'));
+    const ek = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(Rq); return [v.x, v.y, v.z]; };
+    const h = partHeight(q), merkez = (() => { const v = ek(0, h / 2, 0); return [pos(q.x) + v[0], pos(q.y) + v[1], pos(q.z) + v[2]]; })();
+    if (q.type === 'cylinder' && !(pos(q.r) > 0.05 || pos(q.c) > 0.05)) kesikler.push({ ad, tur: 'daire', c: yerel(merkez), n: yon(ek(0, 1, 0)), r: clamp(q.d) / 2 });
+    else if (q.type === 'box' && !(pos(q.tp) > 0.01)) kesikler.push({ ad, tur: 'kutu', c: yerel(merkez), eksenler: [[yon(ek(1, 0, 0)), clamp(q.w) / 2], [yon(ek(0, 1, 0)), h / 2], [yon(ek(0, 0, 1)), clamp(q.l) / 2]] });
+    else desteksiz.push(ad);
+  }
+  return { kesikler, desteksiz };
+}
+// açınım düz gösterimdeyse sacın kendi "düz" düzlemi: tek düz kısım (s, z) — delikler doğrudan
+function sacAcinimDelikleri(p) {
+  const c = sheetCalc(p), K = sacKesikleri(p);
+  if (!K) return null;
+  const cc = p.flat ? { ...c, segs: [{ tur: 'duz', x: 0, y: 0, h: 0, L: c.flatL, s0: 0 }] } : c;
+  const r = SACD.sacDelikleri(cc, K.kesikler);
+  for (const ad of K.desteksiz) r.disarida.push({ ad, neden: 'şekilli oyuk (yalnız silindir ve kutu oyuklar aktarılıyor)' });
+  return r;
+}
 function exportFlatDXF(p) {
   const c = sheetCalc(p);
   if (!c.ok) { toast('Açınım hesaplanamadı: ' + c.err); return; }
   const fl = sheetFlatLines(c);
+  const D = sacAcinimDelikleri(p), dc = D ? SACD.delikCizgileri(D) : { daireler: [], cizgiler: [] };
   const dxf = dxfFromLayers([
     { name: 'KONTUR', color: 7, linetype: 'CONTINUOUS', lines: fl.outline },
     { name: 'BUKUM', color: 1, linetype: 'CENTER', lines: fl.bendLines },
+    ...(dc.daireler.length || dc.cizgiler.length ? [{ name: 'DELIK', color: 7, linetype: 'CONTINUOUS', lines: dc.cizgiler, circles: dc.daireler }] : []),
   ]);
   saveBlob(new Blob([dxf], { type: 'application/dxf' }), fileBase() + '-' + (p.name || 'sac').replace(/[^\w\-çğıöşüÇĞİÖŞÜ ]+/g, '_') + '-acinim.dxf');
-  toast('Açınım DXF indirildi: ' + fmtNum(c.flatL, 2) + ' × ' + fmtNum(c.W, 2) + ' mm, ' + c.bends.length + ' büküm (kırmızı eksen çizgileri)');
+  toast('Açınım DXF indirildi: ' + fmtNum(c.flatL, 2) + ' × ' + fmtNum(c.W, 2) + ' mm, ' + c.bends.length + ' büküm (kırmızı eksen çizgileri)' + (D && D.ok.length ? ', ' + D.ok.length + ' delik / kesik' : '') + (D && D.disarida.length ? '; ' + D.disarida.length + ' oyuk aktarılamadı (Tür sekmesinde nedeni)' : ''));
 }
 function exportDXF() {
   if (!lastClean || !lastClean.boundingBox) { toast('Önce bir model olmalı'); return; }
@@ -3936,7 +4168,9 @@ function linkTap(cx, cy) {
   toast('Eksen noktası belirlendi.');
 }
 document.addEventListener('change', (e) => {
+  if (canliZaman) rebuild(false);   // yazma bitti (Enter / alan değişti): bekleyen canlı çizimi hemen yap
   const el = e.target;
+  if (el.dataset && el.dataset.abrm !== undefined) { const c = cur(); commit(); const v = el.valueAsNumber; if (v > 0) c.abRm = v; else delete c.abRm; renderPanel(); scheduleSave(); return; }
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc || el.dataset.mkg)) { mekaUI.input(el); return; }
@@ -4056,14 +4290,17 @@ function strengthPanel(p) {
   const F = Math.max(Number(cp.lkg) || 0, 0) * 9.81;
   if (p.type === 'frame') {
     const c = frameCalc(p), Fm = frameMembers(p), pr = c.pr;
-    const sec = pr.kind === 'round' ? { kind: 'round', d: pr.w, t: pr.t } : { kind: 'rect', b: pr.h, h: pr.w, t: pr.t };
-    const span = Math.max(...Fm.members.filter((x) => x.role !== 'Dikme').map((x) => Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1], x.b[2] - x.a[2])), 1);
+    const yatay = Fm.members.filter((x) => x.role !== 'Dikme'), uzun = yatay.reduce((b0, x) => (!b0 || Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1], x.b[2] - x.a[2]) > Math.hypot(b0.b[0] - b0.a[0], b0.b[1] - b0.a[1], b0.b[2] - b0.a[2]) ? x : b0), null);
+    // açık profil: kesit konturundan, yük (düşey) kesitte hangi yöndeyse o yönde eğilme (u, v: çubuğun kesit eksenleri)
+    const sec = acikProfil(pr) ? { kind: 'poly', P: kesitKontur(pr), g: uzun && uzun.u && uzun.v && (Math.abs(uzun.u[1]) + Math.abs(uzun.v[1]) > 1e-6) ? [uzun.u[1], uzun.v[1]] : [0, 1] }
+      : pr.kind === 'round' ? { kind: 'round', d: pr.w, t: pr.t } : { kind: 'rect', b: pr.h, h: pr.w, t: pr.t };
+    const span = Math.max(...yatay.map((x) => Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1], x.b[2] - x.a[2])), 1);
     h += '<div class="lbl h">Yük testi</div>' + cfield('Üstteki toplam yük (kg)', 'lkg', 'deg');
     const rr = beamCheck(span, sec, m, F / 2, 'simple', 'udl');
     h += res('En uzun kuşak (' + lenText(span) + ', yükün yarısı yayılı)', rr);
     const legs = Fm.members.filter((x) => x.role === 'Dikme'), legL = legs.length ? Math.hypot(legs[0].b[1] - legs[0].a[1], 0) : 0;
     if (legs.length) {
-      const Pcr = eulerBuckling(legL, sec, m, 1), per = F / legs.length, A = (sec.kind === 'round' ? Math.PI * (sec.d ** 2 - Math.max(sec.d - 2 * sec.t, 0) ** 2) / 4 : sec.b * sec.h - Math.max(sec.b - 2 * sec.t, 0) * Math.max(sec.h - 2 * sec.t, 0));
+      const Pcr = eulerBuckling(legL, sec, m, 1), per = F / legs.length, A = sec.kind === 'poly' ? sectionProps(sec).A : (sec.kind === 'round' ? Math.PI * (sec.d ** 2 - Math.max(sec.d - 2 * sec.t, 0) ** 2) / 4 : sec.b * sec.h - Math.max(sec.b - 2 * sec.t, 0) * Math.max(sec.h - 2 * sec.t, 0));
       const sfB = per > 0 ? Pcr / per : Infinity, sfC = per > 0 ? m.sy * A / per : Infinity, sfL = Math.min(sfB, sfC);
       const col = sfL >= 3 ? '#4ade80' : sfL >= 1.5 ? '#facc15' : '#f87171';
       h += `<div style="flex:1 0 100%;border:1px solid ${col};border-radius:8px;padding:6px 8px;margin-top:4px;font-size:13px"><b>Dikmeler (${legs.length} adet, ${lenText(legL)})</b> — burkulma güvenliği <b style="color:${col}">${isFinite(sfL) ? f(sfL, 1) : '∞'}</b> · en fazla yaklaşık <b>${f(Math.min(Pcr, m.sy * A) * legs.length / 3 / 9.81, 0)} kg</b> (3 kat güvenlikle)</div>`;
@@ -5475,7 +5712,7 @@ document.addEventListener('click', (e) => {
   if (act === 'frt-serbest') { commit(); if (!(p.dg && p.dg.length)) { const H = SASE_HAZIR.masa; p.dg = H.dg.map((q) => q.slice()); p.ck = H.ck.map((c) => c.slice()); p.fd = H.fd; } p.fr = 'serbest'; refreshAll(true); saseAc(p); return; }
   if (act === 'fr-sase') { if (p && p.type === 'frame') saseAc(p); return; }
   if (act.startsWith('frb-')) { commit(); p.fb = act.slice(4); refreshAll(); return; }
-  if (act.startsWith('frt-')) { commit(); p.fr = act.slice(4); refreshAll(); return; }
+  if (act.startsWith('frt-')) { commit(); p.fr = act.slice(4); if (acikProfil(PROFILES[p.pf])) { p.pf = 'k40'; toast('Hazır iskelet kutu / boru profil içindir: Kutu 40×40×2 seçildi'); } refreshAll(); return; }
   if (act === 'fr-csv') { exportCutList(p); return; }
   if (act === 'cut-opt') { openCutOpt({ name: fileBase(), fromCad: cadCutPieces }); return; }
   if (act.startsWith('frj-')) { commit(); p.fj = act.slice(4); refreshAll(); return; }
@@ -5666,7 +5903,7 @@ document.addEventListener('input', (e) => {
     if (key !== lastKey || now - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = key; lastAt = now;
     setJointVal(c, el.valueAsNumber);
-    rebuild(false);
+    rebuildCanli();
     const isH = c.joint.type === 'hinge';
     const jl = document.querySelector('[data-jl]');
     if (jl) jl.textContent = (isH ? 'Açı: ' + fmtNum(c.joint.val, 1) + '°' : 'Kayma: ' + lenText(c.joint.val));
@@ -5689,12 +5926,12 @@ document.addEventListener('input', (e) => {
     v.deg = { ...(v.deg || {}) };
     const x = el.value.trim();
     if (x) v.deg[vad] = x.slice(0, 500); else delete v.deg[vad];
-    applyParams(); rebuild(false); paramInfoUpdate(cur()); scheduleSave();
+    applyParams(); rebuildCanli(); paramInfoUpdate(cur()); scheduleSave();
     return;
   }
   if (d.pv || d.pe || d.roll) {
     const c = cur();
-    if (d.roll) { const v = Math.round(el.valueAsNumber); rollTo = v >= parts.length ? null : Math.max(1, v); const rv = document.getElementById('roll-v'); if (rv) rv.textContent = (rollTo ?? parts.length) + ' / ' + parts.length; rebuild(false); return; }
+    if (d.roll) { const v = Math.round(el.valueAsNumber); rollTo = v >= parts.length ? null : Math.max(1, v); const rv = document.getElementById('roll-v'); if (rv) rv.textContent = (rollTo ?? parts.length) + ' / ' + parts.length; rebuildCanli(); return; }
     const skey = (d.pv ? 'pv.' + d.pv : c.id + '.pe.' + d.pe), snow = Date.now();
     if (skey !== lastKey || snow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = skey; lastAt = snow;
@@ -5708,7 +5945,7 @@ document.addEventListener('input', (e) => {
       if (ex) c.eq[d.pe] = ex; else delete c.eq[d.pe];
       if (!Object.keys(c.eq).length) delete c.eq;
     }
-    applyParams(); rebuild(false); paramInfoUpdate(c); scheduleSave();
+    applyParams(); rebuildCanli(); paramInfoUpdate(c); scheduleSave();
     return;
   }
   if (d.fl || d.tkg) {
@@ -5718,7 +5955,7 @@ document.addEventListener('input', (e) => {
     if (skey !== lastKey || snow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = skey; lastAt = snow;
     if (d.fl) { c.fl = { ...(c.fl || {}), [d.fl]: Math.max(fromUnit(v, settings.unit), 0) }; } else c.kg = Math.max(fromUnit(v, settings.unit), 0);
-    rebuild(false); tavaInfoUpdate(c); scheduleSave();
+    rebuildCanli(); tavaInfoUpdate(c); scheduleSave();
     return;
   }
   if (d.seg) {
@@ -5729,13 +5966,15 @@ document.addEventListener('input', (e) => {
     lastKey = skey; lastAt = snow;
     c.seg[+si][key] = key === 'L' ? fromUnit(v, settings.unit) : v;
     c.sh = 'custom';
-    rebuild(false);
+    rebuildCanli();
     const info = document.querySelector('#tabbody .lbl:last-of-type');
     const sc = sheetCalc(c);
     if (info) { info.innerHTML = sc.ok ? 'Açınım boyu: <b>' + lenText(sc.flatL) + '</b> × ' + lenText(sc.W) + ' · ' + sc.bends.length + ' büküm' : '⚠ ' + sc.err; info.style.color = sc.ok ? '#cbd5e1' : '#f87171'; }
     scheduleSave();
     return;
   }
+  if (d.abv !== undefined) { const c = cur(); commit(); if (+el.value) c.abV = +el.value; else delete c.abV; renderPanel(); scheduleSave(); return; }
+  if (d.abrm !== undefined) return;   // Enter / alan değişince (change) işlenir: yazarken panel yeniden çizilmesin
   if (d.pmat) { commit(); cur().mat = el.value; refreshAll(); return; }
   if (d.pf) { commit(); cur().pf = el.value; refreshAll(); return; }
   if (d.dc) { commit(); drawCfg = drawSan({ ...drawCfg, [d.dc]: d.dc === 'ra' ? +el.value : el.value }); renderPanel(); scheduleSave(); return; }
@@ -5768,7 +6007,7 @@ document.addEventListener('input', (e) => {
     if (mkey !== lastKey || mnow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = mkey; lastAt = mnow;
     m.v = d.u === 'len' ? fromUnit(el.valueAsNumber, settings.unit) : el.valueAsNumber;
-    rebuild(false); scheduleSave();
+    rebuildCanli(); scheduleSave();
     return;
   }
   if (d.pt) {
@@ -5778,7 +6017,7 @@ document.addEventListener('input', (e) => {
     if (pkey !== lastKey || pnow - lastAt > 1500) { commit(); updateToolbar(); }
     lastKey = pkey; lastAt = pnow;
     c.pts[pi][ax] = fromUnit(el.valueAsNumber, settings.unit);
-    rebuild(false);
+    rebuildCanli();
     scheduleSave();
     return;
   }
@@ -5791,7 +6030,7 @@ document.addEventListener('input', (e) => {
   const setv = () => { cur()[k] = d.u === 'deg' ? el.valueAsNumber : fromUnit(el.valueAsNumber, settings.unit); };
   if (POSE_KEYS.includes(k)) carry(cur(), setv); else setv();
   if (cur().gear && DISLI_ANAHTAR.includes(k)) { const once = cur().h; regenGear(cur()); if (cur().h !== once) syncInputs(); }
-  rebuild(false);
+  rebuildCanli();
   if (cur().sm === 'tava') tavaInfoUpdate(cur());
   scheduleSave();
 });
@@ -6482,7 +6721,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { get rebuildCount() { return rebuildCount; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();

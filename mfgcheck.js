@@ -15,7 +15,7 @@
 //   - Profil / ölçü: geçersiz ölçüler, uygulanamayan iskelet ölçüleri, stok boyundan uzun ya da çok kısa elemanlar, malzeme uyumu.
 // Yapılamayan kontroller (ör. kapalı olmayan yüzey) rapora "yapılamadı" diye yazılır; asla başarılı gösterilmez.
 
-import { frameMembers, PROFILES, miterOK } from './logic.js?v=20261203a';
+import { frameMembers, PROFILES, miterOK } from './logic.js?v=20261204a';
 
 const TOL = 0.05;          // temas toleransı (mm)
 const DEPTH_MIN = 0.2;     // bundan sığ iç içe geçme çakışma sayılmaz (mm)
@@ -149,8 +149,10 @@ function rayTri(o, d, t, i) {
   const v = (d[0] * qx + d[1] * qy + d[2] * qz) * id;
   if (v < 0 || u + v > 1) return -1;
   const tt = (e2x * qx + e2y * qy + e2z * qz) * id;
+  KENAR_VURUS = Math.min(u, v, 1 - u - v) < 1e-6;   // vuruş üçgenin kenarında / köşesinde mi (komşu üçgen de aynı noktayı vurur)
   return tt > 1e-9 ? tt : -1;
 }
+let KENAR_VURUS = false;
 function rayCount(mesh, o, d) {
   const { nodes, idx } = mesh.bvh, inv = d.map((x) => 1 / (x || 1e-30)), t = mesh.t;
   if (!nodes.length) return 0;
@@ -159,13 +161,14 @@ function rayCount(mesh, o, d) {
   while (st.length) {
     const nd = nodes[st.pop()];
     if (!rayBox(o, inv, nd.min, nd.max, Infinity)) continue;
-    if (nd.l < 0) { for (let j = nd.s; j < nd.e; j++) { const h = rayTri(o, d, t, idx[j] * 9); if (h > 0) hits.push(h); } }
+    if (nd.l < 0) { for (let j = nd.s; j < nd.e; j++) { const h = rayTri(o, d, t, idx[j] * 9); if (h > 0) hits.push([h, KENAR_VURUS]); } }
     else st.push(nd.l, nd.r);
   }
-  // paylaşılan kenardan iki kez sayılan vuruşları birleştir
-  hits.sort((a, b) => a - b);
+  // paylaşılan kenardan iki kez sayılan vuruşları birleştir. Yalnız kenar vuruşları birleşir: iç içe kabuklu ağlarda (ör. göbek ile
+  // flanş deliği aynı silindir yüzünde) iki ayrı kabuğun yüzünü içinden vuran ışın iki kez sayılmalı, yoksa parite bozulur
+  hits.sort((a, b) => a[0] - b[0]);
   let c = 0;
-  for (let i = 0; i < hits.length; i++) if (!i || hits[i] - hits[i - 1] > 1e-7) c++;
+  for (let i = 0; i < hits.length; i++) if (!i || hits[i][0] - hits[i - 1][0] > 1e-7 || !(hits[i][1] && hits[i - 1][1])) c++;
   return c;
 }
 function rayAny(mesh, o, d, tmax) {

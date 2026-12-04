@@ -1,7 +1,7 @@
 // Tek fotoğraftan tahmini model (Mod A): sunucunun (supabase/functions/foto-model) temizlenmiş yanıtını uygulama parçalarına
 // çevirir, bilinen ölçüye göre ölçekler. Saf fonksiyonlar (tests/scan.test.mjs). Ölçüler TAHMİNDİR; parça adları bunu söyler.
 
-import { sweepTris } from '../logic.js?v=20261203a';
+import { sweepTris } from '../logic.js?v=20261204a';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { delikParcalari, kamaParcasi, disEkle } from './ozellik-ac.js?v=20261203b';
 

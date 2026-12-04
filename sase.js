@@ -7,6 +7,8 @@
 // Birleşim kuralı (atölye alışkanlığı): bir düğümde tam boy giden çubuk önce içinden geçen çubuk, yoksa dikme, sonra yatay, en son
 //   derinlik bağlantısı; eşitlikte uzun olan. Diğerleri onun yüzüne alınla (gerekirse açılı) kesilir; tam boy giden çubuk köşede
 //   diğerlerini örtecek kadar uzatılır. Aynı doğrultudaki çizgiler tek çubuk sayılır; çapraz geçen ikinci çubuk ikiye bölünür.
+import * as KS from './kesit.js?v=20261204a';
+
 const EPS = 1e-6;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -159,7 +161,7 @@ export function saseUyeler(p, pr0, profiller = {}) {
     if (!uc.length) continue;
     const P = N[n];
     if (!gec.length && uc.length === 1) continue;   // serbest uç: düz kesim
-    if (!gec.length && uc.length === 2 && S.fj === 'miter' && uc[0].m.pr === uc[1].m.pr && (uc[0].m.pr.kind === 'round' || uc[0].m.pr.w === uc[0].m.pr.h) && dot(uc[0].e, uc[1].e) > -0.9998) {
+    if (!gec.length && uc.length === 2 && S.fj === 'miter' && uc[0].m.pr === uc[1].m.pr && !KS.ACIK.has(uc[0].m.pr.kind) && (uc[0].m.pr.kind === 'round' || uc[0].m.pr.w === uc[0].m.pr.h) && dot(uc[0].e, uc[1].e) > -0.9998) {
       const [x, y] = uc;
       const nx = norm(sub(x.e, y.e)), ny = mul(nx, -1);
       if (x.A) x.m.capA = [{ p: P, n: nx }]; else x.m.capB = [{ p: P, n: nx }];
@@ -224,6 +226,10 @@ export function saseUyeler(p, pr0, profiller = {}) {
 export function saseUyeTris(m, pr0) {
   const pr = m.pr || pr0;
   const d = norm(sub(m.b, m.a)), { u, v } = cerceve(d, m.u);
+  if (KS.ACIK.has(pr.kind)) {   // açık kesit: dolu kontur, uçlar düzlemlerle kesilir
+    const at = (E, cap) => (q) => add(add(E, add(mul(u, q[0]), mul(v, q[1]))), mul(d, ucT(E, d, u, v, q, cap, E === m.a)));
+    return KS.acikCubukTris(pr, at(m.a, m.capA), at(m.b, m.capB));
+  }
   let outer, inner;
   if (pr.kind === 'round') {
     const n = 28, r = pr.w / 2, ri = Math.max(r - pr.t, 0.01);

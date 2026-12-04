@@ -9,7 +9,7 @@
 //    EN KÜÇÜK birim sökülür; sökme sırasının tersi montaj sırasıdır. Takılma yönü = sökme yönünün tersi. Sökülemeyenler "mümkün değil".
 // 4) Patlatma: her birim sökme yönünde, montaj sırasındaki yerine göre uzaklaştırılır (yalnız öteleme; parçaların yönü korunur).
 
-import { Mesh, blocks, interference, minDistance, holeAxis, AXIS_NAME } from './mfgcheck.js?v=20261202a';
+import { Mesh, blocks, interference, minDistance, holeAxis, AXIS_NAME } from './mfgcheck.js?v=20261204a';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -44,7 +44,12 @@ export const boltForHole = (d) => {
 export const stdBoltLen = (L) => BOLT_LEN.find((x) => x >= L - 1e-9) || Math.ceil(L / 10) * 10;
 
 /* ---------- parça tanıma ---------- */
+// Türkçe ekler (mili, rulosu) için kelime sınırı: \b yalnız ASCII harfleri tanır
 const NAME_RULES = [
+  [/dişli|disli|gear|sonsuz vida|kremayer|zincir/i, 'Dişli'],
+  [/(^|[^a-zçğıöşü])mil(i|ler|leri)?([^a-zçğıöşü]|$)/i, 'Mil'],
+  [/(^|[^a-zçğıöşü])bant|kayış|kayis|belt/i, 'Bant / kayış'],
+  [/tambur|rulo(su|lar)?([^a-zçğıöşü]|$)|makara|kasnak/i, 'Tambur / rulo'],
   [/cıvata|civata|bolt|vida|screw/i, 'Cıvata'], [/somun|nut/i, 'Somun'], [/rondela|pul|washer/i, 'Rondela'], [/rulman|bearing/i, 'Rulman'],
   [/\bmil\b|şaft|saft|shaft|aks/i, 'Mil'], [/flanş|flans|flange/i, 'Flanş'], [/\bpim\b|pin|dowel/i, 'Pim'], [/kama|key/i, 'Kama'], [/burç|burc|bush/i, 'Burç'],
 ];
@@ -89,25 +94,48 @@ function holeHosts(H, solids, M) {
   }
   return [...out.values()].map((o) => ({ ...o, t: o.s1 - o.s0 + step })).sort((a, b) => a.s0 - b.s0);
 }
+const kutuYakin = (a, b, pay) => [0, 1, 2].every((k) => a.min[k] <= b.max[k] + pay && b.min[k] <= a.max[k] + pay);
+const AG_BELLEK = new WeakMap();   // üçgen dizisi → Mesh
+const CAKISMA_BELLEK = new WeakMap();   // Mesh A → Map(Mesh B → Map(oyuk anahtarı → sonuç))
+function cakismaBellekli(A, B, oyuklar) {
+  const ok = oyuklar.map((c) => c.n + ':' + c.box.min.join(',')).join('|');
+  let m1 = CAKISMA_BELLEK.get(A); if (!m1) { m1 = new Map(); CAKISMA_BELLEK.set(A, m1); }
+  let m2 = m1.get(B); if (!m2) { m2 = new Map(); m1.set(B, m2); }
+  if (!m2.has(ok)) m2.set(ok, interference(A, B, oyuklar));
+  return m2.get(ok);
+}
 export function analyzeAssembly(model, opts = {}) {
   const parts = (model.parts || []).filter((q) => q.tris && q.tris.length >= 9);
   const solids = parts.filter((q) => q.op !== 'sub'), holes = parts.filter((q) => q.op === 'sub' && q.type === 'cylinder' && +q.p.d > 0);
-  const mesh = new Map(parts.map((q) => [q.id, new Mesh(q.tris)]));
+  // aynı üçgen dizisi (parça değişmediyse uygulama aynı diziyi verir) için ağ ve BVH yeniden kurulmaz
+  const mesh = new Map(parts.map((q) => { let m = AG_BELLEK.get(q.tris); if (!m) { m = new Mesh(q.tris); AG_BELLEK.set(q.tris, m); } return [q.id, m]; }));
   const M = (q) => mesh.get(q.id);
+  // hazır makine elemanı: ana parça + ona sabit alt parçaları (motor + mili, yatak gövdesi + rulman) tek satın alınan birimdir
+  const grup = (q) => (q.p && q.p.aux && q.p.parent != null ? q.p.parent : q.p && q.p.eleman ? q.id : null);
+  const ayniEleman = (a, b) => { const x = grup(a); return x != null && x === grup(b); };
+  // ayarlı ayak mili: bağlandığı parçaya vidalanır (diş boyunca iç içe olması çakışma değildir)
+  const vidaliAyak = (q) => !!(q.p && q.p.eleman && q.p.eleman.tur === 'ayak');
   const name = (q) => q.name || '#' + q.id;
   const answers = opts.answers || {};
   const info = new Map(solids.map((q) => [q.id, { ...recognize(q), id: q.id, name: name(q) }]));
   const conns = [], fasteners = [], problems = [], questions = [];
+  let milDelik = 0;
   const pairKey = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
   const linked = new Set();
   // kaynaklı bağlantılar (Kaynak sekmesindeki onaylı plan)
   for (const w of model.welds || []) if (w.status === 'approved' && w.parts && w.parts.length === 2) { const k = pairKey(...w.parts); if (!linked.has(k)) { linked.add(k); conns.push({ kind: 'kaynak', a: w.parts[0], b: w.parts[1], text: 'Kaynak ' + (w.label || '') }); } }
+  // hazır eleman içi bağlantılar (tek birim olarak takılır)
+  { const gm = new Map(); for (const q of solids) { const g = grup(q); if (g == null) continue; if (!gm.has(g)) gm.set(g, []); gm.get(g).push(q); }
+    for (const L of gm.values()) for (let i = 0; i + 1 < L.length; i++) { const k = pairKey(L[i].id, L[i + 1].id); linked.add(k); conns.push({ kind: 'eleman', a: L[i].id, b: L[i + 1].id, text: 'Hazır eleman (tek parça satın alınır)' }); } }
   // eşleşmeler (Montaj sekmesi)
   for (const [a, b, t] of model.mates || []) { const k = pairKey(a, b); conns.push({ kind: 'eşleşme', a, b, text: 'Eşleşme (' + t + ')' }); }
   // delikler → cıvatalı bağlantı
   for (const hq of holes) {
     const H = holeAxis(hq.p), d = 2 * H.r, hosts = holeHosts(H, solids.filter((q) => !FASTENER_KINDS.has(info.get(q.id).kind)), M);
     if (!hosts.length) continue;
+    // delikten aynı çapta eş eksenli bir mil geçiyorsa bu bir mil geçiş deliğidir, cıvata deliği değil
+    const milGecer = solids.some((q) => { if (!q.p || q.p.type !== 'cylinder' || FASTENER_KINDS.has(info.get(q.id).kind)) return false; const B = holeAxis(q.p); const ang = Math.acos(Math.min(1, Math.abs(dot(B.axis, H.axis)))) * 180 / Math.PI; const off = len(cross(sub(B.base, H.base), H.axis)); return ang < 2 && off < H.r * 0.3 && Math.abs(2 * B.r - d) <= Math.max(1.2, d * 0.08); });
+    if (milGecer) { milDelik++; continue; }
     const std = boltForHole(d);
     // delikte duran cıvata parçası (eş eksenli silindir)
     const inHole = solids.filter((q) => { const r = info.get(q.id); if (r.kind !== 'Cıvata' && r.kind !== 'Pim') return false; const B = holeAxis(q.p); const ang = Math.acos(Math.min(1, Math.abs(dot(B.axis, H.axis)))) * 180 / Math.PI; const off = len(cross(sub(B.base, H.base), H.axis)); return off < H.r && (ang < 2 || off < H.r * 0.5); });
@@ -131,21 +159,27 @@ export function analyzeAssembly(model, opts = {}) {
   for (let i = 0; i < geo.length; i++) for (let j = i + 1; j < geo.length; j++) {
     const a = geo[i], b = geo[j], k = pairKey(a.id, b.id);
     if (linked.has(k)) continue;
+    if (!kutuYakin(M(a).box, M(b).box, 0.2)) continue;
     const A = M(a), B = M(b), gap = minDistance(A, B, 0.2);
     if (gap.d > 0.05) continue;
+    if (vidaliAyak(a) || vidaliAyak(b)) { linked.add(k); conns.push({ kind: 'cıvata', a: a.id, b: b.id, text: 'Ayarlı ayak vidası' }); continue; }
     const ans = answers[k];
     if (ans && ans !== 'yok') { conns.push({ kind: ans, a: a.id, b: b.id, text: 'Kullanıcı: ' + ans }); linked.add(k); }
     else if (!ans) questions.push({ key: k, a: a.id, b: b.id, text: name(a) + ' ile ' + name(b) + ' birbirine değiyor ama nasıl bağlandığı modelde yok.', options: ['kaynak', 'cıvata', 'geçme / yapıştırma', 'yok'] });
   }
   // birimler: kaynaklı / kullanıcı "kaynak" dediği gruplar birlikte; cıvatalı parçalar ayrı birim
   const par = new Map(solids.map((q) => [q.id, q.id])), find = (x) => { while (par.get(x) !== x) x = par.get(x); return x; };
-  for (const c of conns) if (c.kind === 'kaynak' && par.has(c.a) && par.has(c.b)) par.set(find(c.a), find(c.b));
+  for (const c of conns) if ((c.kind === 'kaynak' || c.kind === 'eleman') && par.has(c.a) && par.has(c.b)) par.set(find(c.a), find(c.b));
   const um = new Map();
   for (const q of solids) { const r = find(q.id); if (!um.has(r)) um.set(r, []); um.get(r).push(q); }
   const units = [...um.values()].map((list) => ({ ids: list.map((q) => q.id), list, vol: list.reduce((s, q) => s + M(q).volume(), 0) }));
   // çakışmalar (montaj birimleri arasında)
   for (let i = 0; i < units.length; i++) for (let j = i + 1; j < units.length; j++) for (const a of units[i].list) for (const b of units[j].list) {
-    const it = interference(M(a), M(b), holes.map(M));
+    if (vidaliAyak(a) || vidaliAyak(b)) continue;
+    // modelde küçük bir bindirmeyle birleşik çizilmiş parçalar (ör. sacın büküm kenarı ayrı kutu): tek gövde sayılır, çakışma değil
+    if ((a.ortak && a.ortak.includes(b.id)) || (b.ortak && b.ortak.includes(a.id))) continue;
+    if (!kutuYakin(M(a).box, M(b).box, 0)) continue;
+    const it = cakismaBellekli(M(a), M(b), holes.map(M));
     if (it.depth > 0.2) problems.push({ sev: 'crit', title: 'Parçalar çakışıyor', text: name(a) + ' ile ' + name(b) + ' ~' + f1(it.span || it.depth) + ' mm iç içe; bu haliyle takılamaz.', parts: [a.id, b.id], box: it.region });
   }
   // montaj sırası: her turda serbest olan en küçük birim sökülür
@@ -157,7 +191,10 @@ export function analyzeAssembly(model, opts = {}) {
   const DIR_ORDER = [2, 0, 1, 4, 5, 3];   // önce yukarı, en son aşağı
   // delikteki cıvata/pim çıkmadan geçtiği parçalar sökülemez (ince parçalar ızgarada kaçabilir)
   const pinned = (u) => fasteners.some((F) => F.present.length && F.hosts.some((id) => u.ids.includes(id)) && left.some((o) => o !== u && F.present.some((id) => o.ids.includes(id))));
-  const freeDir = (u) => { if (pinned(u)) return -1; for (const ai of DIR_ORDER) { if (left.every((o) => o === u || !meshes(u).some((P) => meshes(o).some((Q) => blocks(P, Q, ai))))) return ai; } return -1; };
+  // çarpma testi saf: aynı (P, Q, yön) için bir kez hesaplanır (her turda kalan bütün birimler yeniden denenir)
+  const engelB = new Map();
+  const engel = (P, Q, ai) => { let m = engelB.get(P); if (!m) { m = new Map(); engelB.set(P, m); } let r = m.get(Q); if (!r) { r = new Array(6); m.set(Q, r); } if (r[ai] === undefined) r[ai] = blocks(P, Q, ai); return r[ai]; };
+  const freeDir = (u) => { if (pinned(u)) return -1; for (const ai of DIR_ORDER) { if (left.every((o) => o === u || !meshes(u).some((P) => meshes(o).some((Q) => engel(P, Q, ai))))) return ai; } return -1; };
   while (left.length > 1) {
     // en üstteki serbest birim önce sökülür (eşitse küçük olan) → takılırken alttan üste
     const cand = left.filter((u) => u !== baseU).map((u) => ({ u, ai: freeDir(u) })).filter((x) => x.ai >= 0).sort((a, b) => (Math.round(b.u.minY) - Math.round(a.u.minY)) || (a.u.vol - b.u.vol));
@@ -183,7 +220,7 @@ export function analyzeAssembly(model, opts = {}) {
     const insert = s.ai >= 0 ? AXIS_NAME[s.ai ^ 1] : null;
     return {
       n: i + 1, ids: s.unit.ids, names: s.unit.list.map(name), base: !!s.base, ai: s.ai, dir: s.ai >= 0 ? AX[s.ai] : [0, 0, 0], insert, onto, fasten: s.fasten || [],
-      text: s.base ? 'Taban: ' + s.unit.list.map(name).join(' + ') + ' montaj tezgâhına yerleştirilir' + (s.unit.list.length > 1 ? ' (kaynaklı grup)' : '') + '.' :
+      text: s.base ? 'Taban: ' + s.unit.list.map(name).join(' + ') + ' montaj tezgâhına yerleştirilir' + (s.unit.list.length > 1 ? (s.unit.list.every((q) => grup(q) != null && grup(q) === grup(s.unit.list[0])) ? ' (hazır eleman)' : ' (kaynaklı grup)') : '') + '.' :
         s.unit.list.map(name).join(' + ') + ' ' + insert + ' yönünde takılır' + (onto.length ? '; oturduğu / bağlandığı parça: ' + onto.join(', ') : '') + '.',
     };
   });
@@ -205,7 +242,7 @@ export function analyzeAssembly(model, opts = {}) {
   const recognizedFasteners = solids.filter((q) => FASTENER_KINDS.has(info.get(q.id).kind) || info.get(q.id).kind === 'Rulman').map((q) => info.get(q.id));
   return {
     parts: solids.map((q) => ({ ...info.get(q.id), step: (placedAt.get(q.id) ?? -1) + 1, vol: M(q).volume(), box: M(q).box })),
-    conns, fasteners, bom: [...bom.values()], recognizedFasteners, steps: out, problems, questions, stuck: stuck.map((u) => u.ids),
+    conns, fasteners, milDelik, bom: [...bom.values()], recognizedFasteners, steps: out, problems, questions, stuck: stuck.map((u) => u.ids),
     holes: holes.length, units: units.length,
   };
 }

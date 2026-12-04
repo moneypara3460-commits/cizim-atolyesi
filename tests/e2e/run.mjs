@@ -1001,6 +1001,41 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // hız: 61 parçalı model yeniden çizimi (önce ~80 sn idi, telefonu donduruyordu)
   const ms = await page.evaluate(() => { const s = performance.now(); window.__app.refreshAll(false); return performance.now() - s; });
   expect(ms < 10000, 'yeniden çizim ' + Math.round(ms) + ' ms');
+  // hacim: parçaların toplamını (57,8 dm³) aşamaz; bozuk birleştirme eskiden 67–160 dm³ veriyordu (çakışık yüzler)
+  const h = await page.evaluate(() => { const P = window.__app.lastClean.attributes.position.array; let v = 0; for (let i = 0; i + 8 < P.length; i += 9) v += P[i] * (P[i + 4] * P[i + 8] - P[i + 5] * P[i + 7]) - P[i + 1] * (P[i + 3] * P[i + 8] - P[i + 5] * P[i + 6]) + P[i + 2] * (P[i + 3] * P[i + 7] - P[i + 4] * P[i + 6]); return v / 6; });
+  expect(h > 55e6 && h < 57.8e6, 'model hacmi ' + Math.round(h));
+  // tek parça değişince yalnız onun girdiği işlemler yeniden yapılır; hepsi değişince (soğuk) de makul
+  const t = await page.evaluate(() => {
+    const A = window.__app, p = A.parts.find((q) => q.name === 'Kumanda panosu');
+    p.x += 5; let s = performance.now(); A.refreshAll(false); const tek = performance.now() - s; p.x -= 5; A.refreshAll(false);
+    A.parts.forEach((q) => { q.__soguk = 1; }); s = performance.now(); A.refreshAll(false); const soguk = performance.now() - s; A.parts.forEach((q) => { delete q.__soguk; });
+    return { tek: Math.round(tek), soguk: Math.round(soguk) };
+  });
+  expect(t.tek < 1500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));
+  // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
+  const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
+  const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
+  expect(wms < 12000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
+  // Montaj planı: eskiden 13 sn donuyor, 32 sahte "çakışıyor" ve 78 soru çıkıyordu (mil geçiş delikleri, eleman içi parçalar,
+  // iç içe kabuklu ağlarda ışın paritesi). Şimdi çakışma yok, elemanlar tek adımda, "Hepsi: kaynak" bütün soruları cevaplar
+  await tab(page, 'asm');
+  const ta = Date.now(); await act(page, 'as-go'); const asMs = Date.now() - ta;
+  const asTxt = await body(page);
+  expect(asMs < 30000 && /Çakışma, yön, erişim ya da sıra sorunu bulunmadı/.test(asTxt) && !/Parçalar çakışıyor/.test(asTxt), 'montaj ' + asMs + ' ms: ' + asTxt.slice(0, 300));
+  expect(/UCF205 gövde \(F205\) \+ UC205 rulman Ø25/.test(asTxt) && /IEC 80M B14 motor \+ IEC 80M B14 motor · mil Ø19/.test(asTxt) && /mil geçiş deliği/.test(asTxt), 'eleman tek adım, mil delikleri');
+  await act(page, 'as-qa-0'); await page.waitForTimeout(300);
+  expect(!/Bilgi gerekiyor/.test(await body(page)), 'hepsine tek cevap');
+  // ağır kurulumdan sonra yazarken her tuşta değil, yazma durunca bir kez çizilir; son değer modele yansır
+  await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 2; }); A.refreshAll(false); A.parts.forEach((q) => { delete q.__soguk; }); });
+  await page.locator('#chips .chip', { hasText: 'Kumanda panosu' }).first().click(); await page.waitForTimeout(300);
+  await tab(page, 'dims');
+  const inp = page.locator('#tabbody input[data-k="w"]').first();
+  const r0 = await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 3; }); A.refreshAll(false); A.parts.forEach((q) => { delete q.__soguk; }); return A.rebuildCount; });
+  await inp.click(); await inp.fill(''); await inp.pressSequentially('321', { delay: 40 });
+  const ara = await page.evaluate(() => window.__app.rebuildCount);
+  await page.waitForTimeout(800);
+  const son = await page.evaluate(() => ({ n: window.__app.rebuildCount, w: window.__app.parts.find((q) => q.name === 'Kumanda panosu').w }));
+  expect(son.w === 321 && son.n - r0 <= 2 && ara - r0 <= 1, 'yazarken çizim sayısı: ' + JSON.stringify({ r0, ara, son }));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
@@ -1843,6 +1878,49 @@ await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart son
   await waitText(page, '#toast', /geri okuma hacmi aynı/, 30000);
 });
 
+await T('Sac açınımına delik: U kanalın tabanındaki Ø8 delik ve yan kanattaki Ø6 delik DXF\'te CIRCLE (doğru yerde), büküme yakın delik uyarısı', 'E-SacDelik', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  // iki silindir oyuk: tabanda dik (Y ekseni) ve sol kanatta yatay (X ekseni, büküme yakın)
+  await page.evaluate(() => { const A = window.__app; for (let i = 0; i < 3; i++) document.querySelector('[data-act="add-cylinder"]').click();
+    const [h1, h2, h3] = A.parts.slice(-3);
+    Object.assign(h1, { op: 'sub', d: 8, h: 10, x: 0, y: -4, z: 0, rx: 0, rz: 0, name: 'Taban deliği' });
+    Object.assign(h2, { op: 'sub', d: 6, h: 10, x: -45, y: 20, z: 30, rx: 0, rz: -90, name: 'Kanat deliği' });
+    Object.assign(h3, { op: 'sub', d: 6, h: 10, x: -45, y: 8, z: -30, rx: 0, rz: -90, name: 'Yakın delik' });
+    A.refreshAll(false); });
+  await page.locator('#chips .chip', { hasText: 'U kanal' }).first().click(); await page.waitForTimeout(300);
+  await tab(page, 'type');
+  const tx = await body(page);
+  expect(/✓ 3 delik \/ kesik açınıma aktarılır/.test(tx), 'panel: ' + tx.slice(0, 500));
+  expect(/Yakın delik büküme çok yakın/.test(tx) && !/Kanat deliği büküme/.test(tx), 'büküm yakınlığı uyarısı yalnız yakın delikte');
+  const dxf = await download(page, () => act(page, 'sh-dxf'));
+  const L = dxf.text.split(/\r?\n/).map((x) => x.trim()), C = [];
+  for (let i = 0; i < L.length; i++) if (L[i] === 'CIRCLE') { const g = {}; for (let k = i + 1; k < i + 14; k += 2) g[L[k]] = +L[k + 1]; C.push(g); }
+  const flatL = 2 * 26 + 72 + Math.PI * (2 + 0.88);   // 26 + BA + 72 + BA + 26
+  const taban = C.find((c) => Math.abs(c['40'] - 4) < 1e-6);
+  expect(C.length === 3 && taban && Math.abs(taban['10'] - flatL / 2) < 0.01 && Math.abs(taban['20'] - 60) < 0.01, 'taban deliği açınım ortasında: ' + JSON.stringify(C) + ' L=' + flatL);
+  // sol kanat: üst serbest uçtan 10 mm aşağıda → açınımda başından 10 mm; z 30 → y 90 (W = 120, z −60..60)
+  const kanat = C.find((c) => Math.abs(c['20'] - 90) < 0.01);
+  expect(kanat && Math.abs(kanat['10'] - 10) < 0.01 && Math.abs(kanat['40'] - 3) < 1e-6, 'kanat deliği: ' + JSON.stringify(C));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Abkant: U kanalda V16 otomatik (8 × T), iç yarıçap ~2,5, büküm kuvveti ton; V8 seçilince yarıçap uyarısı; Rm elle', 'E-Abkant', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  await tab(page, 'type');
+  let tx = await body(page);
+  const ton = 1.42 * 510 * 4 * 120 / (1000 * 16) / 9.807;
+  expect(/V16 · oluşan iç yarıçap ≈ 2,5 mm · en kısa kanat ≈ 11,2 mm · en büyük kuvvet 2,22 ton \(Rm 510 MPa\)/.test(tx) && Math.abs(ton - 2.215) < 0.01, 'abkant özeti: ' + tx.slice(tx.indexOf('Abkant'), tx.indexOf('Abkant') + 300));
+  await page.locator('#tabbody select[data-abv]').selectOption('8'); await page.waitForTimeout(300);
+  tx = await body(page);
+  expect(/V8 havada bükümde ~1,3 mm/.test(tx), 'V8 yarıçap uyarısı');
+  const rm = page.locator('#tabbody input[data-abrm]'); await rm.fill('400'); await rm.press('Enter'); await page.waitForTimeout(300);
+  tx = await body(page);
+  expect(/Rm 400 MPa/.test(tx), 'elle Rm');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 /* ---------- D. Montaj ---------- */
 await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası planı, kaydet / aç', 'D-Montaj', async ({ page }) => {
   await act(page, 'guide'); await page.locator('[data-ex="mil"]').click(); await page.waitForTimeout(800);
@@ -2451,6 +2529,24 @@ await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde
   await page.waitForTimeout(1500);
   expect(/1 uyarı/.test(await chip()), 'tolerans f rozeti: ' + await chip());
   await page.evaluate(() => { window.__app.drawCfg.tol = 'm'; window.__app.rebuild(); });
+});
+
+await T('Açık profil şase: çizerek kurulan masada IPE 100 seçilir (model katı, kesim listesi IPE 100, ağırlık 8,1 kg/m), hazır masa iskeletinde açık profiller kapalı', 'S-AcikProfil', async (a) => {
+  const { page } = a;
+  await act(page, 'add-sase'); await page.waitForSelector('#sase canvas');
+  await page.locator('#sase select[data-a="hazir"]').selectOption('masa'); await page.waitForTimeout(200);
+  await page.locator('#sase [data-a="tamam"]').click(); await page.waitForTimeout(800);
+  await tab(page, 'type');
+  await page.locator('#tabbody select[data-pf]').selectOption('ipe100'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { const A = window.__app, p = A.parts.find((q) => q.type === 'frame'); return { pf: p.pf, tri: A.lastClean ? A.lastClean.attributes.position.count / 3 : 0 }; });
+  expect(r.pf === 'ipe100' && r.tri > 100, 'IPE şase çizildi: ' + JSON.stringify(r));
+  const tx = await body(page);
+  expect(/IPE 100/.test(tx) && /Açık profil/.test(tx), 'kesim listesi / not: ' + tx.slice(0, 400));
+  await page.locator('#tabbody [data-act="frt-table"]').click(); await page.waitForTimeout(500);
+  const dis = await page.evaluate(() => [...document.querySelectorAll('#tabbody select[data-pf] option')].filter((o) => o.disabled).map((o) => o.value));
+  expect(dis.includes('ipe100') && dis.includes('l40') && !dis.includes('k40'), 'hazır iskelette açık profiller kapalı: ' + dis.join(','));
+  expect(await page.evaluate(() => window.__app.parts.find((q) => q.type === 'frame').pf) === 'k40', 'hazır iskelete geçince kutu profile döner');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
 /* ---------- Şase çiz: çizgi → profil ---------- */

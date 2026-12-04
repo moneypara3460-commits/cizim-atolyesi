@@ -4,7 +4,8 @@
 // - Türkçe sesli komut çözücü (kural tabanlı, yapay zekâ kullanmaz)
 
 import { tavaCalc, TAVA_VARSAYILAN } from './sac.js?v=20261120c';
-import { saseUyeler, saseUyeTris, SASE_HAZIR } from './sase.js?v=20261202a';
+import { saseUyeler, saseUyeTris, SASE_HAZIR } from './sase.js?v=20261204a';
+import * as KS from './kesit.js?v=20261204a';
 
 export const TYPE_LABEL = {
   box: 'Kutu',
@@ -932,12 +933,38 @@ export const PROFILES = {
   b34: { name: 'Boru Ø33,7×2,6', kind: 'round', w: 33.7, h: 33.7, t: 2.6 },
   b42: { name: 'Boru Ø42,4×2,6', kind: 'round', w: 42.4, h: 42.4, t: 2.6 },
   b48: { name: 'Boru Ø48,3×3', kind: 'round', w: 48.3, h: 48.3, t: 3 },
+  // açık profiller (yalnız çizerek kurulan şasede). A: standart tablodaki kesit alanı (kök yarıçapları dahil), mm² = kg/m ÷ 0,00785.
+  // Köşebent EN 10056-1 (kg/m: 30×3 1,36; 40×4 2,42; 50×5 3,77; 60×6 5,42; 80×8 9,66 — europanels, Voss, Macsteel tabloları);
+  // UPN DIN 1026-1 / EN 10279 (projectmaterials, ArcelorMittal); IPE EN 10365 (projectmaterials, British Steel, wermac).
+  l30: { name: 'Köşebent L30×30×3', kind: 'L', w: 30, h: 30, t: 3, A: 1.36 / 0.00785 },
+  l40: { name: 'Köşebent L40×40×4', kind: 'L', w: 40, h: 40, t: 4, A: 2.42 / 0.00785 },
+  l50: { name: 'Köşebent L50×50×5', kind: 'L', w: 50, h: 50, t: 5, A: 3.77 / 0.00785 },
+  l60: { name: 'Köşebent L60×60×6', kind: 'L', w: 60, h: 60, t: 6, A: 5.42 / 0.00785 },
+  l80: { name: 'Köşebent L80×80×8', kind: 'L', w: 80, h: 80, t: 8, A: 9.66 / 0.00785 },
+  upn80: { name: 'UPN 80', kind: 'U', w: 45, h: 80, tw: 6, tf: 8, t: 6, A: 8.64 / 0.00785 },
+  upn100: { name: 'UPN 100', kind: 'U', w: 50, h: 100, tw: 6, tf: 8.5, t: 6, A: 10.6 / 0.00785 },
+  upn120: { name: 'UPN 120', kind: 'U', w: 55, h: 120, tw: 7, tf: 9, t: 7, A: 13.4 / 0.00785 },
+  upn140: { name: 'UPN 140', kind: 'U', w: 60, h: 140, tw: 7, tf: 10, t: 7, A: 16.0 / 0.00785 },
+  upn160: { name: 'UPN 160', kind: 'U', w: 65, h: 160, tw: 7.5, tf: 10.5, t: 7.5, A: 18.8 / 0.00785 },
+  ipe80: { name: 'IPE 80', kind: 'I', w: 46, h: 80, tw: 3.8, tf: 5.2, t: 3.8, A: 6.0 / 0.00785 },
+  ipe100: { name: 'IPE 100', kind: 'I', w: 55, h: 100, tw: 4.1, tf: 5.7, t: 4.1, A: 8.1 / 0.00785 },
+  ipe120: { name: 'IPE 120', kind: 'I', w: 64, h: 120, tw: 4.4, tf: 6.3, t: 4.4, A: 10.4 / 0.00785 },
+  ipe140: { name: 'IPE 140', kind: 'I', w: 73, h: 140, tw: 4.7, tf: 6.9, t: 4.7, A: 12.9 / 0.00785 },
+  ipe160: { name: 'IPE 160', kind: 'I', w: 82, h: 160, tw: 5, tf: 7.4, t: 5, A: 15.8 / 0.00785 },
+  lama30: { name: 'Lama 30×5', kind: 'flat', w: 30, h: 5, t: 5 },
+  lama40: { name: 'Lama 40×5', kind: 'flat', w: 40, h: 5, t: 5 },
+  lama50: { name: 'Lama 50×6', kind: 'flat', w: 50, h: 6, t: 6 },
+  lama60: { name: 'Lama 60×8', kind: 'flat', w: 60, h: 8, t: 8 },
 };
+export const acikProfil = (pr) => KS.ACIK.has(pr && pr.kind);
 export const FRAME_DEFAULTS = { fr: 'table', pf: 'k40', fw: 1200, fd: 700, fh: 750, fs: 150, fn: 3, fj: 'butt' };
 // gönye yapılabilir mi: kare / yuvarlak profil ve pano ya da kutu çerçeve
-export const miterOK = (p) => { const pr = PROFILES[p.pf] || PROFILES.k40; return (p.fr === 'rect' || p.fr === 'box' || p.fr === 'serbest') && (pr.kind === 'round' || pr.w === pr.h); };
+export const miterOK = (p) => { const pr = PROFILES[p.pf] || PROFILES.k40; return (p.fr === 'rect' || p.fr === 'box' || p.fr === 'serbest') && !KS.ACIK.has(pr.kind) && (pr.kind === 'round' || pr.w === pr.h); };
 // profil kesit alanı (mm²)
 export function profileArea(pr) {
+  if (pr.A > 0) return pr.A;
+  if (pr.kind === 'flat') return pr.w * pr.h;
+  if (KS.ACIK.has(pr.kind)) return KS.konturAlani(KS.kesitKontur(pr));
   if (pr.kind === 'round') { const r = pr.w / 2, ri = Math.max(r - pr.t, 0); return Math.PI * (r * r - ri * ri); }
   return pr.w * pr.h - Math.max(pr.w - 2 * pr.t, 0) * Math.max(pr.h - 2 * pr.t, 0);
 }
@@ -1016,6 +1043,11 @@ function memberTris(m, pr) {
   const sh = (q) => (m.miter ? m.miter.sign * q[m.miter.ax] : 0);
   const atA = (q) => v3add(m.a, v3add(v3mul(d, -sh(q)), v3add(v3mul(u, q[0]), v3mul(v, q[1]))));
   const atB = (q) => v3add(m.b, v3add(v3mul(d, sh(q)), v3add(v3mul(u, q[0]), v3mul(v, q[1]))));
+  if (KS.ACIK.has(pr.kind)) {   // açık kesit (L, U, I, lama): dolu kontur
+    let arr = new Float32Array(KS.acikCubukTris(pr, atA, atB));
+    if (signedVolume(arr) < 0) for (let o = 0; o < arr.length; o += 9) for (let k = 0; k < 3; k++) { const t = arr[o + 3 + k]; arr[o + 3 + k] = arr[o + 6 + k]; arr[o + 6 + k] = t; }
+    return arr;
+  }
   const P = [];
   const tri = (a, b, c) => P.push(...a, ...b, ...c);
   const n = outer.length;
@@ -1104,7 +1136,12 @@ export function sheetCalc(p) {
     const rm = R + T / 2;
     let h = num(p.sa0, 0) * D2R, x = 0, y = 0;
     const mid = [[x, y, h]];
+    // segs: düz kısımların orta hat başlangıcı / yönü / boyu ve açınımdaki başlangıcı (delikleri açınıma aktarmak için)
+    const segs = [];
+    let s0 = 0;
     for (let i = 0; i < seg.length; i++) {
+      segs.push({ tur: 'duz', x, y, h, L: straights[i], s0 });
+      s0 += straights[i] + (i + 1 < seg.length ? Math.abs(ang[i + 1]) * D2R * (R + K * T) : 0);
       x += Math.cos(h) * straights[i]; y += Math.sin(h) * straights[i]; mid.push([x, y, h]);
       if (i + 1 < seg.length) {
         const a = ang[i + 1] * D2R, sgn = a >= 0 ? 1 : -1;
@@ -1123,7 +1160,7 @@ export function sheetCalc(p) {
     const poly = [...clean(left), ...clean(right).reverse()];
     const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]);
     const size = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), W];
-    return { ok: !err, err, flatL: pos, W, T, R, K, bends, straights, poly, h: Math.max(size[1], 0.001), size };
+    return { ok: !err, err, flatL: pos, W, T, R, K, bends, straights, segs, poly, h: Math.max(size[1], 0.001), size };
   });
 }
 // Açınım DXF çizgileri (mm): dış kontur + büküm çizgileri
@@ -1182,6 +1219,21 @@ export function minTubeCLR(mat, D) {
 }
 // Kesit özellikleri: I (mm⁴) eğilme ekseni yatay, c = tarafsız eksenden en uzak lif (mm), A (mm²)
 export function sectionProps(sec) {
+  if (sec.kind === 'poly') {   // açık profil konturu: P (kesit düzleminde), g = yükün kesitteki yönü (birim, eğilme bu yönde)
+    const P = sec.P; let A = 0, Sx = 0, Sy = 0, Ixx = 0, Iyy = 0, Ixy = 0;
+    for (let i = 0; i < P.length; i++) {
+      const [x0, y0] = P[i], [x1, y1] = P[(i + 1) % P.length], k = x0 * y1 - x1 * y0;
+      A += k / 2; Sx += (x0 + x1) * k / 6; Sy += (y0 + y1) * k / 6;
+      Iyy += (x0 * x0 + x0 * x1 + x1 * x1) * k / 12; Ixx += (y0 * y0 + y0 * y1 + y1 * y1) * k / 12; Ixy += (x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * k / 24;
+    }
+    const s = A < 0 ? -1 : 1; A *= s; Sx *= s; Sy *= s; Ixx *= s; Iyy *= s; Ixy *= s;
+    const cx = Sx / A, cy = Sy / A, a = Iyy - A * cx * cx, b = Ixx - A * cy * cy, c = Ixy - A * cx * cy;   // ∫x², ∫y², ∫xy (ağırlık merkezinde)
+    const g = sec.g || [0, 1], gl = Math.hypot(g[0], g[1]) || 1, gx = g[0] / gl, gy = g[1] / gl;
+    const I = gx * gx * a + 2 * gx * gy * c + gy * gy * b;
+    const cmax = Math.max(...P.map(([x, y]) => Math.abs(gx * (x - cx) + gy * (y - cy))));
+    const Imin = (a + b) / 2 - Math.sqrt(((a - b) / 2) ** 2 + c * c);
+    return { I, c: cmax, A, Imin };
+  }
   if (sec.kind === 'round') {
     const D = sec.d, d = sec.t ? Math.max(D - 2 * sec.t, 0) : 0;
     return { I: Math.PI * (D ** 4 - d ** 4) / 64, c: D / 2, A: Math.PI * (D * D - d * d) / 4 };
@@ -1208,7 +1260,7 @@ export function beamCheck(L, sec, mat, F, support = 'simple', load = 'point') {
 }
 // Euler burkulması (eksenel basınç altındaki dikme), K = 1 (iki ucu mafsallı) — Pcr N
 export function eulerBuckling(L, sec, mat, K = 1) {
-  const { I } = sectionProps(sec);
+  const sp = sectionProps(sec), I = sp.Imin != null ? sp.Imin : sp.I;   // açık profilde zayıf eksen
   return Math.PI ** 2 * mat.E * 1000 * I / ((K * L) ** 2);
 }
 // Değerlendirme: { level: 'ok' | 'warn' | 'bad', text }
@@ -1297,6 +1349,7 @@ export function dxfFromLayers(layers) {
       g(0, 'LINE'); g(8, L.name);
       g(10, n(l[0])); g(20, n(l[1])); g(30, 0); g(11, n(l[2])); g(21, n(l[3])); g(31, 0);
     }
+    for (const c of L.circles || []) { g(0, 'CIRCLE'); g(8, L.name); g(10, n(c[0])); g(20, n(c[1])); g(30, 0); g(40, n(c[2])); }
   }
   g(0, 'ENDSEC'); g(0, 'EOF');
   return o.join('\r\n') + '\r\n';
