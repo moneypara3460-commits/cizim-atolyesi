@@ -1016,6 +1016,9 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // motor mili dikey, NMRV063 sonsuz vida ekseni x = 900 + 63, z = 350
   expect(Math.abs(r.mil.x - 963) < 0.5 && Math.abs(r.mil.z - 350) < 3, 'motor mili eksende (z kutusunu kama 2 mm kaydırır): ' + JSON.stringify(r.mil));
   expect(r.ucf.length === 4 && r.ucf.every((u) => Math.abs(u.y + u.h / 2 - 745) < 0.5), 'yatak eksenleri tambur ekseninde: ' + JSON.stringify(r.ucf));
+  // tahrik milinde DIN 6885 kama ve kanalı redüktör deliğinde; kılavuz tutucularda ayar için uzun delik; rulo millerinde imbus cıvata + pul
+  const kk = await page.evaluate(() => { const P = window.__app.parts; return { kanal: P.filter((q) => /^Kama kanalı 8/.test(q.name)).length, kama: P.filter((q) => /^Kama 8 × 7/.test(q.name)).map((q) => [q.x, q.z, q.w]), slot: P.filter((q) => /^Kılavuz ayar deliği/.test(q.name) && q.rv > 0).length, civ: P.filter((q) => /^Cıvata ISO 4762 M6×12/.test(q.name)).length, pul: P.filter((q) => /^Rondela DIN 9021/.test(q.name)).length }; });
+  expect(kk.kanal === 1 && kk.kama.length === 1 && Math.abs(kk.kama[0][1] - 350) < 1 && kk.slot === 6 && kk.civ === 4 && kk.pul === 4, 'kama / uzun delik / cıvata: ' + JSON.stringify(kk));
   // hız: 61 parçalı model yeniden çizimi (önce ~80 sn idi, telefonu donduruyordu)
   const ms = await page.evaluate(() => { const s = performance.now(); window.__app.refreshAll(false); return performance.now() - s; });
   expect(ms < 10000, 'yeniden çizim ' + Math.round(ms) + ' ms');

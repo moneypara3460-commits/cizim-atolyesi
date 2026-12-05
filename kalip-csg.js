@@ -5,7 +5,7 @@
 // Ters açı yoksa iki yarı kesişmez ve aralarında boşluk kalmaz (yalnız parça boşluğu). Ters açı varsa sonuç güvenilmez.
 import * as THREE from 'three';
 import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
-import { olcekle, golgePrizma, kalipBlogu, sinirKutu, hacim, eksenCoz, sisir } from './kalip.js?v=20261204a';
+import { olcekle, golgePrizma, kalipBlogu, sinirKutu, hacim, eksenCoz, sisir } from './kalip.js?v=20261205c';
 
 // sıfır alanlı üçgenler atılır (CSG ışın testinde normal üretilemez)
 export function temiz(t, minAlan = 0) {

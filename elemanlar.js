@@ -341,19 +341,33 @@ function rulmanUC(d, B, S, Ryuva) {
   return g;
 }
 
+// delik + üstte (2B +z yönünde) DIN 6885-1 göbek kama kanalı: r yarıçaplı daire, b genişliğinde, eksenden `ust`e kadar
+function kamaliDelik(r, b, ust, n = 40) {
+  const a0 = Math.asin(Math.min(0.99, b / 2 / r)), P = [];
+  for (let i = 0; i <= n; i++) { const t = PI / 2 - a0 - (2 * PI - 2 * a0) * i / n; P.push([r * Math.cos(t), r * Math.sin(t)]); }
+  P.push([-b / 2, ust], [b / 2, ust]);
+  return P;
+}
+// NMRV çıkış deliği kama kanalı (DIN 6885-1 göbek): delik Ø → [b, t2]
+const NMRV_KAMA = { 18: [6, 2.8], 25: [8, 3.3] };
 function nmrv(olcu) {
   const [a, X, Z, Y, dc, Fd] = NMRV[olcu] || NMRV['050'];
   const g = new Ag();
+  const [kb, kt2] = NMRV_KAMA[dc];
+  const kUst = dc / 2 + kt2;                                      // kanal tabanı (eksenden)
   const S = X * 0.84, k = S * 0.2, D = Z * 0.74, yc = 0;          // gövde: S × S pahlı kare, Z derinliği D; çıkış ekseni (Z) y = 0
   const kare = (s, kk) => [[-s / 2 + kk, -s / 2], [s / 2 - kk, -s / 2], [s / 2, -s / 2 + kk], [s / 2, s / 2 - kk], [s / 2 - kk, s / 2], [-s / 2 + kk, s / 2], [-s / 2, s / 2 - kk], [-s / 2, -s / 2 + kk]];
   const ZE = RX(-PI / 2);                                         // prizma (x, y | z) → çıkış ekseni Z boyunca
-  g.ekle(prizma(kare(S, k), [daire(0, 0, dc * 0.62, 40)], -D / 2, D / 2), ZE);
+  // gövde ve göbek deliklerinde kama kanalı (yerel +Y yönünde): mildeki kama buraya oturur, motor mili döndürür
+  g.ekle(prizma(kare(S, k), [kamaliDelik(dc * 0.62, kb, Math.max(kUst, dc * 0.62) + 0.3)], -D / 2, D / 2), ZE);
   // iki yüzde işlenmiş bağlantı alnı: 4 kılavuz delik (görünür delik) + göbek
   const dl = S * 0.36, rd = Math.max(3.4, X * 0.034);
   for (const s of [-1, 1]) {
     const del = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([u, v]) => daire(u * dl, v * dl, rd, 16));
-    g.ekle(prizma(kare(S * 0.94, k * 0.9), [...del, daire(0, 0, dc * 0.62, 40)], 0, 3), ZN(ZE, T(0, 0, s > 0 ? D / 2 : -D / 2 - 3)));
-    zEkseni(s > 0 ? halka(dc / 2, dc * 0.95, D / 2 + 2, Z / 2) : halka(dc / 2, dc * 0.95, -Z / 2, -D / 2 - 2), 48, 0, yc, 0)(g);
+    g.ekle(prizma(kare(S * 0.94, k * 0.9), [...del, kamaliDelik(dc * 0.62, kb, Math.max(kUst, dc * 0.62) + 0.3)], 0, 3), ZN(ZE, T(0, 0, s > 0 ? D / 2 : -D / 2 - 3)));
+    // göbek: Ø dc delik, DIN 6885-1 kama kanalı (b × t2)
+    const [z0, z1] = s > 0 ? [D / 2 + 2, Z / 2] : [-Z / 2, -D / 2 - 2];
+    g.ekle(prizma(daire(0, 0, dc * 0.95, 48), [kamaliDelik(dc / 2, kb, kUst, 48)], -z1, -z0), ZN(ZE, T(0, yc, 0)));
   }
   // sonsuz vida yuvası: gövdenin altında X boyunca; +X ucunda kapak, −X ucunda motor boynu ve giriş flanşı (B14, 4 delik)
   const yv = -a, rw = Math.max(S * 0.26, a * 0.55), xL = -S / 2 - X * 0.12, xR = S / 2 + X * 0.06;
@@ -374,7 +388,7 @@ function nmrv(olcu) {
   g.ekle(torna([[0, 0], [6, 0], [6, 5], [4, 5], [4, 10], [0, 10]], 6), T(S * 0.18, S / 2 - 0.5, 0));
   return {
     parcalar: [{ ad: 'NMRV' + olcu + ' redüktör', rol: 'govde', renk: '#a9b4bf', pos: g.p }],
-    bilgi: { ad: 'NMRV ' + olcu, olcu: [['Eksen arası', a], ['Çıkış delik Ø', dc + ' (kama kanallı)'], ['Gövde boyu × çıkış eni', X + ' × ' + Z], ['Giriş flanşı Ø', Fd + ' (B14, tipik)']], kaynak: 'Motovario NMRV (RS ürün sayfaları); gövde ayrıntısı temsilî', not: 'Çıkış (delik mil) Z ekseninde, giriş (motor) −X ucunda. Bağlantı delik ölçüleri için üretici çizimine bak.' },
+    bilgi: { ad: 'NMRV ' + olcu, olcu: [['Eksen arası', a], ['Çıkış delik Ø', dc + ' (kama kanalı DIN 6885-1, ' + kb + ' × ' + kt2 + ')'], ['Gövde boyu × çıkış eni', X + ' × ' + Z], ['Giriş flanşı Ø', Fd + ' (B14, tipik)']], kaynak: 'Motovario NMRV (RS ürün sayfaları); gövde ayrıntısı temsilî', not: 'Çıkış (delik mil) Z ekseninde, giriş (motor) −X ucunda. Bağlantı delik ölçüleri için üretici çizimine bak.' },
   };
 }
 

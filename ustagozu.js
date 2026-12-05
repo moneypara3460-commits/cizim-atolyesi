@@ -24,14 +24,15 @@ function kesisim(a, b) {
 const hacim = (o) => (o.max[0] - o.min[0]) * (o.max[1] - o.min[1]) * (o.max[2] - o.min[2]);
 const duvarSiniri = (kind) => (kind === 'metal' ? 0.8 : 1.5);
 
-// girdi: { govdeler: [{ id, ad, tip, aabb: { min, max }, malzeme ('metal' | 'plastic' | …), dik (90° katı mı) }],
+// girdi: { govdeler: [{ id, sira (parça listesindeki yeri, isteğe bağlı), ad, tip, aabb: { min, max }, malzeme ('metal' | 'plastic' | …), dik (90° katı mı) }],
 //          kesiciler: [{ id, ad, tip ('box' | 'cylinder' | …), aabb, dik, r, rv, d, yEksen (yerel Y'nin dünya ekseni 0/1/2, -1), fit, klavuz }],
 //          tol: genel tolerans sınıfı ('f' | 'm' | 'c' | 'v' | '') }
 export function ustaGozu(girdi = {}) {
   const G = (girdi.govdeler || []).filter((g) => g && g.aabb), K = (girdi.kesiciler || []).filter((k) => k && k.aabb);
   const issues = [], coverage = [], atlanan = [];
   const ekle = (o) => issues.push({ cat: 'Usta gözü', ...o });
-  const govdeBul = (k) => { let best = null, bv = 0; for (const g of G) { const o = kesisim(k.aabb, g.aabb); if (o && hacim(o) > bv) { bv = hacim(o); best = { g, o }; } } return best; };
+  // oyuk yalnız listede kendinden ÖNCE gelen gövdeleri keser (sonra eklenen gövde oyuktan etkilenmez)
+  const govdeBul = (k) => { let best = null, bv = 0; for (const g of G) { if (k.sira != null && g.sira != null && g.sira > k.sira) continue; const o = kesisim(k.aabb, g.aabb); if (o && hacim(o) > bv) { bv = hacim(o); best = { g, o }; } } return best; };
   const analiz = [];   // ince duvar (kesici–kesici) için
   let cepSay = 0, delikSay = 0;
   for (const k of K) {

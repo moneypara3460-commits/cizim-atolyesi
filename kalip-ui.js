@@ -1,8 +1,8 @@
 // Kalıp tasarımı (plastik enjeksiyon) — "Kalıp" sekmesi arayüzü.
 // api: { tris() → modelin dünya üçgenleri (Float32Array) | null, parcalar() → [{ op: 'add'|'sub', tris }] sırasıyla,
 //        ciz(durum) 3B katmanı çizer, stl(tris, ad), render(), toast(m), name() }
-import { analiz, izdusumAlani, kapamaKuvveti, hacim, sinirKutu, kalipBlogu, eksenCoz, PLASTIKLER, SINIF } from './kalip.js?v=20261204a';
-import { kalipAyir } from './kalip-csg.js?v=20261204a';
+import { analiz, izdusumAlani, kapamaKuvveti, hacim, sinirKutu, kalipBlogu, eksenCoz, PLASTIKLER, SINIF } from './kalip.js?v=20261205c';
+import { kalipAyir } from './kalip-csg.js?v=20261205c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const sayi = (v, d = 1) => (Number.isFinite(v) ? v.toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: 0 }) : '—');

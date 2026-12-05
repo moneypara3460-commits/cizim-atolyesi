@@ -26,6 +26,7 @@ function frameTris(p) {
 }
 const MAT = { id: 'celik', name: 'Çelik (S235)', kind: 'metal' };
 let pid = 1;
+const cyl = (p, n = 32) => { const tr = []; const r = p.d / 2; for (let i = 0; i < n; i++) { const a0 = i / n * 2 * Math.PI, a1 = (i + 1) / n * 2 * Math.PI; const P0 = [p.x + r * Math.cos(a0), p.y, p.z + r * Math.sin(a0)], P1 = [p.x + r * Math.cos(a1), p.y, p.z + r * Math.sin(a1)], Q0 = [P0[0], p.y + p.h, P0[2]], Q1 = [P1[0], p.y + p.h, P1[2]]; tr.push(...P0, ...P1, ...Q1, ...P0, ...Q1, ...Q0, p.x, p.y, p.z, ...P1, ...P0, p.x, p.y + p.h, p.z, ...Q0, ...Q1); } return Float32Array.from(tr); };
 const part = (type, tris, extra = {}) => ({ id: pid++, name: extra.name || type + pid, type, op: extra.op || 'add', tris, p: extra.p || { d: 10, h: 10, w: 10, l: 10 }, material: extra.material || MAT, warnings: extra.warnings });
 const run = (parts, o = {}) => analyzeModel({ parts, mates: o.mates || [], mateErr: o.mateErr || 0, stock: 6000 }, { mode: o.mode });
 const has = (r, sev, cat2) => r.issues.filter((x) => x.sev === sev && (!cat2 || x.cat === cat2));
@@ -171,6 +172,31 @@ t('delik: cıvata başı alanı kapalı, kenara yakın, standart dışı çap', 
   const farP = { ...holeP, x: 500 };
   const r3 = await run([plate, part('cylinder', cyl(farP), { op: 'sub', p: farP })]);
   assert.ok(r3.issues.some((x) => x.title === 'Oyuk hiçbir parçayı kesmiyor'));
+});
+t('delik: deliğe takılı cıvata / pul engel değil; mil geçen delikte cıvata alanı aranmaz; kör kılavuz deliğin dibi engel değil; uzun delikli üst parça sıkılan pakettedir', async () => {
+  const plate = part('sheet', boxTris([0, 0, 0], [100, 5, 100]), { name: 'Plaka', p: { st: 5, sw: 100, seg: [{ L: 100 }] } });
+  const holeP = { type: 'cylinder', d: 9, h: 7, x: 50, y: -1, z: 50, rx: 0, ry: 0, rz: 0 };
+  const hole = part('cylinder', cyl(holeP), { op: 'sub', p: holeP, name: 'Delik' });
+  const bas = part('cylinder', boxTris([43, 5, 43], [57, 11, 57]), { name: 'Cıvata başı M8' });
+  const pul = part('tube', boxTris([41, -1.6, 41], [59, 0, 59]), { name: 'Rondela M8' });
+  const r = await run([plate, hole, bas, pul]);
+  assert.ok(!r.issues.some((x) => x.title === 'Bağlantı elemanı için yer yok'), 'takılı cıvata / pul: ' + JSON.stringify(r.issues.map((x) => x.title)));
+  // mil geçen delik
+  const mil = part('cylinder', cyl({ d: 8, h: 40, x: 50, y: -15, z: 50 }), { name: 'Mil' });
+  const ust = part('box', boxTris([40, 6, 40], [60, 12, 60]), { name: 'Üst blok' });
+  const r2 = await run([plate, hole, mil, ust]);
+  assert.ok(!r2.issues.some((x) => x.title === 'Bağlantı elemanı için yer yok'), 'mil geçiş deliği');
+  // kör kılavuz deliği: dibi kendi gövdesi
+  const blok = part('box', boxTris([0, 0, 0], [40, 30, 40]), { name: 'Blok' });
+  const kp = { type: 'cylinder', d: 5, h: 13, x: 20, y: 18, z: 20, rx: 0, ry: 0, rz: 0 };
+  const r3 = await run([blok, part('cylinder', cyl(kp), { op: 'sub', p: kp, name: 'Diş deliği M6 (kılavuz)' })]);
+  assert.ok(!r3.issues.some((x) => x.title === 'Bağlantı elemanı için yer yok' || x.title === 'Delik kenara çok yakın'), 'kör delik: ' + JSON.stringify(r3.issues.map((x) => x.desc)));
+  // uzun delikli üst parça (oyuğu kendi içinde): cıvata başı onun üstüne oturur, engel değil
+  const tutucuTris = [...boxTris([30, 5, 30], [46, 10, 70]), ...boxTris([54, 5, 30], [70, 10, 70]), ...boxTris([46, 5, 30], [54, 10, 40]), ...boxTris([46, 5, 60], [54, 10, 70])];
+  const tutucu = part('box', Float32Array.from(tutucuTris), { name: 'Tutucu' });
+  const hp2 = { ...holeP, h: 12 };
+  const r4 = await run([plate, part('cylinder', cyl(hp2), { op: 'sub', p: hp2, name: 'Delik' }), tutucu]);
+  assert.ok(!r4.issues.some((x) => x.title === 'Bağlantı elemanı için yer yok'), 'uzun delikli tutucu: ' + JSON.stringify(r4.issues.map((x) => x.desc)));
 });
 t('geçersiz ölçü, havada parça, tek gövde sayılan basit parçalar, çelişen eşleşme', async () => {
   const a = part('box', boxTris([0, 0, 0], [50, 50, 50]), { p: { w: 0, l: 50, h: 50 }, name: 'Kutu' });

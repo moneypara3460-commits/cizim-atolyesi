@@ -2,7 +2,7 @@
 // çekme (büzülme) payı ve erkek / dişi kalıp ayırma için gereken "gölge prizmaları".
 // Girdi: dünya koordinatında üçgen dizisi (Float32Array, üçgen başına 9 sayı). Çekme yönü eksenlerden biri: '+y', '-x' …
 // Saf modül (DOM / three.js yok): Node testleriyle doğrulanır.
-import { Mesh } from './mfgcheck.js?v=20261204a';
+import { Mesh } from './mfgcheck.js?v=20261205c';
 
 // Tipik değerler — malzeme üreticisinin veri sayfası esastır. cekme: doğrusal büzülme % [en az, en çok, önerilen başlangıç],
 // yog: g/cm³, kuvvet: kapama kuvveti kaba kuralı (ton-kuvvet / inç² izdüşüm alanı) [en az, en çok].
