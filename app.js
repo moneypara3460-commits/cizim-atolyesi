@@ -17,38 +17,38 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261204b';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261205b';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
-import { createMfg } from './mfg-ui.js?v=20261204a';
-import { ustaGozu } from './ustagozu.js?v=20261129k';
+import { createMfg } from './mfg-ui.js?v=20261205c';
+import { ustaGozu } from './ustagozu.js?v=20261205c';
 import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
-import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261204a';
-import { createKalipUI, RENK as KALIP_RENK } from './kalip-ui.js?v=20261204a';
-import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261204a';
+import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261205c';
+import { createKalipUI, RENK as KALIP_RENK } from './kalip-ui.js?v=20261205c';
+import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261205c';
 import { analyzeWeight } from './weight.js?v=20261112u';
 import { createWeightUI, fkg } from './weight-ui.js?v=20261121a';
 import { createCostUI } from './cost-ui.js?v=20261112u';
 import { computeCost } from './cost.js?v=20261112u';
-import { analyzeAssembly } from './assembly.js?v=20261204b';
-import { planReport as weldReport } from './welds.js?v=20261204a';
-import { altCons as weldAltCons } from './weld-ui.js?v=20261204a';
+import { analyzeAssembly } from './assembly.js?v=20261205c';
+import { planReport as weldReport } from './welds.js?v=20261205c';
+import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261204b';
+import { createAssemblyUI } from './assembly-ui.js?v=20261205c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261204a';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
 import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261205a';
 import { aracKatmani } from './muhendis/araclar.js?v=20261205a';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261205a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
-import * as KLP from './kalip.js?v=20261204a';
+import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
 import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261204b';
 import { createCamUI } from './cam-ui.js?v=20261128a';
@@ -71,8 +71,8 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261204a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
-import * as ELM from './elemanlar.js?v=20261204b';
-import { openElemanlar } from './eleman-ui.js?v=20261204b';
+import * as ELM from './elemanlar.js?v=20261205b';
+import { openElemanlar } from './eleman-ui.js?v=20261205b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -2205,8 +2205,11 @@ function ustaModel() {
   for (const { p, geo } of lastBrushes) {
     if (!geo.boundingBox) geo.computeBoundingBox();
     const b = geo.boundingBox, aabb = { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] }, i = parts.indexOf(p), ad = partName(p, i);
-    if (i > 0 && p.op === 'sub') out.kesiciler.push({ id: p.id, ad, tip: p.type, aabb, dik: dik(p), r: pos(p.r), rv: pos(p.rv), d: pos(p.d), yEksen: yEks(p), fit: p.fit || '', klavuz: !!(p.hole && p.hole.tur === 'klavuz'), kanal: p.kanal ? p.kanal.tur : '' });
-    else if (!['sheet', 'frame', 'tube', 'sweep'].includes(p.type)) out.govdeler.push({ id: p.id, ad, tip: p.type, aabb, malzeme: partMat(p).kind, dik: dik(p) });
+    if (i > 0 && p.op === 'sub') out.kesiciler.push({ id: p.id, sira: i, ad, tip: p.type, aabb, dik: dik(p), r: pos(p.r), rv: pos(p.rv), d: pos(p.d), yEksen: yEks(p), fit: p.fit || '', klavuz: !!(p.hole && p.hole.tur === 'klavuz'), kanal: p.kanal ? p.kanal.tur : '' });
+    // hazır makine elemanları ve dışarıdan gelen ağlar (cıvata takımı, redüktör, motor…) satın alınan parçadır: talaşlı imalat
+    // kontrolünde gövde sayılmaz (yoksa sacdaki delik, kutusu deliği saran cıvata takımının "içinde kapalı" sanılıyordu)
+    else if (p.eleman || p.type === 'mesh') continue;
+    else if (!['sheet', 'frame', 'tube', 'sweep'].includes(p.type)) out.govdeler.push({ id: p.id, sira: i, ad, tip: p.type, aabb, malzeme: partMat(p).kind, dik: dik(p) });
   }
   return out;
 }

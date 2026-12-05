@@ -9,7 +9,7 @@
 //    EN KÜÇÜK birim sökülür; sökme sırasının tersi montaj sırasıdır. Takılma yönü = sökme yönünün tersi. Sökülemeyenler "mümkün değil".
 // 4) Patlatma: her birim sökme yönünde, montaj sırasındaki yerine göre uzaklaştırılır (yalnız öteleme; parçaların yönü korunur).
 
-import { Mesh, blocks, interference, minDistance, holeAxis, AXIS_NAME } from './mfgcheck.js?v=20261204a';
+import { Mesh, blocks, interference, minDistance, holeAxis, AXIS_NAME } from './mfgcheck.js?v=20261205c';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -175,13 +175,19 @@ export function analyzeAssembly(model, opts = {}) {
   const um = new Map();
   for (const q of solids) { const r = find(q.id); if (!um.has(r)) um.set(r, []); um.get(r).push(q); }
   const units = [...um.values()].map((list) => ({ ids: list.map((q) => q.id), list, vol: list.reduce((s, q) => s + M(q).volume(), 0) }));
-  // çakışmalar (montaj birimleri arasında)
+  // çakışmalar (montaj birimleri arasında). Bütün oyuklar (silindir delikler ve kutu oyuklar: kama kanalı, cep) çıkarılır.
+  const oyukAg = parts.filter((q) => q.op === 'sub').map(M);
+  // dişli (kılavuz) delikte duran cıvata: gövdesi matkap çapından büyüktür, diş payı kadar bindirme çakışma değildir
+  const disliDelikler = holes.map((h) => ({ h, s: boltForHole(+h.p.d) })).filter((x) => x.s && x.s.kind === 'diş (kılavuz)')
+    .map(({ h, s }) => { const b = M(h).box, pay = (s.m - +h.p.d) / 2 + 0.3; return { min: b.min.map((v) => v - pay), max: b.max.map((v) => v + pay) }; });
+  const kutuIcinde = (r, k) => !!r && [0, 1, 2].every((i) => r.min[i] >= k.min[i] - 1e-6 && r.max[i] <= k.max[i] + 1e-6);
   for (let i = 0; i < units.length; i++) for (let j = i + 1; j < units.length; j++) for (const a of units[i].list) for (const b of units[j].list) {
     if (vidaliAyak(a) || vidaliAyak(b)) continue;
     // modelde küçük bir bindirmeyle birleşik çizilmiş parçalar (ör. sacın büküm kenarı ayrı kutu): tek gövde sayılır, çakışma değil
     if ((a.ortak && a.ortak.includes(b.id)) || (b.ortak && b.ortak.includes(a.id))) continue;
     if (!kutuYakin(M(a).box, M(b).box, 0)) continue;
-    const it = cakismaBellekli(M(a), M(b), holes.map(M));
+    const it = cakismaBellekli(M(a), M(b), oyukAg);
+    if (it.depth > 0.2 && [a, b].some((q) => info.get(q.id).kind === 'Cıvata') && disliDelikler.some((k) => kutuIcinde(it.region, k))) continue;
     if (it.depth > 0.2) problems.push({ sev: 'crit', title: 'Parçalar çakışıyor', text: name(a) + ' ile ' + name(b) + ' ~' + f1(it.span || it.depth) + ' mm iç içe; bu haliyle takılamaz.', parts: [a.id, b.id], box: it.region });
   }
   // montaj sırası: her turda serbest olan en küçük birim sökülür

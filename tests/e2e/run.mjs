@@ -1016,6 +1016,9 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // motor mili dikey, NMRV063 sonsuz vida ekseni x = 900 + 63, z = 350
   expect(Math.abs(r.mil.x - 963) < 0.5 && Math.abs(r.mil.z - 350) < 3, 'motor mili eksende (z kutusunu kama 2 mm kaydırır): ' + JSON.stringify(r.mil));
   expect(r.ucf.length === 4 && r.ucf.every((u) => Math.abs(u.y + u.h / 2 - 745) < 0.5), 'yatak eksenleri tambur ekseninde: ' + JSON.stringify(r.ucf));
+  // tahrik milinde DIN 6885 kama ve kanalı redüktör deliğinde; kılavuz tutucularda ayar için uzun delik; rulo millerinde imbus cıvata + pul
+  const kk = await page.evaluate(() => { const P = window.__app.parts; return { kanal: P.filter((q) => /^Kama kanalı 8/.test(q.name)).length, kama: P.filter((q) => /^Kama DIN 6885-1 A 8×7×90/.test(q.name)).map((q) => [q.x, q.z, q.type]), slot: P.filter((q) => /^Kılavuz ayar deliği/.test(q.name) && q.rv > 0).length, civ: P.filter((q) => /^ISO 4762 M6×12 imbus cıvata/.test(q.name) && q.eleman && q.eleman.tur === 'imbus').length, pul: P.filter((q) => /^DIN 9021 M6 geniş pul/.test(q.name)).length }; });
+  expect(kk.kanal === 1 && kk.kama.length === 1 && Math.abs(kk.kama[0][1] - 350) < 1 && Math.abs(kk.kama[0][0] - (900 - 12)) < 0.6 && kk.slot === 6 && kk.civ === 4 && kk.pul === 4, 'kama / uzun delik / cıvata: ' + JSON.stringify(kk));
   // hız: 61 parçalı model yeniden çizimi (önce ~80 sn idi, telefonu donduruyordu)
   const ms = await page.evaluate(() => { const s = performance.now(); window.__app.refreshAll(false); return performance.now() - s; });
   expect(ms < 10000, 'yeniden çizim ' + Math.round(ms) + ' ms');
@@ -1039,7 +1042,7 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   await tab(page, 'asm');
   const ta = Date.now(); await act(page, 'as-go'); const asMs = Date.now() - ta;
   const asTxt = await body(page);
-  expect(asMs < 30000 && /Çakışma, yön, erişim ya da sıra sorunu bulunmadı/.test(asTxt) && !/Parçalar çakışıyor/.test(asTxt), 'montaj ' + asMs + ' ms: ' + asTxt.slice(0, 300));
+  expect(asMs < 30000 && /Çakışma, yön, erişim ya da sıra sorunu bulunmadı/.test(asTxt) && !/Parçalar çakışıyor/.test(asTxt), 'montaj ' + asMs + ' ms: ' + asTxt.slice(0, 3000));
   expect(/UCF205 gövde \(F205\) \+ UC205 rulman Ø25/.test(asTxt) && /IEC 80M B14 motor \+ IEC 80M B14 motor · mil Ø19/.test(asTxt) && /mil geçiş deliği/.test(asTxt), 'eleman tek adım, mil delikleri');
   await act(page, 'as-qa-0'); await page.waitForTimeout(300);
   expect(!/Bilgi gerekiyor/.test(await body(page)), 'hepsine tek cevap');

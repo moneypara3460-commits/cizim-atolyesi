@@ -494,6 +494,15 @@ export async function analyzeModel(model, opts = {}) {
   const linked = (a, b) => mated.has(a.id + '|' + b.id) || a.p.parent === b.id || b.p.parent === a.id;
   const separate = (a, b) => mode === 'separate' || COMPONENT_TYPES.has(a.type) || COMPONENT_TYPES.has(b.type) || linked(a, b);
   const isMetal = (q) => q.material && q.material.kind === 'metal';
+  // hazır makine elemanı (motor, redüktör, ayarlı ayak…): alt parçaları üreticide birlikte gelir, iç içe çizilmeleri çakışma değildir;
+  // ayarlı ayağın vidası profilin ucundaki dişli deliğe girer (montaj analizi de böyle sayar)
+  const anaEl = (q) => (q.p.eleman ? q.p : q.p.parent != null ? (all.find((o) => o.id === q.p.parent) || {}).p : null);
+  const elemanIci = (a, b) => { const x = anaEl(a), y = anaEl(b); return !!(x && y && x === y && x.eleman); };
+  const elTur = (q) => { const e = anaEl(q); return e && e.eleman ? e.eleman.tur : ''; };
+  // bağlantı elemanları (cıvata, somun, pul): deliğin kendisi değil, deliğe takılan parçadır — delik kontrolünde gövde de engel de
+  // sayılmaz; başı ile sıktığı parça arasındaki pul kalınlığı kadar aralık da tasarım gereğidir
+  const baglantiEl = (q) => /c[ıi]vata|somun|rondela|(^|[^a-zçğıöşü])pul([^a-zçğıöşü]|$)|\b(bolt|nut|washer|screw)\b/i.test(q.name || (q.p && q.p.name) || '');
+  const ayakProfilde = (a, b) => (elTur(a) === 'ayak' && elTur(b) === 'sigma') || (elTur(b) === 'ayak' && elTur(a) === 'sigma');
 
   /* 1) açık / kapalı yüzey */
   prog(0.02, 'Yüzeyler kontrol ediliyor');
@@ -552,6 +561,8 @@ export async function analyzeModel(model, opts = {}) {
   await tick();
 
   /* 3) parça çiftleri: çakışma, temas, boşluk */
+  const delikKutulari = cutters.filter((c) => c.type === 'cylinder' && +c.p.d > 0).map((c) => { const b = M(c).box; return { min: sub(b.min, [1.3, 1.3, 1.3]), max: add(b.max, [1.3, 1.3, 1.3]) }; });
+  const icinde = (r, k) => !!r && [0, 1, 2].every((i) => r.min[i] >= k.min[i] - 1e-6 && r.max[i] <= k.max[i] + 1e-6);
   const pairs = [];
   for (let i = 0; i < usable.length; i++) for (let j = i + 1; j < usable.length; j++) pairs.push([usable[i], usable[j]]);
   const contacts = [], overlaps = [];
@@ -561,7 +572,10 @@ export async function analyzeModel(model, opts = {}) {
     const [a, b] = pairs[k], A = M(a), B = M(b);
     if (k % 3 === 0) { prog(0.1 + 0.45 * k / Math.max(pairs.length, 1), 'Çakışma kontrolü: ' + (k + 1) + ' / ' + pairs.length + ' parça çifti'); await tick(); }
     if (boxGap(A.box, B.box) > GAP_MAX && !linked(a, b)) continue;
+    if (elemanIci(a, b) || ayakProfilde(a, b)) continue;
     const it = interference(A, B, cutMeshes);
+    // delikte (dişli / kılavuz) duran cıvata: gövde matkap çapından diş payı kadar büyüktür — bindirme o deliğin içindeyse çakışma değil
+    if (it.depth > DEPTH_MIN && (baglantiEl(a) || baglantiEl(b)) && delikKutulari.some((k) => icinde(it.region, k))) continue;
     if (it.depth > DEPTH_MIN) {
       overlaps.push([a, b]);
       if (separate(a, b)) {
@@ -571,7 +585,7 @@ export async function analyzeModel(model, opts = {}) {
     }
     const md = minDistance(A, B, GAP_MAX + 1);
     if (md.d <= TOL) contacts.push({ a, b, p: md.p });
-    else if (md.d <= GAP_MAX) {
+    else if (md.d <= GAP_MAX && !baglantiEl(a) && !baglantiEl(b)) {
       const box = md.p ? { min: sub(md.p, [3, 3, 3]), max: add(md.p, [3, 3, 3]) } : boxOverlap(A.box, B.box);
       issue({ sev: linked(a, b) ? 'warn' : 'warn', cat: 'Boşluk', title: 'Parçalar arasında küçük boşluk', desc: name(a) + ' ile ' + name(b) + ' arasında ' + f1(md.d) + ' mm boşluk var. ' + (linked(a, b) ? 'Bu parçalar birbirine bağlı (eşleşme var), temas etmeleri beklenir.' : 'Birbirine değmesi gereken parçalarsa kaynak / cıvata bağlantısı olmaz; yanlış konumlandırılmış olabilir.'), fix: 'Konumu ' + f1(md.d) + ' mm düzelt (Konum sekmesi) ya da yüzey eşleşmesi (Montaj) kullan.', parts: [a.id, b.id], box, gap: md.d });
     } else if (linked(a, b) && (model.mates || []).some(([x, y, t]) => t === 'coinc' && ((x === a.id && y === b.id) || (x === b.id && y === a.id)))) {
@@ -588,30 +602,60 @@ export async function analyzeModel(model, opts = {}) {
   let holeN = 0;
   for (const c of cutters) {
     const C = M(c);
-    const hosts = solids.filter((q) => boxGap(M(q).box, C.box) === 0 && C.vertices(400).concat(sampleInside(C, 300)).some((v) => M(q).contains(v)));
+    const hepsi = solids.filter((q) => boxGap(M(q).box, C.box) === 0 && C.vertices(400).concat(sampleInside(C, 300)).some((v) => M(q).contains(v)));
+    const hosts = hepsi.filter((q) => !baglantiEl(q));
+    if (hepsi.length && !hosts.length) continue;   // yalnız cıvatayı keser (ör. imbus yuvası): satın alınan elemanın kendi biçimi
     if (!hosts.length) { issue({ sev: 'warn', cat: 'Delik', title: 'Oyuk hiçbir parçayı kesmiyor', desc: name(c) + ' (oyuk) hiçbir katı parçaya değmiyor; delik / kesim modelde yok.', fix: 'Oyuğu kesmesi gereken parçanın içine taşı ya da sil.', parts: [c.id], box: C.box }); continue; }
     if (c.type !== 'cylinder' || !(+c.p.d > 0)) continue;
     holeN++;
     const H = holeAxis(c.p), d = 2 * H.r;
     // eksen boyunca giriş / çıkış: deliğin geçtiği katı bölge
+    // sıkılan paket: delik çevresinde malzemesi olan bütün parçalar (ör. uzun delikli tutucu da cıvatanın sıktığı pakettedir;
+    // deliği kendi oyuğuyla açılmış olsa da eksen boyunca çevresinde malzeme vardır)
+    const yigin = solids.filter((q) => !baglantiEl(q) && boxGap(M(q).box, C.box) === 0);
     const ts = [];
-    for (let s = -0.02 * H.h; s <= 1.02 * H.h; s += Math.max(H.h / 200, 0.2)) { const pt = add(H.base, mul(H.axis, s)); const ringIn = [0, 1, 2, 3].some((k) => { const q = ringPt(H, s, H.r * 1.05, k * Math.PI / 2); return hosts.some((h) => M(h).contains(q)); }); if (ringIn) ts.push(s); }
+    // (eksen noktası o parçanın içindeyse orada delik yoktur: parça paketin değil, deliği kapatan engeldir)
+    for (let s = -0.02 * H.h; s <= 1.02 * H.h; s += Math.max(H.h / 200, 0.2)) {
+      const ax = add(H.base, mul(H.axis, s));
+      const ringIn = yigin.some((h) => (hosts.includes(h) || !M(h).contains(ax)) && [1.05, 1.3, 1.6].some((f) => [0, 1, 2, 3].some((k) => M(h).contains(ringPt(H, s, H.r * f, k * Math.PI / 2)))));
+      if (ringIn) ts.push(s);
+    }
     if (!ts.length) continue;
     const s0 = Math.min(...ts), s1 = Math.max(...ts), axisLoc = add(H.base, mul(H.axis, (s0 + s1) / 2));
     // standart matkap
     const near = DRILLS.reduce((b, x) => (Math.abs(x - d) < Math.abs(b - d) ? x : b), DRILLS[0]);
     if (Math.abs(near - d) > 0.05) issue({ sev: 'tip', cat: 'Delik', title: 'Standart dışı delik çapı', desc: name(c) + ': Ø' + f1(d) + ' mm. En yakın standart matkap Ø' + f1(near) + ' mm.', fix: 'Delik çapını Ø' + f1(near) + ' yap (cıvata boşluk deliği için ör. M8 → Ø9, M10 → Ø11).', parts: [c.id], box: C.box });
     // kenar mesafesi: delik merkezinden 1,2·d uzaklıkta çevre malzeme içinde olmalı
-    const e = 1.2 * d, mid = (s0 + s1) / 2;
-    let outN = 0;
-    for (let k = 0; k < 16; k++) { const q = ringPt(H, mid, e, k * Math.PI / 8); if (!hosts.some((h) => M(h).contains(q))) outN++; }
-    if (outN) issue({ sev: outN > 4 ? 'warn' : 'tip', cat: 'Delik', title: 'Delik kenara çok yakın', desc: name(c) + ' (Ø' + f1(d) + '): delik merkezinden ' + f1(e) + ' mm (1,2·d) çevrede malzeme bitiyor. Kenar yırtılabilir, cıvata pulu oturmaz.', fix: 'Deliği kenardan en az ' + f1(e) + ' mm içeri al ya da parçayı genişlet.', parts: [c.id, ...hosts.map((h) => h.id)], box: { min: sub(axisLoc, [e, e, e]), max: add(axisLoc, [e, e, e]) } });
+    // dişli (kılavuz) delikte pul oturmaz, diş taşır: merkezden kenara d yeterli; geçiş deliğinde 1,2·d
+    const disli = !!(c.p.hole && c.p.hole.tur === 'klavuz') || /k[ıi]lavuz|diş deliği/i.test(c.p.name || '');
+    const e = (disli ? 1.0 : 1.2) * d, mid = (s0 + s1) / 2;
+    // kenar mesafesi yalnız kullanıcının üreteceği gövdelerde: hazır elemanın (UCF flanşı vb.) delik yeri üreticinindir
+    const kendi = hosts.filter((h) => !(anaEl(h) && anaEl(h).eleman) && h.type !== 'mesh');
+    let outN = 0, kMid = mid;
+    if (kendi.length) {
+      const ks = [];
+      for (let s = s0; s <= s1; s += Math.max((s1 - s0) / 60, 0.1)) if ([0, 1, 2, 3].some((k) => kendi.some((h) => M(h).contains(ringPt(H, s, H.r * 1.05, k * Math.PI / 2))))) ks.push(s);
+      if (ks.length) kMid = (Math.min(...ks) + Math.max(...ks)) / 2;
+      for (let k = 0; k < 16; k++) { const q = ringPt(H, kMid, e, k * Math.PI / 8); if (!kendi.some((h) => M(h).contains(q))) outN++; }
+    }
+    if (outN) issue({ sev: outN > 4 ? 'warn' : 'tip', cat: 'Delik', title: 'Delik kenara çok yakın', desc: name(c) + ' (Ø' + f1(d) + '): delik merkezinden ' + f1(e) + ' mm (' + (disli ? 'd' : '1,2·d') + ') çevrede malzeme bitiyor. Kenar yırtılabilir, cıvata pulu oturmaz.', fix: 'Deliği kenardan en az ' + f1(e) + ' mm içeri al ya da parçayı genişlet.', parts: [c.id, ...hosts.map((h) => h.id)], box: { min: sub(axisLoc, [e, e, e]), max: add(axisLoc, [e, e, e]) } });
     // cıvata başı / somun: iki uçta, eksen boyunca 1,2·d yükseklikte, 0,9·d yarıçaplı silindir boş olmalı (anahtar / lokma alanı)
-    for (const [s, sg, what] of [[s0, -1, 'cıvata başı'], [s1, 1, 'somun / anahtar']]) {
+    // delikten mil / pim geçiyorsa (eksen üzerinde başka katı parça) bu bir geçiş / yatak deliğidir: cıvata alanı aranmaz
+    // deliğin asıl açıldığı gövde: oyuğun içinden alınan örneklerin en çoğunu içeren (kör delikte dip bu gövdedir, engel sayılmaz)
+    const ornek = sampleInside(C, 200);
+    let asil = null, asilN = -1;
+    for (const h of hosts) { const n = ornek.filter((v) => M(h).contains(v)).length; if (n > asilN) { asilN = n; asil = h; } }
+    const eksenPt = add(H.base, mul(H.axis, mid));
+    // mil: eksen noktasını içerir ama delik duvarının hemen dışındaki halkayı içermez (delikten küçük, delikte duran katı)
+    const dolu = solids.some((h) => !baglantiEl(h) && boxGap(M(h).box, { min: eksenPt, max: eksenPt }) === 0 && M(h).contains(eksenPt)
+      && [0, 1, 2, 3].some((k) => !M(h).contains(ringPt(H, mid, H.r * 1.05, k * Math.PI / 2))));
+    if (!dolu) for (const [s, sg, what] of [[s0, -1, 'cıvata başı'], [s1, 1, 'somun / anahtar']]) {
+      // kör delik: bu uç asıl gövdenin içinde biter (dibinden ötesine cıvata başı / somun gelmez)
+      if (asil && M(asil).contains(add(H.base, mul(H.axis, s + sg * 0.15 * d)))) continue;
       let blocked = null;
       for (let hgt = 0.15 * d; hgt <= 1.2 * d && !blocked; hgt += 0.35 * d) for (const rr of [0, 0.5 * d, 0.9 * d]) for (let k = 0; k < (rr ? 8 : 1) && !blocked; k++) {
         const q = ringPt(H, s + sg * hgt, rr, k * Math.PI / 4);
-        blocked = solids.find((h) => boxGap(M(h).box, { min: q, max: q }) === 0 && M(h).contains(q)) || null;
+        blocked = solids.find((h) => !baglantiEl(h) && h !== asil && boxGap(M(h).box, { min: q, max: q }) === 0 && M(h).contains(q)) || null;   // kör deliğin dibi kendi gövdesidir
       }
       if (blocked) {
         const at = add(H.base, mul(H.axis, s + sg * 0.6 * d));

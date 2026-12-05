@@ -1,7 +1,7 @@
 // Hazır örnek projeler: tek dokunuşla yüklenir, özellikleri denemek ve öğrenmek için.
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
 import { newPart } from './logic.js?v=20261204a';
-import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261204b';
+import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261205b';
 
 export const EXAMPLES = [
   { key: 'braket', name: 'L braket', icon: '📐', about: 'Kutu + delikler, pah ve yuvarlama. Teknik resim ve Dayanım için iyi örnek.' },
@@ -92,10 +92,11 @@ export function buildExample(key) {
         parts.push(P('box', 'add', { name: 'Yan sac ' + (s > 0 ? 'ön' : 'arka'), w: 2000, h: 170, l: t, x: 0, y: yD - 110, z: s * (wz + t / 2), ...boyali }));
         // mil geçiş delikleri (tambur mili Ø25 → Ø26, rulo mili Ø12 → Ø13): mil sacın içinden değil deliğinden geçer
         for (const [x, y, d] of [[-xT, yD, 26], [xT, yD, 26], [-450, yD - 80, 13], [450, yD - 80, 13]]) parts.push(P('cylinder', 'sub', { name: 'Mil geçiş deliği Ø' + d, d, h: t + 2, x, y, z: s > 0 ? wz - 1 : -(wz + t) - 1, rx: 90 }));
+        parts.push(P('box', 'add', { name: 'Yan kılavuz', w: 1900, h: 40, l: 4, x: 0, y: yD + 65, z: s * 195, mat: 'naylon', color: '#e5e7eb' }));   // tutucuların üstüne oturur
+        // kılavuz tutucu: üst kenara M6 cıvatayla bağlanır; uzun delik (20 mm ayar) sayesinde kılavuz ürün enine göre içeri / dışarı alınır
+        for (const x of [-700, 0, 700]) parts.push(P('box', 'add', { name: 'Kılavuz tutucu', w: 30, h: 5, l: 70, x, y: yD + 60, z: s * 227, ...boyali }));
         parts.push(P('box', 'add', { name: 'Yan sac üst kenar', w: 2000, h: t, l: 35, x: 0, y: yD + 57, z: s * (wz + 17.5), ...boyali }));
         parts.push(P('box', 'add', { name: 'Yan sac alt kenar', w: 2000, h: t, l: 35, x: 0, y: yD - 110, z: s * (wz + 17.5), ...boyali }));
-        parts.push(P('box', 'add', { name: 'Yan kılavuz', w: 1900, h: 40, l: 4, x: 0, y: yD + 66, z: s * 195, mat: 'naylon', color: '#e5e7eb' }));
-        for (const x of [-700, 0, 700]) parts.push(P('box', 'add', { name: 'Kılavuz tutucu', w: 30, h: 5, l: 60, x, y: yD + 60, z: s * 222, ...boyali }));
       }
       parts.push(P('box', 'add', { name: 'Kayma tablası', w: 1700, h: 3, l: 2 * wz, x: 0, y: yD + 47, z: 0, ...boyali }));
       for (const x of [-xT, xT]) {
@@ -116,11 +117,30 @@ export function buildExample(key) {
       parts.push(P('cylinder', 'add', { name: 'Acil stop halkası', d: 62, h: 4, x: -800, y: 520, z: 385, rx: 90, color: '#facc15' }));
       parts.push(P('cylinder', 'add', { name: 'Acil stop', d: 40, h: 22, x: -800, y: 520, z: 389, rx: 90, color: '#dc2626' }));
       for (const [y, c] of [[455, '#16a34a'], [400, '#1f2937']]) parts.push(P('cylinder', 'add', { name: 'Buton', d: 22, h: 12, x: -830, y, z: 385, rx: 90, color: c }));
+      // Dönüş rulosu mili iki ucundan yan saca imbus cıvatayla sıkılır (rulo kendi rulmanlarında döner, mil dönmez)
+      const ruloUc = [];
+      for (const x of [-450, 450]) for (const s of [-1, 1]) ruloUc.push([x, s, (z, h) => (s > 0 ? z : -z - h)]);   // +z yanındaki [z, z + h] aralığının ayna karşılığı
       // UCF205 bağlantı cıvataları (M10) için Ø11 delikler (ISO 273 orta), 70 mm karede. Oyuklar en sonda: sac önce kenar
       // bantları ve tablayla birleşir, delikler sonra açılır (delikli uzun sacı her birleştirmede yeniden işlemek yavaştı).
       // Oyuk flanş ve kabartmasını da kapsar (1 + sac 3 + flanş 14 + kabartma 2,2 + 0,5): montaj analizi sıkma boyunu doğru bulur.
       for (const s of [-1, 1]) for (const x of [-xT, xT]) for (const a of [-35, 35]) for (const b of [-35, 35])
         parts.push(P('cylinder', 'sub', { name: 'Cıvata deliği Ø11 (M10)', d: 11, h: 1 + t + 16.2 + 0.5, x: x + a, y: yD + b, z: s > 0 ? wz - 1 : -(wz + t) - 16.7, rx: 90 }));
+      // Ayrıntı oyukları ve bağlantı elemanları da en sonda (yukarıdaki gerekçeyle: listenin ortasındaki her oyuk, o ana kadar
+      // birleşmiş bütün gövdeyi yeniden keser; sona alınca soğuk çizim ~3 kat hızlı).
+      // Kılavuz tutucu: M6 uzun delik (20 mm ayar) — kılavuz ürün enine göre içeri / dışarı alınır. Oyuğun tabanı tutucunun
+      // tabanıyla aynı düzlemde: alttaki üst kenarı oymaz. Üst kenarda Ø6,6 geçiş deliği (cıvata ikisini birlikte sıkar).
+      for (const s of [-1, 1]) for (const x of [-700, 0, 700]) {
+        parts.push(P('box', 'sub', { name: 'Kılavuz ayar deliği M6 (uzun delik 6,6 × 26,6)', w: 6.6, h: 6, l: 26.6, rv: 3.3, x, y: yD + 60, z: s * 243 }));
+        parts.push(P('cylinder', 'sub', { name: 'Tutucu cıvata deliği Ø6,6 (M6)', d: 6.6, h: 10, x, y: yD + 56, z: s * 243 }));
+      }
+      // Tahrik mili, redüktör çıkışı: DIN 6885-1 kama (Ø25 → 8 × 7, mil kanalı t1 = 4, göbek t2 = 3,3). Kanal ve kama mil ekseninin
+      // −X yanında (redüktör göbeğinin kanalı da o yönde); kama redüktör deliğinin (z 294 – 406) içinde kalır.
+      // kanal toleransın içinde kamadan çok az geniş ve derin (b 8,04 — JS9 sınırında, t1 4,05 — +0,2 toleransın içinde):
+      // kama yüzleri kanal yüzleriyle çakışık kalmaz (çakışık yüzler montaj / üretim kontrolünde sahte çakışma verir)
+      const kp = { x: xT - 8.45, y: yD, z: 350, rx: 90, rz: 90 };     // yerel X → +Z (mil boyu), yerel Y → −X (kanal derinliği)
+      parts.push(P('box', 'sub', { name: 'Kama kanalı 8 × 4 (DIN 6885-1, A biçimi)', w: 100, l: 8.04, h: 5.05, rv: 4.02, ...kp }));
+      // Rulo mili ucunda M6 diş deliği (matkap Ø5, 12 derin: rulonun içine girmez); cıvata ve pul aşağıda hazır eleman olarak eklenir
+      for (const [x, , bas] of ruloUc) parts.push(P('cylinder', 'sub', { name: 'Diş deliği M6 (kılavuz, Ø5 × 12)', d: 5, h: 13, x, y: yD - 80, z: bas(wz + t - 12, 13), rx: 90 }));
       // gerçek makine elemanları (uygulama ekler): yataklar, redüktör, motor, ayaklar, sigma iskelet
       const yE = Math.max(IEC_B14['80M'][2], IEC_MOTOR['80M'][9]) / 2, aR = NMRV['063'][0], Xr = NMRV['063'][1];
       const xFl = -(Xr * 0.84 / 2 + Xr * 0.12 + 8 + 10);            // NMRV kendi çerçevesinde giriş flanşı dış yüzü
@@ -136,6 +156,9 @@ export function buildExample(key) {
       }
       for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'sigma', olcu: '45x45', boy: 2 * xL - 45 }, yer: { x: xL - 22.5, y: 250, z: s * zL, rz: 90 } });
       for (const x of [-xL, xL]) elemanlar.push({ o: { tur: 'sigma', olcu: '45x45', boy: 2 * zL - 45 }, yer: { x, y: 250, z: -(zL - 22.5), rx: 90 } });
+      // kama ve rulo mili cıvataları hazır eleman (ayrı ağ): modelin birleşik gövdesine katılmaz, kanal / diş deliği oyukları onları kesmez
+      elemanlar.push({ o: { tur: 'kama', olcu: '8x7', boy: 90 }, yer: { x: xT - 8.5, y: yD, z: 350, rx: 90, ry: -90 } });   // yerel Y → −X (kanal tabanından dışa), boy +Z
+      for (const [x, s] of ruloUc) elemanlar.push({ o: { tur: 'imbus', olcu: 'M6', boy: 12, varyant: 'pul' }, yer: { x, y: yD - 80, z: s * (wz + t), rx: s * 90 } });   // ISO 4762 M6×12 + DIN 9021 pul (Ø18 > Ø13 geçiş deliği), baş dışa
       tip = 'Görünüm sekmesinde "Sunum görünümü"nü aç. Motor, redüktör ve yataklar standart ölçülüdür (🧰 Makine elemanları).';
       break;
     }
