@@ -561,6 +561,8 @@ export async function analyzeModel(model, opts = {}) {
   await tick();
 
   /* 3) parça çiftleri: çakışma, temas, boşluk */
+  const delikKutulari = cutters.filter((c) => c.type === 'cylinder' && +c.p.d > 0).map((c) => { const b = M(c).box; return { min: sub(b.min, [1.3, 1.3, 1.3]), max: add(b.max, [1.3, 1.3, 1.3]) }; });
+  const icinde = (r, k) => !!r && [0, 1, 2].every((i) => r.min[i] >= k.min[i] - 1e-6 && r.max[i] <= k.max[i] + 1e-6);
   const pairs = [];
   for (let i = 0; i < usable.length; i++) for (let j = i + 1; j < usable.length; j++) pairs.push([usable[i], usable[j]]);
   const contacts = [], overlaps = [];
@@ -572,6 +574,8 @@ export async function analyzeModel(model, opts = {}) {
     if (boxGap(A.box, B.box) > GAP_MAX && !linked(a, b)) continue;
     if (elemanIci(a, b) || ayakProfilde(a, b)) continue;
     const it = interference(A, B, cutMeshes);
+    // delikte (dişli / kılavuz) duran cıvata: gövde matkap çapından diş payı kadar büyüktür — bindirme o deliğin içindeyse çakışma değil
+    if (it.depth > DEPTH_MIN && (baglantiEl(a) || baglantiEl(b)) && delikKutulari.some((k) => icinde(it.region, k))) continue;
     if (it.depth > DEPTH_MIN) {
       overlaps.push([a, b]);
       if (separate(a, b)) {

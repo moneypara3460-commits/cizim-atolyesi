@@ -61,6 +61,13 @@ export const TEKER = { 75: [75, 25, 100, 70, 60, 54, 44], 100: [100, 32, 128, 92
 // sigma (alüminyum makine profili, 8 seri kanal): [kenar, kanal ağzı, kanal iç genişlik, kanal derinliği, ağız kalınlığı, orta delik Ø]
 export const SIGMA = { '30x30': [30, 8, 16, 9, 2.2, 6.8], '40x40': [40, 8, 18, 12, 4.3, 8.5], '45x45': [45, 10, 20, 13, 4.5, 10] };
 
+// ISO 4762 imbus (silindirik başlı, altıgen yuvalı) cıvata: [baş Ø dk, baş yük. k, anahtar s, yuva derinliği t]
+export const IMBUS = { M4: [7, 4, 3, 2], M5: [8.5, 5, 4, 2.5], M6: [10, 6, 5, 3], M8: [13, 8, 6, 4], M10: [16, 10, 8, 5], M12: [18, 12, 10, 6], M16: [24, 16, 14, 8] };
+// DIN 9021 geniş pul: [iç Ø, dış Ø, kalınlık]
+export const PUL_9021 = { M4: [4.3, 12, 1], M5: [5.3, 15, 1.2], M6: [6.4, 18, 1.6], M8: [8.4, 24, 2], M10: [10.5, 30, 2.5], M12: [13, 37, 3], M16: [17, 50, 3] };
+export const BOY_4762 = [8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 140, 160, 180, 200];
+// DIN 6885-1 A biçimi (uçları yuvarlak) paralel kama: b × h
+export const KAMA = { '4x4': [4, 4], '5x5': [5, 5], '6x6': [6, 6], '8x7': [8, 7], '10x8': [10, 8], '12x8': [12, 8], '14x9': [14, 9], '16x10': [16, 10], '18x11': [18, 11], '20x12': [20, 12] };
 export const TURLER = {
   motor: 'Elektrik motoru (IEC, asenkron)',
   ucp: 'UCP yataklı rulman (ayaklı)',
@@ -69,15 +76,26 @@ export const TURLER = {
   ayak: 'Ayarlı makine ayağı',
   teker: 'Tekerlek (oynak / sabit)',
   sigma: 'Alüminyum sigma profil',
+  imbus: 'İmbus cıvata (ISO 4762)',
+  kama: 'Paralel kama (DIN 6885-1 A)',
 };
 export const OLCULER = {
   motor: Object.keys(IEC_MOTOR), ucp: Object.keys(UCP), ucf: Object.keys(UCF), nmrv: Object.keys(NMRV),
-  ayak: Object.keys(AYAK), teker: Object.keys(TEKER), sigma: Object.keys(SIGMA),
+  ayak: Object.keys(AYAK), teker: Object.keys(TEKER), sigma: Object.keys(SIGMA), imbus: Object.keys(IMBUS), kama: Object.keys(KAMA),
 };
 export const VARYANT = {
   motor: [['b3', 'B3 ayaklı'], ['b5', 'B5 flanşlı'], ['b14', 'B14 alın flanşlı (redüktöre)'], ['b35', 'B35 ayaklı + flanşlı']],
   teker: [['oynak', 'Oynak (döner)'], ['sabit', 'Sabit']],
+  imbus: [['pul', 'DIN 9021 geniş pullu'], ['yok', 'Pulsuz']],
 };
+// boy (mm): tür başına varsayılan ve sınır (arayüz ve üretici aynı kuralı kullanır)
+export const BOY = { sigma: [500, 10, 6000], imbus: [20, 8, 200], kama: [40, 8, 400] };
+export function boyOku(tur, v) {
+  const [vs, lo, hi] = BOY[tur] || [500, 10, 6000], n0 = +v;
+  if (!Number.isFinite(n0) || !(n0 > 0)) return vs;
+  const n = Math.max(lo, Math.min(hi, n0));                                        // sınır dışı değer sınıra çekilir
+  return tur === 'imbus' ? BOY_4762.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)) : n;   // standart boy
+}
 
 /* ---------------- üçgen kurucu ---------------- */
 // Konumlar düz dizi [x,y,z, x,y,z, ...]; her parça dışa dönük, kapalı. Dönüşüm: v → f(v)
@@ -465,6 +483,35 @@ function sigma(olcu, boy = 500) {
   };
 }
 
+// imbus cıvata: eksen Y; yerel y = 0 sıkılan yüzey. Pullu: pul 0 … t, baş pulun üstünde; gövde başın altından aşağı (−Y) L boyunca.
+function imbus(olcu, boy, pul) {
+  const [dk, k, sw, ty] = IMBUS[olcu], dn = parseFloat(olcu.slice(1)), L = boyOku('imbus', boy);
+  const [p1, p2, ph] = PUL_9021[olcu], y0 = pul ? ph : 0;
+  const g = new Ag();
+  // baş: silindir, üst kenarı pahlı; üstte altıgen yuva (ty derin, yuvanın dibi düz)
+  const alti = Array.from({ length: 6 }, (_, i) => [sw / Math.sqrt(3) * Math.cos(PI / 6 + i * PI / 3), sw / Math.sqrt(3) * Math.sin(PI / 6 + i * PI / 3)]);
+  const pah = Math.min(0.6, dk * 0.05);
+  g.ekle(prizma(daire(0, 0, dk / 2, 40), [], y0, y0 + k - ty));                           // başın alt kısmı (üst yüzü yuvanın dibi)
+  g.ekle(prizma(daire(0, 0, dk / 2 - pah, 40), [alti], y0 + k - ty, y0 + k));            // yuvalı üst kısım
+  g.ekle(torna([[dk / 2 - pah, y0 + k - ty], [dk / 2, y0 + k - ty], [dk / 2, y0 + k - pah], [dk / 2 - pah, y0 + k]], 40));   // pah halkası
+  g.ekle(torna([[0, y0 - L], [dn / 2 - 0.3, y0 - L], [dn / 2, y0 - L + 0.3], [dn / 2, y0 + 0.01], [0, y0 + 0.01]], 24));   // gövde (uç pahlı)
+  const parcalar = [{ ad: 'ISO 4762 ' + olcu + '×' + L + ' imbus cıvata', rol: 'civata', mat: 'celik', renk: '#4b5563', pos: g.p }];
+  if (pul) parcalar.push({ ad: 'DIN 9021 ' + olcu + ' geniş pul (Ø' + p2 + ')', rol: 'pul', mat: 'celik', renk: '#cbd5e1', pos: torna(halka(p1 / 2, p2 / 2, 0, ph), 40).p, ayri: true });
+  return {
+    parcalar,
+    bilgi: { ad: 'ISO 4762 ' + olcu + '×' + L, olcu: [['Diş', olcu], ['Boy (baş altından)', L], ['Baş Ø × yükseklik', dk + ' × ' + k], ['İmbus anahtarı', sw]].concat(pul ? [['Pul DIN 9021', p1 + ' / ' + p2 + ' × ' + ph]] : []), kaynak: 'ISO 4762, DIN 9021 (tipik ölçüler)', not: 'Eksen Y, baş yukarıda; y = 0 sıkılan yüzey. Yatay kullanmak için Döndür X ±90°.' },
+  };
+}
+// paralel kama: boy X, genişlik Z, yükseklik Y (0 … h); uçlar yarım daire (A biçimi)
+function kama(olcu, boy) {
+  const [b, h] = KAMA[olcu], L = Math.max(b, boyOku('kama', boy));
+  const g = new Ag().ekle(prizma(yuvDik(0, 0, L, b, b / 2, 10), [], 0, h));
+  return {
+    parcalar: [{ ad: 'Kama DIN 6885-1 A ' + b + '×' + h + '×' + L, rol: 'kama', mat: 'celik', renk: '#94a3b8', pos: g.p }],
+    bilgi: { ad: 'Kama ' + b + '×' + h + '×' + L, olcu: [['b × h', b + ' × ' + h], ['Boy', L]], kaynak: 'DIN 6885-1 (A biçimi)', not: 'Boy X, genişlik Z, alt yüz y = 0. Mil çapına göre seçim: Ø17–22 → 6×6, Ø22–30 → 8×7, Ø30–38 → 10×8.' },
+  };
+}
+
 export function eleman(o = {}) {
   const tur = TURLER[o.tur] ? o.tur : 'motor', ol = OLCULER[tur].includes(String(o.olcu)) ? String(o.olcu) : OLCULER[tur][Math.min(2, OLCULER[tur].length - 1)];
   if (tur === 'motor') return motor(ol, ['b3', 'b5', 'b14', 'b35'].includes(o.varyant) ? o.varyant : 'b3');
@@ -473,7 +520,9 @@ export function eleman(o = {}) {
   if (tur === 'nmrv') return nmrv(ol);
   if (tur === 'ayak') return ayak(ol);
   if (tur === 'teker') return teker(ol, o.varyant === 'sabit' ? 'sabit' : 'oynak');
-  return sigma(ol, Math.max(10, Math.min(6000, +o.boy || 500)));
+  if (tur === 'imbus') return imbus(ol, o.boy, o.varyant !== 'yok');
+  if (tur === 'kama') return kama(ol, o.boy);
+  return sigma(ol, boyOku('sigma', o.boy));
 }
 
 // Uygulamaya: tek alt parçanın (rol) konumları, sınır kutusu ortası x/z = 0, taban y = 0'a taşınmış hâli + kayma (orijinal → yeni)

@@ -94,6 +94,20 @@ t('bilinmeyen tür / ölçü güvenli varsayılana düşer; sigma boyu sınırla
   yakin(kutu(s.parcalar[0].pos).max[1], 6000, 0.01);
 });
 
+t('imbus cıvata (ISO 4762) ve kama (DIN 6885-1 A): ölçüler, standart boy, pul, kapalı ağ', () => {
+  const c = E.eleman({ tur: 'imbus', olcu: 'M6', boy: 13, varyant: 'pul' });
+  assert.equal(c.parcalar.length, 2); assert.ok(/M6×12/.test(c.parcalar[0].ad) && c.parcalar[1].ayri && /DIN 9021/.test(c.parcalar[1].ad));
+  const kc = kutu(c.parcalar[0].pos), kp = kutu(c.parcalar[1].pos);
+  yakin(kc.max[1], 1.6 + 6, 0.01); yakin(kc.min[1], 1.6 - 12, 0.01); yakin(kc.max[0] - kc.min[0], 10, 0.05);   // baş pulun üstünde, gövde 12
+  yakin(kp.max[0] - kp.min[0], 18, 0.05); yakin(kp.max[1], 1.6, 0.01);
+  const y = E.eleman({ tur: 'imbus', olcu: 'M10', boy: 9999, varyant: 'yok' });
+  assert.equal(y.parcalar.length, 1); yakin(kutu(y.parcalar[0].pos).min[1], -200, 0.01);   // en uzun standart boy
+  const k = E.eleman({ tur: 'kama', olcu: '8x7', boy: 90 }), kk = kutu(k.parcalar[0].pos);
+  yakin(kk.max[0] - kk.min[0], 90, 0.01); yakin(kk.max[2] - kk.min[2], 8, 0.01); yakin(kk.max[1], 7, 0.01);
+  for (const e of [c, y, k]) for (const p of e.parcalar) assert.ok(signedVolume(Float32Array.from(p.pos)) > 0, p.ad + ' kapalı ve dışa dönük');
+  assert.equal(E.boyOku('imbus', 13), 12); assert.equal(E.boyOku('kama', 'x'), 40); assert.equal(E.boyOku('sigma', 9e9), 6000);
+});
+
 let fail = 0;
 for (const [name, fn] of tests) {
   try { await fn(); console.log('ok   ', name); } catch (e) { fail++; console.log('FAIL ', name, '\n', e); }

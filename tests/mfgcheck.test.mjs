@@ -191,6 +191,13 @@ t('delik: deliğe takılı cıvata / pul engel değil; mil geçen delikte cıvat
   const kp = { type: 'cylinder', d: 5, h: 13, x: 20, y: 18, z: 20, rx: 0, ry: 0, rz: 0 };
   const r3 = await run([blok, part('cylinder', cyl(kp), { op: 'sub', p: kp, name: 'Diş deliği M6 (kılavuz)' })]);
   assert.ok(!r3.issues.some((x) => x.title === 'Bağlantı elemanı için yer yok' || x.title === 'Delik kenara çok yakın'), 'kör delik: ' + JSON.stringify(r3.issues.map((x) => x.desc)));
+  // dişli deliğe takılı cıvata (gövde Ø6, matkap Ø5): diş payı kadar bindirme çakışma değildir
+  const civ = part('cylinder', cyl({ d: 6, h: 18, x: 20, y: 20, z: 20 }), { name: 'ISO 4762 M6×12 imbus cıvata' });
+  const r3b = await run([blok, part('cylinder', cyl(kp), { op: 'sub', p: kp, name: 'Diş deliği M6 (kılavuz)' }), civ], { mode: 'separate' });
+  assert.ok(!r3b.issues.some((x) => x.title === 'Parçalar iç içe geçiyor'), 'dişli delikte cıvata: ' + JSON.stringify(r3b.issues.map((x) => x.title)));
+  const civ2 = part('cylinder', cyl({ d: 6, h: 18, x: 8, y: 20, z: 8 }), { name: 'ISO 4762 M6 cıvata' });   // deliğin dışında: gerçek çakışma
+  const r3c = await run([blok, part('cylinder', cyl(kp), { op: 'sub', p: kp, name: 'Diş deliği M6 (kılavuz)' }), civ2], { mode: 'separate' });
+  assert.ok(r3c.issues.some((x) => x.title === 'Parçalar iç içe geçiyor'), 'delik dışındaki cıvata çakışır');
   // uzun delikli üst parça (oyuğu kendi içinde): cıvata başı onun üstüne oturur, engel değil
   const tutucuTris = [...boxTris([30, 5, 30], [46, 10, 70]), ...boxTris([54, 5, 30], [70, 10, 70]), ...boxTris([46, 5, 30], [54, 10, 40]), ...boxTris([46, 5, 60], [54, 10, 70])];
   const tutucu = part('box', Float32Array.from(tutucuTris), { name: 'Tutucu' });

@@ -3,7 +3,7 @@
 import * as E from './elemanlar.js?v=20261205b';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SIMGE = { motor: '⚙️', ucp: '🛞', ucf: '🔲', nmrv: '🧱', ayak: '🦶', teker: '🛒', sigma: '📏' };
+const SIMGE = { motor: '⚙️', ucp: '🛞', ucf: '🔲', nmrv: '🧱', ayak: '🦶', teker: '🛒', sigma: '📏', imbus: '🔩', kama: '▬' };
 // üreticilerin ücretsiz CAD indirme yerleri (tür başına) — yalnız yönlendirme metni
 const KAYNAK = {
   motor: 'Motor üreticilerinin sitelerinde (ör. WEG, Siemens, ABB, Gamak) ürün sayfasında "CAD / 3D" bölümünde STEP vardır.',
@@ -13,6 +13,8 @@ const KAYNAK = {
   ayak: 'Elesa-Ganter, Norelem gibi makine elemanı üreticileri ayak modellerini STEP olarak verir.',
   teker: 'Tekerlek üreticileri (Blickle, Tente, Kaiser) ürün sayfalarında STEP verir.',
   sigma: 'Profil üreticileri (Bosch Rexroth, item, Misumi) profil modellerini STEP olarak verir.',
+  imbus: 'Bağlantı elemanı üreticileri (Würth, Fabory, Misumi) ve TraceParts / 3Dfindit kataloglarında STEP vardır.',
+  kama: 'Makine elemanı katalogları (Misumi, Norelem, TraceParts) kama modellerini STEP olarak verir.',
 };
 let son = { tur: 'motor', olcu: '80M', varyant: 'b3', boy: 500, sac: 0 };
 
@@ -45,7 +47,7 @@ export function openElemanlar(api) {
 <div class="r chs">${Object.keys(E.TURLER).map((k) => `<button data-a="tur" data-v="${k}" class="${k === tur ? 'on' : ''}">${SIMGE[k]} ${esc(E.TURLER[k].split(' (')[0])}</button>`).join('')}</div>
 <div class="r" style="margin-top:8px"><label class="muted">Ölçü</label><select id="elm-olcu">${olcular.map((o) => `<option${String(o) === String(son.olcu) ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
 ${v ? `<select id="elm-var">${v.map(([k, ad]) => `<option value="${k}"${k === son.varyant ? ' selected' : ''}>${esc(ad)}</option>`).join('')}</select>` : ''}
-${tur === 'sigma' ? `<label class="muted">Boy</label><input id="elm-boy" type="text" inputmode="decimal" size="6" value="${Number(son.boy)}"> mm` : ''}
+${E.BOY[tur] ? `<label class="muted">Boy</label><input id="elm-boy" type="text" inputmode="decimal" size="6" value="${Number(son.boy)}"> mm` : ''}
 ${tur === 'ucf' ? `<label class="muted">Bağlantı cıvataları: bağlandığı sac</label><input id="elm-sac" type="text" inputmode="decimal" size="4" value="${Number(son.sac) || 0}"> mm <span class="muted">(0 = cıvatasız)</span>` : ''}</div>
 ${b ? `<table>${b.olcu.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td></tr>`).join('')}</table>
 <div class="muted">Kaynak: ${esc(b.kaynak)}${b.not ? '<br>' + esc(b.not) : ''}</div>` : ''}
@@ -58,18 +60,18 @@ ${b ? `<table>${b.olcu.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td>
     if (ev.target.id === 'elm-olcu') son.olcu = ev.target.value;
     else if (ev.target.id === 'elm-var') son.varyant = ev.target.value;
     else if (ev.target.id === 'elm-sac') { const n = parseFloat(String(ev.target.value).replace(',', '.')); son.sac = Number.isFinite(n) && n > 0 ? Math.min(50, n) : 0; }
-    else if (ev.target.id === 'elm-boy') { const n = parseFloat(String(ev.target.value).replace(',', '.')); son.boy = Number.isFinite(n) ? Math.max(10, Math.min(6000, n)) : 500; }
+    else if (ev.target.id === 'elm-boy') son.boy = E.boyOku(son.tur, parseFloat(String(ev.target.value).replace(',', '.')));
     ciz();
   });
   root.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-a]'); if (!el) return;
     const a = el.dataset.a;
     if (a === 'kapat') { root.remove(); return; }
-    if (a === 'tur') { son.tur = el.dataset.v; ciz(); return; }
+    if (a === 'tur') { son.tur = el.dataset.v; if (E.BOY[son.tur]) son.boy = E.BOY[son.tur][0]; ciz(); return; }
     if (a === 'step') { if (api.stepAl) api.stepAl(); return; }
     if (a === 'ekle') {
       const boy = root.querySelector('#elm-boy');
-      if (boy) { const n = parseFloat(String(boy.value).replace(',', '.')); son.boy = Number.isFinite(n) ? Math.max(10, Math.min(6000, n)) : 500; }
+      if (boy) son.boy = E.boyOku(son.tur, parseFloat(String(boy.value).replace(',', '.')));
       const sac = root.querySelector('#elm-sac');
       if (sac) { const n = parseFloat(String(sac.value).replace(',', '.')); son.sac = Number.isFinite(n) && n > 0 ? Math.min(50, n) : 0; }
       api.ekle(son.tur === 'ucf' ? { ...son } : { ...son, sac: 0 });
