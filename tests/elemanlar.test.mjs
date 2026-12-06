@@ -88,6 +88,15 @@ t('NMRV, ayak, tekerlek, sigma: ana ölçüler', () => {
   yakin(ak.max[0] - ak.min[0], 60, 0.01, 'taban Ø');
 });
 
+t('ISO 606 zincir dişlisi: 3B diş çevresi, standart hatve ve mil deliği', () => {
+  const e = E.eleman({ tur: 'zincir', olcu: '08B', dis: 18, delik: 25 });
+  assert.equal(e.parcalar.length, 1);
+  assert.ok(e.bilgi.ad.includes('08B') && e.bilgi.kaynak.includes('ISO 606'));
+  const b = kutu(e.parcalar[0].pos);
+  assert.ok(b.max[0] - b.min[0] > 80, 'dişli dış çapı gerçek diş geometrisiyle oluşmalı');
+  assert.ok(b.max[1] - b.min[1] > 7, 'dişli kalınlığı zincir standardından türemeli');
+  assert.ok(signedVolume(Float32Array.from(e.parcalar[0].pos)) > 0, 'zincir dişlisi kapalı ve dışa dönük olmalı');
+});
 t('bilinmeyen tür / ölçü güvenli varsayılana düşer; sigma boyu sınırlanır', () => {
   assert.ok(E.eleman({ tur: 'roket', olcu: 'x' }).bilgi.ad.includes('motor'));
   const s = E.eleman({ tur: 'sigma', olcu: '40x40', boy: 1e9 });
