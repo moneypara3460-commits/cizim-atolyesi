@@ -34,6 +34,7 @@ export function aracKatmani(api) {
     hazir_eleman_katalog({ sorgu }) {
       if (!izin()) return IZIN_YOK;
       const katalog = [
+        { tur:'zincir', ad:'ISO 606 zincir dişlisi', olculer:['06B','08B','10B','12B','16B'], varyantlar:[], eksen:'Y', kaynak:'ISO 606 / DIN 8187 B serisi' },
         { tur:'motor', ad:'IEC asenkron motor', olculer:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], varyantlar:['b3','b5','b14','b35'], eksen:'X', kaynak:'IEC 60072-1 bağlantı ölçüleri; gövde ölçüleri tipik' },
         { tur:'nmrv', ad:'NMRV sonsuz vidalı redüktör', olculer:['040','050','063'], varyantlar:[], eksen:'Çıkış Z, motor girişi X', kaynak:'Motovario NMRV; gövde ayrıntısı temsilî' },
         { tur:'ucp', ad:'UCP ayaklı yataklı rulman', olculer:['204','205','206','207','208'], varyantlar:[], eksen:'Z', kaynak:'HPC / FYH / XSY katalog ölçüleri' },
@@ -46,11 +47,11 @@ export function aracKatmani(api) {
       ];
       const q = String(sorgu || '').toLocaleLowerCase('tr-TR');
       const sonuc = q ? katalog.filter(x => (x.ad+' '+x.tur+' '+x.olculer.join(' ')).toLocaleLowerCase('tr-TR').includes(q)) : katalog;
-      return { sonuc, not:'Bunlar yerel 3B hazır eleman üreticisinde desteklenen seçeneklerdir. Üreticiye özgü kesin gövde geometrisi yerine geçmeyen/temsilî ölçüler kaynak notunda belirtilmiştir. Zincir dişlisinin 2B çevre hesabı var; hazır 3B montaj ekleme desteği henüz yok.' };
+      return { sonuc, not:'Bunlar yerel 3B hazır eleman üreticisinde desteklenen seçeneklerdir. Üreticiye özgü kesin gövde geometrisi yerine geçmeyen/temsilî ölçüler kaynak notunda belirtilmiştir. Zincir dişlisi artık ISO 606 B serisi standart çevresinden 3B ön model olarak üretilebilir; kama/göbek ve üreticiye özgü bağlantı geometrisi ayrıca tamamlanmalıdır.' };
     },
     hazir_eleman_oner(g, kimlik) {
       if (!izin()) return IZIN_YOK;
-      const izinli = { motor:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], nmrv:['040','050','063'], ucp:['204','205','206','207','208'], ucf:['204','205','206','207','208'], sigma:['30x30','40x40','45x45'], kama:['4x4','5x5','6x6','8x7','10x8','12x8','14x9','16x10','18x11','20x12'], imbus:['M4','M5','M6','M8','M10','M12','M16'], ayak:['M10','M12','M16'], teker:['75','100','125'] };
+      const izinli = { zincir:['06B','08B','10B','12B','16B'], motor:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], nmrv:['040','050','063'], ucp:['204','205','206','207','208'], ucf:['204','205','206','207','208'], sigma:['30x30','40x40','45x45'], kama:['4x4','5x5','6x6','8x7','10x8','12x8','14x9','16x10','18x11','20x12'], imbus:['M4','M5','M6','M8','M10','M12','M16'], ayak:['M10','M12','M16'], teker:['75','100','125'] };
       const tur=String(g.tur||''), olcu=String(g.olcu||'');
       if (!izinli[tur] || !izinli[tur].includes(olcu)) return { hata:'Bu hazır eleman türü/ölçüsü kütüphanede desteklenmiyor. Önce hazir_eleman_katalog aracını kullan.' };
       const varyantlar={ motor:['b3','b5','b14','b35'], imbus:['pul','yok'], teker:['oynak','sabit'] };
