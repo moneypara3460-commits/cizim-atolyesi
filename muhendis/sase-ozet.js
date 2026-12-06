@@ -68,18 +68,16 @@ export function saseAIozeti(calc, options = {}, source = {}) {
 
   const rawNodes = Array.isArray(source.dg) ? source.dg : [];
   const rawMembers = Array.isArray(source.ck) ? source.ck : [];
+  const validNodes = rawNodes.map((q, i) => ({ q, i })).filter(({ q }) => Array.isArray(q) && q.length >= 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]));
+  const validMembers = rawMembers.map((q, i) => ({ q, i })).filter(({ q }) => Array.isArray(q) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[1] >= 0 && q[0] < rawNodes.length && q[1] < rawNodes.length && q[0] !== q[1]);
   const sourcePageSize = 80;
-  const nodeStart = Math.max(0, Math.min(rawNodes.length, Number.isInteger(options.kaynak_dugum_baslangic) ? options.kaynak_dugum_baslangic : 0));
-  const memberStart = Math.max(0, Math.min(rawMembers.length, Number.isInteger(options.kaynak_cubuk_baslangic) ? options.kaynak_cubuk_baslangic : 0));
+  const nodeStart = Math.max(0, Math.min(validNodes.length, Number.isInteger(options.kaynak_dugum_baslangic) ? options.kaynak_dugum_baslangic : 0));
+  const memberStart = Math.max(0, Math.min(validMembers.length, Number.isInteger(options.kaynak_cubuk_baslangic) ? options.kaynak_cubuk_baslangic : 0));
   const fd = Number(source.fd) > 0 ? Number(source.fd) : 0;
-  const kaynakDugumler = rawNodes.slice(nodeStart, nodeStart + sourcePageSize).flatMap((q, i) =>
-    Array.isArray(q) && q.length >= 2 && Number.isFinite(q[0]) && Number.isFinite(q[1])
-      ? [{ dugum_index: nodeStart + i, x_mm: round(q[0]), y_mm: round(q[1]), z_on_mm: round(fd / 2), z_arka_mm: round(-fd / 2) }]
-      : []);
-  const kaynakCubuklar = rawMembers.slice(memberStart, memberStart + sourcePageSize).flatMap((q, i) =>
-    Array.isArray(q) && Number.isInteger(q[0]) && Number.isInteger(q[1])
-      ? [{ cubuk_index: memberStart + i, baslangic_dugum_index: q[0], bitis_dugum_index: q[1], profil_anahtari: typeof q[2] === 'string' ? q[2] : null, duzlem: fd >= 1 ? 'ön ve arka' : 'tek düzlem' }]
-      : []);
+  const kaynakDugumler = validNodes.slice(nodeStart, nodeStart + sourcePageSize).map(({ q, i }) =>
+    ({ dugum_index: i, x_mm: round(q[0]), y_mm: round(q[1]), z_on_mm: round(fd / 2), z_arka_mm: round(-fd / 2) }));
+  const kaynakCubuklar = validMembers.slice(memberStart, memberStart + sourcePageSize).map(({ q, i }) =>
+    ({ cubuk_index: i, baslangic_dugum_index: q[0], bitis_dugum_index: q[1], profil_anahtari: typeof q[2] === 'string' ? q[2] : null, duzlem: fd >= 1 ? 'ön ve arka' : 'tek düzlem' }));
   const dugumler = [...nodes.values()].map((n, i) => ({ id: i + 1, ...n }));
   return {
     birim: 'mm', koordinat: 'X sağ-sol, Y yukarı, Z ön-arka',
@@ -87,9 +85,9 @@ export function saseAIozeti(calc, options = {}, source = {}) {
     toplam_uye_sayisi: total, baslangic: offset, gosterilen_uye_sayisi: members.length,
     kalan_uye_sayisi: Math.max(0, total - offset - members.length), dugum_sayisi: dugumler.length, dugumler, uyeler: members,
     kaynak_dugum_baslangic: nodeStart, gosterilen_kaynak_dugum_sayisi: kaynakDugumler.length,
-    kalan_kaynak_dugum_sayisi: Math.max(0, rawNodes.length - nodeStart - kaynakDugumler.length), kaynak_dugumler: kaynakDugumler,
+    kalan_kaynak_dugum_sayisi: Math.max(0, validNodes.length - nodeStart - kaynakDugumler.length), kaynak_dugumler: kaynakDugumler,
     kaynak_cubuk_baslangic: memberStart, gosterilen_kaynak_cubuk_sayisi: kaynakCubuklar.length,
-    kalan_kaynak_cubuk_sayisi: Math.max(0, rawMembers.length - memberStart - kaynakCubuklar.length), kaynak_cubuklar: kaynakCubuklar,
+    kalan_kaynak_cubuk_sayisi: Math.max(0, validMembers.length - memberStart - kaynakCubuklar.length), kaynak_cubuklar: kaynakCubuklar,
     uyarilar: Array.isArray(calc.uyarilar) ? calc.uyarilar.slice(0, 20) : [],
     not: '3B üye ve kaynak çizim listeleri ayrı ayrı sayfalanır. Kaynak indeksleri sıfır tabanlıdır. frame_move_node yalnız X/Y düzleminde çalışır; Z derinliği bu çizimde ortak fd değeridir. Bu veri salt okunurdur, modeli değiştirmez.',
   };
