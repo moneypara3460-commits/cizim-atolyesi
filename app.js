@@ -4108,7 +4108,7 @@ function elemanEkle(o, yer = null, sessiz = false) {
     const p = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: c[0] + dx, y: k.min[1] - minY, z: c[2], h: Math.max(k.max[1] - k.min[1], 0.01), mk: key, name: q.ad };
     if (q.renk) p.color = q.renk;
     if (q.mat) p.mat = q.mat;
-    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ad: e.bilgi.ad }; }
+    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ...(o.dis > 0 ? { dis: +o.dis } : {}), ...(o.delik > 0 ? { delik: +o.delik } : {}), ad: e.bilgi.ad }; }
     else if (!q.ayri) Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     // bağlantı takımı (cıvata, somun) elemanın parçası değildir: montajda ayrı adımda takılır, ayrı satın alınır
     parts.push(p);
