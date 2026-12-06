@@ -81,7 +81,6 @@ t('serbest şase: düğüm taşıma, profil ekleme ve ham çubuk silme güvenli 
     { action: 'frame_move_node', id: 20, node_id: 2, x: 120, y: 110 },
     { action: 'frame_add_member', id: 20, start_node: 0, end_node: 2 },
     { action: 'frame_delete_member', id: 20, member_index: 1 },
-    { action: 'frame_move_node', id: 20, node_id: 99, x: 0, y: 0 },
     { action: 'frame_add_member', id: 20, start_node: 0, end_node: 0 },
   ] }, new Set([20]));
   assert.deepEqual(temiz.ops.map((o) => o.action), ['frame_move_node', 'frame_add_member', 'frame_delete_member']);
@@ -101,6 +100,13 @@ t('şase düzenleme işlemleri yalnız serbest şaseye uygulanır ve geçersiz i
   assert.equal(r.degisen, 0);
   assert.equal(r.atlanan, 2);
   assert.deepEqual(r.parts[0].dg, normal.dg);
+  const free = { id: 31, type: 'frame', fr: 'serbest', dg: [[0, 0], [100, 0]], ck: [[0, 1]] };
+  const bad = duzenUygula([free], { ops: [
+    { action: 'frame_move_node', id: 31, node_id: 99, x: 10 },
+    { action: 'frame_delete_member', id: 31, member_index: 5 },
+  ] }, () => 32, DEFAULTS);
+  assert.equal(bad.degisen, 0);
+  assert.equal(bad.atlanan, 2);
 });
 
 let fail = 0;
