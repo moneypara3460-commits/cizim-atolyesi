@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { saseAIozeti } from '../muhendis/sase-ozet.js';
+import { aracKatmani } from '../muhendis/araclar.js';
+import { araclarFor, sistemFor } from '../supabase/functions/_shared/muhendis.ts';
 
 const calc = {
   W: 1000, D: 600, H: 700,
@@ -25,4 +27,20 @@ assert.deepEqual(r.uyeler[0].profil, { ad: 'Kutu profil 40×40×2', tur: 'rect',
 assert.deepEqual(r.dugumler.find((n) => n.nokta.x === -480 && n.nokta.y === 150).uye_ids, [1]);
 assert.match(r.not, /modeli değiştirmez/);
 assert.ok(saseAIozeti(null).hata);
+
+const api = { baglamIzni: () => true, saseBilgisi: () => r };
+const tools = aracKatmani(api);
+assert.ok(tools.adlar.includes('sase_analiz'));
+assert.deepEqual(await tools.calistir('sase_analiz', {}), r);
+const noPermission = aracKatmani({ baglamIzni: () => false, saseBilgisi: () => r });
+assert.equal((await noPermission.calistir('sase_analiz', {})).izin, false);
+const schema = araclarFor('makine').find((x) => x.name === 'sase_analiz');
+assert.ok(schema && schema.input_schema.type === 'object');
+assert.ok(!araclarFor('tekstil').some((x) => x.name === 'sase_analiz'));
+assert.ok(!araclarFor('ayakkabi').some((x) => x.name === 'sase_analiz'));
+const prompt = sistemFor('makine');
+for (const phrase of ['alt profil diğer alt profile eşit değil', 'bu ayak kısa kalmış', 'masa sallanıyor', 'şunu ortala', 'delik kaymış', 'bu yamuk olmuş', 'üst kuşakları aynı yap', 'bu dayanır mı', 'ayakları 50 uzat', 'bir çapraz koy']) {
+  assert.ok(prompt.toLocaleLowerCase('tr-TR').includes(phrase), 'sistem isteminde eksik test ifadesi: ' + phrase);
+}
+assert.match(prompt, /sase_analiz/);
 console.log('Tüm AI şase özeti testleri geçti');
