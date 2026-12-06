@@ -57,7 +57,7 @@ export function aracKatmani(api) {
       if (!izinli[tur] || !izinli[tur].includes(olcu)) return { hata:'Bu hazır eleman türü/ölçüsü kütüphanede desteklenmiyor. Önce hazir_eleman_katalog aracını kullan.' };
       const varyantlar={ motor:['b3','b5','b14','b35'], imbus:['pul','yok'], teker:['oynak','sabit'] };
       const varyant=varyantlar[tur] ? (varyantlar[tur].includes(g.varyant) ? g.varyant : (tur==='motor'?'b3':tur==='teker'?'oynak':'pul')) : '';
-      const o={tur,olcu,...(varyant?{varyant}:{}),...(['sigma','kama','imbus'].includes(tur)?{boy:Math.max(8,Math.min(6000,Number(g.boy)||(tur==='sigma'?500:tur==='kama'?40:20)))}:{}),...(tur==='ucf'&&Number.isFinite(+g.sac)?{sac:Math.max(0,Math.min(50,+g.sac))}:{})};
+      const o={tur,olcu,...(tur==='zincir'?{dis:+g.dis,delik:+g.delik}:{}),...(varyant?{varyant}:{}),...(['sigma','kama','imbus'].includes(tur)?{boy:Math.max(8,Math.min(6000,Number(g.boy)||(tur==='sigma'?500:tur==='kama'?40:20)))}:{}),...(tur==='ucf'&&Number.isFinite(+g.sac)?{sac:Math.max(0,Math.min(50,+g.sac))}:{})};
       const yer={}; for(const k of ['x','y','z','rx','ry','rz']) if(Number.isFinite(+g[k])) yer[k]=Math.max(-100000,Math.min(100000,+g[k]));
       api.dugme('hazir',{o,yer:Object.keys(yer).length?yer:null,ad:tur+' '+olcu,not:String(g.not||'Uygulamanın hazır 3B makine elemanı kütüphanesinden eklenecek.')},kimlik);
       return {durum:'Hazır eleman onay kartı gösterildi. Kullanıcı Ekle düğmesine basmadan model değişmez.',parca:o};
