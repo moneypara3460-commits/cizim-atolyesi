@@ -20,7 +20,7 @@ function memberName(m, mid, dims) {
   if (/Derinlik bağlantısı/i.test(m.role || '')) return `${face(z)} derinlik bağlantısı`;
   if (/Dikme/i.test(m.role || '') || axis === 'dikey') return `${face(z)} ${sideX(x)} dikme`;
   if (/Çapraz/i.test(m.role || '')) return `${face(z)} ${sideX(x)} çapraz`;
-  const seviye = y <= dims.H / 2 ? 'alt kuşak' : 'üst kuşak';
+  const seviye = y <= dims.H * 0.65 ? 'alt kuşak' : 'üst kuşak';
   if (axis === 'yatay-genişlik') return `${face(z)} ${seviye}`;
   if (axis === 'yatay-derinlik') return `${sideX(x)} ${seviye} (derinlik yönü)`;
   return `${face(z)} ${m.role || 'profil'}`;
@@ -30,7 +30,7 @@ function memberName(m, mid, dims) {
  * frameCalc çıktısını AI için küçük ve anlamlı bir 3B envantere dönüştürür.
  * Düğümler, üyelerin uç noktalarından türetilir; koordinatlar mm ve Y yukarıdır.
  */
-export function saseAIozeti(calc) {
+export function saseAIozeti(calc, options = {}) {
   if (!calc || !Array.isArray(calc.members)) return { hata: 'Şase geometrisi bu parça için bulunamadı.' };
   const members = [];
   const nodes = new Map();
@@ -46,7 +46,7 @@ export function saseAIozeti(calc) {
     const id = members.length + 1;
     const profile = m.pr || calc.pr || {};
     const item = {
-      id, ad: memberName(m, mid, dims), rol: String(m.role || 'profil'),
+      id: offset + id, ad: memberName(m, mid, dims), rol: String(m.role || 'profil'),
       baslangic: { x: a[0], y: a[1], z: a[2] },
       bitis: { x: b[0], y: b[1], z: b[2] },
       merkez: { x: round(mid[0]), y: round(mid[1]), z: round(mid[2]) },
@@ -64,16 +64,16 @@ export function saseAIozeti(calc) {
     for (const p of [a, b]) {
       const k = key3(p);
       if (!nodes.has(k)) nodes.set(k, { nokta: { x: p[0], y: p[1], z: p[2] }, uye_ids: [] });
-      nodes.get(k).uye_ids.push(id);
+      nodes.get(k).uye_ids.push(offset + id);
     }
   }
   const dugumler = [...nodes.values()].map((n, i) => ({ id: i + 1, ...n }));
   return {
     birim: 'mm', koordinat: 'X sağ-sol, Y yukarı, Z ön-arka',
     sinirlar: { genislik_mm: round(dims.W), derinlik_mm: round(dims.D), yukseklik_mm: round(dims.H) },
-    uye_sayisi: members.length, dugum_sayisi: dugumler.length,
+    toplam_uye_sayisi: total, baslangic: offset, gosterilen_uye_sayisi: members.length, kalan_uye_sayisi: Math.max(0, total - offset - members.length), dugum_sayisi: dugumler.length,
     dugumler, uyeler: members,
     uyarilar: Array.isArray(calc.uyarilar) ? calc.uyarilar.slice(0, 20) : [],
-    not: 'Bu veri mevcut 3B şase üyelerinden okunmuştur. Öneri değildir ve modeli değiştirmez.',
+    not: 'Bu veri mevcut 3B şase üyelerinden okunmuştur. Öneri değildir ve modeli değiştirmez. kalan_uye_sayisi sıfır değilse sonraki sayfayı baslangic + gosterilen_uye_sayisi ile iste.',
   };
 }
