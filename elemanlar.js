@@ -143,6 +143,7 @@ function kutu(cx, cy, cz, w, h, d) {
 // üçgenleme (dışarıdan verilir: tarayıcıda THREE.ShapeUtils.triangulateShape, testte aynısı) — [ [i,j,k], ... ]
 let ucgenle = () => { throw new Error('elemanlar: üçgenleyici verilmedi'); };
 export function ucgenleyiciVer(fn) { ucgenle = (dis, delikler) => fn(dis, delikler).map((t) => [...t]); }   // fn(dış [[x,y]], delikler [[[x,y]]]) → [[i,j,k]]
+const r3 = (v) => Math.round(v * 1000) / 1000;
 const alan = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 // prizma: XZ düzleminde çokgen (delikli olabilir), y0 → y1 boyunca
 function prizma(dis, delikler, y0, y1) {

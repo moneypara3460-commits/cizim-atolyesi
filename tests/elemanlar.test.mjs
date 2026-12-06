@@ -93,7 +93,10 @@ t('ISO 606 zincir dişlisi: 3B diş çevresi, standart hatve ve mil deliği', ()
   assert.equal(e.parcalar.length, 1);
   assert.ok(e.bilgi.ad.includes('08B') && e.bilgi.kaynak.includes('ISO 606'));
   const b = kutu(e.parcalar[0].pos);
-  assert.ok(b.max[0] - b.min[0] > 80, 'dişli dış çapı gerçek diş geometrisiyle oluşmalı');
+  // dış çap diş uçlarında ölçülür (18 dişte uçlar X ekseninde değil, sınır kutusu dış çaptan küçük kalır)
+  const P = e.parcalar[0].pos; let rMax = 0;
+  for (let i = 0; i < P.length; i += 3) rMax = Math.max(rMax, Math.hypot(P[i], P[i + 2]));
+  assert.ok(rMax * 2 > 80 && rMax * 2 < 81.5, 'dişli dış çapı gerçek diş geometrisiyle oluşmalı (ISO 606 08B 18 diş: ~80,5): ' + rMax * 2);
   assert.ok(b.max[1] - b.min[1] > 7, 'dişli kalınlığı zincir standardından türemeli');
   assert.ok(signedVolume(Float32Array.from(e.parcalar[0].pos)) > 0, 'zincir dişlisi kapalı ve dışa dönük olmalı');
 });
