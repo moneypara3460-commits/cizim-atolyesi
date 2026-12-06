@@ -49,7 +49,28 @@ export function duzenUygula(parts, sonuc, yeniId, varsayilan = {}, boydan = 0) {
     }
     const p = list.find((q) => q.id === o.id);
     if (!p) { atlanan++; continue; }
-    if (o.action === 'delete') {
+    if (o.action === 'frame_move_node') {
+      if (p.type !== 'frame' || p.fr !== 'serbest' || !Array.isArray(p.dg) || !Array.isArray(p.dg[o.node_id])) { atlanan++; continue; }
+      const x = sayi(o.x) ? r2(o.x) : p.dg[o.node_id][0], y = sayi(o.y) ? r2(o.y) : p.dg[o.node_id][1];
+      if (x === p.dg[o.node_id][0] && y === p.dg[o.node_id][1]) { atlanan++; continue; }
+      p.dg = p.dg.map((q) => Array.isArray(q) ? q.slice() : q);
+      p.dg[o.node_id] = [x, y];
+      degisen++;
+    } else if (o.action === 'frame_add_member') {
+      if (p.type !== 'frame' || p.fr !== 'serbest' || !Array.isArray(p.dg) || !Array.isArray(p.ck)) { atlanan++; continue; }
+      const a = o.start_node, b = o.end_node;
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= p.dg.length || b >= p.dg.length || a === b) { atlanan++; continue; }
+      const duplicate = p.ck.some((q) => Array.isArray(q) && ((q[0] === a && q[1] === b) || (q[0] === b && q[1] === a)));
+      if (duplicate) { atlanan++; continue; }
+      p.ck = p.ck.map((q) => Array.isArray(q) ? q.slice() : q);
+      p.ck.push([a, b]);
+      degisen++;
+    } else if (o.action === 'frame_delete_member') {
+      if (p.type !== 'frame' || p.fr !== 'serbest' || !Array.isArray(p.ck) || !Number.isInteger(o.member_index) || o.member_index < 0 || o.member_index >= p.ck.length) { atlanan++; continue; }
+      p.ck = p.ck.map((q) => Array.isArray(q) ? q.slice() : q);
+      p.ck.splice(o.member_index, 1);
+      degisen++;
+    } else if (o.action === 'delete') {
       // parçaya bağlı yardımcı parçalar (delik kademeleri, kabuk boşluğu) onunla gider
       const sil = new Set([p.id]);
       for (let degisti = true; degisti;) {
