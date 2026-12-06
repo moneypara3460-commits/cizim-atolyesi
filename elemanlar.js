@@ -536,7 +536,8 @@ export function eleman(o = {}) {
   if (tur === 'ayak') return ayak(ol);
   if (tur === 'teker') return teker(ol, o.varyant === 'sabit' ? 'sabit' : 'oynak');
   if (tur === 'imbus') return imbus(ol, o.boy, o.varyant !== 'yok');
-  if (tur === 'kama') return kama(ol, o.boy);\n  if (tur === 'zincir') return zincir(ol, o.dis, o.delik);
+  if (tur === 'kama') return kama(ol, o.boy);
+  if (tur === 'zincir') return zincir(ol, o.dis, o.delik);
   return sigma(ol, boyOku('sigma', o.boy));
 }
 
