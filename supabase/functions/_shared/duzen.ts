@@ -84,6 +84,9 @@ Allowed ops:
 - {"action":"set","id":existing id,"set":{"field":number,...}}  change dimensions or position of an existing part; fields: ${AYAR_ALANLARI.join(', ')}
 - {"action":"move","id":existing id,"dx":mm,"dy":mm,"dz":mm}
 - {"action":"delete","id":existing id}
+- For a free-drawn frame only: {"action":"frame_move_node","id":frame id,"node_id":zero-based source node index,"x":new X,"y":new Y}. The sketch stores X/Y only; do not invent an individual Z move.
+- For a free-drawn frame only: {"action":"frame_add_member","id":frame id,"start_node":zero-based source node index,"end_node":zero-based source node index}. Both nodes must already exist and differ.
+- For a free-drawn frame only: {"action":"frame_delete_member","id":frame id,"member_index":zero-based source bar index from the frame analysis}.
 PRIMITIVE (absolute world coordinates, mm):
 - box: {"type":"box","op":"add|sub","w","h","l","x","y":BOTTOM,"z","r"?: edge fillet,"c"?: edge chamfer}
 - cylinder: {"type":"cylinder","op":..,"axis":"x|y|z","d","h","x","y","z": centre of its START face; extends h in +axis}
