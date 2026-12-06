@@ -2705,7 +2705,7 @@ var muhAraclar = aracKatmani({
   komutlar: muhKomutlar, sekmeVar: (k) => TABS.some(([t]) => t === k), komutVar: (id) => !!commandRegistry.get(id),
   montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
   yukTesti: (g) => yukTesti(ownItems().map((it) => { const q = parts.find((x) => x.id === it.id); return { id: it.id, name: it.name, tris: it.tris, matId: partMat(q || it.p).id }; }), MATERIALS, g, cozWorker),
-  saseBilgisi: (g = {}) => { const p = hasSel() ? cur() : null; if (!p || p.type !== 'frame' || p.fr !== 'serbest') return { hata: 'Seçili parça serbest çizilmiş bir şase değil.' }; return saseAIozeti(frameCalc(p), g); },
+  saseBilgisi: (g = {}) => { const p = hasSel() ? cur() : null; if (!p || p.type !== 'frame') return { hata: 'Önce bir konstrüksiyon / şase parçası seç.' }; return saseAIozeti(frameCalc(p), g); },
   dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
 });
 function muhendisAc() {
