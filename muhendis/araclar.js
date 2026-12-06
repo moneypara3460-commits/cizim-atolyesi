@@ -53,6 +53,7 @@ export function aracKatmani(api) {
       if (!izin()) return IZIN_YOK;
       const izinli = { zincir:['06B','08B','10B','12B','16B'], motor:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], nmrv:['040','050','063'], ucp:['204','205','206','207','208'], ucf:['204','205','206','207','208'], sigma:['30x30','40x40','45x45'], kama:['4x4','5x5','6x6','8x7','10x8','12x8','14x9','16x10','18x11','20x12'], imbus:['M4','M5','M6','M8','M10','M12','M16'], ayak:['M10','M12','M16'], teker:['75','100','125'] };
       const tur=String(g.tur||''), olcu=String(g.olcu||'');
+      if (tur === 'zincir' && (!Number.isInteger(+g.dis) || +g.dis < 10 || +g.dis > 80 || !Number.isFinite(+g.delik) || +g.delik <= 0)) return { hata:'Zincir dişlisi için diş sayısı ve gerçek mil deliği çapı zorunludur; tahmin etme, kullanıcıdan iste.' };
       if (!izinli[tur] || !izinli[tur].includes(olcu)) return { hata:'Bu hazır eleman türü/ölçüsü kütüphanede desteklenmiyor. Önce hazir_eleman_katalog aracını kullan.' };
       const varyantlar={ motor:['b3','b5','b14','b35'], imbus:['pul','yok'], teker:['oynak','sabit'] };
       const varyant=varyantlar[tur] ? (varyantlar[tur].includes(g.varyant) ? g.varyant : (tur==='motor'?'b3':tur==='teker'?'oynak':'pul')) : '';
