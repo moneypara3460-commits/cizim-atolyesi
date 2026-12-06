@@ -58,7 +58,7 @@ const intentTools = [
 ];
 for (const [phrase, tool] of intentTools) {
   assert.ok(prompt.toLocaleLowerCase('tr-TR').includes(phrase), 'sistem isteminde eksik test ifadesi: ' + phrase);
-  const line = prompt.split('\\n').find((x) => x.includes(phrase));
+  const line = prompt.split(/\n/).find((x) => x.includes(phrase));
   assert.ok(line && line.includes(tool), 'ifade için beklenen araç yönergesi eksik: ' + phrase + ' → ' + tool);
 }
 assert.match(prompt, /sase_analiz/);
