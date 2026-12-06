@@ -72,7 +72,7 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261206a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
-import * as ELM from './elemanlar.js?v=20261205b';
+import * as ELM from './elemanlar.js?v=20261206c';
 import { openElemanlar } from './eleman-ui.js?v=20261205b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
