@@ -75,7 +75,7 @@ export function ozetTemizle(liste: any): Record<string, unknown>[] {
 export const duzenIstegi = (komut: string, ozet: Record<string, unknown>[]) => `You are a senior mechanical CAD designer editing an existing 3D model for a workshop. The user wrote a command in Turkish; change the model to fulfil it.
 User command: "${komut}"
 Coordinate system (mm): Y is up, the model rests on y = 0. X to the right, Z towards the viewer.
-Current model parts (JSON). "box" is the world bounding box [[minX,minY,minZ],[maxX,maxY,maxZ]] of that part; op "sub" parts are holes / cuts. Field meanings for existing parts: box: w = X size, h = Y size, l = Z size, x/z = centre, y = BOTTOM; cylinder / cone / tube: d, d2, di diameters, h length, x,y,z = centre of the start face, extends along +Y unless rotated (rz = -90 → along +X, rx = 90 → along +Z); sphere: y = bottom; other types (sketch, sweep, frame, sheet, gear…) only by their bounding box:
+Current model parts (JSON). "box" is the world bounding box [[minX,minY,minZ],[maxX,maxY,maxZ]] of that part; op "sub" parts are holes / cuts. Field meanings for existing parts: box: w = X size, h = Y size, l = Z size, x/z = centre, y = BOTTOM; cylinder / cone / tube: d, d2, di diameters, h length, x,y,z = centre of the start face, extends along +Y unless rotated (rz = -90 → along +X, rx = 90 → along +Z); sphere: y = bottom; other types (sketch, sweep, sheet, gear…) only by their bounding box; a frame / free-drawn chassis can additionally use the dedicated frame ops below:
 ${JSON.stringify(ozet)}
 Return ONLY JSON, no other text:
 {"notes":"short Turkish summary of what you changed and any assumption (max 300 chars)","ops":[...]}
@@ -110,7 +110,17 @@ export function duzenTemizle(p: any, idler: Set<number>) {
     }
     const id = typeof o.id === 'number' && idler.has(o.id) ? o.id : null;
     if (id === null) continue;
-    if (o.action === 'delete') ops.push({ action: 'delete', id });
+    if (o.action === 'frame_move_node') {
+      const node_id = N(o.node_id, 0, 399);
+      const x = N(o.x, -5000, 5000), y = N(o.y, -5000, 5000);
+      if (node_id !== null && Number.isInteger(node_id) && (x !== null || y !== null)) ops.push({ action: 'frame_move_node', id, node_id, ...(x !== null ? { x } : {}), ...(y !== null ? { y } : {}) });
+    } else if (o.action === 'frame_add_member') {
+      const start_node = N(o.start_node, 0, 399), end_node = N(o.end_node, 0, 399);
+      if (start_node !== null && end_node !== null && Number.isInteger(start_node) && Number.isInteger(end_node) && start_node !== end_node) ops.push({ action: 'frame_add_member', id, start_node, end_node });
+    } else if (o.action === 'frame_delete_member') {
+      const member_index = N(o.member_index, 0, 799);
+      if (member_index !== null && Number.isInteger(member_index)) ops.push({ action: 'frame_delete_member', id, member_index });
+    } else if (o.action === 'delete') ops.push({ action: 'delete', id });
     else if (o.action === 'move') {
       const d = ['dx', 'dy', 'dz'].map((k) => N(o[k], -5000, 5000) ?? 0);
       if (d.some((v) => v !== 0)) ops.push({ action: 'move', id, dx: d[0], dy: d[1], dz: d[2] });
