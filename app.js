@@ -2710,7 +2710,7 @@ var muhAraclar = aracKatmani({
 });
 function muhendisAc() {
   openMuhendis({
-    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts),
+    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer) => elemanEkle(o, yer || null),
     bolum: 'makine', tuval: renderer.domElement,
     oneriUygula: aiOneriUygula, oneriOnizle: muhOnizle, onizlemeKapat: muhOnizlemeKapat, geriAl: doUndo, toast,
     sekmeAc: (k) => { gotoTab(k); renderPanel(); },
