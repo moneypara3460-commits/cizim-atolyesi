@@ -118,6 +118,8 @@ t('öneri kartı: eski değerler gösterilir, model değişince parmak izi deği
   const s = oneriSatirlari({ ops: [{ action: 'set', id: 1, set: { w: 120 } }, { action: 'move', id: 1, dx: 15, dy: 0, dz: 0 }, { action: 'add', name: 'Delik', part: { type: 'cylinder', op: 'sub', d: 8, h: 10 } }, { action: 'delete', id: 7 }] }, parts, (p) => p.name);
   assert.equal(s[0], '✎ Plaka: genişlik 100 → 120'); assert.equal(s[1], '↔ Taşı: Plaka (X +15 mm)'); assert.ok(s[2].startsWith('➖ Oyuk / delik ekle: Delik')); assert.ok(s[3].startsWith('⚠'));
   const a = modelIzi(parts); parts[0].w = 101; assert.notEqual(a, modelIzi(parts));
+  const frame = [{ id: 8, type: 'frame', fr: 'serbest', dg: [[0, 0], [100, 0]], ck: [[0, 1]], fd: 0 }];
+  const f0 = modelIzi(frame); frame[0].dg[1][0] = 110; assert.notEqual(f0, modelIzi(frame), 'şase düğümü değişince öneri izi değişir');
   assert.ok(sonucMetni({ s: 'x'.repeat(50000) }).length <= 30020);
 });
 
