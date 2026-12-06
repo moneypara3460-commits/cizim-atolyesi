@@ -20,7 +20,7 @@ function memberName(m, mid, dims) {
   if (/Derinlik bağlantısı/i.test(m.role || '')) return `${face(z)} derinlik bağlantısı`;
   if (/Dikme/i.test(m.role || '') || axis === 'dikey') return `${face(z)} ${sideX(x)} dikme`;
   if (/Çapraz/i.test(m.role || '')) return `${face(z)} ${sideX(x)} çapraz`;
-  const seviye = y <= dims.H * 0.65 ? 'alt kuşak' : 'üst kuşak';
+  const seviye = y <= dims.H / 2 ? 'alt kuşak' : 'üst kuşak';
   if (axis === 'yatay-genişlik') return `${face(z)} ${seviye}`;
   if (axis === 'yatay-derinlik') return `${sideX(x)} ${seviye} (derinlik yönü)`;
   return `${face(z)} ${m.role || 'profil'}`;
