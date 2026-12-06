@@ -45,8 +45,8 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261206a';
-import { aracKatmani } from './muhendis/araclar.js?v=20261206a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261206e';
+import { aracKatmani } from './muhendis/araclar.js?v=20261206e';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
@@ -72,11 +72,11 @@ import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261206a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
-import * as ELM from './elemanlar.js?v=20261205b';
+import * as ELM from './elemanlar.js?v=20261206e';
 import { openElemanlar } from './eleman-ui.js?v=20261205b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261206b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261206e'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -2710,7 +2710,7 @@ var muhAraclar = aracKatmani({
 });
 function muhendisAc() {
   openMuhendis({
-    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts),
+    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer) => elemanEkle(o, yer || null),
     bolum: 'makine', tuval: renderer.domElement,
     oneriUygula: aiOneriUygula, oneriOnizle: muhOnizle, onizlemeKapat: muhOnizlemeKapat, geriAl: doUndo, toast,
     sekmeAc: (k) => { gotoTab(k); renderPanel(); },
@@ -4108,7 +4108,7 @@ function elemanEkle(o, yer = null, sessiz = false) {
     const p = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: c[0] + dx, y: k.min[1] - minY, z: c[2], h: Math.max(k.max[1] - k.min[1], 0.01), mk: key, name: q.ad };
     if (q.renk) p.color = q.renk;
     if (q.mat) p.mat = q.mat;
-    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ad: e.bilgi.ad }; }
+    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ...(o.dis > 0 ? { dis: +o.dis } : {}), ...(o.delik > 0 ? { delik: +o.delik } : {}), ad: e.bilgi.ad }; }
     else if (!q.ayri) Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     // bağlantı takımı (cıvata, somun) elemanın parçası değildir: montajda ayrı adımda takılır, ayrı satın alınır
     parts.push(p);
