@@ -44,8 +44,22 @@ assert.ok(schema && schema.input_schema.type === 'object');
 assert.ok(!araclarFor('tekstil').some((x) => x.name === 'sase_analiz'));
 assert.ok(!araclarFor('ayakkabi').some((x) => x.name === 'sase_analiz'));
 const prompt = sistemFor('makine');
-for (const phrase of ['alt profil diğer alt profile eşit değil', 'bu ayak kısa kalmış', 'masa sallanıyor', 'şunu ortala', 'delik kaymış', 'bu yamuk olmuş', 'üst kuşakları aynı yap', 'bu dayanır mı', 'ayakları 50 uzat', 'bir çapraz koy']) {
+const intentTools = [
+  ['alt profil diğer alt profile eşit değil', 'sase_analiz'],
+  ['bu ayak kısa kalmış', 'sase_analiz'],
+  ['masa sallanıyor', 'sase_analiz'],
+  ['şunu ortala', 'sase_analiz'],
+  ['delik kaymış', 'parca_bilgisi'],
+  ['bu yamuk olmuş', 'sase_analiz'],
+  ['üst kuşakları aynı yap', 'sase_analiz'],
+  ['bu dayanır mı', 'parca_dayanim'],
+  ['ayakları 50 uzat', 'sase_analiz'],
+  ['bir çapraz koy', 'sase_analiz'],
+];
+for (const [phrase, tool] of intentTools) {
   assert.ok(prompt.toLocaleLowerCase('tr-TR').includes(phrase), 'sistem isteminde eksik test ifadesi: ' + phrase);
+  const line = prompt.split('\\n').find((x) => x.includes(phrase));
+  assert.ok(line && line.includes(tool), 'ifade için beklenen araç yönergesi eksik: ' + phrase + ' → ' + tool);
 }
 assert.match(prompt, /sase_analiz/);
 console.log('Tüm AI şase özeti testleri geçti');
