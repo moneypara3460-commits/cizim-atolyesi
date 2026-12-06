@@ -30,10 +30,10 @@ export function aracKatmani(api) {
       return { sorgu: q, komutlar: api.komutlar(q) };
     },
     ekran_durumu() { return api.ekran(); },
-    sase_analiz() {
+    sase_analiz(g) {
       if (!izin()) return IZIN_YOK;
       if (typeof api.saseBilgisi !== 'function') return { hata: 'Şase geometri verisi bu ekranda kullanılamıyor.' };
-      return api.saseBilgisi();
+      return api.saseBilgisi(g || {});
     },
     proje_ozeti() {
       if (!izin()) return IZIN_YOK;
