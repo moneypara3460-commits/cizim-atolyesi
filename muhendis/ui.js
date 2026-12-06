@@ -95,6 +95,13 @@ export function openMuhendis(api) {
   function kartHtml(id) {
     const K = S.kartlar[id]; if (!K) return '';
     if (K.tur === 'ac') return `<div class="kart"><button class="yesil" data-a="ac" data-k="${esc(id)}">↗ ${esc(K.veri.etiket)}</button></div>`;
+    if (K.tur === 'hazir') {
+      const d = K.durum || 'bekliyor';
+      const alt = d === 'bekliyor' ? '<div class="r"><button class="ana" data-a="hazir-ekle" data-k="' + esc(id) + '">＋ Hazır parçayı ekle</button><button data-a="vazgec" data-k="' + esc(id) + '">Vazgeç</button></div><div class="muted">Uygulamanın hazır 3B kütüphanesindeki geometri eklenecek. Model yalnız onayından sonra değişir.</div>'
+        : d === 'uygulandi' ? '<div class="ok">✓ Hazır eleman modele eklendi.</div><div class="r"><button data-a="geri" data-k="' + esc(id) + '">↶ Geri al</button></div>'
+        : d === 'geri' ? '<div class="muted">↶ Geri alındı.</div>' : d === 'eski' ? '<div class="err">Model öneriden sonra değişti. Yeniden öneri iste.</div>' : '<div class="muted">Vazgeçildi.</div>';
+      return '<div class="kart"><b>⚙ Hazır makine elemanı</b><div class="sat">' + esc(K.veri.ad || '') + '</div><div class="sat">' + esc(K.veri.not || '') + '</div>' + alt + '</div>';
+    }
     if (K.tur === 'goster') return `<div class="kart"><button data-a="goster" data-k="${esc(id)}">🎯 ${esc(K.veri.etiket)}</button></div>`;
     if (K.tur === 'oneri') {
       const sat = oneriSatirlari(K.veri, api.parcalar(), api.parcaAdi);
@@ -144,8 +151,8 @@ export function openMuhendis(api) {
         const cagri = m.content.filter((b) => b.type === 'tool_use');
         if (metin.trim()) h += `<div class="m y"><div class="b">${bicimle(metin)}</div></div>`;
         if (cipler) h += `<div class="m">${cipler}</div>`;
-        h += cagri.filter((b) => b.name === 'model_duzenleme_oner').map((b) => kartHtml(b.id)).join('');
-        kisayol += cagri.filter((b) => b.name !== 'model_duzenleme_oner').map((b) => kartHtml(b.id)).join('');
+        h += cagri.filter((b) => ['model_duzenleme_oner','hazir_eleman_oner'].includes(b.name)).map((b) => kartHtml(b.id)).join('');
+        kisayol += cagri.filter((b) => !['model_duzenleme_oner','hazir_eleman_oner'].includes(b.name)).map((b) => kartHtml(b.id)).join('');
       }
     }
     if (!S.calisiyor) bosalt();
@@ -210,7 +217,7 @@ export function openMuhendis(api) {
 
   const kartAyarla = (id, d) => { S.kartlar[id] = { ...S.kartlar[id], ...d }; yaz(S, ANAHTAR); ciz(false); };
   // araç katmanı kart / düğme eklemek için bu paneli kullanır
-  api.araclar.dugmeHedef = (tur, veri, kimlik) => { S.kartlar[kimlik] = { tur, veri, durum: tur === 'oneri' ? 'bekliyor' : undefined, iz: tur === 'oneri' ? api.modelIzi() : undefined }; };
+  api.araclar.dugmeHedef = (tur, veri, kimlik) => { S.kartlar[kimlik] = { tur, veri, durum: ['oneri','hazir'].includes(tur) ? 'bekliyor' : undefined, iz: ['oneri','hazir'].includes(tur) ? api.modelIzi() : undefined }; };
 
   root.addEventListener('click', async (ev) => {
     const el = ev.target.closest('[data-a]'); if (!el) return;
@@ -226,6 +233,16 @@ export function openMuhendis(api) {
     const K = k && S.kartlar[k]; if (!K) return;
     if (a === 'ac') { if (K.veri.sekme) api.sekmeAc(K.veri.sekme); else if (K.veri.komut) api.komutCalistir(K.veri.komut); if (matchMedia('(max-width:999px)').matches) kapat(); return; }
     if (a === 'goster') { api.parcaGoster(K.veri.id); if (matchMedia('(max-width:999px)').matches) kapat(); return; }
+    if (a === 'hazir-ekle' && K.tur === 'hazir' && K.durum !== 'uygulandi') {
+      if (K.iz && K.iz !== api.modelIzi()) { kartAyarla(k, { durum: 'eski' }); return; }
+      try {
+        const r = api.hazirElemanEkle ? api.hazirElemanEkle(K.veri.o, K.veri.yer) : null;
+        if (!r) { api.toast('Hazır eleman eklenemedi'); return; }
+        kartAyarla(k, { durum: 'uygulandi' });
+        S.bildirim.push('[Bilgi: kullanıcı hazır katalog elemanını modele ekledi.]');
+      } catch (e) { api.toast('Hazır eleman eklenemedi: ' + (e.message || e)); }
+      return;
+    }
     if (a === 'onizle' && K.durum === 'bekliyor') { onizlemeAc(k); return; }
     if (a === 'uygula' && K.durum === 'bekliyor') {
       onizlemeBitir();
