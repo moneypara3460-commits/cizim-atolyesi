@@ -30,6 +30,36 @@ export function aracKatmani(api) {
       return { sorgu: q, komutlar: api.komutlar(q) };
     },
     ekran_durumu() { return api.ekran(); },
+
+    hazir_eleman_katalog({ sorgu }) {
+      if (!izin()) return IZIN_YOK;
+      const katalog = [
+        { tur:'motor', ad:'IEC asenkron motor', olculer:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], varyantlar:['b3','b5','b14','b35'], eksen:'X', kaynak:'IEC 60072-1 bağlantı ölçüleri; gövde ölçüleri tipik' },
+        { tur:'nmrv', ad:'NMRV sonsuz vidalı redüktör', olculer:['040','050','063'], varyantlar:[], eksen:'Çıkış Z, motor girişi X', kaynak:'Motovario NMRV; gövde ayrıntısı temsilî' },
+        { tur:'ucp', ad:'UCP ayaklı yataklı rulman', olculer:['204','205','206','207','208'], varyantlar:[], eksen:'Z', kaynak:'HPC / FYH / XSY katalog ölçüleri' },
+        { tur:'ucf', ad:'UCF flanşlı yataklı rulman', olculer:['204','205','206','207','208'], varyantlar:[], eksen:'Y', kaynak:'HPC / NSK / Schaeffler katalog ölçüleri' },
+        { tur:'sigma', ad:'Sigma alüminyum profil', olculer:['30x30','40x40','45x45'], varyantlar:[], eksen:'Y', kaynak:'Tipik 8/10 seri kesit' },
+        { tur:'kama', ad:'DIN 6885 paralel kama', olculer:['4x4','5x5','6x6','8x7','10x8','12x8','14x9','16x10','18x11','20x12'], varyantlar:[], eksen:'X', kaynak:'DIN 6885-1 A' },
+        { tur:'imbus', ad:'ISO 4762 imbus cıvata', olculer:['M4','M5','M6','M8','M10','M12','M16'], varyantlar:['pul','yok'], eksen:'Y', kaynak:'ISO 4762' },
+        { tur:'ayak', ad:'Ayarlı makine ayağı', olculer:['M10','M12','M16'], varyantlar:[], eksen:'Y', kaynak:'Tipik katalog ölçüsü' },
+        { tur:'teker', ad:'Endüstriyel tekerlek', olculer:['75','100','125'], varyantlar:['oynak','sabit'], eksen:'Y', kaynak:'EN 12532 sınıfı tipik ölçüler' }
+      ];
+      const q = String(sorgu || '').toLocaleLowerCase('tr-TR');
+      const sonuc = q ? katalog.filter(x => (x.ad+' '+x.tur+' '+x.olculer.join(' ')).toLocaleLowerCase('tr-TR').includes(q)) : katalog;
+      return { sonuc, not:'Bunlar yerel 3B hazır eleman üreticisinde desteklenen seçeneklerdir. Üreticiye özgü kesin gövde geometrisi yerine geçmeyen/temsilî ölçüler kaynak notunda belirtilmiştir. Zincir dişlisinin 2B çevre hesabı var; hazır 3B montaj ekleme desteği henüz yok.' };
+    },
+    hazir_eleman_oner(g, kimlik) {
+      if (!izin()) return IZIN_YOK;
+      const izinli = { motor:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], nmrv:['040','050','063'], ucp:['204','205','206','207','208'], ucf:['204','205','206','207','208'], sigma:['30x30','40x40','45x45'], kama:['4x4','5x5','6x6','8x7','10x8','12x8','14x9','16x10','18x11','20x12'], imbus:['M4','M5','M6','M8','M10','M12','M16'], ayak:['M10','M12','M16'], teker:['75','100','125'] };
+      const tur=String(g.tur||''), olcu=String(g.olcu||'');
+      if (!izinli[tur] || !izinli[tur].includes(olcu)) return { hata:'Bu hazır eleman türü/ölçüsü kütüphanede desteklenmiyor. Önce hazir_eleman_katalog aracını kullan.' };
+      const varyantlar={ motor:['b3','b5','b14','b35'], imbus:['pul','yok'], teker:['oynak','sabit'] };
+      const varyant=varyantlar[tur] ? (varyantlar[tur].includes(g.varyant) ? g.varyant : (tur==='motor'?'b3':tur==='teker'?'oynak':'pul')) : '';
+      const o={tur,olcu,...(varyant?{varyant}:{}),...(['sigma','kama','imbus'].includes(tur)?{boy:Math.max(8,Math.min(6000,Number(g.boy)||(tur==='sigma'?500:tur==='kama'?40:20)))}:{}),...(tur==='ucf'&&Number.isFinite(+g.sac)?{sac:Math.max(0,Math.min(50,+g.sac))}:{})};
+      const yer={}; for(const k of ['x','y','z','rx','ry','rz']) if(Number.isFinite(+g[k])) yer[k]=Math.max(-100000,Math.min(100000,+g[k]));
+      api.dugme('hazir',{o,yer:Object.keys(yer).length?yer:null,ad:tur+' '+olcu,not:String(g.not||'Uygulamanın hazır 3B makine elemanı kütüphanesinden eklenecek.')},kimlik);
+      return {durum:'Hazır eleman onay kartı gösterildi. Kullanıcı Ekle düğmesine basmadan model değişmez.',parca:o};
+    },
     sase_analiz(g) {
       if (!izin()) return IZIN_YOK;
       if (typeof api.saseBilgisi !== 'function') return { hata: 'Şase geometri verisi bu ekranda kullanılamıyor.' };
