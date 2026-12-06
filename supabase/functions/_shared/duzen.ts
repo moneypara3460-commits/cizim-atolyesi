@@ -114,14 +114,14 @@ export function duzenTemizle(p: any, idler: Set<number>) {
     const id = typeof o.id === 'number' && idler.has(o.id) ? o.id : null;
     if (id === null) continue;
     if (o.action === 'frame_move_node') {
-      const node_id = N(o.node_id, 0, 399);
+      const node_id = typeof o.node_id === 'number' && Number.isInteger(o.node_id) && o.node_id >= 0 && o.node_id < 400 ? o.node_id : null;
       const x = N(o.x, -5000, 5000), y = N(o.y, -5000, 5000);
       if (node_id !== null && Number.isInteger(node_id) && (x !== null || y !== null)) ops.push({ action: 'frame_move_node', id, node_id, ...(x !== null ? { x } : {}), ...(y !== null ? { y } : {}) });
     } else if (o.action === 'frame_add_member') {
-      const start_node = N(o.start_node, 0, 399), end_node = N(o.end_node, 0, 399);
+      const start_node = typeof o.start_node === 'number' && Number.isInteger(o.start_node) && o.start_node >= 0 && o.start_node < 400 ? o.start_node : null, end_node = typeof o.end_node === 'number' && Number.isInteger(o.end_node) && o.end_node >= 0 && o.end_node < 400 ? o.end_node : null;
       if (start_node !== null && end_node !== null && Number.isInteger(start_node) && Number.isInteger(end_node) && start_node !== end_node) ops.push({ action: 'frame_add_member', id, start_node, end_node });
     } else if (o.action === 'frame_delete_member') {
-      const member_index = N(o.member_index, 0, 799);
+      const member_index = typeof o.member_index === 'number' && Number.isInteger(o.member_index) && o.member_index >= 0 && o.member_index < 800 ? o.member_index : null;
       if (member_index !== null && Number.isInteger(member_index)) ops.push({ action: 'frame_delete_member', id, member_index });
     } else if (o.action === 'delete') ops.push({ action: 'delete', id });
     else if (o.action === 'move') {
