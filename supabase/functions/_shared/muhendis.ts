@@ -26,7 +26,7 @@ export const bolumOku = (v: unknown): Bolum => (BOLUMLER.includes(v as Bolum) ? 
 export const ARAC_TURU: Record<string, 'okuma' | 'arayuz' | 'oneri'> = {
   rehber_ara: 'okuma', komut_ara: 'okuma', ekran_durumu: 'okuma', proje_ozeti: 'okuma', parca_bilgisi: 'okuma',
   montaj_kontrol: 'okuma', agirlik_hesapla: 'okuma', uretilebilirlik: 'okuma', kalip_analizi: 'okuma', parca_dayanim: 'okuma',
-  yuk_testi: 'okuma',
+  yuk_testi: 'okuma', sase_analiz: 'okuma',
   arac_ac: 'arayuz', parca_goster: 'arayuz',
   model_duzenleme_oner: 'oneri',
 };
