@@ -6,7 +6,7 @@
 //   ekran() → { arayuz, sekme, sekmeAdi, ipucu, sekmeler, mesajlar, pencereler },
 //   rehber(sorgu) → konular, komutlar(sorgu) → komutlar, sekmeVar(k), komutVar(id),
 //   montaj(), agirlik(), uretim() (async), kalip(o), dayanim(p), yukTesti(g) (async),
-//   saseBilgisi() → seçili serbest şasenin 3B düğüm ve profil özeti
+//   saseBilgisi() → seçili konstrüksiyonun 3B düğüm ve profil özeti
 //   dugme(tur, veri, kimlik) arayüze düğme / kart ekler
 // }
 const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
