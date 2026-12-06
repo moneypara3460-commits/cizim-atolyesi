@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { saseAIozeti } from '../muhendis/sase-ozet.js';
+
+const calc = {
+  W: 1000, D: 600, H: 700,
+  pr: { name: 'Kutu profil 40×40×2', kind: 'rect', w: 40, h: 40, t: 2 },
+  members: [
+    { a: [-480, 150, 280], b: [480, 150, 280], role: 'Yatay', L: 960, Lc: 960 },
+    { a: [-480, 350, -280], b: [480, 350, -280], role: 'Yatay', L: 960, Lc: 960 },
+    { a: [-480, 0, 280], b: [-480, 700, 280], role: 'Dikme', L: 700, Lc: 700 },
+    { a: [480, 0, 280], b: [480, 0, -280], role: 'Derinlik bağlantısı', L: 560, Lc: 560 },
+  ],
+  uyarilar: [],
+};
+const r = saseAIozeti(calc);
+assert.equal(r.uye_sayisi, 4);
+assert.equal(r.dugum_sayisi, 8);
+assert.equal(r.uyeler[0].ad, 'ön alt kuşak');
+assert.equal(r.uyeler[1].ad, 'arka alt kuşak');
+assert.equal(r.uyeler[0].merkez.y, 150);
+assert.equal(r.uyeler[1].merkez.y, 350);
+assert.equal(r.uyeler[0].yon, 'yatay-genişlik');
+assert.equal(r.uyeler[3].yon, 'yatay-derinlik');
+assert.deepEqual(r.uyeler[0].profil, { ad: 'Kutu profil 40×40×2', tur: 'rect', genislik_mm: 40, yukseklik_mm: 40, et_mm: 2 });
+assert.deepEqual(r.dugumler.find((n) => n.nokta.x === -480 && n.nokta.y === 150).uye_ids, [1]);
+assert.match(r.not, /modeli değiştirmez/);
+assert.ok(saseAIozeti(null).hata);
+console.log('Tüm AI şase özeti testleri geçti');
