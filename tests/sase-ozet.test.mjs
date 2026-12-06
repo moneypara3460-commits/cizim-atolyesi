@@ -4,7 +4,7 @@ import { saseAIozeti } from '../muhendis/sase-ozet.js';
 
 const member = (a, b, role, pr = {}) => ({ a, b, role, L: Math.hypot(...b.map((v, i) => v - a[i])), Lc: Math.hypot(...b.map((v, i) => v - a[i])), pr: { name: 'Kutu 40×40×2', kind: 'rect', w: 40, h: 40, t: 2, ...pr } });
 const calc = {
-  W: 1000, D: 600, H: 500, uyarilar: [],
+  W: 1000, D: 600, H: 800, uyarilar: [],
   members: [
     member([-500, 150, 300], [500, 150, 300], 'Yatay'),
     member([500, 350, -300], [500, 350, 300], 'Yatay'),
