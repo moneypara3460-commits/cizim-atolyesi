@@ -13,6 +13,8 @@
 //   gövde ayrıntısı TEMSİLÎDİR (bağlantı ölçüsü için üretici çizimine bak).
 // - Ayarlı ayak, tekerlek, sigma profil: tipik katalog ölçüleri (üreticiye göre değişir) — parça kartında belirtilir.
 
+import { ZINCIR, zincirOlcu, zincirCevre } from './disliler.js?v=20261206c';
+
 const PI = Math.PI;
 
 /* ---------------- ölçü tabloları ---------------- */
@@ -78,9 +80,10 @@ export const TURLER = {
   sigma: 'Alüminyum sigma profil',
   imbus: 'İmbus cıvata (ISO 4762)',
   kama: 'Paralel kama (DIN 6885-1 A)',
+  zincir: 'Zincir dişlisi (ISO 606 B serisi)',
 };
 export const OLCULER = {
-  motor: Object.keys(IEC_MOTOR), ucp: Object.keys(UCP), ucf: Object.keys(UCF), nmrv: Object.keys(NMRV),
+  motor: Object.keys(IEC_MOTOR), ucp: Object.keys(UCP), ucf: Object.keys(UCF), nmrv: Object.keys(NMRV), zincir: Object.keys(ZINCIR),
   ayak: Object.keys(AYAK), teker: Object.keys(TEKER), sigma: Object.keys(SIGMA), imbus: Object.keys(IMBUS), kama: Object.keys(KAMA),
 };
 export const VARYANT = {
@@ -503,6 +506,18 @@ function imbus(olcu, boy, pul) {
   };
 }
 // paralel kama: boy X, genişlik Z, yükseklik Y (0 … h); uçlar yarım daire (A biçimi)
+function zincir(olcu, disSayisi = 18, delik = 20) {
+  const z = Math.max(10, Math.min(80, Math.round(Number(disSayisi) || 18)));
+  const d = Math.max(0, Math.min(200, Number(delik) || 0));
+  const o = zincirOlcu(olcu, z), kal = Math.max(3, o.bf);
+  const profil = zincirCevre(olcu, z);
+  const delikler = d > 0 ? [daire(0, 0, d / 2, 64)] : [];
+  const g = new Ag().ekle(prizma(profil, delikler, -kal / 2, kal / 2));
+  return {
+    parcalar: [{ ad: 'Zincir dişlisi ' + olcu + ' · ' + z + ' diş · Ø' + r3(o.da), rol: 'disli', mat: 'celik', renk: '#64748b', pos: g.p }],
+    bilgi: { ad: 'Zincir dişlisi ' + olcu, olcu: [['Zincir standardı', olcu + ' (ISO 606 B serisi)'], ['Diş sayısı', z], ['Hatve', o.p], ['Makara Ø', o.d1], ['Bölüm dairesi Ø', r3(o.d)], ['Dış çap Ø', r3(o.da)], ['Diş genişliği', r3(kal)], ['Mil deliği Ø', d || 'deliksiz']], kaynak: 'ISO 606 / DIN 8187 B serisi; diş profili zincir makarası geometrisinden hesaplanır', not: 'Bu geometri standart zincir dişlisi çevresine göre oluşturulmuş 3B ön modeldir. Kama, göbek ve üreticiye özgü gövde/bağlantı ölçüleri ayrıca tanımlanmalıdır.' },
+  };
+}
 function kama(olcu, boy) {
   const [b, h] = KAMA[olcu], L = Math.max(b, boyOku('kama', boy));
   const g = new Ag().ekle(prizma(yuvDik(0, 0, L, b, b / 2, 10), [], 0, h));
@@ -521,7 +536,7 @@ export function eleman(o = {}) {
   if (tur === 'ayak') return ayak(ol);
   if (tur === 'teker') return teker(ol, o.varyant === 'sabit' ? 'sabit' : 'oynak');
   if (tur === 'imbus') return imbus(ol, o.boy, o.varyant !== 'yok');
-  if (tur === 'kama') return kama(ol, o.boy);
+  if (tur === 'kama') return kama(ol, o.boy);\n  if (tur === 'zincir') return zincir(ol, o.dis, o.delik);
   return sigma(ol, boyOku('sigma', o.boy));
 }
 
