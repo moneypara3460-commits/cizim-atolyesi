@@ -101,13 +101,15 @@ t('araç katmanı: izin kapalıysa proje okunmaz; düğme / öneri girdileri do�
   const dugmeler = [];
   const api = { baglamIzni: () => false, parcalar: () => [{ id: 1, name: 'Kutu' }], parcaAdi: (p) => p.name, sekmeVar: (k) => k === 'kalip', komutVar: () => false, dugme: (...a) => dugmeler.push(a), ekran: () => ({ acik_sekme: 'dims' }), rehber: () => [], komutlar: () => [] };
   const A = aracKatmani(api);
-  for (const ad of ['proje_ozeti', 'parca_bilgisi', 'montaj_kontrol', 'agirlik_hesapla', 'uretilebilirlik', 'kalip_analizi', 'model_duzenleme_oner', 'parca_goster']) assert.equal((await A.calistir(ad, { id: 1, ops: [{}] }, 'k')).izin, false, ad);
+  for (const ad of ['proje_ozeti', 'parca_bilgisi', 'montaj_kontrol', 'agirlik_hesapla', 'uretilebilirlik', 'kalip_analizi', 'model_duzenleme_oner', 'parca_goster', 'sase_analiz']) assert.equal((await A.calistir(ad, { id: 1, ops: [{}] }, 'k')).izin, false, ad);
   assert.equal((await A.calistir('ekran_durumu', {})).acik_sekme, 'dims', 'ekran bilgisi izinsiz de okunur (proje verisi içermez)');
   assert.ok((await A.calistir('arac_ac', { sekme: 'yok', etiket: 'x' }, 'k1')).hata);
   assert.ok(!(await A.calistir('arac_ac', { sekme: 'kalip', etiket: 'Kalıp' }, 'k2')).hata);
   assert.equal(dugmeler.length, 1); assert.equal(dugmeler[0][2], 'k2');
   assert.ok((await A.calistir('bilinmeyen', {})).hata);
   api.baglamIzni = () => true;
+  api.saseBilgisi = (g) => ({ baslangic: g.baslangic || 0, uyeler: [] });
+  assert.deepEqual(await A.calistir('sase_analiz', { baslangic: 80 }, 'k4'), { baslangic: 80, uyeler: [] });
   assert.ok((await A.calistir('model_duzenleme_oner', { notes: 'x', ops: [] }, 'k3')).hata, 'boş öneri reddedilir');
   assert.ok((await A.calistir('parca_bilgisi', { id: 42 })).hata, 'olmayan parça');
 });
@@ -117,6 +119,15 @@ t('öneri kartı: eski değerler gösterilir, model değişince parmak izi deği
   assert.equal(s[0], '✎ Plaka: genişlik 100 → 120'); assert.equal(s[1], '↔ Taşı: Plaka (X +15 mm)'); assert.ok(s[2].startsWith('➖ Oyuk / delik ekle: Delik')); assert.ok(s[3].startsWith('⚠'));
   const a = modelIzi(parts); parts[0].w = 101; assert.notEqual(a, modelIzi(parts));
   assert.ok(sonucMetni({ s: 'x'.repeat(50000) }).length <= 30020);
+});
+
+
+t('usta dili: istenen atölye ifadeleri ve şase analiz akışı sistem talimatında bulunur', () => {
+  for (const phrase of ['alt profil diğer alt profile eşit değil', 'bu ayak kısa kalmış', 'masa sallanıyor', 'şunu ortala', 'delik kaymış', 'bu yamuk olmuş', 'üst kuşakları aynı yap', 'bu dayanır mı', 'ayakları 50 uzat', 'bir çapraz koy']) {
+    assert.ok(SISTEM.includes(phrase), 'eksik ifade: ' + phrase);
+  }
+  assert.ok(ARACLAR.some((a) => a.name === 'sase_analiz'));
+  assert.ok(ARAC_TURU.sase_analiz === 'okuma');
 });
 
 let ok = 0;
