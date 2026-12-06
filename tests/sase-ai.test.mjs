@@ -15,7 +15,7 @@ const calc = {
   uyarilar: [],
 };
 const r = saseAIozeti(calc);
-assert.equal(r.uye_sayisi, 4);
+assert.equal(r.gosterilen_uye_sayisi, 4);
 assert.equal(r.dugum_sayisi, 8);
 assert.equal(r.uyeler[0].ad, 'ön alt kuşak');
 assert.equal(r.uyeler[1].ad, 'arka alt kuşak');
@@ -27,6 +27,11 @@ assert.deepEqual(r.uyeler[0].profil, { ad: 'Kutu profil 40×40×2', tur: 'rect',
 assert.deepEqual(r.dugumler.find((n) => n.nokta.x === -480 && n.nokta.y === 150).uye_ids, [1]);
 assert.match(r.not, /modeli değiştirmez/);
 assert.ok(saseAIozeti(null).hata);
+const large = { ...calc, members: Array.from({ length: 100 }, (_, i) => ({ ...calc.members[0], a: [0, i, 0], b: [100, i, 0] })) };
+assert.equal(saseAIozeti(large).toplam_uye_sayisi, 100);
+assert.equal(saseAIozeti(large).gosterilen_uye_sayisi, 80);
+assert.equal(saseAIozeti(large).kalan_uye_sayisi, 20);
+assert.equal(saseAIozeti(large, { baslangic: 80, adet: 20 }).kalan_uye_sayisi, 0);
 
 const api = { baglamIzni: () => true, saseBilgisi: () => r };
 const tools = aracKatmani(api);
