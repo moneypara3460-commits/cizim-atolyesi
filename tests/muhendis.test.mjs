@@ -114,6 +114,10 @@ t('araç katmanı: izin kapalıysa proje okunmaz; düğme / öneri girdileri do�
   assert.ok(katalog.sonuc.some((x) => x.tur === 'motor' && x.olculer.includes('90S')));
   assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'motor', olcu: '90S', varyant: 'b14' }, 'k5')).durum.includes('onay'));
   assert.equal(dugmeler.at(-1)[0], 'hazir');
+  const zincir = await A.calistir('hazir_eleman_oner', { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 }, 'k5-zincir');
+  assert.deepEqual(zincir.parca, { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 }, 'zincir diş sayısı ve mil deliği öneri kartına aynen aktarılır');
+  assert.deepEqual(dugmeler.at(-1)[1].o, { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 }, 'kartın ekleme yükü gerçek kullanıcı ölçülerini korur');
+  assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'zincir', olcu: '08B', dis: 9, delik: 31 }, 'k5-hata')).hata, 'geçersiz diş sayısı reddedilir');
   assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'motor', olcu: '999' }, 'k6')).hata, 'katalog dışı varyant reddedilir');
   assert.ok((await A.calistir('model_duzenleme_oner', { notes: 'x', ops: [] }, 'k3')).hata, 'boş öneri reddedilir');
   assert.ok((await A.calistir('parca_bilgisi', { id: 42 })).hata, 'olmayan parça');
