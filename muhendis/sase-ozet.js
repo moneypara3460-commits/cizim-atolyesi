@@ -31,6 +31,8 @@ function memberName(m, mid, dims) {
  */
 export function saseAIozeti(calc, options = {}, source = {}) {
   if (!calc || !Array.isArray(calc.members)) return { hata: 'Şase geometrisi bu parça için bulunamadı.' };
+  options = options && typeof options === 'object' ? options : {};
+  source = source && typeof source === 'object' ? source : {};
   const total = calc.members.length;
   const rawStart = Number.isInteger(options.baslangic) ? options.baslangic : 0;
   const offset = Math.max(0, Math.min(total, rawStart));
