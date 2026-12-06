@@ -27,6 +27,7 @@ import { ustaGozu } from './ustagozu.js?v=20261205c';
 import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
+import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261206b';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261205c';
 import { createKalipUI, RENK as KALIP_RENK } from './kalip-ui.js?v=20261205c';
 import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261205c';
@@ -44,9 +45,9 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261205a';
-import { aracKatmani } from './muhendis/araclar.js?v=20261205a';
-import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261205a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261206a';
+import { aracKatmani } from './muhendis/araclar.js?v=20261206a';
+import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
@@ -69,13 +70,13 @@ import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
-import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261204a';
+import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261206a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
 import * as ELM from './elemanlar.js?v=20261205b';
 import { openElemanlar } from './eleman-ui.js?v=20261205b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261112u'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261206b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -2704,6 +2705,7 @@ var muhAraclar = aracKatmani({
   komutlar: muhKomutlar, sekmeVar: (k) => TABS.some(([t]) => t === k), komutVar: (id) => !!commandRegistry.get(id),
   montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
   yukTesti: (g) => yukTesti(ownItems().map((it) => { const q = parts.find((x) => x.id === it.id); return { id: it.id, name: it.name, tris: it.tris, matId: partMat(q || it.p).id }; }), MATERIALS, g, cozWorker),
+  saseBilgisi: (g = {}) => { const p = hasSel() ? cur() : null; if (!p || p.type !== 'frame' || p.fr !== 'serbest') return { hata: 'Önce Kendin çiz ile oluşturulmuş serbest bir şase seç.' }; if (!Array.isArray(p.dg) || !p.dg.length || !Array.isArray(p.ck) || !p.ck.length) return { hata: 'Seçili şasenin çiziminde bağlı profil yok.' }; return saseAIozeti(frameCalc(p), g, p); },
   dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
 });
 function muhendisAc() {

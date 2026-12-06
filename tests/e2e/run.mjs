@@ -1133,6 +1133,70 @@ await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalı�
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+
+await T('AI Mühendis şase: 3B profil ve kaynak düğümleri okur; düğüm taşıma / profil ekleme / silme önerisini önizler, uygular ve geri alır', 'AI-Muhendis-Sase', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  await page.evaluate(() => {
+    const frame = {
+      id: 99001, type: 'frame', op: 'add', name: 'Deneme Şase', fr: 'serbest', pf: 'k40',
+      dg: [[-500, 0], [-500, 150], [500, 150], [500, 0], [-500, 350], [500, 350]],
+      ck: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 2]],
+      fd: 600, fb: 'kose', fj: 'butt', x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0,
+    };
+    window.__app.parts.push(frame);
+    window.__app.refreshAll(true);
+  });
+  await page.locator('#chips [data-sel="99001"]').click();
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    istekler.push(body);
+    const n = istekler.length;
+    const y = n === 1
+      ? { icerik: [{ type: 'tool_use', id: 'toolu_sase', name: 'sase_analiz', input: {} }], bitis: 'tool_use' }
+      : n === 2
+        ? { icerik: [{ type: 'tool_use', id: 'toolu_sase_oneri', name: 'model_duzenleme_oner', input: { notes: 'Şase düğümü taşındı; çapraz eklendi ve gereksiz çubuk kaldırıldı.', ops: [
+          { action: 'frame_move_node', id: 99001, node_id: 1, x: -500, y: 200 },
+          { action: 'frame_add_member', id: 99001, start_node: 0, end_node: 2 },
+          { action: 'frame_delete_member', id: 99001, member_index: 5 },
+        ] } }], bitis: 'tool_use' }
+        : { icerik: [{ type: 'text', text: 'Şase önerisi hazır. Önizleyip onaylayabilirsin.' }], bitis: 'end_turn' };
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam');
+  });
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  await page.fill('#muh-k', 'Alt profil diğer alt profile eşit değil, şaseyi incele.');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForSelector('#muh [data-a="onizle"]', { timeout: 30000 });
+  expect(istekler.length === 3, 'şase analizi ve öneri iki araç turunda çalıştı: ' + istekler.length);
+  const aracSonucu = istekler[1].mesajlar.flatMap((m) => m.content || []).find((b) => b.type === 'tool_result' && b.tool_use_id === 'toolu_sase');
+  const veri = aracSonucu ? JSON.parse(aracSonucu.content) : {};
+  expect(veri.uyeler?.length > 0 && veri.uyeler.some((m) => m.baslangic && m.bitis && m.profil) && veri.kaynak_dugumler?.length > 0 && veri.kaynak_cubuklar?.length > 0, 'AI gerçek 3B üyeleri ve kaynak çizim indekslerini aldı: ' + JSON.stringify(veri).slice(0, 350));
+  const before = await page.evaluate(() => { const p = window.__app.parts.find((q) => q.id === 99001); return { y: p.dg[1][1], ck: p.ck.length }; });
+  expect(before.y === 150 && before.ck === 6, 'öneri onaydan önce modeli değiştirmedi');
+  expect(/Şase düğümü|Şase profili/.test(await page.locator('#muh').innerText()), 'öneri kartında şase işlemleri açıkça gösterildi');
+  await page.locator('#muh [data-a="onizle"]').click();
+  await page.waitForSelector('#muh-onz');
+  expect(await page.evaluate(() => window.__app.muhOnizleme && window.__app.parts.find((q) => q.id === 99001).dg[1][1] === 200), '3B önizleme önerilen düğümü gösterdi');
+  expect(/değişen/.test(await page.locator('#muh-onz').innerText()), 'önizleme değişen geometriyi işaretledi');
+  await page.locator('#muh-onz [data-o="uygula"]').click();
+  await page.waitForTimeout(500);
+  const applied = await page.evaluate(() => { const p = window.__app.parts.find((q) => q.id === 99001); return { y: p.dg[1][1], ck: p.ck }; });
+  expect(applied.y === 200 && applied.ck.length === 6 && applied.ck.some((q) => q[0] === 0 && q[1] === 2), 'Uygula düğüm / çubuk değişikliklerini çizime işledi: ' + JSON.stringify(applied));
+  await page.locator('#muh [data-a="geri"]').click();
+  await page.waitForTimeout(400);
+  const undone = await page.evaluate(() => { const p = window.__app.parts.find((q) => q.id === 99001); return { y: p.dg[1][1], ck: p.ck }; });
+  expect(undone.y === 150 && undone.ck.length === 6 && !undone.ck.some((q) => q[0] === 0 && q[1] === 2), 'Geri al şaseyi eski hâline döndürdü');
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('AI Mühendis 2: PDF ve video eki (video cihazda karelere ayrılır), yük testi gerçek çözücüyle, öneri önizlemesi (kaydedilmez, geçmişe girmez, düzenleme engelli), önizlemeden Uygula', 'AI-Muhendis2', async (a) => {
   const { page } = a;
   const istekler = [];

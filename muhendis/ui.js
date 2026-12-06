@@ -3,7 +3,7 @@
 //        oneriUygula({notes,ops}) → {ok,yazi}, oneriOnizle({notes,ops}) → {ok,yazi}, onizlemeKapat(), geriAl(),
 //        sekmeAc(k), komutCalistir(id), parcaGoster(id), toast(m), tuval (çizim alanı öğesi) }
 // Tekstil / ayakkabıda parça, öneri ve önizleme işlevleri yoktur (yalnız okuma ve yönlendirme).
-import { ENDPOINT, bicimle, esc, saklanacak, soruCalistir, konusmaKapat, oneriSatirlari } from './sohbet.js?v=20261205a';
+import { ENDPOINT, bicimle, esc, saklanacak, soruCalistir, konusmaKapat, oneriSatirlari } from './sohbet.js?v=20261206a';
 import { SINIR_EK, ekTuru, fotoHazirla, pdfHazirla, videoHazirla, ekBloklari, ekEtiketi } from './ekler.js?v=20261205a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 
@@ -21,7 +21,7 @@ const ARAC_ADI = {
   parca_bilgisi: '🔍 Parçayı inceledi', montaj_kontrol: '🧩 Montajı kontrol etti', agirlik_hesapla: '⚖ Ağırlığı hesapladı',
   uretilebilirlik: '🏭 Üretilebilirliği kontrol etti', kalip_analizi: '🧪 Kalıp analizi yaptı', parca_dayanim: '💪 Dayanıma baktı',
   arac_ac: '↗ Kısayol hazırladı', parca_goster: '🎯 Parçayı işaretledi', model_duzenleme_oner: '✏ Değişiklik önerdi',
-  yuk_testi: '🔬 Yük testi yaptı',
+  yuk_testi: '🔬 Yük testi yaptı', sase_analiz: '📐 Şaseyi 3B inceledi',
 };
 
 async function basliklar() {

@@ -6,6 +6,7 @@
 //   ekran() → { arayuz, sekme, sekmeAdi, ipucu, sekmeler, mesajlar, pencereler },
 //   rehber(sorgu) → konular, komutlar(sorgu) → komutlar, sekmeVar(k), komutVar(id),
 //   montaj(), agirlik(), uretim() (async), kalip(o), dayanim(p), yukTesti(g) (async),
+//   saseBilgisi() → seçili konstrüksiyonun 3B düğüm ve profil özeti
 //   dugme(tur, veri, kimlik) arayüze düğme / kart ekler
 // }
 const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
@@ -29,6 +30,11 @@ export function aracKatmani(api) {
       return { sorgu: q, komutlar: api.komutlar(q) };
     },
     ekran_durumu() { return api.ekran(); },
+    sase_analiz(g) {
+      if (!izin()) return IZIN_YOK;
+      if (typeof api.saseBilgisi !== 'function') return { hata: 'Şase geometri verisi bu ekranda kullanılamıyor.' };
+      return api.saseBilgisi(g || {});
+    },
     proje_ozeti() {
       if (!izin()) return IZIN_YOK;
       const P = api.proje(), parts = api.parcalar(), oz = api.ozet(), kut = api.kutular();

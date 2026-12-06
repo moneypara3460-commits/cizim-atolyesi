@@ -74,6 +74,41 @@ t('duzenUygula: döndürme kapağı dünya koordinatında eklenir (ölçek / ort
   assert.equal(duzenOzeti(duzenUygula(eski, { ops: [] }, () => 1)), 'Değişiklik yok');
 });
 
+
+t('serbest şase: düğüm taşıma, profil ekleme ve ham çubuk silme güvenli uygulanır; kaynak değişmez', () => {
+  const frame = { id: 20, type: 'frame', fr: 'serbest', dg: [[0, 0], [100, 0], [100, 100]], ck: [[0, 1], [1, 2]], fd: 0 };
+  const temiz = duzenTemizle({ notes: 'Şase düzeltildi', ops: [
+    { action: 'frame_move_node', id: 20, node_id: 2, x: 120, y: 110 },
+    { action: 'frame_add_member', id: 20, start_node: 0, end_node: 2 },
+    { action: 'frame_delete_member', id: 20, member_index: 1 },
+    { action: 'frame_add_member', id: 20, start_node: 0, end_node: 0 },
+  ] }, new Set([20]));
+  assert.deepEqual(temiz.ops.map((o) => o.action), ['frame_move_node', 'frame_add_member', 'frame_delete_member']);
+  const r = duzenUygula([frame], temiz, () => 21, DEFAULTS);
+  assert.deepEqual(frame.dg, [[0, 0], [100, 0], [100, 100]], 'orijinal düğümler değişmez');
+  assert.deepEqual(frame.ck, [[0, 1], [1, 2]], 'orijinal çubuklar değişmez');
+  assert.deepEqual(r.parts[0].dg, [[0, 0], [100, 0], [120, 110]]);
+  assert.deepEqual(r.parts[0].ck, [[0, 1], [0, 2]]);
+  assert.equal(r.degisen, 3);
+});
+t('şase düzenleme işlemleri yalnız serbest şaseye uygulanır ve geçersiz indeksler atlanır', () => {
+  const normal = { id: 30, type: 'frame', fr: 'rect', dg: [[0, 0], [100, 0]], ck: [[0, 1]] };
+  const r = duzenUygula([normal], { ops: [
+    { action: 'frame_move_node', id: 30, node_id: 0, x: 10 },
+    { action: 'frame_delete_member', id: 30, member_index: 5 },
+  ] }, () => 31, DEFAULTS);
+  assert.equal(r.degisen, 0);
+  assert.equal(r.atlanan, 2);
+  assert.deepEqual(r.parts[0].dg, normal.dg);
+  const free = { id: 31, type: 'frame', fr: 'serbest', dg: [[0, 0], [100, 0]], ck: [[0, 1]] };
+  const bad = duzenUygula([free], { ops: [
+    { action: 'frame_move_node', id: 31, node_id: 99, x: 10 },
+    { action: 'frame_delete_member', id: 31, member_index: 5 },
+  ] }, () => 32, DEFAULTS);
+  assert.equal(bad.degisen, 0);
+  assert.equal(bad.atlanan, 2);
+});
+
 let fail = 0;
 for (const [name, fn] of tests) {
   try { await fn(); console.log('ok   ', name); } catch (e) { fail++; console.log('FAIL ', name, '\n', e); }
