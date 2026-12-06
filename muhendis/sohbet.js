@@ -133,6 +133,9 @@ export function oneriSatirlari(oneri, parcalar, adi) {
     if (o.action === 'delete') return '🗑 Sil: ' + ad;
     if (o.action === 'move') return '↔ Taşı: ' + ad + ' (' + ['dx', 'dy', 'dz'].filter((k) => o[k]).map((k) => k.slice(1).toUpperCase() + ' ' + (o[k] > 0 ? '+' : '') + sy(o[k])).join(', ') + ' mm)';
     if (o.action === 'set') return '✎ ' + ad + ': ' + Object.entries(o.set || {}).map(([k, v]) => (ALAN[k] || k) + ' ' + (q[k] != null ? sy(q[k]) : '—') + ' → ' + sy(v)).join(', ');
+    if (o.action === 'frame_move_node') return '↔ Şase düğümü #' + (o.node_id + 1) + ' konumu: ' + (o.x != null ? 'X ' + sy(o.x) + ' mm ' : '') + (o.y != null ? 'Y ' + sy(o.y) + ' mm' : '');
+    if (o.action === 'frame_add_member') return '➕ Şase profili ekle: düğüm #' + (o.start_node + 1) + ' → #' + (o.end_node + 1);
+    if (o.action === 'frame_delete_member') return '🗑 Şase kaynak çubuğu #' + (o.member_index + 1) + ' sil';
     return '? ' + o.action;
   });
 }
@@ -140,7 +143,7 @@ export function oneriSatirlari(oneri, parcalar, adi) {
 // Parça listesinin parmak izi: öneri yapıldıktan sonra model değiştiyse uygulama durdurulur
 export function modelIzi(parcalar) {
   let h = 2166136261;
-  const s = JSON.stringify(parcalar.map((q) => [q.id, q.type, q.op, q.w, q.h, q.l, q.d, q.d2, q.di, q.x, q.y, q.z, q.rx, q.ry, q.rz, q.r, q.c, q.hidden ? 1 : 0]));
+  const s = JSON.stringify(parcalar.map((q) => [q.id, q.type, q.op, q.w, q.h, q.l, q.d, q.d2, q.di, q.x, q.y, q.z, q.rx, q.ry, q.rz, q.r, q.c, q.hidden ? 1 : 0, q.fr, q.pf, q.fd, q.fb, q.fj, q.dg, q.ck]));
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36) + ':' + parcalar.length;
 }
