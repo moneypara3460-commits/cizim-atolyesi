@@ -101,7 +101,7 @@ t('araç katmanı: izin kapalıysa proje okunmaz; düğme / öneri girdileri do�
   const dugmeler = [];
   const api = { baglamIzni: () => false, parcalar: () => [{ id: 1, name: 'Kutu' }], parcaAdi: (p) => p.name, sekmeVar: (k) => k === 'kalip', komutVar: () => false, dugme: (...a) => dugmeler.push(a), ekran: () => ({ acik_sekme: 'dims' }), rehber: () => [], komutlar: () => [] };
   const A = aracKatmani(api);
-  for (const ad of ['proje_ozeti', 'parca_bilgisi', 'montaj_kontrol', 'agirlik_hesapla', 'uretilebilirlik', 'kalip_analizi', 'model_duzenleme_oner', 'parca_goster', 'sase_analiz']) assert.equal((await A.calistir(ad, { id: 1, ops: [{}] }, 'k')).izin, false, ad);
+  for (const ad of ['proje_ozeti', 'parca_bilgisi', 'montaj_kontrol', 'agirlik_hesapla', 'uretilebilirlik', 'kalip_analizi', 'model_duzenleme_oner', 'parca_goster', 'sase_analiz', 'hazir_eleman_katalog', 'hazir_eleman_oner']) assert.equal((await A.calistir(ad, { id: 1, ops: [{}] }, 'k')).izin, false, ad);
   assert.equal((await A.calistir('ekran_durumu', {})).acik_sekme, 'dims', 'ekran bilgisi izinsiz de okunur (proje verisi içermez)');
   assert.ok((await A.calistir('arac_ac', { sekme: 'yok', etiket: 'x' }, 'k1')).hata);
   assert.ok(!(await A.calistir('arac_ac', { sekme: 'kalip', etiket: 'Kalıp' }, 'k2')).hata);
@@ -110,6 +110,14 @@ t('araç katmanı: izin kapalıysa proje okunmaz; düğme / öneri girdileri do�
   api.baglamIzni = () => true;
   api.saseBilgisi = (g) => ({ baslangic: g.baslangic || 0, uyeler: [] });
   assert.deepEqual(await A.calistir('sase_analiz', { baslangic: 80 }, 'k4'), { baslangic: 80, uyeler: [] });
+  const katalog = await A.calistir('hazir_eleman_katalog', { sorgu: 'motor' });
+  assert.ok(katalog.sonuc.some((x) => x.tur === 'motor' && x.olculer.includes('90S')));
+  assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'motor', olcu: '90S', varyant: 'b14' }, 'k5')).durum.includes('onay'));
+  assert.equal(dugmeler.at(-1)[0], 'hazir');
+  const zincir = await A.calistir('hazir_eleman_oner', { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 }, 'k-zincir');
+  assert.deepEqual(zincir.parca, { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 });
+  assert.deepEqual(dugmeler.at(-1)[1].o, { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 });
+  assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'motor', olcu: '999' }, 'k6')).hata, 'katalog dışı varyant reddedilir');
   assert.ok((await A.calistir('model_duzenleme_oner', { notes: 'x', ops: [] }, 'k3')).hata, 'boş öneri reddedilir');
   assert.ok((await A.calistir('parca_bilgisi', { id: 42 })).hata, 'olmayan parça');
 });
@@ -129,6 +137,9 @@ t('usta dili: istenen atölye ifadeleri ve şase analiz akışı sistem talimat�
     assert.ok(SISTEM.includes(phrase), 'eksik ifade: ' + phrase);
   }
   assert.ok(ARACLAR.some((a) => a.name === 'sase_analiz'));
+  assert.ok(ARACLAR.some((a) => a.name === 'hazir_eleman_katalog'));
+  assert.ok(ARACLAR.some((a) => a.name === 'hazir_eleman_oner'));
+  assert.ok(SISTEM.includes('motoru kutu') && SISTEM.includes('hazir_eleman_katalog'));
   assert.ok(ARAC_TURU.sase_analiz === 'okuma');
 });
 
