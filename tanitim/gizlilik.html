@@ -34,11 +34,15 @@ nav a{margin-right:14px}
 <tr><th>Veri</th><th>Ne zaman</th><th>Neden</th><th>Nerede, ne kadar süre</th></tr>
 <tr><td>Google hesabından ad, e-posta, hesap kimliği</td><td>Google ile giriş yapınca</td><td>Seni tanımak, aboneliğini hesabına bağlamak</td><td>Sunucumuzda (Supabase), hesabını silene kadar</td></tr>
 <tr><td>Deneme bitiş tarihi, abonelik bilgisi (paket, durum, bitiş tarihi, Google Play satın alma anahtarı ve sipariş numarası)</td><td>Giriş ve satın almada</td><td>Ücretli bölümleri açmak, aboneliği doğrulamak</td><td>Sunucumuzda, hesabını silene kadar</td></tr>
-<tr><td>Günlük yapay zekâ kullanım sayısı</td><td>Yapay zekâ özelliğini kullanınca</td><td>Kötüye kullanımı ve maliyeti sınırlamak</td><td>Sunucumuzda. Hesabını silince senden ayrılır: kimliksiz bir "silinmiş hesaplar" günlük toplamına eklenir (yeniden hesap açarak günlük sınırın aşılmaması için)</td></tr>
-<tr><td>Yapay zekâya gönderdiğin model resimleri</td><td>Yalnız "yapay zekâyla oku" ya da "parçaları çıkar" dediğinde</td><td>Modelin tipini ve saya parçalarını çıkarmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude) iletilir</td></tr>
-<tr><td>AI Mühendis'e yazdığın mesajlar, eklediğin fotoğraf, PDF ve video kareleri, açık çiziminin parça, ölçü ve malzeme bilgileri</td><td>Yalnız AI Mühendis'e bir şey sorduğunda</td><td>Soruna cevap vermek, değişiklik önermek, yük testi yapmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude) iletilir. Sohbet geçmişi yalnız cihazında durur</td></tr>
-<tr><td>Fotoğraftan tahmini model için gönderdiğin parça fotoğrafı ve yazdığın not</td><td>Yalnız "Tek fotoğraftan tahmini model" ekranında "Tahmin et" dediğinde</td><td>Parçanın kaba 3B modelini çıkarmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude) iletilir</td></tr>
-<tr><td>Silinen hesabın e-postasının tek yönlü özeti (SHA-256)</td><td>Hesabını silince</td><td>Aynı hesapla ücretsiz denemenin ve yeni hesap yapay zekâ hakkının tekrar tekrar başlatılmasını önlemek</td><td>Sunucumuzda; e-postanın kendisi tutulmaz, özetten e-posta geri çıkarılamaz</td></tr>
+<tr><td>Günlük yapay zekâ ve satın alma doğrulama kullanım sayısı (hesap kimliğinle)</td><td>Yapay zekâ özelliğini kullanınca ya da satın almayı doğrularken</td><td>Kötüye kullanımı ve maliyeti sınırlamak</td><td>Sunucumuzda, 90 gün; sonra silinir. Hesabını silince hemen senden ayrılır: kimliksiz bir "silinmiş hesaplar" günlük toplamına eklenir (yeniden hesap açarak günlük sınırın aşılmaması için)</td></tr>
+<tr><td>Güvenlik kayıtları (sınır aşma denemesi, hesap silme olayı; hesap kimliğinle)</td><td>Bir sınır aşılmaya çalışıldığında</td><td>Saldırı ve kötüye kullanımı fark etmek</td><td>Sunucumuzda, 30 gün; sonra silinir. Hesabını silince kimliğin bu kayıtlardan da çıkarılır</td></tr>
+<tr><td>Teknik kayıtlar (IP adresi, zaman, cihaz/tarayıcı bilgisi)</td><td>Sunucuya her bağlandığında</td><td>Hizmetin çalışması ve güvenliği</td><td>Altyapı sağlayıcısının (Supabase) sistem kayıtlarında, sağlayıcının kısa saklama süresi boyunca; biz ayrıca saklamayız</td></tr>
+<tr><td>Ayakkabı: model resimleri (en çok 6) ve kalıp ölçüleri</td><td>Yalnız "yapay zekâyla oku" ya da "parçaları çıkar" dediğinde</td><td>Modelin tipini ve saya parçalarını çıkarmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude, ABD) iletilir</td></tr>
+<tr><td>AI Mühendis: yazdığın mesajlar, eklediğin fotoğraf, PDF ve video kareleri; "Projemi görür" açıksa açık çiziminin parça, ölçü, malzeme ve analiz bilgileri</td><td>Yalnız AI Mühendis'e bir şey sorduğunda</td><td>Soruna cevap vermek, değişiklik önermek, yük testi yapmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude, ABD) iletilir. Sohbet geçmişi yalnız cihazında durur</td></tr>
+<tr><td>Fotoğraftan model: tek fotoğraf ya da 4–8 açıdan fotoğraf, yazdığın not ve verdiğin referans ölçü</td><td>Yalnız "Tahmin et" / çok açılı model ekranında gönderdiğinde</td><td>Parçanın (kırık parçada eksik kısmıyla) 3B modelini çıkarmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude, ABD) iletilir</td></tr>
+<tr><td>Yazıyla düzenle: yazdığın komut ve açık modelin parça listesi (şekil ve ölçüler)</td><td>Yalnız "Uygula" dediğinde</td><td>Modeli yazdığın gibi değiştirmek</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude, ABD) iletilir</td></tr>
+<tr><td>Silinen hesabın e-postasının SHA-256 özeti</td><td>Hesabını silince</td><td>Aynı hesapla ücretsiz denemenin ve yeni hesap yapay zekâ hakkının tekrar tekrar başlatılmasını önlemek</td><td>Sunucumuzda, en çok 2 yıl. E-postanın kendisi tutulmaz; ancak özet, e-postayı zaten bilen biri tarafından eşleştirilebileceği için kişisel veri sayılır ve yalnız bu amaçla, erişimi sınırlı tutulur</td></tr>
+<tr><td>Promosyon kodu kullanımı (hangi kod, hesap kimliği, e-posta özeti)</td><td>Bir promosyon kodu kullandığında</td><td>Kodun aynı kişi tarafından tekrar kullanılmasını önlemek</td><td>Sunucumuzda. Hesabını silince hesap kimliği kaldırılır, yalnız e-posta özeti kalır</td></tr>
 </table>
 
 <h2>Cihazında kalanlar (bize gelmez)</h2>
@@ -54,12 +58,15 @@ nav a{margin-right:14px}
 <h2>Kimlerle paylaşılıyor?</h2>
 <p>Yalnız hizmeti vermek için çalıştığımız şu hizmet sağlayıcılarla, gerektiği kadar:</p>
 <ul>
-<li><b>Supabase</b>: giriş ve veritabanı altyapısı (hesap, abonelik, kullanım sayısı).</li>
+<li><b>Supabase</b>: giriş ve veritabanı altyapısı (hesap, abonelik, kullanım sayısı). Veritabanı sunucusu Almanya'dadır (Frankfurt).</li>
 <li><b>Google</b>: Google ile giriş ve Google Play ödemeleri. Ödeme bilgilerin (kart vb.) bize hiç gelmez, Google'da kalır.</li>
-<li><b>Anthropic (Claude)</b>: yalnız yapay zekâ özelliklerini kullandığında gönderdiğin model ve parça fotoğrafları (ve yazdığın kısa not).</li>
+<li><b>Anthropic PBC (Claude, ABD)</b>: yalnız bir yapay zekâ özelliğini çalıştırdığında, o isteğin içeriği (yukarıdaki tabloda yazan mesaj, fotoğraf, PDF / video karesi, not ve çizim bilgileri). Hesap kimliğin, e-postan ya da adın gönderilmez. İlk kullanımda uygulama bunu sana ayrıca gösterir ve onayın olmadan göndermez. Anthropic bu içeriği model eğitiminde kullanmaz; kötüye kullanım denetimi için kendi şartlarındaki sınırlı süre boyunca tutabilir.</li>
 <li><b>GitHub Pages</b>: web sayfalarının barındırılması.</li>
 </ul>
-<p>Bu sağlayıcıların sunucuları yurt dışında olabilir; verilerin bu nedenle yurt dışına aktarılabilir. Verini satmayız, reklam veya profil çıkarma amacıyla kimseyle paylaşmayız. Yasal bir zorunluluk olursa yetkili makamlarla paylaşılabilir.</p>
+<p>Bu sağlayıcıların bir kısmı yurt dışındadır; verilerin bu nedenle yurt dışına (özellikle ABD ve AB) aktarılır. Verini satmayız, reklam veya profil çıkarma amacıyla kimseyle paylaşmayız. Yasal bir zorunluluk olursa yetkili makamlarla paylaşılabilir.</p>
+
+<h2>Hukuki sebepler ve toplama yöntemi</h2>
+<p>Veriler, uygulamayı ve Google ile girişi kullandığında elektronik ortamda, otomatik olarak toplanır. Hesap, abonelik ve istediğin yapay zekâ işlemleri, kullandığın hizmetin sunulması (KVKK m. 5/2-c, sözleşmenin kurulması ve ifası); kullanım sınırı sayaçları, güvenlik kayıtları ve e-posta özeti, hizmetin kötüye kullanılmasının önlenmesi için meşru menfaatimiz (KVKK m. 5/2-f) sebebiyle işlenir. Yasal bir saklama yükümlülüğü doğarsa (KVKK m. 5/2-ç) o süre kadar saklanır.</p>
 
 <h2>Güvenlik</h2>
 <p>Bağlantılar şifrelidir (HTTPS). Herkes yalnız kendi hesap ve abonelik kaydını görebilir; sunucuya yazma yalnız sunucu fonksiyonlarıyla yapılır. Yapay zekâ özellikleri yalnız giriş yapmış kullanıcıya ve günlük sınırla açıktır.</p>
@@ -68,9 +75,9 @@ nav a{margin-right:14px}
 <p>Uygulama meslek sahipleri ve öğrenciler için bir çizim aracıdır, 13 yaşından küçükler için tasarlanmamıştır ve bilerek onlardan veri toplamayız.</p>
 
 <h2>Hakların (KVKK)</h2>
-<p>6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 11. maddesi kapsamında verilerinin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltme, silme ve itiraz haklarına sahipsin. Hesabını ve sunucudaki bütün verini uygulamadan kendin silebilirsin: <a href="hesap-silme.html">Hesap silme</a>. Diğer talepler için <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a> adresine yaz; en geç 30 gün içinde cevap veririz.</p>
+<p>6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 11. maddesi kapsamında; verilerinin işlenip işlenmediğini öğrenme, işlenmişse bilgi isteme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde / yurt dışında aktarıldığı kişileri bilme, eksik ya da yanlışsa düzeltilmesini, silinmesini ya da yok edilmesini ve bunların aktarılan kişilere bildirilmesini isteme, yalnız otomatik sistemlerle analiz edilmesi sonucu aleyhine bir sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğradıysan zararın giderilmesini isteme haklarına sahipsin. Hesabını ve sunucudaki bütün verini uygulamadan kendin silebilirsin: <a href="hesap-silme.html">Hesap silme</a>. Diğer talepler için <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a> adresine yaz; en geç 30 gün içinde cevap veririz.</p>
 
 <h2>Değişiklikler</h2>
 <p>Bu metin değişirse bu sayfada güncel hâli ve tarihi yer alır.</p>
-<p class="muted" style="margin-top:3em">Son güncelleme: 5 Aralık 2026 · İletişim: <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a></p>
+<p class="muted" style="margin-top:3em">Son güncelleme: 8 Aralık 2026 · İletişim: <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a></p>
 </main></body></html>

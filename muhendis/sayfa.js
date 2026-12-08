@@ -1,7 +1,7 @@
 // Tekstil ve ayakkabı sayfalarına AI Mühendis düğmesini ekler. Bölüm, betik adresindeki ?b= ile gelir.
 // <script type="module" src="./muhendis/sayfa.js?b=tekstil&v=…"></script>
 // Bu bölümlerde yapay zekâ projeyi okur ve yönlendirir; projede değişiklik yapmaz.
-import { openMuhendis, baglamIzni } from './ui.js?v=20261205a';
+import { openMuhendis, baglamIzni } from './ui.js?v=20261208a';
 import { sayfaAraclari } from './araclar.js?v=20261205a';
 import { ara, dizinle } from '../yardim/ara.js?v=20261129a';
 import { KONULAR } from '../yardim/konular.js?v=20261204b';

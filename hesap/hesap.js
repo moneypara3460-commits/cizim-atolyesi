@@ -36,6 +36,8 @@ $('delacc').addEventListener('click', async () => {
   try {
     await S.deleteAccount();
     try { localStorage.removeItem('cizim:oturum'); localStorage.removeItem('cizim:erisim'); } catch (e) { /* yok */ }
+    // hesaba bağlı cihaz verisi: AI Mühendis sohbet geçmişi ve yapay zekâ bilgilendirme onayı (çizimler kullanıcının, dokunulmaz)
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('cizim:muhendis') || k === 'cizim:ai-onay') localStorage.removeItem(k); } catch (e) { /* yok */ }
     toast('Hesabın ve sunucudaki verilerin silindi.');
     setTimeout(() => location.replace(location.pathname + location.search), 1500);
   } catch (e) { b.disabled = false; b.textContent = 'Hesabımı kalıcı olarak sil'; toast('Silinemedi: ' + e.message); }

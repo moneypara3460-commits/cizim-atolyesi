@@ -41,6 +41,6 @@ Deno.serve(async (req) => {
   if (e1) { console.error(e1); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }
   const { error: e2 } = await admin.auth.admin.deleteUser(uid);
   if (e2) { console.error(e2); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }
-  console.log('hesap silindi', uid);
+  console.log('hesap silindi');   // kimlik loglanmaz (KVKK: silinen kişinin izi kalmasın)
   return json(200, { ok: true });
 });

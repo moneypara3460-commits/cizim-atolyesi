@@ -6,6 +6,7 @@
 import { ENDPOINT, bicimle, esc, saklanacak, soruCalistir, konusmaKapat, oneriSatirlari } from './sohbet.js?v=20261206a';
 import { SINIR_EK, ekTuru, fotoHazirla, pdfHazirla, videoHazirla, ekBloklari, ekEtiketi } from './ekler.js?v=20261205a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261208a';
 
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
 const IZIN = 'cizim:muhendis:baglam';
@@ -191,6 +192,7 @@ export function openMuhendis(api) {
         iptal,
         gonder: async (mesajlar) => {
           const parcaKimlikleri = api.parcalar ? api.parcalar().map((q) => q.id) : [];
+          await aiOnayZorunlu();
           let res;
           try { res = await fetch(ENDPOINT, { method: 'POST', headers: h, body: JSON.stringify({ mesajlar, parcaKimlikleri, bolum }) }); } catch (_) { throw new Error(AG_HATASI); }
           const j = await res.json().catch(() => ({}));
