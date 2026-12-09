@@ -1047,6 +1047,110 @@ await T('Ürün Kataloğu: atölye diliyle arama ("m8 alyan 30", "DIN 933 M12", 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
+  const { page } = a;
+  // eğim sensörü: n olay (süzgeç oturana kadar)
+  // önce süzgeç otursun (60 olay), sonra 14 kare boyunca kare başı bir olay (gerçek sensör gibi; "sabit" için)
+  const yon = (beta, gamma) => page.evaluate(async ([b, g]) => {
+    const ol = () => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g, absolute: false }));
+    for (let i = 0; i < 60; i++) ol();
+    for (let i = 0; i < 14; i++) { ol(); await new Promise((r) => requestAnimationFrame(r)); }
+    await new Promise((r) => requestAnimationFrame(r));
+  }, [beta, gamma]);
+  const yazi = () => page.locator('#ctv-aci').innerText();
+  await act(page, 'cetvel');
+  await page.waitForSelector('#ctv');
+  await yon(0, 0);
+  await page.waitForSelector('#ctv-aci');
+  let t = await yazi();
+  expect(/0,0°/.test(t) && /✓ Terazide/.test(t) && /sabit/.test(t), 'düz masada terazide: ' + t);
+  await yon(0, 3);
+  t = await yazi();
+  expect(/3,0°/.test(t) && /Sağ taraf 3,0° aşağıda/.test(t) && !/Terazide/.test(t), 'sağa 3° eğik: ' + t);
+  // kenar: portre dik → uzun kenar 90°; 45,3° → 45° gönyede; 47° → gönyede değil
+  await yon(90, 0);
+  t = await yazi();
+  expect(/90,0°/.test(t) && /✓ Dik \(90°\)/.test(t), 'uzun kenar dik: ' + t);
+  // ekranı düşey, portreden saat yönünün tersine θ dönmüş telefon: yerçekimi (gx, gy) = (-sin θ, -cos θ), gz = 0
+  // → beta = asin(-gy), gamma = ±90° (gx'in işareti); cos(beta) = |gx| olduğundan gx doğru çıkar
+  const kenar = async (th) => { const r = th * Math.PI / 180, gx = -Math.sin(r), gy = -Math.cos(r); await yon(Math.asin(-gy) * 180 / Math.PI, Math.abs(gx) < 1e-12 ? 0 : Math.sign(gx) * 90); };
+  await kenar(45.3);
+  t = await yazi();
+  expect(/✓ 45° gönye/.test(t), '45° gönye: ' + t);
+  await page.locator('#ctv [data-a="kenar"][data-v="kisa"]').click();
+  await kenar(30);
+  t = await yazi();
+  expect(/30,0°/.test(t) && /Kısa kenar/.test(t), 'kısa kenar 30°: ' + t);
+  // sıfırla: 30°'den 30+35°'e → 35°
+  await page.locator('#ctv [data-a="sifir"]').click();
+  await kenar(65);
+  t = await yazi();
+  expect(/35,0°/.test(t) && /Sıfırlanan yüzeye göre/.test(t), 'iki yüzey arası 35°: ' + t);
+  await page.locator('#ctv [data-a="sifir"]').click();
+  // kalibrasyon (düz): sensör 0,8° şaşı → gerçek 0: ilk okuma +0,8, masada 180° döndürünce yine +0,8 (sensör hatası)
+  await yon(0, 0.8);
+  await page.locator('#ctv [data-a="kal"]').click();
+  await page.locator('#ctv [data-a="kal-oku"]').click();
+  await yon(0, 0.8);
+  await page.locator('#ctv [data-a="kal-oku"]').click();
+  await yon(0, 0.8);
+  t = await yazi();
+  expect(/0,0°/.test(t) && /✓ Terazide/.test(t), 'kalibrasyonla şaşma düzeldi: ' + t);
+  expect(await page.evaluate(() => Math.abs(JSON.parse(localStorage.getItem('cizim:cetvel')).kalDuz.x - 0.8) < 0.05), 'kalibrasyon kaydedildi');
+  // dondur → açıyı parçaya aktar (Z ekseninde döndür); kalibrasyon farkı düşülür: 12 - 0,8 = 11,2°
+  await yon(0, 12);
+  await page.locator('#ctv [data-a="dondur"]').click();
+  await page.locator('#ctv [data-a="aci-aktar"][data-v="z"]').click();
+  expect(await page.evaluate(() => Math.abs(window.__app.parts.find((p) => p.id === window.__app.sel)?.rz - 11.2) < 0.15 || false), 'parça açıyla döndü');
+  await page.locator('#ctv [data-a="dondur"]').click();
+
+  // ekran cetveli: kartla ayarla (çerçeveyi 4 × 85,6 px'e getir), 40 mm işaretle
+  await page.locator('#ctv [data-a="sekme"][data-v="cetvel"]').click();
+  await page.waitForSelector('#ctv-kart');
+  const g0 = (await page.locator('#ctv-kart').boundingBox()).width;
+  const adim = Math.round((342.4 - g0) / 0.5);
+  for (let i = 0; i < Math.abs(adim); i++) await page.locator(`#ctv [data-a="gen"][data-v="${adim > 0 ? '0.5' : '-0.5'}"]`).click();
+  await page.locator('#ctv [data-a="cet-kaydet"]').click();
+  const pm = await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:cetvel')).pxMm);
+  expect(Math.abs(pm - 4) < 0.01, 'piksel / mm: ' + pm);
+  const cb = await page.locator('#ctv-cet').boundingBox();
+  await page.mouse.click(cb.x + 30, cb.y + 10 + 40 * pm);
+  expect((await page.locator('#ctv-cet-o').innerText()) === '40,0 mm', 'cetvelde 40 mm: ' + await page.locator('#ctv-cet-o').innerText());
+
+  // fotoğraftan ölçü: 1200×900 görüntü, kart (85,6 mm = 428 px → 5 px/mm), yanında 120 mm (600 px) çubuk
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const x = c.getContext('2d');
+    x.fillStyle = '#d6d3d1'; x.fillRect(0, 0, 1200, 900);
+    x.fillStyle = '#1d4ed8'; x.fillRect(150, 300, 428, 269.9);
+    x.fillStyle = '#111'; x.fillRect(800, 150, 30, 600);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.locator('#ctv [data-a="sekme"][data-v="foto"]').click();
+  await page.setInputFiles('#ctv-dosya', tmp('cetvel-foto.png', Buffer.from(b64, 'base64')));
+  await page.waitForSelector('#ctv-foto');
+  const fb = await page.locator('#ctv-foto').boundingBox();
+  const s = await page.evaluate(() => +document.querySelector('#ctv-foto').dataset.olcek);
+  const tik = (x, y) => page.mouse.click(fb.x + x * s, fb.y + y * s);
+  for (const [x, y] of [[578, 569.9], [150, 300], [150, 569.9], [578, 300]]) await tik(x, y);   // köşeler karışık sırayla
+  await tik(815, 150); await tik(815, 750);
+  const o = await page.locator('#ctv-foto-o').innerText();
+  const m = o.match(/≈ ([\d,]+) mm ± ([\d,]+) mm/);
+  expect(m, 'sonuç yazısı: ' + o);
+  const mm = +m[1].replace(',', '.'), pay = +m[2].replace(',', '.');
+  expect(Math.abs(mm - 120) <= Math.max(pay, 1.5), '120 mm çubuk: ' + o);
+  // seçili parçaya aktar (ilk ölçü alanı)
+  const key = await page.locator('#ctv [data-a="mm-aktar"]').first().getAttribute('data-v');
+  await page.locator('#ctv [data-a="mm-aktar"]').first().click();
+  const v = await page.evaluate((k) => window.__app.parts.find((p) => p.id === window.__app.sel)?.[k], key);
+  expect(Math.abs(v - Math.round(mm * 10) / 10) < 1e-9, key + ' alanına yazıldı: ' + v);
+  // kapatıp açınca son fotoğraf ve noktalar durur
+  await page.locator('#ctv [data-a="kapat"]').click();
+  await act(page, 'cetvel'); await page.waitForSelector('#ctv-foto');
+  expect(/≈ /.test(await page.locator('#ctv-foto-o').innerText()), 'ölçü korunuyor');
+  await page.locator('#ctv [data-a="kapat"]').click();
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça modelin yanına ve zemine konur, Montaj sekmesi açılır', 'C-StepYanina', async (a) => {
   const { page } = a;
   await tab(page, 'occt');
