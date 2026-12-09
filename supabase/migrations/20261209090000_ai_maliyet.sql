@@ -79,7 +79,12 @@ begin
   paid := sinirsiz or exists (
     select 1 from public.subscriptions s
     where s.user_id = p_uid and not s.superseded and s.expires_at > now()
-      and s.state in ('SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED'));
+      and s.state in ('SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED'))
+    -- kapalı test kullanıcıları (deneme_uzatma listesi): uzatma süresince ücretli gibi
+    or exists (
+    select 1 from public.profiles p join public.deneme_uzatma x
+      on x.email_hash = encode(sha256(convert_to(lower(coalesce(p.email, '')), 'UTF8')), 'hex')
+    where p.id = p_uid and x.bitis > now());
   trial := exists (select 1 from public.profiles p where p.id = p_uid and p.trial_ends_at > now());
   if not paid and not trial then return jsonb_build_object('izin', false, 'durum', 'kapali', 'kalan', 0, 'sinirsiz', false); end if;
   durum := case when paid then 'ucretli' else 'deneme' end;
