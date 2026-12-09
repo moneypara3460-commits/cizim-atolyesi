@@ -16,7 +16,7 @@ const akis = (parcalar) => new Request('http://x/', {
 });
 
 t('aiHataMesaji: bakiye, yoğunluk, anahtar ve fotoğraf hataları Türkçe sebepli; ham kod yalnız sonda', () => {
-  assert.match(aiHataMesaji(400, { error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }), /bakiyesi bitti.*\(kod 400\)$/);
+  assert.match(aiHataMesaji(400, { error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }), /şu an kullanılamıyor.*\(kod 400\)$/);
   assert.match(aiHataMesaji(529, { error: { type: 'overloaded_error' } }), /çok yoğun/);
   assert.match(aiHataMesaji(429, {}), /çok yoğun/);
   assert.match(aiHataMesaji(401, { error: { type: 'authentication_error' } }), /sunucu anahtarı/);

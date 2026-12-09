@@ -1197,6 +1197,73 @@ await T('AI Mühendis şase: 3B profil ve kaynak düğümleri okur; düğüm ta�
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('AI Mühendis şase (kullanıcının gerçek şikâyeti): "alt profil diğer alt profile eşit değil" — şase seçili değilken okunur, 350 / 150 mm farkı ölçüyle gelir; eşitleme önerisi uygulanınca bütün alt kuşaklar aynı yükseklikte, düğümler birleşir, geri al döner', 'AI-Muhendis-Sase', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  await page.evaluate(() => {
+    window.__app.parts.push({ id: 99002, type: 'frame', op: 'add', name: 'Kullanıcı şasesi', fr: 'serbest', pf: 'k40', fd: 600, fb: 'kose', fj: 'butt',
+      dg: [[-350, 50], [-350, 1050], [400, 1050], [400, 150], [400, 50], [-350, 350], [400, 350]],
+      ck: [[0, 1], [1, 2], [2, 6], [6, 3], [3, 4], [5, 6]], x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
+    window.__app.parts.splice(0, window.__app.parts.length, ...window.__app.parts.filter((q) => q.id === 99002));
+    window.__app.refreshAll(true);
+  });
+  await page.keyboard.press('Escape');
+  expect(!(await page.evaluate(() => window.__app.hasSel)), 'hiçbir parça seçili değil (kullanıcının ekranındaki gibi)');
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    istekler.push(body);
+    const n = istekler.length;
+    const y = n === 1
+      ? { icerik: [{ type: 'tool_use', id: 'toolu_s1', name: 'sase_analiz', input: {} }], bitis: 'tool_use' }
+      : n === 2
+        ? { icerik: [{ type: 'text', text: 'Ön alt kuşak 350 mm, sağ yandaki derinlik bağlantısı 150 mm; sol yanda alt seviyede bağlantı yok. Hepsini 350 mm yapmayı öneriyorum.' },
+          { type: 'tool_use', id: 'toolu_s2', name: 'model_duzenleme_oner', input: { notes: 'Alt kuşakları 350 mm\'de eşitle', ops: [
+            { action: 'frame_move_node', id: 99002, node_id: 3, x: 400, y: 350 },
+            { action: 'frame_delete_member', id: 99002, member_index: 0 },
+            { action: 'frame_add_member', id: 99002, start_node: 0, end_node: 5 },
+            { action: 'frame_add_member', id: 99002, start_node: 5, end_node: 1 },
+          ] } }], bitis: 'tool_use' }
+        : { icerik: [{ type: 'text', text: 'Önizleyip onaylayabilirsin.' }], bitis: 'end_turn' };
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam');
+  });
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  await page.fill('#muh-k', 'çizdiğim şasenin alt profili diğer alt profile eşit değil');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForSelector('#muh [data-a="onizle"]', { timeout: 30000 });
+  const sonuc = istekler[1].mesajlar.flatMap((m) => m.content || []).find((b) => b.type === 'tool_result' && b.tool_use_id === 'toolu_s1');
+  const veri = sonuc ? JSON.parse(sonuc.content) : {};
+  const alt = (veri.seviyeler || []).filter((s) => s.y_mm < 600);
+  expect(veri.parca_id === 99002, 'seçim yokken projedeki tek şase okundu: ' + JSON.stringify(veri).slice(0, 200));
+  expect(JSON.stringify(alt.map((s) => s.y_mm)) === '[150,350]' && alt[0].derinlik_baglantilari[0]?.taraf === 'sağ' && alt[1].on_yataylar.length === 1,
+    'AI 150 ve 350 mm seviyelerini ve hangi tarafta olduğunu gördü: ' + JSON.stringify(alt));
+  expect(veri.kaynak_dugumler.find((d) => d.dugum_index === 5)?.ortasina_degdigi_cubuk === 0, 'sol dikmenin ortasına değen bağlantısız düğüm işaretli');
+  const lower = async () => page.evaluate(() => {
+    const p = window.__app.parts.find((q) => q.id === 99002);
+    return { dg: p.dg.length, y: window.__app.frameCalc(p).members.filter((m) => m.role !== 'Dikme' && Math.max(m.a[1], m.b[1]) < 600).map((m) => Math.round(m.a[1])) };
+  });
+  const once = await lower();
+  expect(once.dg === 7 && JSON.stringify(once.y.sort((x, y) => x - y)) === '[100,300,300,300]', 'önce: alt kuşaklar farklı yükseklikte: ' + JSON.stringify(once));
+  await page.locator('#muh [data-a="onizle"]').click();
+  await page.waitForSelector('#muh-onz');
+  await page.locator('#muh-onz [data-o="uygula"]').click();
+  await page.waitForTimeout(500);
+  const sonra = await lower();
+  expect(sonra.dg === 6 && sonra.y.length === 4 && sonra.y.every((v) => v === 300), 'Uygula sonrası dört alt kuşak (ön, arka, sol, sağ) aynı yükseklikte, üst üste gelen düğüm birleşti: ' + JSON.stringify(sonra));
+  await page.locator('#muh [data-a="geri"]').click();
+  await page.waitForTimeout(400);
+  const geri = await lower();
+  expect(geri.dg === 7 && JSON.stringify(geri.y.sort((x, y) => x - y)) === '[100,300,300,300]', 'Geri al eski şaseyi döndürdü: ' + JSON.stringify(geri));
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('AI Mühendis 2: PDF ve video eki (video cihazda karelere ayrılır), yük testi gerçek çözücüyle, öneri önizlemesi (kaydedilmez, geçmişe girmez, düzenleme engelli), önizlemeden Uygula', 'AI-Muhendis2', async (a) => {
   const { page } = a;
   const istekler = [];

@@ -44,7 +44,7 @@ export const ARACLAR = [
   { name: 'ekran_durumu', description: 'Kullanıcının şu an nerede olduğunu verir: açık bölüm / sekme, sekmenin ekrandaki açıklaması, son çıkan uyarı ve hata mesajları, açık pencereler. Kullanıcı "takıldım", "olmuyor", "hata veriyor" dediğinde ilk bunu kullan.', input_schema: obj({}) },
   { name: 'hazir_eleman_katalog', description: 'Uygulamanın yerel 3B hazır makine elemanı kütüphanesinde gerçekten bulunan motor, redüktör, yatak, sigma profil, kama ve bağlantı elemanı türlerini/ölçülerini listeler. Parça çizmek yerine önce bu aracı kullan.', input_schema: obj({ sorgu: str('motor, redüktör, UCP, UCF, profil, kama, imbus veya boş') }) },
   { name: 'hazir_eleman_oner', description: 'Katalogdan doğrulanmış hazır 3B makine elemanını seçer ve kullanıcıya Ekle/Vazgeç kartı sunar. Kullanıcı Ekle demeden model değişmez. Yalnız hazir_eleman_katalog tarafından döndürülen tur ve olcu değerlerini kullan. Konum/açı yalnız proje geometrisinden hesaplandıysa ver; bilinmiyorsa boş bırak.', input_schema: obj({ tur: str('katalogdaki tur anahtarı'), olcu: str('katalogdaki tam ölçü anahtarı'), varyant: str('motor: b3/b5/b14/b35; teker: oynak/sabit; imbus: pul/yok'), boy: { type:'number', description:'sigma/kama/imbus boyu mm' }, sac: { type:'number', description:'UCF montaj sacı kalınlığı mm' }, dis:{type:'integer',minimum:10,maximum:80,description:'zincir dişlisi diş sayısı'}, delik:{type:'number',minimum:0,maximum:200,description:'zincir dişlisi mil deliği çapı mm'}, x:{type:'number'}, y:{type:'number'}, z:{type:'number'}, rx:{type:'number'}, ry:{type:'number'}, rz:{type:'number'}, not:str('Kullanıcıya gösterilecek kısa açıklama') }, ['tur','olcu']) },
-  { name: 'sase_analiz', description: 'Seçili serbest çizilmiş şasenin gerçek 3B profil üyelerini, X/Y/Z başlangıç-bitiş koordinatlarını, boylarını, kesit ölçülerini, yönlerini ve birleşim düğümlerini okur. Ayrıca çizim üzerinde düzenleme yapabilmek için kaynak 2B düğüm ve çubuk indekslerini verir. Kullanıcı şase, kuşak, ayak, profil eşitliği, hizalama veya sallanma hakkında konuştuğunda önce bunu kullan. Salt okunurdur; modeli değiştirmez.', input_schema: obj({ baslangic: { type: 'integer', minimum: 0, description: '3B üye listesindeki başlangıç sırası; varsayılan 0.' }, adet: { type: 'integer', minimum: 1, maximum: 80, description: 'Tek çağrıda en fazla 80 adet 3B üye; varsayılan 80.' }, kaynak_dugum_baslangic: { type: 'integer', minimum: 0, description: 'Kaynak çizimdeki 2B düğüm listesi sayfa başlangıcı; varsayılan 0.' }, kaynak_cubuk_baslangic: { type: 'integer', minimum: 0, description: 'Kaynak çizimdeki 2B çubuk listesi sayfa başlangıcı; varsayılan 0.' } }) },
+  { name: 'sase_analiz', description: 'Serbest çizilmiş (Kendin çiz) şaseyi okur: kaynak çizimin düğümleri ve çubukları (düzenleme önerisi bunların indeksleri ve koordinatlarıyla yapılır), her düğümde derinlik bağlantısı olup olmadığı, yükseklik seviyelerine göre yataylar ve derinlik bağlantıları (eşit olması beklenen kuşakları karşılaştırmak için), gerçek 3B profil üyeleri ve boyları. Şase seçili değilse ve projede tek şase varsa onu okur; birden çoksa id ver. Kullanıcı şase, kuşak, ayak, profil eşitliği, hizalama veya sallanma hakkında konuştuğunda önce bunu kullan. Salt okunurdur; modeli değiştirmez.', input_schema: obj({ id: { type: 'integer', description: 'şase parça kimliği (birden çok şase varsa)' }, baslangic: { type: 'integer', minimum: 0, description: '3B üye listesindeki başlangıç sırası; varsayılan 0.' }, adet: { type: 'integer', minimum: 1, maximum: 80, description: 'Tek çağrıda en fazla 80 adet 3B üye; varsayılan 80.' }, kaynak_dugum_baslangic: { type: 'integer', minimum: 0, description: 'Kaynak çizimdeki 2B düğüm listesi sayfa başlangıcı; varsayılan 0.' }, kaynak_cubuk_baslangic: { type: 'integer', minimum: 0, description: 'Kaynak çizimdeki 2B çubuk listesi sayfa başlangıcı; varsayılan 0.' } }) },
   { name: 'proje_ozeti', description: 'Açık projenin özeti: proje adı ve sürümü, birim, parça listesi (kimlik, ad, tür, ekle/oy, ölçüler, konum, malzeme, gizli mi), seçili parça, modelin sınır kutusu. Kullanıcı bağlam paylaşımını kapattıysa izin yok döner.', input_schema: obj({}) },
   { name: 'parca_bilgisi', description: 'Tek parçanın bütün ayrıntıları: tür, ölçüler, konum, açılar, malzeme, ağırlık, eleman / standart parça bilgisi, diş, sac / profil özellikleri.', input_schema: obj({ id: int('parça kimliği (proje_ozeti\'nden)') }, ['id']) },
   { name: 'montaj_kontrol', description: 'Uygulamanın montaj analiz motorunu gerçek geometriyle çalıştırır: çakışan parçalar, takılamayan parçalar, erişilemeyen cıvatalar, bağlantı elemanı listesi, montaj sırası, cevap bekleyen bağlantı soruları.', input_schema: obj({}) },
@@ -87,7 +87,7 @@ Dil ve üslup
 - "eşit değil" ifadesinde boy, yükseklik veya konum farkını model verisinden ayır. "yamuk / gönyesinde değil" hizalama veya açı farkını; "oynuyor / sallanıyor" bağlantı, çapraz ve rijitlik ihtiyacını düşündürür. Bunları kanıtlanmış arıza diye sunma.
 - "kısa / uzun kalmış", "ortala", "hizala", "kaymış", "tutmuyor" gibi kısa atölye komutlarında önce ilgili modeli ve geometriyi araçlarla incele; koordinat ve ölçü uydurma.
 - Motor, redüktör, yatak, bağlantı elemanı veya profil ekleme isteğinde önce hazir_eleman_katalog aracını çağır; katalogda desteklenen hazır ürünü hazir_eleman_oner ile sun. Hazır ürün varken motoru kutu, redüktörü kutu/silindir, dişliyi çubuklarla taklit etme. Katalogda bulunmayan parçayı destekleniyor gibi gösterme. Zincir dişlisi ISO 606 B serisi çevresinden 3B ön model olarak üretilebilir; kama/göbek ve üreticiye özgü bağlantı geometrisi ayrıca tamamlanmalıdır.
-- Şaseyle ilgili sorularda önce sase_analiz aracını çağır. Üyelerin 3B uç koordinatlarını, yönünü ve profil kesitini kullan; ön/arka düzlemdeki benzer profilleri birbirine karıştırma. Ardından gerekirse proje_ozeti ve parca_bilgisi kullan.
+- Şaseyle ilgili sorularda önce sase_analiz aracını çağır. Kuşak / profil eşitliği sorularında seviyeler listesini karşılaştır: hangi yükseklikte ön yatay, hangi yükseklikte ve hangi tarafta derinlik bağlantısı var. Farkı ölçüyle söyle (ör. "ön alt kuşak 350 mm, sağ yandaki derinlik bağlantısı 150 mm, sol yanda o seviyede bağlantı yok"). Düzenleme önerisini kaynak düğüm / çubuk indeksleri ve kaynak koordinatlarıyla yap; 3B üye koordinatları kaydırılmıştır. Bir düğümü başka bir düğümün üstüne taşırsan ikisi birleşir. Çubuğun ortasına değen ama bağlı olmayan düğümde derinlik bağlantısı oluşmaz; gerekiyorsa o çubuğu silip düğümden geçen iki çubuk ekle. Ardından gerekirse proje_ozeti ve parca_bilgisi kullan.
 - Kullanıcı belirsiz bir sorun tarif ettiğinde önce modelden bulabildiğin somut farkları söyle; yalnız gerçekten karar verilemeyen noktada tek kısa soru sor.
 - Önemli geometri sorunlarını yanıt sonunda en fazla 3 kısa maddeyle belirt. Görülmeyen eksik profili varmış gibi iddia etme.
 - Örnek niyet eşlemesi: "alt profil diğer alt profile eşit değil" → sase_analiz ile ilgili yatay üyelerin Y koordinatlarını karşılaştır; "bu ayak kısa kalmış" → sase_analiz ve ilgili dikmelerin boylarını karşılaştır; "masa sallanıyor" → sase_analiz ardından montaj_kontrol, çapraz / bağlantı durumunu incele; "şunu ortala" → önce sase_analiz veya proje_ozeti ile hedef ve merkezleri belirle, sonra güvenli öneri hazırla; "delik kaymış" → proje_ozeti ve parca_bilgisi ile deliğin / oyuk parçanın konumunu kontrol et; "bu yamuk olmuş" → sase_analiz ile paralellik ve hizayı, mümkün değilse montaj_kontrolü incele; "üst kuşakları aynı yap" → sase_analiz ile ilgili üst kuşakların yüksekliklerini ölç; "bu dayanır mı" → parca_dayanim, gerekli yük ve mesnet bilgileri yoksa yuk_testi öncesi tek kısa soru; "ayakları 50 uzat" → ilgili ayakları bul, ölçüyü mm kabul ettiğini doğrula ve öneri oluştur; "bir çapraz koy" → sase_analiz ile açık yüzü ve bağlantı noktalarını belirle, varsayımla yapısal güvenlik iddiası kurma.
@@ -223,4 +223,93 @@ export function yanitTemizle(icerik: any, parcaKimlikleri: number[], bolum: Bolu
     }
   }
   return out;
+}
+
+// ---------------- maliyet: model seçimi, önbellek, eski içeriğin kısaltılması ----------------
+// Fiyatlar (USD / milyon token; giriş, önbelleğe yazma, önbellekten okuma, çıkış). Kaynak: Anthropic fiyat sayfası.
+// Haiku 5.5: 100 bin tokenı aşan istekte üst fiyat.
+export const FIYAT: Record<string, { g: number; y: number; o: number; c: number; buyuk?: { g: number; y: number; o: number; c: number } }> = {
+  'claude-opus-5-5': { g: 4, y: 5, o: 0.2, c: 20 },
+  'claude-sonnet-5-5': { g: 2, y: 2.5, o: 0.1, c: 10 },
+  'claude-haiku-5-5': { g: 0.1, y: 0.125, o: 0.01, c: 0.5, buyuk: { g: 0.5, y: 0.625, o: 0.05, c: 2.5 } },
+};
+export const MODEL = { hizli: 'claude-haiku-5-5', normal: 'claude-sonnet-5-5', guclu: 'claude-opus-5-5' } as const;
+export type Seviye = keyof typeof MODEL;
+
+// usage: Anthropic yanıtındaki usage. Bilinmeyen model en pahalı (Opus) fiyatıyla hesaplanır (az gösterilmesin).
+// deno-lint-ignore no-explicit-any
+export function maliyet(model: string, usage: any) {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const giris = n(usage?.input_tokens), yazma = n(usage?.cache_creation_input_tokens), okuma = n(usage?.cache_read_input_tokens), cikis = n(usage?.output_tokens);
+  const f0 = FIYAT[model] || FIYAT['claude-opus-5-5'];
+  const f = f0.buyuk && giris + yazma + okuma > 100_000 ? f0.buyuk : f0;
+  const usd = (giris * f.g + yazma * f.y + okuma * f.o + cikis * f.c) / 1e6;
+  return { giris, yazma, okuma, cikis, usd: Math.round(usd * 1e6) / 1e6 };
+}
+
+// Konuşmadaki "şimdiki soru": araç sonucu taşımayan son kullanıcı mesajı (araç turları bunun devamıdır).
+// deno-lint-ignore no-explicit-any
+export function soruBaslangici(mesajlar: any[]): number {
+  for (let i = mesajlar.length - 1; i >= 0; i--) {
+    const m = mesajlar[i];
+    if (m.role === 'user' && !m.content.some((b: { type: string }) => b.type === 'tool_result')) return i;
+  }
+  return 0;
+}
+
+const ZOR = /(yük testi|mukavemet|sehim|gerilme|fea|sonlu eleman|yeniden tasarla|baştan tasarla|optimize|hesap raporu)/i;
+const KOLAY = /(nasıl|nerede|nereden|nerde|hangi (menü|sekme|düğme|bölüm)|ne işe yarar|nedir|ne demek|bulamıyorum|açamıyorum|göremiyorum|kaydet|dışa aktar|indir|paylaş)/i;
+// kullanıcının kendi modeline dair söz ("bu ayak", "şaseyi", "eşit değil"…): rehber sorusu değil, model incelemesi
+const MODELE_DAIR = /((?:^|[\s,.!?])(?:bu|şu)(?=[\s,.!?]|$)|bunu|şunu|bunun|şunun|burada|şase|projem|çizimim|modelim|parçam|eşit|yamuk|kaymış|sallan|oynuyor|dayan|kısa kalmış|uzun kalmış)/i;
+
+// Soruya göre model: PDF, video ya da uzun / hesap gerektiren soru → güçlü; kısa "nasıl yapılır" soruları ve tekstil /
+// ayakkabı rehberliği → hızlı; geri kalan → normal. Seçim yalnız şimdiki sorudan çıkar, araç turları boyunca değişmez
+// (önbellek aynı modelde kalır).
+// deno-lint-ignore no-explicit-any
+export function seviyeSec(mesajlar: any[], bolum: Bolum): Seviye {
+  const m = mesajlar[soruBaslangici(mesajlar)];
+  if (!m) return 'normal';
+  const metin = m.content.filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('\n');
+  const belge = m.content.some((b: { type: string }) => b.type === 'document');
+  const resim = m.content.filter((b: { type: string }) => b.type === 'image').length;
+  if (belge || resim >= 4) return 'guclu';
+  if (resim) return 'normal';
+  if (metin.length > 800 || ZOR.test(metin)) return bolum === 'makine' ? 'guclu' : 'normal';
+  if (bolum !== 'makine') return 'hizli';
+  if (metin.length <= 200 && KOLAY.test(metin) && !MODELE_DAIR.test(metin)) return 'hizli';
+  return 'normal';
+}
+
+// Eski sorulara ait içerik kısaltılır: araç sonuçları 1500 karaktere iner; son iki sorudan eski fotoğraf / PDF yerine
+// kısa not kalır. Şimdiki soru ve onun araç turları olduğu gibi gider. Kopya döner.
+const ESKI_ARAC = 1500;
+// deno-lint-ignore no-explicit-any
+export function eskiyiKisalt(mesajlar: any[]): any[] {
+  const bas = soruBaslangici(mesajlar);
+  const sorular: number[] = [];
+  mesajlar.forEach((m, i) => { if (m.role === 'user' && !m.content.some((b: { type: string }) => b.type === 'tool_result')) sorular.push(i); });
+  const ekSiniri = sorular.length >= 2 ? sorular[sorular.length - 2] : 0;   // son iki sorunun ekleri kalır
+  return mesajlar.map((m, i) => {
+    if (i >= bas) return m;
+    const content = m.content.map((b: Record<string, unknown>) => {
+      if (b.type === 'tool_result' && typeof b.content === 'string' && b.content.length > ESKI_ARAC)
+        return { ...b, content: b.content.slice(0, ESKI_ARAC) + ' … [eski araç sonucu kısaltıldı; güncel veri gerekiyorsa aracı yeniden çağır]' };
+      if ((b.type === 'image' || b.type === 'document') && i < ekSiniri)
+        return { type: 'text', text: b.type === 'image' ? '[önceki bir mesajdaki fotoğraf / video karesi; yeniden gönderilmedi]' : '[önceki bir mesajdaki PDF; yeniden gönderilmedi]' };
+      return b;
+    });
+    return { ...m, content };
+  });
+}
+
+// Önbellek: sistem talimatı (araç tarifleriyle birlikte) ve konuşmanın sonu işaretlenir. Araç turlarında bir sonraki
+// istek öncekinin tamamını önbellekten okur (giriş fiyatının yirmide biri).
+// deno-lint-ignore no-explicit-any
+export function onbellekli(sistem: string, mesajlar: any[]) {
+  const son = mesajlar.length - 1;
+  const msj = mesajlar.map((m, i) => (i !== son ? m : {
+    ...m,
+    content: m.content.map((b: Record<string, unknown>, k: number) => (k === m.content.length - 1 ? { ...b, cache_control: { type: 'ephemeral' } } : b)),
+  }));
+  return { system: [{ type: 'text', text: sistem, cache_control: { type: 'ephemeral' } }], messages: msj };
 }

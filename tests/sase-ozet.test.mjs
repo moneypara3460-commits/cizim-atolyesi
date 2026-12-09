@@ -16,10 +16,10 @@ const t = (name, fn) => tests.push([name, fn]);
 t('3B koordinatlar, yön, profil ve insanın anlayacağı adlar korunur', () => {
   const r = saseAIozeti(calc, {}, { dg: [[-500, 150], [500, 150]], ck: [[0, 1]], fd: 600 });
   assert.equal(r.uyeler[0].ad, 'ön alt kuşak');
-  assert.equal(r.uyeler[1].ad, 'sağ alt kuşak (derinlik yönü)');
+  assert.equal(r.uyeler[1].ad, 'sağ orta kuşak (derinlik yönü)', '350 mm, 800 mm yüksekliğin orta üçte biri');
   assert.deepEqual(r.uyeler[0].baslangic, { x: -500, y: 150, z: 300 });
   assert.deepEqual(r.uyeler[0].bitis, { x: 500, y: 150, z: 300 });
-  assert.equal(r.uyeler[0].profil.genislik_mm, 40);
+  assert.equal(r.uyeler[0].profil, 'Kutu 40×40×2');
   assert.equal(r.uyeler[1].yon, 'yatay-derinlik');
 });
 t('3B üyeler ve kaynak çizim düğüm/çubukları 80 öğe ile ayrı ayrı sayfalanır', () => {
