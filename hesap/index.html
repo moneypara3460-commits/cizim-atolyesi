@@ -41,10 +41,13 @@
         <button id="promobtn" class="btn" type="button">Kodu kullan</button>
       </div>
     </details>
+    <div class="row" style="margin:10px 0">
+      <button id="yedekac" class="btn" type="button">☁ Proje yedeği (yedekle / geri yükle)</button>
+    </div>
     <details class="danger">
       <summary>Hesabımı sil</summary>
       <p class="small">Hesabın ve abonelik kaydın sunucudan kalıcı olarak silinir; geri alınamaz. Günlük kullanım sayıların senden ayrılıp kimliksiz bir toplama eklenir.
-        Çizimlerin zaten cihazında durduğu için silinmez. <b>Aktif aboneliğin varsa önce Google Play'den iptal et</b>, yoksa ödeme devam eder.
+        Hesabındaki proje yedekleri (bulut yedeği) de silinir; cihazındaki çizimler silinmez. <b>Aktif aboneliğin varsa önce Google Play'den iptal et</b>, yoksa ödeme devam eder.
         Ayrıntı: <a href="../tanitim/hesap-silme.html">Hesap silme</a> · <a href="../tanitim/gizlilik.html">Gizlilik politikası</a></p>
       <label class="small">Onaylamak için <b>SİL</b> yaz: <input id="delok" autocomplete="off" inputmode="text" style="width:6em"></label>
       <button id="delacc" class="btn" type="button" disabled>Hesabımı kalıcı olarak sil</button>
@@ -64,6 +67,6 @@
   </section>
 </main>
 <div id="toast" hidden></div>
-<script type="module" src="./hesap.js?v=20261209c"></script>
+<script type="module" src="./hesap.js?v=20261209d"></script>
 </body>
 </html>

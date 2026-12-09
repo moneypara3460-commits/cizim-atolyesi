@@ -56,13 +56,20 @@ export async function launch(opt = {}) {
   // 'unsafe-eval' kaldırıldığı için (güvenlik) bu yalnız test aracının kendi kodunu engelliyor. bypassCSP yalnız
   // test aracı içindir; sayfaların güvenlik politikası ayrıca kendi testlerinde (meta etiketi) denetlenir.
   const nc = b.newContext.bind(b);
-  b.newContext = (o = {}) => nc({ bypassCSP: true, ...o });
+  // Bulut proje yedeği (yedek/oto.js) testlerde kapalı başlar: sahte oturumlu senaryolar gerçek sunucuya yedek / liste
+  // isteği atmasın. Yedeği sınayan senaryo { yedek: true } verir ve sunucuyu kendisi taklit eder.
+  b.newContext = async (o = {}) => {
+    const { yedek, ...r } = o;
+    const c = await nc({ bypassCSP: true, ...r });
+    if (!yedek) await c.addInitScript(() => { try { if (!localStorage.getItem('cizim:yedek')) localStorage.setItem('cizim:yedek', '{"oto":false,"teklif":"test"}'); } catch (e) { /* */ } });
+    return c;
+  };
   return b;
 }
 
 // yeni bağlam + sayfa; konsol hataları ve sayfa hataları toplanır
 export async function openApp(browser, baseUrl, view = {}) {
-  const ctx = await browser.newContext({ viewport: view.viewport || { width: 1280, height: 860 }, deviceScaleFactor: view.dpr || 1, isMobile: !!view.isMobile, hasTouch: !!view.hasTouch, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: view.viewport || { width: 1280, height: 860 }, deviceScaleFactor: view.dpr || 1, isMobile: !!view.isMobile, hasTouch: !!view.hasTouch, acceptDownloads: true, yedek: !!view.yedek });
   const libs = process.env.E2E_LIBS;
   const net = { unpkg: 0, local: 0, missing: [] };
   await ctx.route('https://unpkg.com/**', async (route) => {

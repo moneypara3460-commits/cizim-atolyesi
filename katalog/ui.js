@@ -1,8 +1,8 @@
 // Ürün Kataloğu penceresi: bölüm → grup → ürün → ölçü / boy → "Çizime ekle". Büyük arama (yazı ya da ses),
 // favoriler ve son kullanılanlar bu cihazda saklanır.
 // api: { ekle(tarif) → void, toast(m) }
-import * as H from './hirdavat.js?v=20261209c';
-import { ara } from './ara.js?v=20261209c';
+import * as H from './hirdavat.js?v=20261209d';
+import { ara } from './ara.js?v=20261209d';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KAYIT = 'cizim:katalog';
