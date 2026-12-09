@@ -14,6 +14,8 @@ import { pdfFromJpegs } from '../cutopt.js';
 import { jpegToPdf } from '../logic.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Kaynak metni okuyan denetimler yalnız kaynak ağaçta (derlenmiş kopyada dist/ kod küçültülmüş, tools/ yok)
+const KAYNAK = fs.existsSync(path.join(ROOT, 'tools', 'build.mjs'));
 const tests = [];
 const t = (name, fn) => tests.push([name, fn]);
 const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDHooorhPqD/9k=', 'base64'));
@@ -62,7 +64,8 @@ t('Ücretli sekmeler yalnız ileri analizler; temel sekmeler ücretsiz kalır; h
   assert.deepEqual([...UCRETLI_SEKMELER].sort(), ['cam', 'fem', 'meka', 'sim']);
   for (const k of ['dims', 'str', 'calc', 'wgt', 'cost', 'mfg', 'sheet', 'view', 'part']) assert.ok(!UCRETLI_SEKMELER.includes(k), k);
   for (const k of [...UCRETLI_SEKMELER, 'ai', 'indir', 'proje']) assert.ok(OZELLIK_ADI[k], k);
-  // sekme anahtarları uygulamadaki TABS ile aynı
+  // sekme anahtarları uygulamadaki TABS ile aynı (kaynak ağaçta)
+  if (!KAYNAK) return;
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   const tabs = /const TABS = (\[[\s\S]*?\]\]);/.exec(app)[1];
   for (const k of UCRETLI_SEKMELER) assert.ok(tabs.includes(`['${k}',`), 'TABS içinde: ' + k);
@@ -113,6 +116,7 @@ t('PDF işareti: beklenmeyen yapı (bozuk, şifreli, daha önce güncellenmiş, 
 });
 
 t('Kilit kapalıyken (PAYWALL=false) uygulama hiçbir özelliği kısıtlamaz: guard yetki nesnesini kurmaz', () => {
+  if (!KAYNAK) return;   // derlenmiş kopyada metin küçültülmüş; kaynak ağaçta denetlenir
   const g = fs.readFileSync(path.join(ROOT, 'hesap/guard.js'), 'utf8');
   assert.match(g, /if \(PAYWALL && bolum\) kur\(\);/);
   assert.ok(!/window\.__cizimYetki\s*=/.test(g.split('if (PAYWALL && bolum) kur();')[0]), 'yetki nesnesi yalnız kilit açıkken kurulur');
