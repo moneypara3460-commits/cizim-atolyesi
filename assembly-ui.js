@@ -1,6 +1,6 @@
 // Akıllı Otomatik Montaj Sırası ve 3B Patlatılmış Görünüm — "Montaj planı" sekmesi arayüzü.
 // api: { model() → analyzeAssembly girdisi, size() → model köşegeni (mm), getAnswers(), setAnswers(o), enter(res), leave(),
-//        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()? }
+//        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()?, videoBaslat()? → MediaRecorder | null }
 import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261205c';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 
@@ -12,7 +12,7 @@ const ST_COL = { mevcut: '#22c55e', 'EKSİK': '#f97316', 'ölçü belirlenemedi'
 const STEP_MS = 1400, HOLD_MS = 600;
 
 export function createAssemblyUI(api) {
-  const S = { res: null, err: null, view: false, mode: 'step', k: 0, t: 1, playing: false, explode: 0.6, sel: null, open: {}, last: 0, hold: 0 };
+  const S = { res: null, err: null, view: false, mode: 'step', k: 0, t: 1, playing: false, explode: 0.6, sel: null, open: {}, last: 0, hold: 0, rec: null };
   let offs = null;
 
   function run() {
@@ -36,9 +36,12 @@ export function createAssemblyUI(api) {
     api.enter(S.res); push(); api.render();
     if (S.res.questions.length) api.toast(S.res.questions.length + ' bağlantı için bilgi gerekiyor (aşağıda)');
   }
-  function stop() { S.view = false; S.playing = false; api.leave(); }
+  // video kaydı: oynatma durunca (bitince ya da kullanıcı durdurunca) son kare biraz tutulup kayıt kapanır, dosya iner
+  function kayitBitir() { if (!S.rec) return; const r = S.rec; S.rec = null; setTimeout(() => { try { r.stop(); } catch (e) { /* */ } }, 400); api.render(); }
+  function stop() { S.view = false; S.playing = false; kayitBitir(); api.leave(); }
   // animasyon: her kare çağrılır (app döngüsü)
   function tick(now) {
+    if (S.rec && (!S.view || !S.playing)) kayitBitir();
     if (!S.view || !S.playing || !S.res) { S.last = now; return; }
     const dt = Math.min(100, now - (S.last || now)); S.last = now;
     if (S.hold > 0) { S.hold -= dt; if (S.hold <= 0) { if (S.k + 1 < S.res.steps.length) { S.k++; S.t = 0; api.render(); } else { S.playing = false; api.render(); } } push(); return; }
@@ -66,12 +69,12 @@ export function createAssemblyUI(api) {
       h += `<label class="f" style="flex:1 0 100%"><span>Patlatma miktarı: %${Math.round(S.explode * 100)}</span><input type="range" min="0" max="100" step="1" data-as="explode" value="${Math.round(S.explode * 100)}"></label>`;
       h += note('Her parça kendi takılma ekseni boyunca, gerçek konumundan uzaklaşır; yönü değişmez. Parmakla döndür / yakınlaştır, parçaya dokun: bilgisi açılır.');
     } else {
-      h += `<div style="flex:1 0 100%;display:flex;gap:6px">${btn('⏮', 'as-restart', false, 'flex:1;font-size:18px')}${btn('◀', 'as-prev', false, 'flex:1;font-size:18px')}${btn(S.playing ? '⏸' : '▶', 'as-play', S.playing, 'flex:1.4;font-size:18px')}${btn('▶▶', 'as-next', false, 'flex:1;font-size:18px')}</div>`;
+      h += `<div style="flex:1 0 100%;display:flex;gap:6px">${btn('⏮', 'as-restart', false, 'flex:1;font-size:18px')}${btn('◀', 'as-prev', false, 'flex:1;font-size:18px')}${btn(S.playing ? '⏸' : '▶', 'as-play', S.playing, 'flex:1.4;font-size:18px')}${btn('▶▶', 'as-next', false, 'flex:1;font-size:18px')}${api.videoBaslat ? btn(S.rec ? '⏺ Kayıtta…' : '⏺ Video', 'as-rec', !!S.rec, 'flex:1.3') : ''}</div>`;
       h += card(`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">Adım ${st.n} / ${R.steps.length}</b><span style="font-size:12.5px;color:#94a3b8">${st.base ? 'taban' : esc(st.insert || '')}</span></div>` +
         `<div style="font-size:14.5px;margin:6px 0">${esc(st.text)}</div>` +
         (st.fasten.length ? '<div style="font-size:13.5px;color:#fbbf24">🔩 Bu adımda sıkılacak: ' + st.fasten.map((F) => esc(F.holeName) + ' → ' + (F.bolt ? 'M' + F.bolt.m + '×' + F.bolt.len : '—') + ' (' + F.items.map((x) => x.n + '× ' + esc(x.what.replace(/ \(.*\)/, ''))).join(', ') + ')').join('; ') + '</div>' : '') +
         `<div style="height:6px;background:#1e293b;border-radius:3px;margin-top:8px"><div style="height:100%;width:${((S.k + S.t) / R.steps.length) * 100}%;background:#22c55e;border-radius:3px"></div></div>`);
-      h += note('Turuncu: şu an takılan parça · gri: yerinde · soluk: henüz takılmamış (patlatılmış konumda). Parçaya dokun: bilgisi açılır.');
+      h += note('Turuncu: şu an takılan parça · gri: yerinde · soluk: henüz takılmamış (patlatılmış konumda). Parçaya dokun: bilgisi açılır. ⏺ Video: montaj baştan sona oynatılıp ekrandaki görünümle video olarak iner (kamerayı önce istediğin açıya getir).');
     }
     // sorular
     if (R.questions.length) {
@@ -139,6 +142,14 @@ export function createAssemblyUI(api) {
     if (a === 'as-mode-exp') { S.mode = 'explode'; S.playing = false; push(); api.render(); return true; }
     if (a === 'as-play') { if (S.mode !== 'step') S.mode = 'step'; if (!S.playing && S.k >= S.res.steps.length - 1 && S.t >= 1) { S.k = 0; S.t = 0; } else if (!S.playing && S.t >= 1 && S.k + 1 < S.res.steps.length) { S.k++; S.t = 0; } S.playing = !S.playing; S.hold = 0; S.last = 0; push(); api.render(); return true; }
     if (a === 'as-next') { S.playing = false; if (S.k + 1 < S.res.steps.length) { go(S.k + 1, true); S.playing = true; S.oneShot = true; S.hold = 0; S.last = 0; } else go(S.k, false); return true; }
+    if (a === 'as-rec') {
+      if (S.rec || !S.res || !api.videoBaslat) return true;
+      S.mode = 'step'; S.sel = null; S.k = 0; S.t = 0; S.hold = 0; S.last = 0; S.oneShot = false;
+      push();
+      S.rec = api.videoBaslat();
+      if (S.rec) { S.playing = true; api.toast('Kayıt başladı: montaj baştan sona oynatılıyor'); }
+      api.render(); return true;
+    }
     if (a === 'as-prev') { S.playing = false; go(S.k - 1, false); return true; }
     if (a === 'as-restart') { S.playing = false; go(0, false); return true; }
     if (a === 'as-unsel') { S.sel = null; push(); api.render(); return true; }

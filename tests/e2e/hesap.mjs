@@ -3,7 +3,7 @@
 // Çalıştır: node tests/e2e/hesap.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, launch, createRunner, expect, ROOT } from './lib.mjs';
+import { startServer, launch, createRunner, expect, ROOT, waitReady } from './lib.mjs';
 import { SUPABASE_URL } from '../../hesap/config.js';
 
 const R = createRunner('hesap');
@@ -72,12 +72,18 @@ await R.test('Kilit kapalıyken (varsayılan) bölümler açılır, sunucuya hi�
   await ctx.close();
 });
 
-await R.test('Kilit açık, giriş yok: bölüm Hesabım sayfasına yönlendirir; giriş düğmesi ve paketler görünür, satın alma kapalı', async () => {
+await R.test('Kilit açık, giriş yok: bölüm ücretsiz sürümde açılır (yönlendirme yok); rozet Hesabım\'a götürür; giriş ve paketler görünür, satın alma kapalı', async () => {
   const { ctx, p, errs } = await ctxWith();
-  await p.goto(url + 'ayakkabi.html'); await p.waitForURL(/\/hesap\/\?bolum=ayakkabi/);
+  await p.goto(url + 'ayakkabi.html');
+  await p.waitForSelector('#hesap-pill');
+  expect(p.url().endsWith('/ayakkabi.html'), 'bölümde kaldı: ' + p.url());
+  expect((await p.textContent('#hesap-pill')).includes('Ücretsiz sürüm'), await p.textContent('#hesap-pill'));
+  expect(await p.evaluate(() => window.__cizimYetki.durum) === 'ucretsiz', 'durum ücretsiz');
+  await p.click('#hesap-pill'); await p.waitForURL(/\/hesap\/\?bolum=ayakkabi/);
   expect(decodeURIComponent(p.url()).includes('geri=' + url + 'ayakkabi.html'), 'geri adresi: ' + p.url());
   await p.waitForSelector('#login:not([hidden])');
-  expect((await p.textContent('#msg')).includes('Ayakkabı Modelhanesi'), 'bölüm mesajı');
+  expect((await p.textContent('#msg')).includes('Ayakkabı Modelhanesi ücretsiz sürümde açık'), await p.textContent('#msg'));
+  expect(await p.locator('#free').isVisible() && (await p.getAttribute('#free', 'href')) === url + 'ayakkabi.html', 'ücretsiz sürümle devam bağlantısı');
   expect(await p.locator('.card').count() === 4, '4 paket kartı');
   expect(await p.locator('.card button:disabled').count() === 4, 'giriş yokken satın alma kapalı');
   expect(await p.locator('#nobill').isVisible(), 'tarayıcıda "Android uygulamasından alınır" notu');
@@ -88,8 +94,9 @@ await R.test('Kilit açık, giriş yok: bölüm Hesabım sayfasına yönlendirir
   const tu = new URL(to);
   expect(tu.searchParams.get('provider') === 'google', 'sağlayıcı google');
   expect(tu.searchParams.get('redirect_to').startsWith(url + 'hesap/?bolum=ayakkabi'), 'dönüş adresi: ' + tu.searchParams.get('redirect_to'));
-  // makine bölümü (yeni/ alt klasörü) de doğru adrese yönlenir; kilit açıkken açılışta Hesabım bağlantısı görünür
-  await p.goto(url + 'yeni/'); await p.waitForURL(/\/hesap\/\?bolum=makine/);
+  // makine bölümü (yeni/ alt klasörü) de ücretsiz açılır; kilit açıkken açılışta Hesabım bağlantısı görünür
+  await p.goto(url + 'yeni/'); await p.waitForSelector('#hesap-pill');
+  expect(/\/yeni\/(index\.html)?$/.test(p.url()), 'yeni arayüzde kaldı: ' + p.url());
   await p.goto(url + '?sec=1'); await p.waitForSelector('#hesap-link:not([hidden])');
   expect(!errs.length, errs.join(' | '));
   await ctx.close();
@@ -112,15 +119,18 @@ await R.test('Girişten dönüş: oturum kaydedilir, adres temizlenir, deneme s�
   await ctx.close();
 });
 
-await R.test('Deneme bitti: bölüm kilitli, uyarı çıkar; başka siteye "geri" bağlantısı kabul edilmez', async () => {
+await R.test('Deneme bitti: bölüm ücretsiz sürümde açılır, Hesabım uyarısı; başka siteye "geri" bağlantısı kabul edilmez', async () => {
   const { ctx, p, state } = await ctxWith();
   state.trialDays = -1;
   await login(p, '?geri=' + encodeURIComponent('https://kotu.example/'));
   await p.waitForFunction(() => document.querySelector('#state').textContent.includes('Deneme süren doldu'));
   expect(await p.locator('#back').isHidden(), 'dış site geri bağlantısı gizli');
-  await p.goto(url + 'ayakkabi.html'); await p.waitForURL(/\/hesap\/\?bolum=ayakkabi/);
+  await p.goto(url + 'ayakkabi.html'); await p.waitForSelector('#hesap-pill');
+  expect(p.url().endsWith('/ayakkabi.html') && (await p.textContent('#hesap-pill')).includes('Ücretsiz sürüm'), 'ücretsiz sürüm: ' + p.url());
+  await p.goto(url + 'hesap/?bolum=ayakkabi&geri=' + encodeURIComponent(url + 'ayakkabi.html'));
   await p.waitForFunction(() => !document.querySelector('#msg').hidden);
-  expect((await p.textContent('#msg')).includes('paket gerekiyor'), await p.textContent('#msg'));
+  expect((await p.textContent('#msg')).includes('paket gerekiyor') && (await p.textContent('#msg')).includes('ücretsiz sürümde'), await p.textContent('#msg'));
+  expect((await p.textContent('#back')) === 'Ücretsiz sürümle devam et' && await p.locator('#back').isVisible(), 'geri düğmesi');
   await ctx.close();
 });
 
@@ -145,6 +155,117 @@ await R.test('Play Store içinde: mağaza fiyatı görünür, Atölye satın al�
   await p.evaluate(() => { window.__owned = [{ itemId: 'tek_makine_aylik', purchaseToken: 'eski-jeton' }, { itemId: 'yabanci_urun', purchaseToken: 'x' }]; });
   await p.click('#restore'); await p.waitForTimeout(400);
   expect(state.verified.length === 1 && state.verified[0].purchaseToken === 'eski-jeton', 'yalnız tanınan ürün geri yüklendi: ' + JSON.stringify(state.verified));
+  expect(!errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
+// ---------- Ücretsiz sürüm kuralları (makine): sekme kilidi, dışa aktarma, proje sınırı, AI ----------
+const appAct = (p, a) => p.evaluate((x) => { const b = document.createElement('button'); b.dataset.act = x; b.style.display = 'none'; document.body.appendChild(b); b.click(); b.remove(); }, a);
+const indirmeYok = async (p, fn) => { let n = 0; const say = () => n++; p.on('download', say); await fn(); await p.waitForTimeout(1500); p.off('download', say); return n === 0; };
+const indir = async (p, fn) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), fn()]); return { ad: d.suggestedFilename(), b: fs.readFileSync(await d.path()) }; };
+async function makineAc(p) {
+  await p.addInitScript(() => { try { localStorage.setItem('cizim:guideSeen', '1'); } catch (e) { /* */ } });   // ilk açılış rehberi kapalı
+  await p.goto(url + 'klasik.html'); await waitReady(p);
+  await p.evaluate(() => window.__cizimYetki.bekle());
+  await p.evaluate(() => { const A = window.__app; if (!A.parts.length) A.parts.push({ id: 900, type: 'box', op: 'add', w: 60, h: 30, l: 40, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, r: 0, c: 0 }); A.refreshAll(true); });
+  await p.waitForTimeout(500);
+}
+
+await R.test('Ücretsiz sürüm (makine): ileri sekmeler kilitli kart, temel sekmeler açık; CAD dosyaları paket penceresi; teknik resim PDF ve PNG işaretli iner; 4. proje paket ister, var olan kaydedilir; AI sunucuya gitmez, soru telefonda cevaplanır', async () => {
+  const { ctx, p, state, errs } = await ctxWith();
+  await makineAc(p);
+  expect(await p.evaluate(() => window.__cizimYetki.durum) === 'ucretsiz', 'durum');
+  // sekmeler
+  for (const k of ['fem', 'cam', 'meka', 'sim']) {
+    await p.evaluate((x) => { const b = document.querySelector(`#tabs [data-act="tab-${x}"]`); b.click(); }, k); await p.waitForTimeout(150);
+    expect(await p.locator('#tabbody .ca-kilit').count() === 1, k + ' kilit kartı');
+    expect((await p.textContent(`#tabs [data-act="tab-${k}"]`)).includes('🔒'), k + ' kilit işareti');
+  }
+  for (const k of ['dims', 'str', 'wgt', 'cost', 'mfg']) {
+    await p.evaluate((x) => document.querySelector(`#tabs [data-act="tab-${x}"]`).click(), k); await p.waitForTimeout(150);
+    expect(await p.locator('#tabbody .ca-kilit').count() === 0, k + ' açık');
+    expect(!(await p.textContent(`#tabs [data-act="tab-${k}"]`)).includes('🔒'), k + ' işaretsiz');
+  }
+  // CAD / tablo dosyaları: paket penceresi, indirme yok
+  for (const a of ['dxf-out', 'bom-csv']) {
+    expect(await indirmeYok(p, () => appAct(p, a)), a + ' indirilmedi');
+    await p.waitForSelector('#ca-paket');
+    expect((await p.textContent('#ca-paket')).includes('Dosya dışa aktarma'), a + ' pencere: ' + await p.textContent('#ca-paket'));
+    await p.click('#ca-paket [data-k="kapat"]'); expect(await p.locator('#ca-paket').count() === 0, 'pencere kapandı');
+  }
+  // teknik resim: PDF ve PNG işaretli
+  await appAct(p, 'sheet-make');
+  await p.waitForSelector('#sheetov canvas', { timeout: 30000 });
+  const pdf = await indir(p, () => p.click('[data-sh="pdf"]'));
+  const t = pdf.b.toString('latin1');
+  expect(/\.pdf$/.test(pdf.ad) && t.startsWith('%PDF-1.') && /\/Prev \d+/.test(t) && t.includes('ucretsiz surumuyle olusturuldu'), 'PDF işaretli: ' + pdf.ad + ' ' + pdf.b.length);
+  const png = await indir(p, () => p.click('[data-sh="png"]'));
+  expect(/\.png$/.test(png.ad) && png.b.subarray(1, 4).toString() === 'PNG' && png.b.length > 1000, 'PNG indi: ' + png.ad + ' ' + png.b.length);
+  await p.click('[data-sh="close"]');
+  // proje sınırı: 3 kayıtlı proje varken yeni proje paket ister, var olan kaydedilir
+  await p.evaluate(() => localStorage.setItem('cizim:projects', JSON.stringify({ P1: { data: null, at: 1 }, P2: { data: null, at: 2 }, P3: { data: null, at: 3 } })));
+  await p.evaluate(() => { document.getElementById('pname').value = 'Yeni proje'; });
+  await appAct(p, 'dlg-save');
+  await p.waitForSelector('#ca-paket');
+  expect((await p.textContent('#ca-paket')).includes("3'ten fazla proje") && (await p.textContent('#ca-paket')).includes('silinmez'), await p.textContent('#ca-paket'));
+  await p.click('#ca-paket [data-k="kapat"]');
+  let all = await p.evaluate(() => JSON.parse(localStorage.getItem('cizim:projects')));
+  expect(Object.keys(all).length === 3 && !all['Yeni proje'], 'yeni proje kaydedilmedi: ' + Object.keys(all));
+  await p.evaluate(() => { document.getElementById('pname').value = 'P2'; });
+  await appAct(p, 'dlg-save'); await p.waitForTimeout(300);
+  all = await p.evaluate(() => JSON.parse(localStorage.getItem('cizim:projects')));
+  expect(Object.keys(all).length === 3 && all.P2.at > 1000 && all.P2.data, 'var olan proje kaydedildi');
+  expect(await p.locator('#ca-paket').count() === 0, 'var olan için pencere yok');
+  // AI: paket penceresi, sunucuya istek yok, yazılan soru kutuda kalır
+  await appAct(p, 'muhendis'); await p.waitForSelector('#muh textarea');
+  await p.fill('#muh-k', 'Bu şase dayanır mı?');
+  await p.locator('#muh [data-a="gonder"]').click();
+  await p.waitForSelector('#ca-paket');
+  expect((await p.textContent('#ca-paket')).includes('AI Mühendis'), 'AI penceresi');
+  expect(!state.calls.some((c) => c.includes('ai-muhendis')), 'AI isteği gitmedi: ' + state.calls);
+  await p.waitForFunction(() => /Dayanım/.test(document.querySelector('#muh').innerText) && /ücretli paketlerde/.test(document.querySelector('#muh').innerText));
+  expect((await p.inputValue('#muh-k')) === '', 'soru telefondaki hesaplarla cevaplandı');
+  // "Paketleri gör" Hesabım sayfasına götürür
+  await p.click('#ca-paket [data-ca-paket]'); await p.waitForURL(/\/hesap\/\?bolum=makine/);
+  expect(!errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
+await R.test('Deneme süresinde (makine) her şey açık: ileri sekmeler kilitsiz, DXF işaretsiz iner, proje sınırı yok', async () => {
+  const { ctx, p, errs } = await ctxWith();
+  await login(p); await p.waitForSelector('#status:not([hidden])');
+  await makineAc(p);
+  expect(await p.evaluate(() => window.__cizimYetki.durum) === 'tam', 'durum tam');
+  await p.evaluate(() => document.querySelector('#tabs [data-act="tab-fem"]').click()); await p.waitForTimeout(200);
+  expect(await p.locator('#tabbody .ca-kilit').count() === 0 && !(await p.textContent('#tabs [data-act="tab-fem"]')).includes('🔒'), 'FEA açık');
+  const dxf = await indir(p, () => appAct(p, 'dxf-out'));
+  expect(/\.dxf$/.test(dxf.ad) && /SECTION/.test(dxf.b.toString('latin1')), 'DXF: ' + dxf.ad);
+  await p.evaluate(() => localStorage.setItem('cizim:projects', JSON.stringify({ P1: { data: null, at: 1 }, P2: { data: null, at: 2 }, P3: { data: null, at: 3 } })));
+  await p.evaluate(() => { document.getElementById('pname').value = 'Dördüncü'; });
+  await appAct(p, 'dlg-save'); await p.waitForTimeout(300);
+  expect(Object.keys(await p.evaluate(() => JSON.parse(localStorage.getItem('cizim:projects')))).length === 4 && await p.locator('#ca-paket').count() === 0, '4. proje kaydedildi');
+  expect((await p.textContent('#hesap-pill')).includes('Deneme'), 'deneme rozeti');
+  expect(!errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
+await R.test('Ücretsiz sürüm (tekstil): 3 proje açılır, 4. paket penceresi; proje yedeği (JSON) serbest iner', async () => {
+  const { ctx, p, errs } = await ctxWith();
+  await p.goto(url + 'tekstil.html'); await p.evaluate(() => window.__cizimYetki.bekle());
+  for (let i = 1; i <= 3; i++) {
+    await p.waitForSelector('#np-name');
+    await p.fill('#np-name', 'Proje ' + i); await p.click('[data-a="create"]');
+    await p.waitForSelector('[data-a="home"]'); await p.click('[data-a="home"]');
+  }
+  await p.waitForSelector('#np-name');
+  await p.fill('#np-name', 'Proje 4'); await p.click('[data-a="create"]');
+  await p.waitForSelector('#ca-paket');
+  expect((await p.textContent('#ca-paket')).includes("3'ten fazla proje"), 'pencere');
+  await p.click('#ca-paket [data-k="kapat"]');
+  expect(await p.locator('[data-a="open"]').count() === 3, 'yalnız 3 proje: ' + await p.locator('[data-a="open"]').count());
+  await p.locator('[data-a="open"]').first().click(); await p.waitForSelector('[data-a="export"]');
+  const j = await indir(p, () => p.click('[data-a="export"]'));
+  expect(/\.tekstil\.json$/.test(j.ad) && JSON.parse(j.b.toString('utf8')), 'yedek indi: ' + j.ad);
   expect(!errs.length, errs.join(' | '));
   await ctx.close();
 });

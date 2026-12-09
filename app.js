@@ -24,7 +24,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261205c';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204c';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261209c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -39,19 +39,19 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261205c';
+import { createAssemblyUI } from './assembly-ui.js?v=20261209c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261206e';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261209c';
 import { aracKatmani } from './muhendis/araclar.js?v=20261206e';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261204b';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261209c';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -74,9 +74,13 @@ import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=2026
 import { createMekaUI } from './meka/ui.js?v=20261204a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
+import { openKatalog } from './katalog/ui.js?v=20261209c';
+import { openCetvel } from './cetvel/ui.js?v=20261209c';
+import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261209c';
+import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261209a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261209c'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -1417,13 +1421,18 @@ function renderPanel() {
   const p = cur();
   const idx = parts.indexOf(p);
   renderChips();
-  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" data-act="tab-${k}">${l}</button>`).join('');
+  const yetki = window.__cizimYetki;   // ücretsiz sürüm kuralları (hesap/guard.js); yoksa her şey açık
+  const kilitli = (k) => !!yetki && !yetki.izin('sekme', k);
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" data-act="tab-${k}">${l}${kilitli(k) ? ' 🔒' : ''}</button>`).join('');
   let body = '', hint = '';
   const opBtns = idx > 0 ? btn('Birleştir', 'op-add', p.op === 'add') + btn('Oyuk aç', 'op-sub', p.op === 'sub') : '';
   const snapBtns = SNAPS.map((v) => btn(v === 0 ? 'Yapışma yok' : 'Yapış ' + fmtNum(toUnit(v, settings.unit), 3), 'snap-' + v, settings.snap === v)).join('');
 
   // seçim kaldırılmışken parçaya ait sekmeler parça verisi göstermez
-  if (!hasSel() && ['dims', 'type', 'pos', 'rot', 'copy', 'shell', 'part'].includes(tab)) {
+  if (kilitli(tab)) {
+    body = yetki.sekmeKarti(tab);
+    hint = 'Ücretsiz sürüm: bu sekme paketle ya da deneme süresinde açılır. Modelin ve projelerin olduğu gibi kalır.';
+  } else if (!hasSel() && ['dims', 'type', 'pos', 'rot', 'copy', 'shell', 'part'].includes(tab)) {
     body = parts.length
       ? '<div class="lbl" style="flex:1 0 100%">Seçili parça yok. Modelde bir parçaya ya da yukarıdaki parça listesinden birine dokun.</div>'
       : '<div class="lbl" style="flex:1 0 100%">Model boş. Başlamak için bir şekil ekle (Kutu, Silindir, Küre…) ya da Kroki çiz.</div>';
@@ -1621,7 +1630,7 @@ function renderPanel() {
         row('Ağırlık merkezi', mp.centroid ? 'X ' + fmtNum(toUnit(mp.centroid[0], settings.unit), 1) + '  Y ' + fmtNum(toUnit(mp.centroid[1], settings.unit), 1) + '  Z ' + fmtNum(toUnit(mp.centroid[2], settings.unit), 1) : '-') +
         row('Genel ölçü', lenText(sz.x) + ' × ' + lenText(sz.z) + ' × ' + lenText(sz.y));
     }
-    body += '<div class="lbl h">Ağırlık ve maliyet</div>' + btn('⚖ Parça parça ağırlık, ağırlık merkezi, denge, kaldırma', 'wg-go') + btn('₺ Üretim maliyeti (hammadde, işçilik, makine, adet)', 'cs-go') + btn('🧩 Montaj sırası ve patlatılmış görünüm', 'as-go-tab') + btn('🔮 Geleceğimi göster (sanal dayanım, titreşim, sıcaklık, ömür testi)', 'sm-go-tab') + btn('⚙ CNC freze: takım yolu ve G-kodu', 'cn-go-tab') + btn('🧱 B-Rep (OCCT): hassas boolean, yuvarlama, STEP / IGES', 'oc-go-tab') + btn('📐 Mühendislik analizi: statik, modal, ısı, burkulma', 'fm-go-tab') +
+    body += '<div class="lbl h">Ağırlık ve maliyet</div>' + btn('⚖ Parça parça ağırlık, ağırlık merkezi, denge, kaldırma', 'wg-go') + btn('₺ Üretim maliyeti (hammadde, işçilik, makine, adet)', 'cs-go') + btn('📋 İş emri PDF (parça listesi, işlem sırası, kesim listesi, kontrol)', 'is-emri') + btn('🧩 Montaj sırası ve patlatılmış görünüm', 'as-go-tab') + btn('🔮 Geleceğimi göster (sanal dayanım, titreşim, sıcaklık, ömür testi)', 'sm-go-tab') + btn('⚙ CNC freze: takım yolu ve G-kodu', 'cn-go-tab') + btn('🧱 B-Rep (OCCT): hassas boolean, yuvarlama, STEP / IGES', 'oc-go-tab') + btn('📐 Mühendislik analizi: statik, modal, ısı, burkulma', 'fm-go-tab') +
       '<div class="lbl h">Üretim</div>' + btn('🏭 Üretimi analiz et (çakışma, montaj, kaynak, 🧐 usta gözü)', 'mfg-go') + btn('✂ Akıllı kesim optimizasyonu (profil boy / fire / maliyet)', 'cut-opt') +
       '<div class="lbl h">Dışa aktar</div>' + btn('📋 Parça listesi (CSV)', 'bom-csv') + btn('📐 DXF (ön / yan / üst)', 'dxf-out') +
       btn('🧊 STEP (SolidWorks, Fusion, FreeCAD)', 'step-out') + btn('🖨 3MF (3B yazıcı)', 'mf-out');
@@ -2850,6 +2859,7 @@ var asmUI = createAssemblyUI({   // var: yeniden çizim modül yüklenirken ça�
   toast,
   name: () => projName || 'model',
   snapshot: shot3D,
+  videoBaslat: () => videoKaydiBaslat('montaj'),
 });
 
 /* ---- 🔮 Geleceğimi Göster: sanal test ortamı (3B sonuç çizimi) ---- */
@@ -4055,13 +4065,18 @@ function holeMouthNear(pt, n) {
 }
 function faceStdPart() {
   if (!face) return;
-  const t = STD.tarif({ tur: cp.spTur, olcu: cp.spOlcu, boy: cp.spBoy });
+  faceTarifEkle(STD.tarif({ tur: cp.spTur, olcu: cp.spOlcu, boy: cp.spBoy }), cp.spTur === 'vida');
+}
+// Standart parça tarifini (stdparca / Ürün Kataloğu) seçili yüzeye koyar; delik ağzı yakınsa deliğin eksenine ortalar.
+// basliVida: kademeli delikte başı kademenin tabanına oturt
+function faceTarifEkle(t, basliVida) {
+  if (!face) return;
   const snap = holeMouthNear(face.point, face.normal);
   const saved = face.point.clone();
   if (snap) {
     face.point.copy(snap.mouth);
     // kademeli delikte vida başı kademenin tabanına oturur
-    if (snap.kademe && cp.spTur === 'vida') face.point.addScaledVector(face.normal, -snap.kademe);
+    if (snap.kademe && basliVida) face.point.addScaledVector(face.normal, -snap.kademe);
   }
   commit();
   let main = null;
@@ -4128,8 +4143,8 @@ function elemanEkle(o, yer = null, sessiz = false) {
   toast(e.bilgi.ad + ' eklendi');
   return main;
 }
-function stdSerbestEkle(o) {
-  const t = STD.tarif(o);
+function stdSerbestEkle(o) { tarifEkle(STD.tarif(o)); }
+function tarifEkle(t) {
   const kay = -Math.min(...t.parcalar.map((sp) => sp.taban));   // en alt nokta zemine
   const dx = besideModel(0);
   commit();
@@ -4648,6 +4663,65 @@ function animTick(now) {
   animApply(f);
   if (done) animStop(true);
 }
+// İş emri PDF: adet ve iş emri numarası sorulur; parça listesi, işlem sırası (öneri), kesim listesi, satın alma, montaj
+// sırası (Montaj planı çalıştırıldıysa), kontrol listesi ve imza alanları (isemri.js)
+function isEmriAc() {
+  if (!parts.some((q) => !q.hidden && !q.aux)) { toast('Önce bir model olmalı'); return; }
+  document.getElementById('ie')?.remove();
+  const simdi = new Date(), iki = (n) => String(n).padStart(2, '0');
+  const no = 'İE-' + simdi.getFullYear() + iki(simdi.getMonth() + 1) + iki(simdi.getDate()) + '-' + iki(simdi.getHours()) + iki(simdi.getMinutes());
+  const asm = asmUI && asmUI.state && asmUI.state.res;
+  const d = document.createElement('div');
+  d.id = 'ie'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'İş emri');
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:flex-end;justify-content:center';
+  d.innerHTML = `<div style="background:#0f172a;color:#e5e7eb;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));font:15px/1.45 system-ui,sans-serif">
+<b style="font-size:17px">📋 İş emri (PDF)</b>
+<div style="color:#94a3b8;font-size:13px;margin:4px 0 10px">Parça listesi, önerilen işlem sırası, profil kesim listesi, satın alınacaklar, ${asm ? 'montaj sırası, ' : ''}kontrol listesi ve imza alanları.${asm ? '' : ' Montaj sırasının da girmesi için önce Montaj planı sekmesini çalıştır.'}</div>
+<label style="display:block;margin:6px 0">Adet <input id="ie-adet" type="number" min="1" step="1" value="1" style="font:inherit;font-size:16px;width:110px;margin-left:8px;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:8px;padding:7px"></label>
+<label style="display:block;margin:6px 0">İş emri no <input id="ie-no" type="text" value="${esc(no)}" maxlength="40" style="font:inherit;font-size:16px;width:200px;margin-left:8px;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:8px;padding:7px"></label>
+<div style="display:flex;gap:8px;margin-top:12px"><button data-ie="olustur" style="flex:1;background:#16a34a;color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700">PDF oluştur</button><button data-ie="kapat" style="background:#1e293b;color:#fff;border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600">Vazgeç</button></div></div>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ie]');
+    if (e.target === d || (b && b.dataset.ie === 'kapat')) { d.remove(); return; }
+    if (!b || b.dataset.ie !== 'olustur') return;
+    b.disabled = true; b.textContent = 'Hazırlanıyor…';
+    try {
+      const V = isEmriVerisi({
+        proje: projName || 'model', adet: +d.querySelector('#ie-adet').value || 1, no: d.querySelector('#ie-no').value.trim(),
+        parcalar: parts, malzeme: (q) => partMat(q).name + (q.mat ? '' : ' *'),
+        kaynakDikis: weldPlan && Array.isArray(weldPlan.welds) ? weldPlan.welds.filter((w) => w.status === 'approved').length : 0,
+        montaj: asm ? asm.steps.map((st) => st.text) : null,
+      });
+      const sayfalar = isEmriSayfalari(V);
+      const jp = [];
+      for (const c of sayfalar) { const bl = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); jp.push({ jpeg: new Uint8Array(await bl.arrayBuffer()), w: c.width, h: c.height }); }
+      saveBlob(new Blob([pdfFromJpegs(jp)], { type: 'application/pdf' }), fileBase() + '-is-emri.pdf');
+      toast('İş emri indirildi (' + sayfalar.length + ' sayfa)');
+      d.remove();
+    } catch (er) { console.error(er); toast('İş emri oluşturulamadı'); b.disabled = false; b.textContent = 'PDF oluştur'; }
+  });
+}
+// Ekrandaki 3B görünümün videosu (hareket etüdü, montaj sırası). Dönüş: MediaRecorder (durdurulunca dosya iner) ya da null.
+function videoKaydiBaslat(ek) {
+  let stream = null, mr = null;
+  try {
+    stream = renderer.domElement.captureStream(30);
+    const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    const type = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined);
+  } catch (e) { if (stream) stream.getTracks().forEach((t) => t.stop()); toast('Bu tarayıcı video kaydını desteklemiyor'); return null; }
+  const chunks = [];
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    const type = mr.mimeType || 'video/webm';
+    saveBlob(new Blob(chunks, { type }), fileBase() + '-' + ek + '.' + (type.includes('mp4') ? 'mp4' : 'webm'));
+    toast('Video indirildi');
+    stream.getTracks().forEach((t) => t.stop());
+  };
+  mr.start();
+  return mr;
+}
 function animStart(record, motor) {
   anim.motor = null;
   if (motor) {
@@ -4664,22 +4738,8 @@ function animStart(record, motor) {
   commit();               // oynatmadan önceki durum geri al ile gelir
   anim.playing = true; anim.t0 = 0;
   if (record) {
-    let stream = null, mr = null;
-    try {
-      stream = renderer.domElement.captureStream(30);
-      const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
-      const type = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-      mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined);
-    } catch (e) { toast('Bu tarayıcı video kaydını desteklemiyor'); anim.playing = false; return; }
-    const chunks = [];
-    mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    mr.onstop = () => {
-      const type = mr.mimeType || 'video/webm';
-      saveBlob(new Blob(chunks, { type }), fileBase() + '-hareket.' + (type.includes('mp4') ? 'mp4' : 'webm'));
-      toast('Video indirildi');
-      stream.getTracks().forEach((t) => t.stop());
-    };
-    mr.start();
+    const mr = videoKaydiBaslat('hareket');
+    if (!mr) { anim.playing = false; return; }
     anim.rec = mr;
   }
   renderPanel();
@@ -5820,6 +5880,8 @@ function storeProjects(all) {
 }
 function saveProject(name) {
   const all = loadProjects();
+  const yetki = window.__cizimYetki;   // ücretsiz sürümde yeni proje sınırı; var olan proje her zaman kaydedilir
+  if (yetki && !yetki.izin('proje', { adet: Object.keys(all).length, yeni: !all[name] })) { yetki.yukselt('proje'); return; }
   all[name] = { data: snapshotSave(), at: Date.now() };
   if (storeProjects(all)) { projName = name; scheduleSave(); toast('Kaydedildi: ' + name); }
 }
@@ -6056,6 +6118,35 @@ document.addEventListener('click', (e) => {
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
   if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
+  if (act === 'katalog') {
+    openKatalog({
+      toast,
+      // yüzey seçiliyse yüzeye (delik ağzına), değilse modelin yanına; başlı vidalar kademeli delikte kademeye oturur
+      ekle: (t) => { if (face) faceTarifEkle(t, ['iso4762', 'iso4017', 'iso7380'].includes(t.std && t.std.aile)); else { tarifEkle(t); toast(t.ad + ' eklendi'); } },
+    });
+    return;
+  }
+  if (act === 'is-emri') { isEmriAc(); return; }
+  if (act === 'cetvel') {
+    openCetvel({
+      toast,
+      // seçili parçanın uzunluk alanları (açı alanları hariç); ölçü mm olarak yazılır, birim ayarı yalnız gösterimdir
+      alanlar: () => {
+        if (!hasSel()) return null;
+        const p = cur();
+        return { ad: p.name || partName(p, parts.indexOf(p)), liste: fieldsFor(p).filter((f) => f[2] !== 'deg').map(([ad, key]) => ({ ad, key, deger: lenText(+p[key] || 0) })) };
+      },
+      aktar: (key, mm) => {
+        if (!hasSel() || !(mm > 0)) return false;
+        commit(); cur()[key] = mm; refreshAll(); return true;
+      },
+      aciAktar: (eksen, deg) => {
+        if (!hasSel() || !['x', 'y', 'z'].includes(eksen)) return false;
+        commit(); carry(cur(), () => { cur()['r' + eksen] = deg; }); refreshAll(); return true;
+      },
+    });
+    return;
+  }
   if (act === 'elemanlar') { openElemanlar({ ekle: elemanEkle, toast, stepAl: () => { document.getElementById('elm')?.remove(); occtUI.act('oc-step-yanina'); } }); return; }
   if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
@@ -6995,10 +7086,12 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();
+// ücretsiz sürüm durumu (hesap/guard.js) belli olunca sekme kilitleri güncellenir
+if (window.__cizimYetki) window.__cizimYetki.bekle().then(() => renderPanel()).catch(() => {});
 updateToolbar();
 rebuild(true);
 edgesBroken = !selfTestEdges();

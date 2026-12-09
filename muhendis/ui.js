@@ -6,6 +6,7 @@
 import { ENDPOINT, bicimle, esc, saklanacak, soruCalistir, konusmaKapat, oneriSatirlari } from './sohbet.js?v=20261206a';
 import { SINIR_EK, ekTuru, fotoHazirla, pdfHazirla, videoHazirla, ekBloklari, ekEtiketi } from './ekler.js?v=20261205a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
+import { yerelCevap, yerelNeden, NEDEN_BASLIK } from './cevrimdisi.js?v=20261209c';
 
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
 const IZIN = 'cizim:muhendis:baglam';
@@ -78,7 +79,11 @@ export function openMuhendis(api) {
     document.head.appendChild(st);
   }
   const bolum = api.bolum || 'makine', ANAHTAR = anahtar(bolum), makine = bolum === 'makine';
-  const S = { bildirim: [], ...oku(ANAHTAR), calisiyor: false, iptal: null, ekler: [], hazirlaniyor: '', hata: '', durum: '', onizleme: null };
+  const S = { bildirim: [], ...oku(ANAHTAR), calisiyor: false, iptal: null, ekler: [], hazirlaniyor: '', hata: '', durum: '', onizleme: null, yerel: [], bekleyen: null };
+  // internetsiz sorulan soru: internet gelince yapay zekâya kendiliğinden gider (cihazda saklanır)
+  const BEKLEYEN = ANAHTAR + ':bekleyen';
+  try { S.bekleyen = localStorage.getItem(BEKLEYEN) || null; } catch (e) { /* */ }
+  const bekleyenYaz = () => { try { if (S.bekleyen) localStorage.setItem(BEKLEYEN, S.bekleyen); else localStorage.removeItem(BEKLEYEN); } catch (e) { /* */ } };
   const root = document.createElement('div');
   root.id = 'muh';
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'AI Mühendis');
@@ -120,7 +125,7 @@ export function openMuhendis(api) {
   function ciz(asagi = true) {
     const ak = $('muh-ak');
     let h = '';
-    if (!S.konusma.length) {
+    if (!S.konusma.length && !S.yerel.length) {
       h += makine ? `<div class="m y"><div class="b"><p><b>Merhaba!</b> Uygulamada takıldığın yerde, çiziminle ya da üretimle ilgili her soruda yardım ederim.</p>
 <ul><li>"Nasıl yaparım" sorularını uygulamanın kendi rehberinden, gerçek menü adlarıyla anlatırım.</li><li>Projeni görmeme izin verirsen çakışma, ağırlık, üretilebilirlik, kalıp ve yük testi gibi kontrolleri uygulamanın kendi hesaplarıyla yaparım; tahminleri ayrıca belirtirim.</li><li>Modelde değişiklik yalnız önerilir; önce 👁 Önizle ile görebilirsin, sen "Uygula"ya basmadan hiçbir şey değişmez.</li><li>📎 ile fotoğraf, PDF teknik resim ya da video ekleyebilirsin.</li></ul>
 <p class="muted">Projeni görme izni açıkken proje özeti ve analiz sonuçları yapay zekâ hizmetine gönderilir; sohbet bu cihazda saklanır.</p></div></div>`
@@ -132,7 +137,10 @@ export function openMuhendis(api) {
     // kısayol düğmeleri (aç / göster) o sorunun cevabının altında toplanır; öneri kartı yerinde kalır
     let kisayol = '';
     const bosalt = () => { h += kisayol; kisayol = ''; };
-    for (const m of S.konusma) {
+    const yerelHtml = (y) => `<div class="m k"><div class="b">${esc(y.soru)}</div></div><div class="m y"><div class="b"><div class="muted" style="margin-bottom:6px">${esc(NEDEN_BASLIK[y.neden] || '')}</div>${y.cevap == null ? '<div class="muted">Telefonda hesaplanıyor…</div>' : bicimle(y.cevap)}${S.bekleyen && y.bekle && S.bekleyen === y.soru ? '<div class="muted" style="margin-top:6px;color:#fcd34d">⏳ Soru bekliyor: internet gelince gönderilecek.</div>' : ''}</div></div>`;
+    const yerelYaz = (i) => { const ys = S.yerel.filter((y) => (i < 0 ? y.sonra >= S.konusma.length : y.sonra === i)); if (ys.length) { bosalt(); h += ys.map(yerelHtml).join(''); } };
+    for (const [mi, m] of S.konusma.entries()) {
+      yerelYaz(mi);
       if (m.meta && m.meta.gizli) continue;
       if (m.role === 'user') {
         if (m.content.some((b) => b.type === 'tool_result')) continue;
@@ -155,6 +163,7 @@ export function openMuhendis(api) {
         kisayol += cagri.filter((b) => !['model_duzenleme_oner','hazir_eleman_oner'].includes(b.name)).map((b) => kartHtml(b.id)).join('');
       }
     }
+    yerelYaz(-1);
     if (!S.calisiyor) bosalt();
     if (S.calisiyor) h += `<div class="dus"><i></i><span>${esc(S.durum || 'Düşünüyor…')}</span><button data-a="durdur" style="margin-left:auto">■ Durdur</button></div>`;
     if (S.hata) h += `<div class="m y"><div class="b err">${esc(S.hata)}</div></div>`;
@@ -166,23 +175,49 @@ export function openMuhendis(api) {
     const say = (t) => S.ekler.filter((e) => e.tur === t).length;
     $('muh-durum').textContent = S.hazirlaniyor || [[say('foto'), 'fotoğraf'], [say('pdf'), 'PDF'], [say('video'), 'video']].filter(([n]) => n).map(([n, a]) => n + ' ' + a).join(', ');
     izinCiz();
-    if (asagi && S.konusma.length) ak.scrollTop = ak.scrollHeight;
+    if (asagi && (S.konusma.length || S.yerel.length)) ak.scrollTop = ak.scrollHeight;
   }
 
-  async function gonder() {
+  // Yapay zekâ olmadan cevap: soru telefondaki hesaplarla ve rehberle cevaplanır (muhendis/cevrimdisi.js)
+  async function yerelSor(metin, neden, bekle) {
+    const y = { soru: metin, neden, bekle, sonra: S.konusma.length, cevap: null };
+    S.yerel.push(y); S.hata = '';
+    if (bekle) { S.bekleyen = metin; bekleyenYaz(); }
+    ciz();
+    try { y.cevap = await yerelCevap(metin, api.araclar); } catch (e) { y.cevap = 'Telefondaki hesap yapılamadı: ' + ((e && e.message) || e); }
+    if (acik && acik.S === S) ciz();
+  }
+
+  async function gonder(otomatik = false) {
     if (S.calisiyor) return;
     const metin = $('muh-k').value.trim();
     if (S.hazirlaniyor) return;
     if (!metin && !S.ekler.length) { $('muh-k').focus(); return; }
+    const yalnizYazi = !!metin && !S.ekler.length;
+    // ücretsiz sürüm (hesap/guard.js): AI paket ya da deneme süresi ister; soru telefondaki hesaplarla cevaplanır
+    const yetki = window.__cizimYetki;
+    if (yetki && !yetki.izin('ai')) {
+      if (yalnizYazi) { $('muh-k').value = ''; yerelSor(metin, 'ucretli', false); }
+      yetki.yukselt('ai');
+      return;
+    }
+    // internet yok: hemen telefondaki hesaplarla cevap, soru internet gelince gider
+    if (navigator.onLine === false && yalnizYazi && !otomatik) { $('muh-k').value = ''; yerelSor(metin, 'internet', true); return; }
     let h;
-    try { h = await basliklar(); } catch (e) { S.hata = e.message; ciz(); return; }
+    try { h = await basliklar(); } catch (e) {
+      if (e.giris && yalnizYazi && !otomatik) { $('muh-k').value = ''; yerelSor(metin, 'giris', false); return; }
+      S.hata = e.message; ciz(); return;
+    }
+    if (otomatik || S.bekleyen === metin) { S.bekleyen = null; bekleyenYaz(); }
     const icerik = ekBloklari(S.ekler), video = S.ekler.some((e) => e.tur === 'video');
     // önceki öneri kartlarında kullanıcının verdiği karar yapay zekâya not olarak gider
     const not = S.bildirim.splice(0).join(' ');
     if (not) icerik.push({ type: 'text', text: not });
     icerik.push({ type: 'text', text: metin || (S.ekler.some((e) => e.tur === 'pdf') ? 'Bu PDF\'e bak.' : video ? 'Bu videoya bak.' : 'Bu fotoğrafa bak.') });
     const meta = { ...(not ? { not } : {}), ...(video ? { video: true } : {}) };
-    S.konusma.push({ role: 'user', content: icerik, ...(Object.keys(meta).length ? { meta } : {}) });
+    const soruMesaji = { role: 'user', content: icerik, ...(Object.keys(meta).length ? { meta } : {}) };
+    S.konusma.push(soruMesaji);
+    let cagri = 0;
     $('muh-k').value = ''; S.ekler = []; S.hata = ''; S.calisiyor = true; S.durum = 'Düşünüyor…';
     const iptal = { var: false }; S.iptal = iptal;
     ciz();
@@ -192,9 +227,10 @@ export function openMuhendis(api) {
         gonder: async (mesajlar) => {
           const parcaKimlikleri = api.parcalar ? api.parcalar().map((q) => q.id) : [];
           let res;
-          try { res = await fetch(ENDPOINT, { method: 'POST', headers: h, body: JSON.stringify({ mesajlar, parcaKimlikleri, bolum }) }); } catch (_) { throw new Error(AG_HATASI); }
+          cagri++;
+          try { res = await fetch(ENDPOINT, { method: 'POST', headers: h, body: JSON.stringify({ mesajlar, parcaKimlikleri, bolum }) }); } catch (_) { throw Object.assign(new Error(AG_HATASI), { ag: true }); }
           const j = await res.json().catch(() => ({}));
-          if (!res.ok || !j.ok) throw new Error(aiHata(res.status, j));
+          if (!res.ok || !j.ok) throw Object.assign(new Error(aiHata(res.status, j)), { status: res.status, kod: j && j.kod });
           return j;
         },
         aracCalistir: (ad, girdi, kimlik) => api.araclar.calistir(ad, girdi, kimlik),
@@ -207,7 +243,18 @@ export function openMuhendis(api) {
       if (r.durum === 'sinir') S.hata = 'Soru çok uzun sürdü (çok fazla adım). Daha dar bir soru sor.';
       if (r.bitis === 'max_tokens') S.hata = 'Yanıt uzun olduğu için kesildi. "devam et" yazabilirsin.';
     } catch (e) {
-      S.hata = e.message || String(e);
+      const neden = yerelNeden(e);
+      // ilk istekte yapay zekâya ulaşılamadıysa (internet, kredi, hak, paket): soru konuşmadan çıkar, telefonda cevaplanır
+      if (neden && yalnizYazi && cagri <= 1 && S.konusma[S.konusma.length - 1] === soruMesaji && !otomatik) {
+        S.konusma.pop();
+        if (not) S.bildirim.unshift(not);
+        S.calisiyor = false; S.iptal = null;
+        yerelSor(metin, neden, neden === 'internet');
+      } else if (otomatik && neden === 'internet' && cagri <= 1 && S.konusma[S.konusma.length - 1] === soruMesaji) {
+        S.konusma.pop();   // internet yine gitti: soru beklemeye devam eder
+        if (not) S.bildirim.unshift(not);
+        S.bekleyen = metin; bekleyenYaz();
+      } else S.hata = e.message || String(e);
     } finally {
       konusmaKapat(S.konusma);
       S.calisiyor = false; S.iptal = null;
@@ -224,7 +271,7 @@ export function openMuhendis(api) {
     const a = el.dataset.a, k = el.dataset.k;
     if (a === 'kapat') { kapat(); return; }
     if (a === 'izin') { izinYaz(!baglamIzni()); api.toast(baglamIzni() ? 'AI Mühendis projeni görebilir' : 'AI Mühendis projeni görmeyecek'); ciz(false); return; }
-    if (a === 'yeni') { if (S.calisiyor) return; S.konusma = []; S.kartlar = {}; S.hata = ''; S.bildirim = []; yaz(S, ANAHTAR); ciz(); return; }
+    if (a === 'yeni') { if (S.calisiyor) return; S.konusma = []; S.kartlar = {}; S.hata = ''; S.bildirim = []; S.yerel = []; S.bekleyen = null; bekleyenYaz(); yaz(S, ANAHTAR); ciz(); return; }
     if (a === 'ornek') { $('muh-k').value = el.dataset.t; gonder(); return; }
     if (a === 'gonder') { gonder(); return; }
     if (a === 'durdur') { if (S.iptal) S.iptal.var = true; S.durum = 'Durduruluyor…'; ciz(); return; }
@@ -315,9 +362,19 @@ export function openMuhendis(api) {
     if (S.onizleme) { S.onizleme = null; try { api.onizlemeKapat && api.onizlemeKapat(); } catch (e) { /* */ } }
     root.classList.remove('gizli');
   }
-  function kapat() { onizlemeBitir(); if (S.iptal) S.iptal.var = true; yaz(S, ANAHTAR); root.remove(); acik = null; api.araclar.dugmeHedef = null; }
+  // internet gelince bekleyen soru kendiliğinden gönderilir
+  const cevrimici = () => {
+    if (!S.bekleyen || S.calisiyor || !acik || acik.S !== S || navigator.onLine === false) return;
+    const t = S.bekleyen;
+    S.bekleyen = null; bekleyenYaz();   // aynı anda gelen ikinci "online" olayı soruyu iki kez göndermesin
+    $('muh-k').value = t;
+    gonder(true);
+  };
+  window.addEventListener('online', cevrimici);
+  function kapat() { onizlemeBitir(); if (S.iptal) S.iptal.var = true; yaz(S, ANAHTAR); window.removeEventListener('online', cevrimici); root.remove(); acik = null; api.araclar.dugmeHedef = null; }
   acik = { kapat, S, onizlemeBitir };
   ciz();
+  if (S.bekleyen && navigator.onLine !== false) setTimeout(cevrimici, 400);
   setTimeout(() => { if (!matchMedia('(max-width:999px)').matches) $('muh-k').focus(); }, 50);
   return acik;
 }

@@ -982,6 +982,175 @@ await T('Makine elemanları: kütüphaneden UCP205 ve IEC 80M B3 motor eklenir; 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu: atölye diliyle arama ("m8 alyan 30", "DIN 933 M12", "grover m10", "mercimek m6"), standart ölçü kartı ve kaynak, çizime ekle (standart bilgisi, diş, doğru baş ölçüsü), favori ve son kullanılanlar kalıcı, kayıttan geri gelir', 'V-Katalog', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  // 1) "m8 alyan 30" → ISO 4762 M8×30
+  await page.fill('#ktl-q', 'm8 alyan 30');
+  await page.waitForFunction(() => /Alyan başlı/.test(document.querySelector('#ktl-ic .urun')?.innerText || ''));
+  await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === 'M8' && (await page.inputValue('#ktl-boy')) === '30', 'M8 ve 30 seçili');
+  let tbl = await page.locator('#ktl table').innerText();
+  expect(/ISO 4762/.test(tbl) && /Baş çapı dk\s*13/.test(tbl) && /Alyan ağzı s\s*6/.test(tbl), 'ISO 4762 M8 kartı: ' + tbl);
+  expect(/Kaynak:/.test(await page.locator('#ktl .kart').innerText()), 'kaynak yazıyor');
+  await page.locator('#ktl [data-a="fav"]').click();
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  // 2) "DIN 933 M12" → ISO 4017, anahtar ağzı 18 (ISO), boy seç
+  await page.locator('#ktl [data-a="geri"]').click();
+  await page.fill('#ktl-q', 'DIN 933 M12'); await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  tbl = await page.locator('#ktl table').innerText();
+  expect(/ISO 4017/.test(tbl) && /Anahtar ağzı s\s*18/.test(tbl) && /Baş yüksekliği k\s*7,5/.test(tbl), 'ISO 4017 M12: ' + tbl);
+  await page.selectOption('#ktl-boy', '40');
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  // 3) yaylı pul ve mercimek başlı vida
+  for (const [q, beklenen] of [['grover m10', /DIN 127 B/], ['mercimek m6', /ISO 7380-1/]]) {
+    await page.locator('#ktl [data-a="geri"]').click();
+    await page.fill('#ktl-q', q); await page.press('#ktl-q', 'Enter');
+    await page.waitForSelector('#ktl [data-a="ekle"]');
+    expect(beklenen.test(await page.locator('#ktl table').innerText()), q);
+    await page.locator('#ktl [data-a="ekle"]').click();
+    await page.waitForTimeout(600);
+  }
+  await page.locator('#ktl [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, mode: q.mode, aux: !!q.aux, std: q.std, th: q.threads ? q.threads.map((t) => [t.yan, t.olcu, t.boy]) : null, h: q.h, n: q.pts ? q.pts.length : 0 })), n0);
+  const ana = y.filter((q) => !q.aux);
+  expect(ana.length === 4, 'dört ürün: ' + JSON.stringify(ana.map((q) => q.std)));
+  expect(ana[0].std.aile === 'iso4762' && ana[0].std.yazi === 'M8×30' && JSON.stringify(ana[0].th) === '[["dis","M8",28]]', 'alyan vida (diş boyu b = 2d + 12 = 28): ' + JSON.stringify(ana[0]));
+  expect(ana[1].std.aile === 'iso4017' && ana[1].std.yazi === 'M12×40' && ana[1].th[0][2] === 40, 'altıgen cıvata tam dişli: ' + JSON.stringify(ana[1]));
+  const bas = y[y.indexOf(ana[1]) + 1];
+  expect(bas.aux && bas.mode === 'extrude' && Math.abs(bas.h - 7.5) < 1e-9, 'altıgen baş k = 7,5: ' + JSON.stringify(bas));
+  expect(ana[2].std.aile === 'din127' && Math.abs(ana[2].h - 2.2) < 1e-9 && ana[2].n === 82, 'yarıklı yaylı pul: ' + JSON.stringify(ana[2]));
+  expect(ana[3].std.aile === 'iso7380' && ana[3].mode === 'revolve', 'mercimek baş döndürme: ' + JSON.stringify(ana[3]));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000), 'model çizildi');
+  // parça listesi (teknik resim) standart yazısını kullanır
+  // favori ve son kullanılanlar kalıcı
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => !q.aux).map((q) => q.std && q.std.yazi), n0);
+  expect(JSON.stringify(g) === JSON.stringify(['M8×30', 'M12×40', 'Ø10,2 / Ø18,1 × 2,2', 'M6×' + g[3].split('×')[1]]), 'kayıttan geri geldi: ' + JSON.stringify(g));
+  await act(page, 'katalog'); await page.waitForSelector('#ktl');
+  await page.locator('#ktl [data-a="grup"][data-v="fav"]').click();
+  expect(/Alyan başlı/.test(await page.locator('#ktl-ic').innerText()), 'favori kaldı');
+  await page.locator('#ktl [data-a="grup"][data-v="son"]').click();
+  const son = await page.locator('#ktl-ic').innerText();
+  expect(/ISO 7380-1 M6/.test(son) && /ISO 4017 M12×40/.test(son) && son.indexOf('ISO 7380-1') < son.indexOf('ISO 4017'), 'son kullanılanlar (en yeni üstte): ' + son);
+  // bulunamayan ürün: dürüst cümle
+  await page.fill('#ktl-q', 'pompa motoru 5 kw');
+  await page.waitForFunction(() => /bulunamadı/.test(document.querySelector('#ktl-ic').innerText));
+  await page.locator('#ktl [data-a="kapat"]').click();
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
+  const { page } = a;
+  // eğim sensörü: n olay (süzgeç oturana kadar)
+  // önce süzgeç otursun (60 olay), sonra 14 kare boyunca kare başı bir olay (gerçek sensör gibi; "sabit" için)
+  const yon = (beta, gamma) => page.evaluate(async ([b, g]) => {
+    const ol = () => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g, absolute: false }));
+    for (let i = 0; i < 60; i++) ol();
+    for (let i = 0; i < 14; i++) { ol(); await new Promise((r) => requestAnimationFrame(r)); }
+    await new Promise((r) => requestAnimationFrame(r));
+  }, [beta, gamma]);
+  const yazi = () => page.locator('#ctv-aci').innerText();
+  await act(page, 'cetvel');
+  await page.waitForSelector('#ctv');
+  await yon(0, 0);
+  await page.waitForSelector('#ctv-aci');
+  let t = await yazi();
+  expect(/0,0°/.test(t) && /✓ Terazide/.test(t) && /sabit/.test(t), 'düz masada terazide: ' + t);
+  await yon(0, 3);
+  t = await yazi();
+  expect(/3,0°/.test(t) && /Sağ taraf 3,0° aşağıda/.test(t) && !/Terazide/.test(t), 'sağa 3° eğik: ' + t);
+  // kenar: portre dik → uzun kenar 90°; 45,3° → 45° gönyede; 47° → gönyede değil
+  await yon(90, 0);
+  t = await yazi();
+  expect(/90,0°/.test(t) && /✓ Dik \(90°\)/.test(t), 'uzun kenar dik: ' + t);
+  // ekranı düşey, portreden saat yönünün tersine θ dönmüş telefon: yerçekimi (gx, gy) = (-sin θ, -cos θ), gz = 0
+  // → beta = asin(-gy), gamma = ±90° (gx'in işareti); cos(beta) = |gx| olduğundan gx doğru çıkar
+  const kenar = async (th) => { const r = th * Math.PI / 180, gx = -Math.sin(r), gy = -Math.cos(r); await yon(Math.asin(-gy) * 180 / Math.PI, Math.abs(gx) < 1e-12 ? 0 : Math.sign(gx) * 90); };
+  await kenar(45.3);
+  t = await yazi();
+  expect(/✓ 45° gönye/.test(t), '45° gönye: ' + t);
+  await page.locator('#ctv [data-a="kenar"][data-v="kisa"]').click();
+  await kenar(30);
+  t = await yazi();
+  expect(/30,0°/.test(t) && /Kısa kenar/.test(t), 'kısa kenar 30°: ' + t);
+  // sıfırla: 30°'den 30+35°'e → 35°
+  await page.locator('#ctv [data-a="sifir"]').click();
+  await kenar(65);
+  t = await yazi();
+  expect(/35,0°/.test(t) && /Sıfırlanan yüzeye göre/.test(t), 'iki yüzey arası 35°: ' + t);
+  await page.locator('#ctv [data-a="sifir"]').click();
+  // kalibrasyon (düz): sensör 0,8° şaşı → gerçek 0: ilk okuma +0,8, masada 180° döndürünce yine +0,8 (sensör hatası)
+  await yon(0, 0.8);
+  await page.locator('#ctv [data-a="kal"]').click();
+  await page.locator('#ctv [data-a="kal-oku"]').click();
+  await yon(0, 0.8);
+  await page.locator('#ctv [data-a="kal-oku"]').click();
+  await yon(0, 0.8);
+  t = await yazi();
+  expect(/0,0°/.test(t) && /✓ Terazide/.test(t), 'kalibrasyonla şaşma düzeldi: ' + t);
+  expect(await page.evaluate(() => Math.abs(JSON.parse(localStorage.getItem('cizim:cetvel')).kalDuz.x - 0.8) < 0.05), 'kalibrasyon kaydedildi');
+  // dondur → açıyı parçaya aktar (Z ekseninde döndür); kalibrasyon farkı düşülür: 12 - 0,8 = 11,2°
+  await yon(0, 12);
+  await page.locator('#ctv [data-a="dondur"]').click();
+  await page.locator('#ctv [data-a="aci-aktar"][data-v="z"]').click();
+  expect(await page.evaluate(() => Math.abs(window.__app.parts.find((p) => p.id === window.__app.sel)?.rz - 11.2) < 0.15 || false), 'parça açıyla döndü');
+  await page.locator('#ctv [data-a="dondur"]').click();
+
+  // ekran cetveli: kartla ayarla (çerçeveyi 4 × 85,6 px'e getir), 40 mm işaretle
+  await page.locator('#ctv [data-a="sekme"][data-v="cetvel"]').click();
+  await page.waitForSelector('#ctv-kart');
+  const g0 = (await page.locator('#ctv-kart').boundingBox()).width;
+  const adim = Math.round((342.4 - g0) / 0.5);
+  for (let i = 0; i < Math.abs(adim); i++) await page.locator(`#ctv [data-a="gen"][data-v="${adim > 0 ? '0.5' : '-0.5'}"]`).click();
+  await page.locator('#ctv [data-a="cet-kaydet"]').click();
+  const pm = await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:cetvel')).pxMm);
+  expect(Math.abs(pm - 4) < 0.01, 'piksel / mm: ' + pm);
+  const cb = await page.locator('#ctv-cet').boundingBox();
+  await page.mouse.click(cb.x + 30, cb.y + 10 + 40 * pm);
+  expect((await page.locator('#ctv-cet-o').innerText()) === '40,0 mm', 'cetvelde 40 mm: ' + await page.locator('#ctv-cet-o').innerText());
+
+  // fotoğraftan ölçü: 1200×900 görüntü, kart (85,6 mm = 428 px → 5 px/mm), yanında 120 mm (600 px) çubuk
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const x = c.getContext('2d');
+    x.fillStyle = '#d6d3d1'; x.fillRect(0, 0, 1200, 900);
+    x.fillStyle = '#1d4ed8'; x.fillRect(150, 300, 428, 269.9);
+    x.fillStyle = '#111'; x.fillRect(800, 150, 30, 600);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.locator('#ctv [data-a="sekme"][data-v="foto"]').click();
+  await page.setInputFiles('#ctv-dosya', tmp('cetvel-foto.png', Buffer.from(b64, 'base64')));
+  await page.waitForSelector('#ctv-foto');
+  const fb = await page.locator('#ctv-foto').boundingBox();
+  const s = await page.evaluate(() => +document.querySelector('#ctv-foto').dataset.olcek);
+  const tik = (x, y) => page.mouse.click(fb.x + x * s, fb.y + y * s);
+  for (const [x, y] of [[578, 569.9], [150, 300], [150, 569.9], [578, 300]]) await tik(x, y);   // köşeler karışık sırayla
+  await tik(815, 150); await tik(815, 750);
+  const o = await page.locator('#ctv-foto-o').innerText();
+  const m = o.match(/≈ ([\d,]+) mm ± ([\d,]+) mm/);
+  expect(m, 'sonuç yazısı: ' + o);
+  const mm = +m[1].replace(',', '.'), pay = +m[2].replace(',', '.');
+  expect(Math.abs(mm - 120) <= Math.max(pay, 1.5), '120 mm çubuk: ' + o);
+  // seçili parçaya aktar (ilk ölçü alanı)
+  const key = await page.locator('#ctv [data-a="mm-aktar"]').first().getAttribute('data-v');
+  await page.locator('#ctv [data-a="mm-aktar"]').first().click();
+  const v = await page.evaluate((k) => window.__app.parts.find((p) => p.id === window.__app.sel)?.[k], key);
+  expect(Math.abs(v - Math.round(mm * 10) / 10) < 1e-9, key + ' alanına yazıldı: ' + v);
+  // kapatıp açınca son fotoğraf ve noktalar durur
+  await page.locator('#ctv [data-a="kapat"]').click();
+  await act(page, 'cetvel'); await page.waitForSelector('#ctv-foto');
+  expect(/≈ /.test(await page.locator('#ctv-foto-o').innerText()), 'ölçü korunuyor');
+  await page.locator('#ctv [data-a="kapat"]').click();
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça modelin yanına ve zemine konur, Montaj sekmesi açılır', 'C-StepYanina', async (a) => {
   const { page } = a;
   await tab(page, 'occt');
@@ -1263,6 +1432,62 @@ await T('AI Mühendis şase (kullanıcının gerçek şikâyeti): "alt profil di
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
+
+await T('AI Mühendis internetsiz: internet yokken soru telefondaki hesaplarla cevaplanır ve bekler, internet gelince kendiliğinden gider; kredi bitince ve ücretli değilken de yerel cevap (montaj, rehber); başarısız soru konuşmaya girmez', 'AI-Muhendis-internetsiz', async (a) => {
+  const { page, ctx } = a;
+  const istekler = [];
+  const yanitlar = [
+    { status: 200, body: { ok: true, icerik: [{ type: 'text', text: 'Yapay zekâ cevabı: ağırlık kontrol edildi.' }], bitis: 'end_turn' } },
+    { status: 502, body: { error: 'Yapay zekâ şu an kullanılamıyor (bakımda). Uygulamanın diğer bölümleri çalışıyor; biraz sonra tekrar dene.' } },
+    { status: 403, body: { error: 'Yapay zekâ özellikleri ücretli paketlerde ve deneme süresinde kullanılabilir.', kod: 'ucretli' } },
+  ];
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    istekler.push(JSON.parse(r.request().postData() || '{}'));
+    const y = yanitlar.shift();
+    await r.fulfill({ status: y.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(y.body) });
+  });
+  await page.evaluate(() => { localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })); localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:v1:bekleyen'); localStorage.removeItem('cizim:muhendis:baglam'); });
+  if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  // 1) internet yok
+  await ctx.setOffline(true);
+  await page.fill('#muh-k', 'Modelin ağırlığı ne kadar?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /Toplam: [\d.,]+ kg/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  let t = await page.locator('#muh').innerText();
+  expect(/İnternet yok/.test(t) && /Soru bekliyor/.test(t), 'yerel cevap ve bekleme notu: ' + t.slice(-400));
+  expect(istekler.length === 0, 'internet yokken istek gitmedi');
+  expect(await page.evaluate(() => localStorage.getItem('cizim:muhendis:v1:bekleyen')) === 'Modelin ağırlığı ne kadar?', 'bekleyen soru saklandı');
+  // 2) internet geldi: soru kendiliğinden gider
+  await ctx.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => /Yapay zekâ cevabı/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  expect(istekler.length === 1, 'bir istek: ' + istekler.length);
+  const son = istekler[0].mesajlar[istekler[0].mesajlar.length - 1];
+  expect(son.role === 'user' && son.content.some((b) => b.type === 'text' && b.text === 'Modelin ağırlığı ne kadar?'), 'bekleyen soru gönderildi: ' + JSON.stringify(son).slice(0, 200));
+  t = await page.locator('#muh').innerText();
+  expect(!/Soru bekliyor/.test(t) && await page.evaluate(() => localStorage.getItem('cizim:muhendis:v1:bekleyen')) === null, 'bekleme bitti');
+  // 3) kredi bitti (bakımda): montaj sorusu telefonda cevaplanır, soru konuşmaya girmez
+  await page.fill('#muh-k', 'Bu modelde çakışan parça var mı?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /Montaj ve çakışma/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  t = await page.locator('#muh').innerText();
+  expect(/Yapay zekâ şu an kullanılamıyor/.test(t) && !/\(Bu soru yanıtlanamadı\.\)/.test(t), 'kredi yok yerel cevap: ' + t.slice(-300));
+  // 4) ücretli değil: nasıl yapılır sorusu rehberden
+  await page.fill('#muh-k', 'Sac açınımı nasıl alınır?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /Rehberden/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  expect(/ücretli paketlerde/.test(await page.locator('#muh').innerText()), 'ücretli başlığı');
+  expect(istekler.length === 3, 'üç istek: ' + istekler.length);
+  // yerel cevaplanan sorular yapay zekâ konuşmasına girmez (sonraki soruda karışıklık olmaz)
+  await page.locator('#muh [data-a="kapat"]').click();
+  const kon = await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:muhendis:v1')).konusma);
+  const sorular = kon.filter((m) => m.role === 'user').flatMap((m) => m.content.filter((b) => b.type === 'text').map((b) => b.text));
+  expect(JSON.stringify(sorular) === JSON.stringify(['Modelin ağırlığı ne kadar?']), 'konuşmada yalnız yapay zekânın cevapladığı soru: ' + JSON.stringify(sorular));
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+}, { allowErr: [/Failed to load resource: the server responded with a status of (502|403)/] });
 
 await T('AI Mühendis 2: PDF ve video eki (video cihazda karelere ayrılır), yük testi gerçek çözücüyle, öneri önizlemesi (kaydedilmez, geçmişe girmez, düzenleme engelli), önizlemeden Uygula', 'AI-Muhendis2', async (a) => {
   const { page } = a;
@@ -2281,6 +2506,23 @@ await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası plan�
   await page.waitForTimeout(1500);
   const b1 = await body(page);
   expect(/adım|Adım|sıra|Sıra/.test(b0 + b1), 'montaj sırası');
+  // montaj videosu: baştan sona oynatılır, bitince WebM iner, düğme eski hâline döner
+  // (başsız Chromium Türkçe harfli dosya adını "download" diye bildirir: adı bağlantının download özelliğinden okunur)
+  await page.evaluate(() => { const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__sonIndirme = this.download; return c.call(this); }; });
+  const v = await download(page, () => act(page, 'as-rec'));
+  const vAd = await page.evaluate(() => window.__sonIndirme);
+  expect(/^Mil ve burç-montaj\.(webm|mp4)$/.test(vAd) && v.size > 2000, 'montaj videosu: ' + vAd + ' ' + v.size);
+  expect(/⏺ Video/.test(await body(page)) && !/Kayıtta/.test(await body(page)), 'kayıt bitti');
+  // iş emri PDF (montaj sırası dahil): adet 2
+  await tab(page, 'calc');
+  await act(page, 'is-emri'); await page.waitForSelector('#ie');
+  expect(/montaj sırası, kontrol/.test(await page.locator('#ie').innerText()), 'montaj sırası girecek');
+  await page.fill('#ie-adet', '2');
+  const ie = await download(page, () => page.locator('#ie [data-ie="olustur"]').click());
+  const ieAd = await page.evaluate(() => window.__sonIndirme);
+  expect(/^Mil ve burç-is-emri\.pdf$/.test(ieAd) && ie.text.startsWith('%PDF') && /\/Count [1-9]/.test(ie.text) && ie.size > 20000, 'iş emri PDF: ' + ieAd + ' ' + ie.size);
+  expect(!(await page.locator('#ie').count()), 'pencere kapandı');
+  await tab(page, 'asm');
   await act(page, 'projects'); await page.locator('#pname').fill('e2e-montaj'); await act(page, 'dlg-save'); await page.waitForTimeout(200);
   const n = await chips(page);
   await page.reload(); await waitReady(page); await act(page, 'projects'); await page.locator('[data-open="e2e-montaj"]').click(); await page.waitForTimeout(800);

@@ -6,6 +6,7 @@
 // Gizli ayarlar: ANTHROPIC_API_KEY (zorunlu), AI_MODEL (isteğe bağlı). Yalnız giriş yapmış kullanıcı (Authorization: Bearer <oturum>). Sınır (public.ai_take_user): abone günde 10; abone olmayan günde 5 (hesap 24 saatten yeniyse 2); abone olmayanların ortak toplamı 150 — aboneler ortak sınırdan etkilenmez.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { aiKapisi, aiSonrasi } from '../_shared/ai-ortak.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -64,6 +65,10 @@ Deno.serve(async (req) => {
     .map((q) => (Array.isArray(q) ? [N(q[0], 0, 450), N(q[1], 0, 400)] : [null, null])).filter((q) => q[0] !== null && q[1] !== null) as number[][];
   if (!L || top.length < 5) return json(400, { error: 'Kalıp bilgisi eksik' });
 
+  const kapi = await aiKapisi(admin, uid);
+
+  if (kapi) return json(kapi.status, kapi.body);
+
   const { data: allowed, error: le } = await admin.rpc('ai_take_user', { p_uid: uid, p_kind: 'parca', p_paid_limit: 10, p_trial_limit: 5, p_new_limit: 2, p_global: 150 });
   if (le) { console.error(le); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
   if (!allowed) return json(429, { error: 'Bugünkü parça çıkarma sınırına ulaşıldı, yarın tekrar dene.' });
@@ -83,6 +88,7 @@ Deno.serve(async (req) => {
     });
   } catch (e) { console.error(e); return json(502, { error: 'Yapay zekâ servisine ulaşılamadı' }); }
   const out = await r.json().catch(() => ({}));
+  await aiSonrasi(admin, uid, 'ayk_parca', Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', r.ok, out);
   if (!r.ok) { console.error('anthropic', r.status, out?.error?.type); return json(502, { error: aiHataMesaji(r.status, out) }); }
   const text = (out.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
   const j = /\{[\s\S]*\}/.exec(text);
