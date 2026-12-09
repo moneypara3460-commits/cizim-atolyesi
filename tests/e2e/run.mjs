@@ -2506,6 +2506,13 @@ await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası plan�
   await page.waitForTimeout(1500);
   const b1 = await body(page);
   expect(/adım|Adım|sıra|Sıra/.test(b0 + b1), 'montaj sırası');
+  // montaj videosu: baştan sona oynatılır, bitince WebM iner, düğme eski hâline döner
+  // (başsız Chromium Türkçe harfli dosya adını "download" diye bildirir: adı bağlantının download özelliğinden okunur)
+  await page.evaluate(() => { const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__sonIndirme = this.download; return c.call(this); }; });
+  const v = await download(page, () => act(page, 'as-rec'));
+  const vAd = await page.evaluate(() => window.__sonIndirme);
+  expect(/^Mil ve burç-montaj\.(webm|mp4)$/.test(vAd) && v.size > 2000, 'montaj videosu: ' + vAd + ' ' + v.size);
+  expect(/⏺ Video/.test(await body(page)) && !/Kayıtta/.test(await body(page)), 'kayıt bitti');
   await act(page, 'projects'); await page.locator('#pname').fill('e2e-montaj'); await act(page, 'dlg-save'); await page.waitForTimeout(200);
   const n = await chips(page);
   await page.reload(); await waitReady(page); await act(page, 'projects'); await page.locator('[data-open="e2e-montaj"]').click(); await page.waitForTimeout(800);

@@ -39,7 +39,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261205c';
+import { createAssemblyUI } from './assembly-ui.js?v=20261209c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -2857,6 +2857,7 @@ var asmUI = createAssemblyUI({   // var: yeniden çizim modül yüklenirken ça�
   toast,
   name: () => projName || 'model',
   snapshot: shot3D,
+  videoBaslat: () => videoKaydiBaslat('montaj'),
 });
 
 /* ---- 🔮 Geleceğimi Göster: sanal test ortamı (3B sonuç çizimi) ---- */
@@ -4660,6 +4661,26 @@ function animTick(now) {
   animApply(f);
   if (done) animStop(true);
 }
+// Ekrandaki 3B görünümün videosu (hareket etüdü, montaj sırası). Dönüş: MediaRecorder (durdurulunca dosya iner) ya da null.
+function videoKaydiBaslat(ek) {
+  let stream = null, mr = null;
+  try {
+    stream = renderer.domElement.captureStream(30);
+    const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    const type = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined);
+  } catch (e) { if (stream) stream.getTracks().forEach((t) => t.stop()); toast('Bu tarayıcı video kaydını desteklemiyor'); return null; }
+  const chunks = [];
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    const type = mr.mimeType || 'video/webm';
+    saveBlob(new Blob(chunks, { type }), fileBase() + '-' + ek + '.' + (type.includes('mp4') ? 'mp4' : 'webm'));
+    toast('Video indirildi');
+    stream.getTracks().forEach((t) => t.stop());
+  };
+  mr.start();
+  return mr;
+}
 function animStart(record, motor) {
   anim.motor = null;
   if (motor) {
@@ -4676,22 +4697,8 @@ function animStart(record, motor) {
   commit();               // oynatmadan önceki durum geri al ile gelir
   anim.playing = true; anim.t0 = 0;
   if (record) {
-    let stream = null, mr = null;
-    try {
-      stream = renderer.domElement.captureStream(30);
-      const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
-      const type = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-      mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined);
-    } catch (e) { toast('Bu tarayıcı video kaydını desteklemiyor'); anim.playing = false; return; }
-    const chunks = [];
-    mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    mr.onstop = () => {
-      const type = mr.mimeType || 'video/webm';
-      saveBlob(new Blob(chunks, { type }), fileBase() + '-hareket.' + (type.includes('mp4') ? 'mp4' : 'webm'));
-      toast('Video indirildi');
-      stream.getTracks().forEach((t) => t.stop());
-    };
-    mr.start();
+    const mr = videoKaydiBaslat('hareket');
+    if (!mr) { anim.playing = false; return; }
     anim.rec = mr;
   }
   renderPanel();

@@ -262,10 +262,10 @@ export const KONULAR_MAKINE = [
     ipucu: ['Dişlinin dayanım hesabı Mekatronik → Hesaplar → Dişli kartındadır.'],
     git: { act: ['add-gear'] } },
   { id: 'm-montaj-plani', bolum: M, baslik: 'Montaj sırası ve patlatılmış görünüm',
-    sor: ['hangi parça önce takılır', 'patlatılmış resim', 'montaj talimatı'],
-    anahtar: ['montaj sırası', 'patlatılmış', 'talimat', 'sökme'],
+    sor: ['hangi parça önce takılır', 'patlatılmış resim', 'montaj talimatı', 'montaj videosu', 'montaj animasyonu'],
+    anahtar: ['montaj sırası', 'patlatılmış', 'talimat', 'sökme', 'video', 'animasyon'],
     ozet: 'Montaj planı sekmesi parçaları tanır, bağlantıları bulur, montaj sırasını çıkarır ve 3B patlatılmış görünüm açar.',
-    adimlar: ['Montaj planı sekmesinde "▶ MONTAJ SIRASINI BAŞLAT".', 'Değen ama bağlantısı belli olmayan parçalar için sorulan soruları yanıtla (kaynak / cıvata / geçme / yok).', 'Patlatma miktarını kaydırıcıyla ayarla, adım adım oynat.', '📄 PDF montaj raporu.'],
+    adimlar: ['Montaj planı sekmesinde "▶ MONTAJ SIRASINI BAŞLAT".', 'Değen ama bağlantısı belli olmayan parçalar için sorulan soruları yanıtla (kaynak / cıvata / geçme / yok).', 'Patlatma miktarını kaydırıcıyla ayarla, adım adım oynat.', '⏺ Video: montaj baştan sona oynatılır ve ekrandaki görünüm video olarak iner (kamerayı önce istediğin açıya getir).', '📄 PDF montaj raporu.'],
     git: { tab: 'asm' } },
 
   // ---------------- resim ve dosya ----------------
