@@ -8,6 +8,8 @@
 const SURE = 5 * 60e3, ILK = 40e3, EN_AZ = 60e3;
 let Y = null, C = null, kapali = false, sonDeneme = 0, teklifBekliyor = false;
 
+// Durum, modül yüklenmeden okunur: otomatik yedek kapalıysa ya da teklif cevaplandıysa hiçbir dosya / istek yüklenmez
+const durum = () => { try { return JSON.parse(localStorage.getItem('cizim:yedek')) || {}; } catch (e) { return {}; } };
 const oturumVar = () => { try { const s = JSON.parse(localStorage.getItem('cizim:oturum')); return !!(s && s.refresh_token); } catch (e) { return false; } };
 async function yukle() {
   if (!Y) { [Y, C] = await Promise.all([import('./yedek.js?v=20261209d'), import('./cekirdek.js?v=20261209d')]); }
@@ -23,6 +25,7 @@ window.__cizimYedek = { ac: pencere };
 
 async function dene() {
   if (kapali || teklifBekliyor || !oturumVar() || window.__cizimYedekYukleme) return;
+  if (durum().oto === false) return;
   if (Date.now() - sonDeneme < EN_AZ) return;
   sonDeneme = Date.now();
   try {
@@ -35,7 +38,7 @@ async function dene() {
 }
 
 async function teklif() {
-  if (!oturumVar()) return false;
+  if (!oturumVar() || durum().teklif) return false;
   teklifBekliyor = true;   // kontrol bitene kadar otomatik yedek beklesin
   try { return await teklifKontrol(); } finally { if (!document.getElementById('yd-kart')) teklifBekliyor = false; }
 }
