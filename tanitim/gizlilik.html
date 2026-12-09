@@ -27,13 +27,14 @@ nav a{margin-right:14px}
 <p>Deniz Kuşaklı, Sultangazi / İstanbul, Türkiye. İletişim: <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a></p>
 
 <h2>Kısaca</h2>
-<div class="box">Çizimlerin ve projelerin <b>kendi cihazında</b> durur, bize gönderilmez. Sunucumuzda yalnız giriş, abonelik ve yapay zekâ kullanım sınırı için gereken en az bilgi tutulur. Verini satmayız, reklam için kullanmayız, uygulamada reklam ve takip aracı yoktur.</div>
+<div class="box">Çizimlerin ve projelerin <b>kendi cihazında</b> durur. Giriş yaptıysan ve bulut yedeği açıksa (varsayılan açık, istersen kapatabilirsin) projelerinin bir kopyası, yalnız senin erişebildiğin özel bir alanda hesabına yedeklenir. Bunun dışında sunucumuzda yalnız giriş, abonelik ve yapay zekâ kullanım sınırı için gereken en az bilgi tutulur. Verini satmayız, reklam için kullanmayız, uygulamada reklam ve takip aracı yoktur.</div>
 
 <h2>Hangi verileri işliyoruz?</h2>
 <table>
 <tr><th>Veri</th><th>Ne zaman</th><th>Neden</th><th>Nerede, ne kadar süre</th></tr>
 <tr><td>Google hesabından ad, e-posta, hesap kimliği</td><td>Google ile giriş yapınca</td><td>Seni tanımak, aboneliğini hesabına bağlamak</td><td>Sunucumuzda (Supabase), hesabını silene kadar</td></tr>
 <tr><td>Deneme bitiş tarihi, abonelik bilgisi (paket, durum, bitiş tarihi, Google Play satın alma anahtarı ve sipariş numarası)</td><td>Giriş ve satın almada</td><td>Ücretli bölümleri açmak, aboneliği doğrulamak</td><td>Sunucumuzda, hesabını silene kadar</td></tr>
+<tr><td>Bulut proje yedeği: makine, tekstil ve ayakkabı projelerin, son çalışman, 2B çizimin, uygulama ayarların ve kütüphanelerin (giriş bilgisi ve yapay zekâ sohbetleri girmez)</td><td>Giriş yapmışken, otomatik yedek açıksa birkaç dakikada bir ve uygulamadan çıkarken; ya da "Şimdi yedekle" deyince</td><td>Uygulamayı silip yüklediğinde ya da telefon değiştirdiğinde projelerini geri getirmek</td><td>Sunucumuzda (Supabase Storage), yalnız senin erişebildiğin özel klasörde; en çok 9 dosya (son yedek, önceki kurulumdan kalan yedek, haftanın her günü için bir yedek). Hesabını silince hemen silinir. Otomatik yedeği ☁ Bulut yedeği penceresinden kapatabilirsin</td></tr>
 <tr><td>Günlük yapay zekâ kullanım sayısı</td><td>Yapay zekâ özelliğini kullanınca</td><td>Kötüye kullanımı ve maliyeti sınırlamak</td><td>Sunucumuzda. Hesabını silince senden ayrılır: kimliksiz bir "silinmiş hesaplar" günlük toplamına eklenir (yeniden hesap açarak günlük sınırın aşılmaması için)</td></tr>
 <tr><td>Yapay zekâya gönderdiğin model resimleri</td><td>Yalnız "yapay zekâyla oku" ya da "parçaları çıkar" dediğinde</td><td>Modelin tipini ve saya parçalarını çıkarmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude) iletilir</td></tr>
 <tr><td>AI Mühendis'e yazdığın mesajlar, eklediğin fotoğraf, PDF ve video kareleri, açık çiziminin parça, ölçü ve malzeme bilgileri</td><td>Yalnız AI Mühendis'e bir şey sorduğunda</td><td>Soruna cevap vermek, değişiklik önermek, yük testi yapmak</td><td>Sunucumuz saklamaz; işlenmek üzere Anthropic'e (Claude) iletilir. Sohbet geçmişi yalnız cihazında durur</td></tr>
@@ -43,7 +44,7 @@ nav a{margin-right:14px}
 
 <h2>Cihazında kalanlar (bize gelmez)</h2>
 <ul>
-<li>Çizimler, projeler, kalıp ve model fotoğrafları, ayarlar: cihazında, uygulamanın deposunda.</li>
+<li>Çizimler, projeler, kalıp ve model fotoğrafları, ayarlar: cihazında, uygulamanın deposunda (bulut yedeği açıksa projelerin ve ayarlarının bir kopyası hesabına da yedeklenir; yukarıdaki tablo).</li>
 <li>AI Mühendis sohbet geçmişi: cihazında (eklediğin fotoğraf, PDF ve videonun kendisi geçmişte tutulmaz).</li>
 <li>Kalıp fotoğrafından kalıp çizgisi çıkarma tamamen cihazında yapılır.</li>
 <li>Tarama dosyalarını (STL, OBJ, PLY, GLB) içe alma ve ağdan CAD'e çevirme tamamen cihazında yapılır; dosya hiçbir yere gönderilmez.</li>
@@ -54,7 +55,7 @@ nav a{margin-right:14px}
 <h2>Kimlerle paylaşılıyor?</h2>
 <p>Yalnız hizmeti vermek için çalıştığımız şu hizmet sağlayıcılarla, gerektiği kadar:</p>
 <ul>
-<li><b>Supabase</b>: giriş ve veritabanı altyapısı (hesap, abonelik, kullanım sayısı).</li>
+<li><b>Supabase</b>: giriş, veritabanı ve dosya depolama altyapısı (hesap, abonelik, kullanım sayısı, bulut proje yedeği).</li>
 <li><b>Google</b>: Google ile giriş ve Google Play ödemeleri. Ödeme bilgilerin (kart vb.) bize hiç gelmez, Google'da kalır.</li>
 <li><b>Anthropic (Claude)</b>: yalnız yapay zekâ özelliklerini kullandığında gönderdiğin model ve parça fotoğrafları (ve yazdığın kısa not).</li>
 <li><b>GitHub Pages</b>: web sayfalarının barındırılması.</li>
@@ -62,7 +63,7 @@ nav a{margin-right:14px}
 <p>Bu sağlayıcıların sunucuları yurt dışında olabilir; verilerin bu nedenle yurt dışına aktarılabilir. Verini satmayız, reklam veya profil çıkarma amacıyla kimseyle paylaşmayız. Yasal bir zorunluluk olursa yetkili makamlarla paylaşılabilir.</p>
 
 <h2>Güvenlik</h2>
-<p>Bağlantılar şifrelidir (HTTPS). Herkes yalnız kendi hesap ve abonelik kaydını görebilir; sunucuya yazma yalnız sunucu fonksiyonlarıyla yapılır. Yapay zekâ özellikleri yalnız giriş yapmış kullanıcıya ve günlük sınırla açıktır.</p>
+<p>Bağlantılar şifrelidir (HTTPS). Herkes yalnız kendi hesap ve abonelik kaydını görebilir; hesap ve abonelik kayıtlarına yazma yalnız sunucu fonksiyonlarıyla yapılır. Bulut proje yedeğine herkes yalnız kendi özel klasöründen okuyup yazabilir; başkasının yedeği görülemez, herkese açık bağlantı yoktur. Yapay zekâ özellikleri yalnız giriş yapmış kullanıcıya ve günlük sınırla açıktır.</p>
 
 <h2>Çocuklar</h2>
 <p>Uygulama meslek sahipleri ve öğrenciler için bir çizim aracıdır, 13 yaşından küçükler için tasarlanmamıştır ve bilerek onlardan veri toplamayız.</p>
@@ -72,5 +73,5 @@ nav a{margin-right:14px}
 
 <h2>Değişiklikler</h2>
 <p>Bu metin değişirse bu sayfada güncel hâli ve tarihi yer alır.</p>
-<p class="muted" style="margin-top:3em">Son güncelleme: 5 Aralık 2026 · İletişim: <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a></p>
+<p class="muted" style="margin-top:3em">Son güncelleme: 9 Aralık 2026 · İletişim: <a href="mailto:cizimatolyesi.destek@gmail.com">cizimatolyesi.destek@gmail.com</a></p>
 </main></body></html>

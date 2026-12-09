@@ -38,7 +38,12 @@ must(psql(`
   create role anon; create role authenticated; create role service_role;
   create schema auth; create schema cron; create schema net;
   create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb not null default '{}', created_at timestamptz not null default now());
-  create function auth.uid() returns uuid language sql as 'select null::uuid';
+  create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid', true), '')::uuid$$;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, metadata jsonb);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated, anon; grant select, insert, update, delete on storage.objects to authenticated, anon;
   create table cron.job (jobid bigint, jobname text);
   create function cron.schedule(a text, b text, c text) returns bigint language sql as 'select 1::bigint';
   create function cron.unschedule(a bigint) returns boolean language sql as 'select true';
@@ -130,6 +135,24 @@ t('e-posta ile kayıt: yalnız davetli inceleme adresi; Google kaydı serbest', 
   if (yeni('CizimAtolyesi.Inceleme+Play@gmail.com', 'email').status !== 0) throw new Error('davetli adres reddedildi');
   if (yeni('herhangi@gmail.com', 'google').status !== 0) throw new Error('Google kaydı reddedildi');
   esit(q(`select count(*) from public.profiles p join auth.users u on u.id = p.id where u.email in ('CizimAtolyesi.Inceleme+Play@gmail.com', 'herhangi@gmail.com')`), 2, 'profil (deneme) açıldı');
+});
+
+// Bulut proje yedeği (20261209200000): özel kova, kullanıcı yalnız kendi klasöründeki izinli dosya adlarına erişir
+const yedekDene = (uid, sql) => psql(`begin; set local role authenticated; set local test.uid = '${uid}'; ${sql}; commit;`, 't');
+t('yedek kovası: özel, 15 MB, yalnız gzip / json', () => {
+  esit(q(`select public::text || ' ' || file_size_limit || ' ' || array_to_string(allowed_mime_types, ',') from storage.buckets where id = 'yedek'`), 'false 15728640 application/gzip,application/json', 'kova');
+});
+t('yedek kuralları: kendi klasörüne son / once / gun-0..6 yazar; başkasının klasörü, başka ad ve girişsiz erişim reddedilir', () => {
+  const U1 = '11111111-1111-1111-1111-111111111111', U2 = '22222222-2222-2222-2222-222222222222';
+  for (const ad of ['son', 'once', 'gun-0', 'gun-6']) if (yedekDene(U1, `insert into storage.objects (bucket_id, name) values ('yedek', '${U1}/${ad}.gz')`).status !== 0) throw new Error(ad + ' yazılamadı');
+  for (const ad of [`${U2}/son.gz`, `${U1}/gun-7.gz`, `${U1}/baska.gz`, `${U1}/alt/son.gz`, `${U1}/son.json`]) {
+    if (yedekDene(U1, `insert into storage.objects (bucket_id, name) values ('yedek', '${ad}')`).status === 0) throw new Error(ad + ' kabul edildi');
+  }
+  esit(yedekDene(U1, `select count(*) from storage.objects where bucket_id = 'yedek'`).stdout.trim(), 4, 'kendi dosyalarını görür');
+  esit(yedekDene(U2, `select count(*) from storage.objects where bucket_id = 'yedek'`).stdout.trim(), 0, 'başkası görmez');
+  esit(yedekDene(U2, `update storage.objects set metadata = '{}' where bucket_id = 'yedek' returning 1`).stdout.trim(), '', 'başkası değiştiremez');
+  esit(yedekDene(U2, `delete from storage.objects where bucket_id = 'yedek' returning 1`).stdout.trim(), '', 'başkası silemez');
+  esit(psql(`begin; set local role anon; select count(*) from storage.objects; commit;`, 't').stdout.trim(), 0, 'girişsiz görmez');
 });
 
 if (!process.exitCode) console.log('Hepsi geçti (' + n + ')');

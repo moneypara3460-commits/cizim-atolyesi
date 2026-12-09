@@ -30,6 +30,7 @@ $('google').addEventListener('click', () => {
 });
 $('logout').addEventListener('click', () => { S.logout(); location.replace(location.pathname + location.search); });
 $('restore').addEventListener('click', () => restore(false));
+$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261209d').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
 $('delok').addEventListener('input', (e) => { $('delacc').disabled = e.target.value.trim().toLocaleUpperCase('tr') !== 'SİL'; });
 $('delacc').addEventListener('click', async () => {
   const b = $('delacc'); b.disabled = true; b.textContent = 'Siliniyor…';

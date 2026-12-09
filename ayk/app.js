@@ -134,7 +134,7 @@ async function render() {
 /* ---------- 1. Projelerim ---------- */
 async function pageProjects() {
   const list = await store.list();
-  let h = `<div class="page"><h2>Projelerim</h2><div class="row"><button type="button" class="ok" data-go="yeni">+ Yeni Ayakkabı Projesi</button><label class="btn" style="margin:0">JSON yedeğinden aç<input type="file" accept=".json,application/json" data-file="import" hidden></label></div>`;
+  let h = `<div class="page"><h2>Projelerim</h2><div class="row"><button type="button" class="ok" data-go="yeni">+ Yeni Ayakkabı Projesi</button><label class="btn" style="margin:0">JSON yedeğinden aç<input type="file" accept=".json,application/json" data-file="import" hidden></label><button type="button" data-yedek-ac>☁ Bulut yedeği</button></div>`;
   if (storeKind !== 'idb') h += `<p class="iss">Tarayıcı kalıcı depolamaya izin vermiyor (gizli sekme olabilir): projeler sayfa kapanınca silinir. JSON yedeği indir.</p>`;
   if (!list.length) h += `<div class="empty"><b>Henüz proje yok</b>Yeni bir ayakkabı projesi oluşturarak başla. Projeler bu cihazda otomatik kaydedilir.</div>`;
   else h += '<div class="plist">' + list.map((q) => `<div class="pitem${S.p?.id === q.id ? ' cur' : ''}"><div class="t"><b>${esc(q.name)}</b><span class="small">${esc(q.code || 'kodsuz')} · ${esc(q.shoeType || '')} · No ${esc(q.size || '')} · ${q.pieces} parça · rev ${q.rev || 0} · ${date(q.modified)}</span></div>

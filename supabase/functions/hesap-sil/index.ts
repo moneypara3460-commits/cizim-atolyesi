@@ -1,7 +1,8 @@
 // Çizim Atölyesi: kullanıcının hesabını ve sunucudaki bütün verisini siler (Google Play hesap silme şartı).
 // İstek: POST, Authorization: Bearer <oturum>, gövde { onay: "SİL" }  →  { ok: true }
 // Silinmeden önce e-postanın SHA-256 özeti deneme_kullanildi'ya yazılır (deneme tekrarlanmasın).
-// Silinenler: auth kullanıcısı (profiles ve subscriptions bağlı olduğu için birlikte silinir).
+// Silinenler: bulut proje yedekleri (Storage "yedek" kovasındaki <uid>/ klasörü) ve auth kullanıcısı (profiles ve
+// subscriptions bağlı olduğu için birlikte silinir).
 // Kullanım sayaçları silinmez, kimliksiz "<tür>:_silinen" satırına aktarılır (hesap_sayac_devret): ortak günlük sınır
 // silme döngüsüyle sıfırlanamaz, silinen kişinin kimliği de kalmaz. Güvenlik olaylarındaki kimlik de silinir.
 // Google Play aboneliği buradan iptal edilemez: kullanıcı Google Play'den iptal eder (sayfada yazar).
@@ -36,6 +37,13 @@ Deno.serve(async (req) => {
     const h = [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
     const { error: e0 } = await admin.from('deneme_kullanildi').upsert({ email_hash: h }, { onConflict: 'email_hash' });
     if (e0) { console.error(e0); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }
+  }
+  // bulut proje yedekleri: önce dosyalar (kullanıcı silindikten sonra klasör sahipsiz kalmasın)
+  const { data: dosyalar, error: el } = await admin.storage.from('yedek').list(uid, { limit: 100 });
+  if (el) { console.error(el); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }
+  if (dosyalar && dosyalar.length) {
+    const { error: er } = await admin.storage.from('yedek').remove(dosyalar.map((f) => `${uid}/${f.name}`));
+    if (er) { console.error(er); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }
   }
   const { error: e1 } = await admin.rpc('hesap_sayac_devret', { p_uid: uid });
   if (e1) { console.error(e1); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }

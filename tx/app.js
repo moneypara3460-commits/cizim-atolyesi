@@ -77,13 +77,13 @@ async function renderHome() {
     </div>
   </div>
   <div class="card">
-    <h3><span class="sp">Projeler</span><button data-a="import">⬆ JSON içe aktar</button></h3>
+    <h3><span class="sp">Projeler</span><button type="button" data-yedek-ac>☁ Bulut yedeği</button><button data-a="import">⬆ JSON içe aktar</button></h3>
     ${list.length ? `<table>${list.map((r) => `<tr><td><b>${esc(r.name)}</b><div class="small">${date(r.modified)} · rev ${r.rev}</div></td>
       <td><span class="badge ${r.type}">${esc(T[r.type]?.label || r.type)}</span></td>
       <td style="text-align:right;white-space:nowrap"><button class="on" data-a="open" data-id="${esc(r.id)}">Aç</button>
       <button class="danger" data-a="del" data-id="${esc(r.id)}">${S.delArm === r.id ? 'Emin misin?' : 'Sil'}</button></td></tr>`).join('')}</table>`
       : '<div class="small">Henüz tekstil projesi yok.</div>'}
-    <div class="small" style="margin-top:8px">Tekstil projeleri bu tarayıcıda, makine projelerinden ayrı saklanır. Tarayıcı verisi silinirse projeler de gider; önemli işleri JSON olarak dışa aktar.</div>
+    <div class="small" style="margin-top:8px">Tekstil projeleri bu cihazda, makine projelerinden ayrı saklanır ve girişliysen Google hesabına otomatik yedeklenir (☁ Bulut yedeği). Uygulamayı silmeden önce yedeğin güncel olduğuna bak.</div>
   </div>`;
   for (const [k, v] of Object.entries(keep)) if (v) $(k).value = v;
 }

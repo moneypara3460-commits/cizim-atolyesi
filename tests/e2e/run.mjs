@@ -1151,6 +1151,112 @@ await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylar�
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Bulut proje yedeği: Şimdi yedekle (sıkıştırılmış, yalnız kendi klasörüne), uygulamayı silip yükleme taklidi → açılışta "yedek var" kartı → önizleme → geri yükleme projeleri ve son çalışmayı getirir; yeni kurulumun ilk yedeği eski yedeği "önceki kurulum" olarak saklar', 'Y-Yedek', async (a) => {
+  const { page } = a;
+  const zlib = await import('node:zlib');
+  const SB = 'https://anqfdlahimxdjovecsyk.supabase.co';
+  const UID = '0b7c5a52-1d4e-4c1b-9f0e-6a2f9a6b1c3d';
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const JWT = b64({ alg: 'none', typ: 'JWT' }) + '.' + b64({ sub: UID, role: 'authenticated' }) + '.imza';
+  const depo = new Map(), log = [];
+  const cev = (r, status, govde) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(govde) });
+  await a.ctx.route(SB + '/storage/v1/**', async (r) => {
+    const q = r.request(), u = new URL(q.url()), y = u.pathname.replace('/storage/v1/object', ''), m = q.method();
+    if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (q.headers().authorization !== 'Bearer ' + JWT) return cev(r, 403, { message: 'yetkisiz' });
+    log.push(m + ' ' + y);
+    if (m === 'POST' && y === '/list/yedek') {
+      const pre = JSON.parse(q.postData()).prefix;
+      return cev(r, 200, [...depo.entries()].filter(([k]) => k.startsWith(pre + '/')).map(([k, v]) => ({ name: k.slice(pre.length + 1), updated_at: new Date(v.at).toISOString(), metadata: { size: v.b.length } })));
+    }
+    if (m === 'POST' && y === '/copy') {
+      const b = JSON.parse(q.postData());
+      if (!depo.has(b.sourceKey)) return cev(r, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+      depo.set(b.destinationKey, { ...depo.get(b.sourceKey) }); return cev(r, 200, { Key: 'yedek/' + b.destinationKey });
+    }
+    if (m === 'DELETE' && y === '/yedek') { for (const k of JSON.parse(q.postData()).prefixes) depo.delete(k); return cev(r, 200, []); }
+    let k = /^\/yedek\/(.+)$/.exec(y);
+    if (m === 'POST' && k) {
+      expect(k[1].startsWith(UID + '/'), 'yalnız kendi klasörüne yükler: ' + k[1]);
+      expect(q.headers()['x-upsert'] === 'true' && q.headers()['content-type'] === 'application/gzip', 'üzerine yazma + gzip');
+      depo.set(k[1], { b: q.postDataBuffer(), at: Date.now() }); return cev(r, 200, { Key: 'yedek/' + k[1] });
+    }
+    k = /^\/authenticated\/yedek\/(.+)$/.exec(y);
+    if (m === 'GET' && k) {
+      if (!depo.has(k[1])) return cev(r, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+      return r.fulfill({ status: 200, contentType: 'application/gzip', headers: { 'access-control-allow-origin': '*' }, body: depo.get(k[1]).b });
+    }
+    return cev(r, 400, { message: 'beklenmeyen istek ' + m + ' ' + y });
+  });
+  const paket = (ad) => JSON.parse(zlib.gunzipSync(depo.get(UID + '/' + ad).b).toString('utf8'));
+
+  // 1) Girişli kullanıcı, iki parçalı "Masa" projesini kaydeder
+  if ((await page.evaluate(() => window.__app.parts.length)) < 2) await act(page, 'add-cylinder');
+  await act(page, 'projects'); await page.fill('#pname', 'Masa'); await act(page, 'dlg-save'); await act(page, 'dlg-close');
+  const parca = await page.evaluate(() => window.__app.parts.length);
+  await page.evaluate((jwt) => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: jwt, refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })), JWT);
+  await page.reload(); await waitReady(page);
+  await page.waitForTimeout(3600);
+  expect(!(await page.locator('#yd-kart').count()), 'telefonda proje varken "yedek var" kartı çıkmaz');
+
+  // 2) Projeler → ☁ Bulut yedeği → Şimdi yedekle
+  await act(page, 'projects'); await act(page, 'yedek-ac');
+  await page.waitForSelector('#yd [data-y="yedekle"]');
+  await waitText(page, '#yd', /Hesabında henüz yedek yok/, 15000);
+  expect(/Bu telefonda: 1 makine projesi, son çalışma \(\d+ parça\)/.test(await page.locator('#yd').innerText()), 'telefondaki iş özetlenir');
+  await page.locator('#yd [data-y="yedekle"]').click();
+  await waitText(page, '#yd-durum', /Son yedek/, 20000);
+  await waitText(page, '#yd-liste', /En son yedek/, 10000);
+  expect(depo.has(UID + '/son.gz'), 'son.gz yüklendi');
+  expect([...depo.keys()].some((k) => /\/gun-[0-6]\.gz$/.test(k)), 'günlük yedek de yüklendi');
+  const p1 = paket('son.gz');
+  expect(p1.tur === 'cizim-atolyesi-yedek' && JSON.parse(p1.ls['cizim:projects']).Masa, 'yedekte Masa projesi var');
+  expect(!JSON.stringify(p1).includes(JWT) && !p1.ls['cizim:oturum'], 'oturum anahtarı yedeğe girmez');
+  expect(depo.get(UID + '/son.gz').b.length < JSON.stringify(p1).length, 'sıkıştırılmış');
+  const yuklemeSayisi = log.filter((x) => x.startsWith('POST /yedek/')).length;
+  // değişiklik yokken otomatik yedek yeniden yüklemez
+  await page.evaluate(async () => { const Y = await import('/yedek/yedek.js?v=20261209d'); window.__yd = await Y.yedekle(); });
+  expect((await page.evaluate(() => window.__yd.durum)) === 'ayni', 'değişiklik yok: yükleme yapılmaz');
+  expect(log.filter((x) => x.startsWith('POST /yedek/')).length === yuklemeSayisi, 'ek yükleme yok');
+  await page.locator('#yd [data-y="kapat"]').click();
+
+  // 3) Uygulama silinip yeniden yüklendi: telefon boş, oturum yeniden açıldı
+  await page.evaluate(async (jwt) => {
+    localStorage.clear();
+    localStorage.setItem('cizim:guideSeen', '1'); localStorage.setItem('cizim:workspace', 'makine');
+    localStorage.setItem('cizim:auto', JSON.stringify({ projName: '', snap: JSON.stringify({ parts: [], sel: -1, nextId: 1 }) }));
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: jwt, refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    for (const ad of ['cizim-tx', 'cizim-ayk']) await new Promise((r) => { const q = indexedDB.deleteDatabase(ad); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+  }, JWT);
+  await page.reload(); await waitReady(page);
+  expect((await page.evaluate(() => window.__app.parts.length)) === 0, 'yeni kurulum boş');
+  await page.waitForSelector('#yd-kart', { timeout: 15000 });
+  expect(/Hesabında proje yedeği var/.test(await page.locator('#yd-kart').innerText()), 'açılışta yedek kartı');
+  expect(log.filter((x) => x.startsWith('POST /yedek/')).length === yuklemeSayisi, 'boş telefon hesaptaki yedeği ezmez');
+  await page.locator('#yd-kart [data-k="evet"]').click();
+  await waitText(page, '#yd-onizle', /Bu yedekte: 1 makine projesi, son çalışma/, 15000);
+  expect(/silinmez/.test(await page.locator('#yd-onizle').innerText()), 'birleştirme açıklaması');
+  await Promise.all([page.waitForNavigation({ timeout: 20000 }), page.locator('#yd-onizle [data-y="yukle"]').click()]);
+  await waitReady(page);
+  expect((await page.evaluate(() => window.__app.parts.length)) === parca, 'son çalışma geri geldi (' + parca + ' parça)');
+  expect(await page.evaluate(() => !!JSON.parse(localStorage.getItem('cizim:projects')).Masa), 'Masa projesi geri geldi');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:yedek')).teklif) === 'yuklendi', 'kart bir daha sorulmaz');
+  await page.waitForTimeout(3600);
+  expect(!(await page.locator('#yd-kart').count()), 'geri yüklemeden sonra kart yok');
+
+  // 4) Yeni kurulumun ilk yedeği: hesaptaki eski yedek önce "önceki kurulum" olarak saklanır
+  await act(page, 'add-sphere');
+  await page.waitForTimeout(700);
+  await act(page, 'projects'); await act(page, 'yedek-ac');
+  await page.locator('#yd [data-y="yedekle"]').click();
+  await waitText(page, '#yd-liste', /Önceki kurulumdan kalan yedek/, 20000);
+  expect(log.includes('POST /copy') && depo.has(UID + '/once.gz'), 'once.gz kopyalandı');
+  expect(JSON.parse(paket('once.gz').ls['cizim:auto']).snap === JSON.parse(p1.ls['cizim:auto']).snap, 'önceki yedek değişmeden saklandı');
+  expect(JSON.parse(JSON.parse(paket('son.gz').ls['cizim:auto']).snap).parts.length === parca + 1, 'son yedek yeni parçayı içerir');
+  await page.locator('#yd [data-y="kapat"]').click();
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.startsWith(SB + '/storage/v1/')));
+}, { view: { ...DESK, yedek: true }, allowErr: [/Failed to load resource: the server responded with a status of 400/] });
+
 await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça modelin yanına ve zemine konur, Montaj sekmesi açılır', 'C-StepYanina', async (a) => {
   const { page } = a;
   await tab(page, 'occt');
