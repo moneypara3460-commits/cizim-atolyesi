@@ -177,6 +177,7 @@ const CMDS = [
   C('Tasarım', 'Kare delik aç', '', 'delik kare cep', { act: 'hole-square' }, 'sqhole'),
   C('Tasarım', '2B çizim', 'AutoCAD tarzı çizim, DXF', '2b çizim dxf autocad', { act: 'cad2d' }, 'draw'),
   C('Tasarım', 'Tarama / STL içe aktar', 'STL, OBJ, PLY, GLB → düzenlenebilir CAD ya da ağ', 'tarama stl obj ply glb içe aktar mesh ağ fotogrametri photo cad tersine mühendislik', { act: 'scan-import' }, 'cube'),
+  C('Tasarım', 'Ürün Kataloğu', 'Standart ölçülü hırdavat: cıvata, somun, pul, dişli çubuk (ISO / DIN)', 'ürün katalog katalogu hırdavat nalbur cıvata civata vida alyan imbus somun pul rondela grover dişli çubuk saplama setskur iso din standart parça kütüphane', { act: 'katalog' }, 'cube'),
   C('Tasarım', 'Makine elemanları', 'Standart ölçülü IEC motor, UCP / UCF rulman, NMRV redüktör, ayak, tekerlek, sigma profil', 'makine eleman motor elektrik motoru rulman yatak ucp ucf redüktör sonsuz vida nmrv ayak teker tekerlek sigma profil kütüphane hazır parça', { act: 'elemanlar' }, 'gear'),
   C('Tasarım', 'Tek fotoğraftan tahmini model', 'Yapay zekâ ile kaba 3B model (internet, giriş gerekir)', 'fotoğraf foto resim tahmini model yapay zeka 3b photo', { act: 'photo-model' }, 'eye'),
   C('Tasarım', 'Sunum görünümü', 'SolidWorks gibi açık zemin, gölge, yansıma ve gerçek malzeme görünüşü (aç / kapat)', 'sunum görünüm gerçekçi render gölge malzeme parlak solidworks fotoğraf beyaz zemin', { act: 'sunum' }, 'eye'),

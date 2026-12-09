@@ -982,6 +982,71 @@ await T('Makine elemanları: kütüphaneden UCP205 ve IEC 80M B3 motor eklenir; 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu: atölye diliyle arama ("m8 alyan 30", "DIN 933 M12", "grover m10", "mercimek m6"), standart ölçü kartı ve kaynak, çizime ekle (standart bilgisi, diş, doğru baş ölçüsü), favori ve son kullanılanlar kalıcı, kayıttan geri gelir', 'V-Katalog', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  // 1) "m8 alyan 30" → ISO 4762 M8×30
+  await page.fill('#ktl-q', 'm8 alyan 30');
+  await page.waitForFunction(() => /Alyan başlı/.test(document.querySelector('#ktl-ic .urun')?.innerText || ''));
+  await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === 'M8' && (await page.inputValue('#ktl-boy')) === '30', 'M8 ve 30 seçili');
+  let tbl = await page.locator('#ktl table').innerText();
+  expect(/ISO 4762/.test(tbl) && /Baş çapı dk\s*13/.test(tbl) && /Alyan ağzı s\s*6/.test(tbl), 'ISO 4762 M8 kartı: ' + tbl);
+  expect(/Kaynak:/.test(await page.locator('#ktl .kart').innerText()), 'kaynak yazıyor');
+  await page.locator('#ktl [data-a="fav"]').click();
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  // 2) "DIN 933 M12" → ISO 4017, anahtar ağzı 18 (ISO), boy seç
+  await page.locator('#ktl [data-a="geri"]').click();
+  await page.fill('#ktl-q', 'DIN 933 M12'); await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  tbl = await page.locator('#ktl table').innerText();
+  expect(/ISO 4017/.test(tbl) && /Anahtar ağzı s\s*18/.test(tbl) && /Baş yüksekliği k\s*7,5/.test(tbl), 'ISO 4017 M12: ' + tbl);
+  await page.selectOption('#ktl-boy', '40');
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  // 3) yaylı pul ve mercimek başlı vida
+  for (const [q, beklenen] of [['grover m10', /DIN 127 B/], ['mercimek m6', /ISO 7380-1/]]) {
+    await page.locator('#ktl [data-a="geri"]').click();
+    await page.fill('#ktl-q', q); await page.press('#ktl-q', 'Enter');
+    await page.waitForSelector('#ktl [data-a="ekle"]');
+    expect(beklenen.test(await page.locator('#ktl table').innerText()), q);
+    await page.locator('#ktl [data-a="ekle"]').click();
+    await page.waitForTimeout(600);
+  }
+  await page.locator('#ktl [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, mode: q.mode, aux: !!q.aux, std: q.std, th: q.threads ? q.threads.map((t) => [t.yan, t.olcu, t.boy]) : null, h: q.h, n: q.pts ? q.pts.length : 0 })), n0);
+  const ana = y.filter((q) => !q.aux);
+  expect(ana.length === 4, 'dört ürün: ' + JSON.stringify(ana.map((q) => q.std)));
+  expect(ana[0].std.aile === 'iso4762' && ana[0].std.yazi === 'M8×30' && JSON.stringify(ana[0].th) === '[["dis","M8",28]]', 'alyan vida (diş boyu b = 2d + 12 = 28): ' + JSON.stringify(ana[0]));
+  expect(ana[1].std.aile === 'iso4017' && ana[1].std.yazi === 'M12×40' && ana[1].th[0][2] === 40, 'altıgen cıvata tam dişli: ' + JSON.stringify(ana[1]));
+  const bas = y[y.indexOf(ana[1]) + 1];
+  expect(bas.aux && bas.mode === 'extrude' && Math.abs(bas.h - 7.5) < 1e-9, 'altıgen baş k = 7,5: ' + JSON.stringify(bas));
+  expect(ana[2].std.aile === 'din127' && Math.abs(ana[2].h - 2.2) < 1e-9 && ana[2].n === 82, 'yarıklı yaylı pul: ' + JSON.stringify(ana[2]));
+  expect(ana[3].std.aile === 'iso7380' && ana[3].mode === 'revolve', 'mercimek baş döndürme: ' + JSON.stringify(ana[3]));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000), 'model çizildi');
+  // parça listesi (teknik resim) standart yazısını kullanır
+  // favori ve son kullanılanlar kalıcı
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => !q.aux).map((q) => q.std && q.std.yazi), n0);
+  expect(JSON.stringify(g) === JSON.stringify(['M8×30', 'M12×40', 'Ø10,2 / Ø18,1 × 2,2', 'M6×' + g[3].split('×')[1]]), 'kayıttan geri geldi: ' + JSON.stringify(g));
+  await act(page, 'katalog'); await page.waitForSelector('#ktl');
+  await page.locator('#ktl [data-a="grup"][data-v="fav"]').click();
+  expect(/Alyan başlı/.test(await page.locator('#ktl-ic').innerText()), 'favori kaldı');
+  await page.locator('#ktl [data-a="grup"][data-v="son"]').click();
+  const son = await page.locator('#ktl-ic').innerText();
+  expect(/ISO 7380-1 M6/.test(son) && /ISO 4017 M12×40/.test(son) && son.indexOf('ISO 7380-1') < son.indexOf('ISO 4017'), 'son kullanılanlar (en yeni üstte): ' + son);
+  // bulunamayan ürün: dürüst cümle
+  await page.fill('#ktl-q', 'pompa motoru 5 kw');
+  await page.waitForFunction(() => /bulunamadı/.test(document.querySelector('#ktl-ic').innerText));
+  await page.locator('#ktl [data-a="kapat"]').click();
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça modelin yanına ve zemine konur, Montaj sekmesi açılır', 'C-StepYanina', async (a) => {
   const { page } = a;
   await tab(page, 'occt');

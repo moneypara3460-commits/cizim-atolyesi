@@ -74,6 +74,7 @@ import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=2026
 import { createMekaUI } from './meka/ui.js?v=20261204a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
+import { openKatalog } from './katalog/ui.js?v=20261209b';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261209b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -4060,13 +4061,18 @@ function holeMouthNear(pt, n) {
 }
 function faceStdPart() {
   if (!face) return;
-  const t = STD.tarif({ tur: cp.spTur, olcu: cp.spOlcu, boy: cp.spBoy });
+  faceTarifEkle(STD.tarif({ tur: cp.spTur, olcu: cp.spOlcu, boy: cp.spBoy }), cp.spTur === 'vida');
+}
+// Standart parça tarifini (stdparca / Ürün Kataloğu) seçili yüzeye koyar; delik ağzı yakınsa deliğin eksenine ortalar.
+// basliVida: kademeli delikte başı kademenin tabanına oturt
+function faceTarifEkle(t, basliVida) {
+  if (!face) return;
   const snap = holeMouthNear(face.point, face.normal);
   const saved = face.point.clone();
   if (snap) {
     face.point.copy(snap.mouth);
     // kademeli delikte vida başı kademenin tabanına oturur
-    if (snap.kademe && cp.spTur === 'vida') face.point.addScaledVector(face.normal, -snap.kademe);
+    if (snap.kademe && basliVida) face.point.addScaledVector(face.normal, -snap.kademe);
   }
   commit();
   let main = null;
@@ -4133,8 +4139,8 @@ function elemanEkle(o, yer = null, sessiz = false) {
   toast(e.bilgi.ad + ' eklendi');
   return main;
 }
-function stdSerbestEkle(o) {
-  const t = STD.tarif(o);
+function stdSerbestEkle(o) { tarifEkle(STD.tarif(o)); }
+function tarifEkle(t) {
   const kay = -Math.min(...t.parcalar.map((sp) => sp.taban));   // en alt nokta zemine
   const dx = besideModel(0);
   commit();
@@ -6063,6 +6069,14 @@ document.addEventListener('click', (e) => {
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
   if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
+  if (act === 'katalog') {
+    openKatalog({
+      toast,
+      // yüzey seçiliyse yüzeye (delik ağzına), değilse modelin yanına; başlı vidalar kademeli delikte kademeye oturur
+      ekle: (t) => { if (face) faceTarifEkle(t, ['iso4762', 'iso4017', 'iso7380'].includes(t.std && t.std.aile)); else { tarifEkle(t); toast(t.ad + ' eklendi'); } },
+    });
+    return;
+  }
   if (act === 'elemanlar') { openElemanlar({ ekle: elemanEkle, toast, stepAl: () => { document.getElementById('elm')?.remove(); occtUI.act('oc-step-yanina'); } }); return; }
   if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
