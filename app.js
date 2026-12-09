@@ -27,7 +27,7 @@ import { ustaGozu } from './ustagozu.js?v=20261205c';
 import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261204c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
-import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261206b';
+import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
 import { createWeldUI, newPlan as newWeldPlan } from './weld-ui.js?v=20261205c';
 import { createKalipUI, RENK as KALIP_RENK } from './kalip-ui.js?v=20261205c';
 import { drawWeldSymbol, METHODS as WELD_METHODS } from './welds.js?v=20261205c';
@@ -70,13 +70,13 @@ import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
-import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261206a';
+import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261206f'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261209a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -2705,7 +2705,15 @@ var muhAraclar = aracKatmani({
   komutlar: muhKomutlar, sekmeVar: (k) => TABS.some(([t]) => t === k), komutVar: (id) => !!commandRegistry.get(id),
   montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
   yukTesti: (g) => yukTesti(ownItems().map((it) => { const q = parts.find((x) => x.id === it.id); return { id: it.id, name: it.name, tris: it.tris, matId: partMat(q || it.p).id }; }), MATERIALS, g, cozWorker),
-  saseBilgisi: (g = {}) => { const p = hasSel() ? cur() : null; if (!p || p.type !== 'frame' || p.fr !== 'serbest') return { hata: 'Önce Kendin çiz ile oluşturulmuş serbest bir şase seç.' }; if (!Array.isArray(p.dg) || !p.dg.length || !Array.isArray(p.ck) || !p.ck.length) return { hata: 'Seçili şasenin çiziminde bağlı profil yok.' }; return saseAIozeti(frameCalc(p), g, p); },
+  saseBilgisi: (g = {}) => {
+    // şase: verilen kimlik → seçili parça → projedeki tek serbest şase
+    const serbest = (q) => q && q.type === 'frame' && q.fr === 'serbest';
+    const hepsi = parts.filter((q) => serbest(q) && !q.hidden);
+    const p = Number.isInteger(g.id) ? parts.find((q) => q.id === g.id) : hasSel() && serbest(cur()) ? cur() : hepsi.length === 1 ? hepsi[0] : null;
+    if (!serbest(p)) return { hata: hepsi.length > 1 ? 'Projede birden çok serbest şase var: id ver ya da kullanıcıdan birini seçmesini iste. Şaseler: ' + hepsi.map((q) => q.id + ' ' + (q.name || 'Şase')).join(', ') : 'Projede Kendin çiz ile oluşturulmuş serbest bir şase yok.' };
+    if (!Array.isArray(p.dg) || !p.dg.length || !Array.isArray(p.ck) || !p.ck.length) return { hata: 'Şasenin çiziminde bağlı profil yok.' };
+    return { parca_id: p.id, parca_adi: p.name || 'Şase', ...saseAIozeti(frameCalc(p), g, p) };
+  },
   dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
 });
 function muhendisAc() {
@@ -6987,7 +6995,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();

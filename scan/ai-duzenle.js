@@ -34,6 +34,7 @@ export function duzenUygula(parts, sonuc, yeniId, varsayilan = {}, boydan = 0) {
   let list = parts.map((p) => ({ ...p }));
   const eklenen = [];
   let silinen = 0, degisen = 0, atlanan = 0;
+  const sase = new Map();   // serbest şase kimliği → { n0, c0, sil } (özgün düğüm / çubuk sayısı, silinecek çubuklar)
   for (const o of (sonuc && Array.isArray(sonuc.ops) ? sonuc.ops : [])) {
     if (o.action === 'add') {
       const conv = photoToParts({ parts: [o.part] }, null, 'x', { yerinde: true, boydan });
@@ -49,26 +50,34 @@ export function duzenUygula(parts, sonuc, yeniId, varsayilan = {}, boydan = 0) {
     }
     const p = list.find((q) => q.id === o.id);
     if (!p) { atlanan++; continue; }
-    if (o.action === 'frame_move_node') {
-      if (p.type !== 'frame' || p.fr !== 'serbest' || !Array.isArray(p.dg) || !Array.isArray(p.dg[o.node_id])) { atlanan++; continue; }
-      const x = sayi(o.x) ? r2(o.x) : p.dg[o.node_id][0], y = sayi(o.y) ? r2(o.y) : p.dg[o.node_id][1];
-      if (x === p.dg[o.node_id][0] && y === p.dg[o.node_id][1]) { atlanan++; continue; }
-      p.dg = p.dg.map((q) => Array.isArray(q) ? q.slice() : q);
-      p.dg[o.node_id] = [x, y];
-      degisen++;
-    } else if (o.action === 'frame_add_member') {
+    if (o.action === 'frame_move_node' || o.action === 'frame_add_member' || o.action === 'frame_delete_member') {
+      // serbest şase: indeksler yapay zekânın gördüğü ÖZGÜN çizimin indeksleridir. Silinen çubuklar işaretlenir,
+      // sonda topluca çıkarılır (önceki silme sonraki indeksleri kaydırmasın); üst üste gelen düğümler birleştirilir.
       if (p.type !== 'frame' || p.fr !== 'serbest' || !Array.isArray(p.dg) || !Array.isArray(p.ck)) { atlanan++; continue; }
-      const a = o.start_node, b = o.end_node;
-      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= p.dg.length || b >= p.dg.length || a === b) { atlanan++; continue; }
-      const duplicate = p.ck.some((q) => Array.isArray(q) && ((q[0] === a && q[1] === b) || (q[0] === b && q[1] === a)));
-      if (duplicate) { atlanan++; continue; }
-      p.ck = p.ck.map((q) => Array.isArray(q) ? q.slice() : q);
-      p.ck.push([a, b]);
-      degisen++;
-    } else if (o.action === 'frame_delete_member') {
-      if (p.type !== 'frame' || p.fr !== 'serbest' || !Array.isArray(p.ck) || !Number.isInteger(o.member_index) || o.member_index < 0 || o.member_index >= p.ck.length) { atlanan++; continue; }
-      p.ck = p.ck.map((q) => Array.isArray(q) ? q.slice() : q);
-      p.ck.splice(o.member_index, 1);
+      let S = sase.get(p.id);
+      if (!S) {
+        S = { n0: p.dg.length, c0: p.ck.length, sil: new Set() };
+        sase.set(p.id, S);
+        p.dg = p.dg.map((q) => (Array.isArray(q) ? q.slice() : q));
+        p.ck = p.ck.map((q) => (Array.isArray(q) ? q.slice() : q));
+      }
+      const dugumOk = (i) => Number.isInteger(i) && i >= 0 && i < S.n0 && Array.isArray(p.dg[i]);
+      if (o.action === 'frame_move_node') {
+        if (!dugumOk(o.node_id)) { atlanan++; continue; }
+        const q = p.dg[o.node_id], x = sayi(o.x) ? r2(o.x) : q[0], y = sayi(o.y) ? r2(o.y) : q[1];
+        if (x === q[0] && y === q[1]) { atlanan++; continue; }
+        p.dg[o.node_id] = [x, y];
+      } else if (o.action === 'frame_add_member') {
+        const a = o.start_node, b = o.end_node;
+        if (!dugumOk(a) || !dugumOk(b) || a === b) { atlanan++; continue; }
+        const ayni = p.ck.some((q, k) => !S.sil.has(k) && Array.isArray(q) && ((q[0] === a && q[1] === b) || (q[0] === b && q[1] === a)));
+        if (ayni) { atlanan++; continue; }
+        p.ck.push([a, b]);
+      } else {
+        const k = o.member_index;
+        if (!Number.isInteger(k) || k < 0 || k >= S.c0 || S.sil.has(k)) { atlanan++; continue; }
+        S.sil.add(k);
+      }
       degisen++;
     } else if (o.action === 'delete') {
       // parçaya bağlı yardımcı parçalar (delik kademeleri, kabuk boşluğu) onunla gider
@@ -93,7 +102,40 @@ export function duzenUygula(parts, sonuc, yeniId, varsayilan = {}, boydan = 0) {
       if (n) degisen++; else atlanan++;
     } else atlanan++;
   }
+  for (const [id, S] of sase) {
+    const p = list.find((q) => q.id === id);
+    if (p) saseToparla(p, S.sil);
+  }
   return { parts: list, eklenen, silinen, degisen, atlanan };
+}
+
+// Şase düzenlemesinin sonu: işaretli çubuklar çıkar; 0,5 mm içinde üst üste gelen düğümler birleşir (önceki indeks
+// kalır), boyu sıfırlanan ya da tekrarlanan çubuk atılır, birleşip boşta kalan düğüm silinir ve indeksler düzeltilir.
+function saseToparla(p, sil) {
+  const dg = p.dg, esle = dg.map((_, i) => i);
+  for (let i = 0; i < dg.length; i++) {
+    if (!Array.isArray(dg[i])) continue;
+    for (let j = 0; j < i; j++) {
+      if (esle[j] !== j || !Array.isArray(dg[j])) continue;
+      if (Math.hypot(dg[i][0] - dg[j][0], dg[i][1] - dg[j][1]) < 0.5) { esle[i] = j; break; }
+    }
+  }
+  const birlesen = new Set(esle.map((v, i) => (v !== i ? i : -1)).filter((i) => i >= 0));
+  const yeniNo = [];
+  let n = 0;
+  for (let i = 0; i < dg.length; i++) yeniNo[i] = birlesen.has(i) ? -1 : n++;
+  const gor = new Set(), ck = [];
+  p.ck.forEach((c, k) => {
+    if (sil.has(k) || !Array.isArray(c)) return;
+    const a = yeniNo[esle[c[0]]], b = yeniNo[esle[c[1]]];
+    if (!(a >= 0 && b >= 0) || a === b) return;
+    const anahtar = Math.min(a, b) + '-' + Math.max(a, b);
+    if (gor.has(anahtar)) return;
+    gor.add(anahtar);
+    ck.push(c.length > 2 ? [a, b, ...c.slice(2)] : [a, b]);
+  });
+  p.dg = dg.filter((_, i) => !birlesen.has(i));
+  p.ck = ck;
 }
 
 // Kullanıcıya kısa özet

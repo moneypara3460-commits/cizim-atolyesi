@@ -44,7 +44,7 @@ export function esitMi(a: string, b: string): boolean {
 export function aiHataMesaji(status: number, out: any): string {
   const tip = String(out?.error?.type || ''), msg = String(out?.error?.message || '').toLowerCase();
   let m: string;
-  if (/credit balance|billing|purchase credits/.test(msg)) m = 'Yapay zekâ hizmetinin kullanım bakiyesi bitti; bakiye yüklenince yeniden çalışır.';
+  if (/credit balance|billing|purchase credits/.test(msg)) m = 'Yapay zekâ şu an kullanılamıyor (bakımda). Uygulamanın diğer bölümleri çalışıyor; biraz sonra tekrar dene.';
   else if (status === 429 || tip === 'rate_limit_error') m = 'Yapay zekâ şu an çok yoğun. 1–2 dakika sonra tekrar dene.';
   else if (status === 529 || tip === 'overloaded_error') m = 'Yapay zekâ şu an çok yoğun. 1–2 dakika sonra tekrar dene.';
   else if (status === 401 || status === 403 || tip === 'authentication_error' || tip === 'permission_error') m = 'Yapay zekâ hizmetine bağlanılamadı (sunucu anahtarı). Lütfen bize bildir.';

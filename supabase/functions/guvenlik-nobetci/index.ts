@@ -16,6 +16,9 @@ const AD: Record<string, string> = {
   ai_toplam_sinir: 'Günlük toplam yapay zekâ sınırına ulaşıldı',
   istek_kisi_sinir: 'Kişisel istek sınırını aşma denemesi (ör. satın alma doğrulama)',
   istek_toplam_sinir: 'Günlük toplam istek sınırına ulaşıldı (ör. satın alma doğrulama)',
+  ai_bakiye_bitti: '⚠️ Yapay zekâ (Anthropic) bakiyesi bitti: AI özellikleri çalışmıyor, console.anthropic.com → Billing\'den yükle',
+  ai_butce_doldu: 'Günlük yapay zekâ bütçesi doldu (AI_GUNLUK_USD): AI yarına kadar dinlenmede',
+  ai_kisi_butce: 'Bir kullanıcı günlük yapay zekâ bütçesine ulaştı',
 };
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
 
@@ -40,8 +43,8 @@ Deno.serve(async (req) => {
     .map(([t, n]) => `<li>${esc(AD[t] || t)}: <b>${n}</b></li>`).join('');
   const html = r.test
     ? '<p>Güvenlik nöbetçisi çalışıyor. Şüpheli bir hareket olursa bu adrese uyarı gelecek.</p>'
-    : `<p>Son 1 saatte Çizim Atölyesi'nde olağandışı hareket görüldü. Saldırılar engellendi; bilgin olsun diye yazıyorum.</p>
-       <ul>${satirlar}<li>Yeni açılan hesap: <b>${r.yeni_hesap}</b></li></ul>
+    : `<p>${r.olaylar?.ai_bakiye_bitti || r.olaylar?.ai_butce_doldu ? 'Yapay zekâ hizmetiyle ilgili bir uyarı var; ayrıntı aşağıda.' : "Son 1 saatte Çizim Atölyesi'nde olağandışı hareket görüldü. Saldırılar engellendi; bilgin olsun diye yazıyorum."}</p>
+       <ul>${satirlar}<li>Yeni açılan hesap: <b>${r.yeni_hesap}</b></li><li>Bugünkü yapay zekâ harcaması: <b>${Number(r.ai_bugun_usd || 0).toFixed(2)} $</b></li></ul>
        <p>Ayrıntı: Supabase → CIZIM-ATOLYESI → Table Editor → guvenlik_olaylari</p>`;
 
   const res = await fetch('https://api.resend.com/emails', {
@@ -50,7 +53,7 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       from: 'Çizim Atölyesi Güvenlik <onboarding@resend.dev>',
       to: [to],
-      subject: r.test ? '✅ Güvenlik nöbetçisi kuruldu' : `⚠️ Çizim Atölyesi: ${r.olay_say} şüpheli hareket`,
+      subject: r.test ? '✅ Güvenlik nöbetçisi kuruldu' : r.olaylar?.ai_bakiye_bitti ? '⚠️ Çizim Atölyesi: yapay zekâ bakiyesi bitti' : r.olaylar?.ai_butce_doldu ? '⚠️ Çizim Atölyesi: günlük yapay zekâ bütçesi doldu' : `⚠️ Çizim Atölyesi: ${r.olay_say} şüpheli hareket`,
       html,
     }),
   });
