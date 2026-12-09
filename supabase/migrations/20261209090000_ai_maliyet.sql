@@ -62,3 +62,37 @@ begin
   end if;
   return jsonb_build_object('gonder', false, 'olay_say', olay_say, 'yeni_hesap', yeni_hesap);
 end $$;
+
+-- Yönetici hesapları (uygulama sahibi): AI sınırsız. Kimlik eklemek: insert into public.ai_yonetici values ('<uuid>');
+create table if not exists public.ai_yonetici (uid uuid primary key);
+alter table public.ai_yonetici enable row level security;
+revoke all on public.ai_yonetici from anon, authenticated;
+
+-- AI Mühendis hakkı: yalnız ücretli abonelik ya da deneme süresi. Günlük SORU sınırı (araç turları soru sayılmaz).
+-- p_yeni_soru: bu istek yeni bir sorunun ilk çağrısı mı. p_sinirsiz ya da ai_yonetici: sınırsız.
+-- Dönüş: { izin, durum: 'ucretli' | 'deneme' | 'kapali', kalan, sinirsiz }
+create or replace function public.ai_muhendis_hak(p_uid uuid, p_yeni_soru boolean, p_deneme_soru int, p_ucretli_soru int, p_sinirsiz boolean default false)
+returns jsonb language plpgsql security definer set search_path to '' as $$
+declare paid boolean; trial boolean; sinirsiz boolean; lim int; v_who text; adet int; durum text;
+begin
+  sinirsiz := p_sinirsiz or exists (select 1 from public.ai_yonetici y where y.uid = p_uid);
+  paid := sinirsiz or exists (
+    select 1 from public.subscriptions s
+    where s.user_id = p_uid and not s.superseded and s.expires_at > now()
+      and s.state in ('SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED'));
+  trial := exists (select 1 from public.profiles p where p.id = p_uid and p.trial_ends_at > now());
+  if not paid and not trial then return jsonb_build_object('izin', false, 'durum', 'kapali', 'kalan', 0, 'sinirsiz', false); end if;
+  durum := case when paid then 'ucretli' else 'deneme' end;
+  lim := case when paid then p_ucretli_soru else p_deneme_soru end;
+  v_who := left('msoru:' || p_uid::text, 80);
+  perform pg_advisory_xact_lock(hashtext(v_who || current_date::text));
+  select coalesce(sum(u.n), 0) into adet from public.ai_usage u where u.day = current_date and u.who = v_who;
+  if p_yeni_soru then
+    if not sinirsiz and adet >= lim then return jsonb_build_object('izin', false, 'durum', durum, 'kalan', 0, 'sinirsiz', false); end if;
+    insert into public.ai_usage as u (day, who, n) values (current_date, v_who, 1)
+      on conflict (day, who) do update set n = u.n + 1;
+    adet := adet + 1;
+  end if;
+  return jsonb_build_object('izin', true, 'durum', durum, 'kalan', case when sinirsiz then 999 else greatest(lim - adet, 0) end, 'sinirsiz', sinirsiz);
+end $$;
+revoke all on function public.ai_muhendis_hak(uuid, boolean, int, int, boolean) from public, anon, authenticated;
