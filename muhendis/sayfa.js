@@ -4,7 +4,7 @@
 import { openMuhendis, baglamIzni } from './ui.js?v=20261209b';
 import { sayfaAraclari } from './araclar.js?v=20261205a';
 import { ara, dizinle } from '../yardim/ara.js?v=20261129a';
-import { KONULAR } from '../yardim/konular.js?v=20261204b';
+import { KONULAR } from '../yardim/konular.js?v=20261209b';
 
 const bolum = new URL(import.meta.url).searchParams.get('b') === 'ayakkabi' ? 'ayakkabi' : 'tekstil';
 const $ = (s) => document.querySelector(s);
