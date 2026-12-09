@@ -171,7 +171,7 @@ async function makineAc(p) {
   await p.waitForTimeout(500);
 }
 
-await R.test('Ücretsiz sürüm (makine): ileri sekmeler kilitli kart, temel sekmeler açık; CAD dosyaları paket penceresi; teknik resim PDF ve PNG işaretli iner; 4. proje paket ister, var olan kaydedilir; AI sunucuya gitmez', async () => {
+await R.test('Ücretsiz sürüm (makine): ileri sekmeler kilitli kart, temel sekmeler açık; CAD dosyaları paket penceresi; teknik resim PDF ve PNG işaretli iner; 4. proje paket ister, var olan kaydedilir; AI sunucuya gitmez, soru telefonda cevaplanır', async () => {
   const { ctx, p, state, errs } = await ctxWith();
   await makineAc(p);
   expect(await p.evaluate(() => window.__cizimYetki.durum) === 'ucretsiz', 'durum');
@@ -223,7 +223,8 @@ await R.test('Ücretsiz sürüm (makine): ileri sekmeler kilitli kart, temel sek
   await p.waitForSelector('#ca-paket');
   expect((await p.textContent('#ca-paket')).includes('AI Mühendis'), 'AI penceresi');
   expect(!state.calls.some((c) => c.includes('ai-muhendis')), 'AI isteği gitmedi: ' + state.calls);
-  expect((await p.inputValue('#muh-k')) === 'Bu şase dayanır mı?', 'soru kutuda kaldı');
+  await p.waitForFunction(() => /Dayanım/.test(document.querySelector('#muh').innerText) && /ücretli paketlerde/.test(document.querySelector('#muh').innerText));
+  expect((await p.inputValue('#muh-k')) === '', 'soru telefondaki hesaplarla cevaplandı');
   // "Paketleri gör" Hesabım sayfasına götürür
   await p.click('#ca-paket [data-ca-paket]'); await p.waitForURL(/\/hesap\/\?bolum=makine/);
   expect(!errs.length, errs.join(' | '));

@@ -1264,6 +1264,62 @@ await T('AI Mühendis şase (kullanıcının gerçek şikâyeti): "alt profil di
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('AI Mühendis internetsiz: internet yokken soru telefondaki hesaplarla cevaplanır ve bekler, internet gelince kendiliğinden gider; kredi bitince ve ücretli değilken de yerel cevap (montaj, rehber); başarısız soru konuşmaya girmez', 'AI-Muhendis-internetsiz', async (a) => {
+  const { page, ctx } = a;
+  const istekler = [];
+  const yanitlar = [
+    { status: 200, body: { ok: true, icerik: [{ type: 'text', text: 'Yapay zekâ cevabı: ağırlık kontrol edildi.' }], bitis: 'end_turn' } },
+    { status: 502, body: { error: 'Yapay zekâ şu an kullanılamıyor (bakımda). Uygulamanın diğer bölümleri çalışıyor; biraz sonra tekrar dene.' } },
+    { status: 403, body: { error: 'Yapay zekâ özellikleri ücretli paketlerde ve deneme süresinde kullanılabilir.', kod: 'ucretli' } },
+  ];
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    istekler.push(JSON.parse(r.request().postData() || '{}'));
+    const y = yanitlar.shift();
+    await r.fulfill({ status: y.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(y.body) });
+  });
+  await page.evaluate(() => { localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })); localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:v1:bekleyen'); localStorage.removeItem('cizim:muhendis:baglam'); });
+  if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  // 1) internet yok
+  await ctx.setOffline(true);
+  await page.fill('#muh-k', 'Modelin ağırlığı ne kadar?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /Toplam: [\d.,]+ kg/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  let t = await page.locator('#muh').innerText();
+  expect(/İnternet yok/.test(t) && /Soru bekliyor/.test(t), 'yerel cevap ve bekleme notu: ' + t.slice(-400));
+  expect(istekler.length === 0, 'internet yokken istek gitmedi');
+  expect(await page.evaluate(() => localStorage.getItem('cizim:muhendis:v1:bekleyen')) === 'Modelin ağırlığı ne kadar?', 'bekleyen soru saklandı');
+  // 2) internet geldi: soru kendiliğinden gider
+  await ctx.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => /Yapay zekâ cevabı/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  expect(istekler.length === 1, 'bir istek: ' + istekler.length);
+  const son = istekler[0].mesajlar[istekler[0].mesajlar.length - 1];
+  expect(son.role === 'user' && son.content.some((b) => b.type === 'text' && b.text === 'Modelin ağırlığı ne kadar?'), 'bekleyen soru gönderildi: ' + JSON.stringify(son).slice(0, 200));
+  t = await page.locator('#muh').innerText();
+  expect(!/Soru bekliyor/.test(t) && await page.evaluate(() => localStorage.getItem('cizim:muhendis:v1:bekleyen')) === null, 'bekleme bitti');
+  // 3) kredi bitti (bakımda): montaj sorusu telefonda cevaplanır, soru konuşmaya girmez
+  await page.fill('#muh-k', 'Bu modelde çakışan parça var mı?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /Montaj ve çakışma/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  t = await page.locator('#muh').innerText();
+  expect(/Yapay zekâ şu an kullanılamıyor/.test(t) && !/\(Bu soru yanıtlanamadı\.\)/.test(t), 'kredi yok yerel cevap: ' + t.slice(-300));
+  // 4) ücretli değil: nasıl yapılır sorusu rehberden
+  await page.fill('#muh-k', 'Sac açınımı nasıl alınır?');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForFunction(() => /Rehberden/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
+  expect(/ücretli paketlerde/.test(await page.locator('#muh').innerText()), 'ücretli başlığı');
+  expect(istekler.length === 3, 'üç istek: ' + istekler.length);
+  // yerel cevaplanan sorular yapay zekâ konuşmasına girmez (sonraki soruda karışıklık olmaz)
+  await page.locator('#muh [data-a="kapat"]').click();
+  const kon = await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:muhendis:v1')).konusma);
+  const sorular = kon.filter((m) => m.role === 'user').flatMap((m) => m.content.filter((b) => b.type === 'text').map((b) => b.text));
+  expect(JSON.stringify(sorular) === JSON.stringify(['Modelin ağırlığı ne kadar?']), 'konuşmada yalnız yapay zekânın cevapladığı soru: ' + JSON.stringify(sorular));
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+}, { allowErr: [/Failed to load resource: the server responded with a status of (502|403)/] });
+
 await T('AI Mühendis 2: PDF ve video eki (video cihazda karelere ayrılır), yük testi gerçek çözücüyle, öneri önizlemesi (kaydedilmez, geçmişe girmez, düzenleme engelli), önizlemeden Uygula', 'AI-Muhendis2', async (a) => {
   const { page } = a;
   const istekler = [];
