@@ -6,6 +6,7 @@
 // Sınır (public.ai_take_user, tür "duzen"): abone günde 40; abone olmayan günde 15 (hesap 24 saatten yeniyse 5); ortak toplam 300.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { aiKapisi, aiSonrasi } from '../_shared/ai-ortak.ts';
 import { duzenIstegi, duzenTemizle, ozetTemizle } from '../_shared/duzen.ts';
 
 const CORS = {
@@ -35,6 +36,10 @@ Deno.serve(async (req) => {
   const ozet = ozetTemizle(body.parcalar);
   if (!ozet.length) return json(400, { error: 'Önce bir parça ekle.' });
 
+  const kapi = await aiKapisi(admin, uid);
+
+  if (kapi) return json(kapi.status, kapi.body);
+
   const { data: allowed, error: le } = await admin.rpc('ai_take_user', { p_uid: uid, p_kind: 'duzen', p_paid_limit: 40, p_trial_limit: 15, p_new_limit: 5, p_global: 300 });
   if (le) { console.error(le); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
   if (!allowed) return json(429, { error: 'Bugünkü yazıyla düzenleme sınırına ulaşıldı, yarın tekrar dene.' });
@@ -51,6 +56,7 @@ Deno.serve(async (req) => {
     });
   } catch (e) { console.error(e); return json(502, { error: 'Yapay zekâ servisine ulaşılamadı' }); }
   const out = await r.json().catch(() => ({}));
+  await aiSonrasi(admin, uid, 'duzen', Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', r.ok, out);
   if (!r.ok) { console.error('anthropic', r.status, out?.error?.type); return json(502, { error: aiHataMesaji(r.status, out) }); }
   const text = (out.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
   const j = /\{[\s\S]*\}/.exec(text);

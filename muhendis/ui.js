@@ -174,6 +174,9 @@ export function openMuhendis(api) {
     const metin = $('muh-k').value.trim();
     if (S.hazirlaniyor) return;
     if (!metin && !S.ekler.length) { $('muh-k').focus(); return; }
+    // ücretsiz sürüm (hesap/guard.js): AI paket ya da deneme süresi ister; yazılan soru kutuda kalır
+    const yetki = window.__cizimYetki;
+    if (yetki && !yetki.izin('ai')) { yetki.yukselt('ai'); return; }
     let h;
     try { h = await basliklar(); } catch (e) { S.hata = e.message; ciz(); return; }
     const icerik = ekBloklari(S.ekler), video = S.ekler.some((e) => e.tur === 'video');

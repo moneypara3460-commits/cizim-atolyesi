@@ -29,10 +29,10 @@ const SKIP_FILES = new Set(['App.js', 'viewerHtml.js', 'package.json', 'package-
 // Karıştırma düzeyi (CI ölçümü: hesap dosyalarında metin dizisi şifreleme CAM testini ~5 kat yavaşlattı, PDF ikili
 // metinlerini bozdu). Bu yüzden:
 //  - Arayüz dosyaları (LIGHT): adlar anlamsızlaşır + metinler şifreli diziye taşınır.
-//  - Hesap / çıktı dosyaları (geri kalan her şey): yalnız adlar anlamsızlaşır, metinler ve akış olduğu gibi kalır
+//  - Hesap / çıktı dosyaları (geri kalan her şey; hesap/yetki.js de: PDF işaretinin ikili metinleri bozulmasın): yalnız adlar anlamsızlaşır, metinler ve akış olduğu gibi kalır
 //    (performans ve PDF / DXF / G-kodu çıktıları birebir aynı).
 // Akış bozma (control flow flattening) hiçbir dosyada açılmaz: etkileşimi yavaşlatır, koruması sınırlıdır.
-const LIGHT = /^(app\.js|[a-z0-9]+-ui\.js|yeni\/.*|acilis\/.*|hesap\/(?!config\.js).*|tx\/app\.js|tx\/(sketch-ui|knit\/chart-ui|woven\/(marker|pattern)-ui)\.js|ayk\/(app|editor|ai)\.js|hand\/(ui|control|pointer)\.js|scan\/scan-ui\.js|photoimport\.js)$/;
+const LIGHT = /^(app\.js|[a-z0-9]+-ui\.js|yeni\/.*|acilis\/.*|hesap\/(?!config\.js|yetki\.js).*|tx\/app\.js|tx\/(sketch-ui|knit\/chart-ui|woven\/(marker|pattern)-ui)\.js|ayk\/(app|editor|ai)\.js|hand\/(ui|control|pointer)\.js|scan\/scan-ui\.js|photoimport\.js)$/;
 
 function tools() {
   const bases = [process.env.BUILD_TOOLS, path.join(ROOT, '.build-tools', 'node_modules')].filter(Boolean);

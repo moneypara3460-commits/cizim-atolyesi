@@ -865,7 +865,7 @@ main.addEventListener('click', async (e) => {
     return applyLast(mode, (q) => { q.modelRef.photos = q.modelRef.photos.filter((ph) => ph.id !== d.mrm); toast('Model resmi kaldırıldı'); });
   }
   if (d.open) return openProject(d.open);
-  if (d.dup) { const src = await store.get(d.dup); const imp = await store.importJSON(JSON.stringify(src)); imp.name = src.name + ' (kopya)'; await store.put(imp); toast('Kopyalandı'); return render(); }
+  if (d.dup) { if (!(await yeniProjeIzni())) return; const src = await store.get(d.dup); const imp = await store.importJSON(JSON.stringify(src)); imp.name = src.name + ' (kopya)'; await store.put(imp); toast('Kopyalandı'); return render(); }
   if (d.del) {
     if (t.dataset.arm !== '1') { t.dataset.arm = '1'; t.textContent = 'Emin misin?'; setTimeout(() => { if (t.isConnected) { t.dataset.arm = ''; t.textContent = 'Sil'; } }, 3500); return; }
     await store.remove(d.del); if (S.p?.id === d.del) { S.p = null; S.hist = []; S.fut = []; } toast('Proje silindi'); return render();
@@ -892,6 +892,7 @@ main.addEventListener('click', async (e) => {
   if (a === 'create') {
     const dr = S.newDraft; readFields('n', dr);
     if (!dr.name) { main.querySelector('[data-n="name"]').classList.add('bad'); return toast('Model adını gir'); }
+    if (!(await yeniProjeIzni())) return;
     const np = M.createProject(dr);
     if (S.newSample) { const n = addSample(np, np.material); const mat = S.lib.find((m) => m.id === np.material); for (const q of n) { M.refreshAutoAllowances(q, mat, np.method); } }
     let msg = 'Proje oluşturuldu';
@@ -998,6 +999,7 @@ main.addEventListener('change', async (e) => {
   if (d.file === 'import') {
     const file = el.files?.[0]; if (!file) return;
     if (file.size > 30 * 1024 * 1024) return toast('Dosya çok büyük (30 MB üstü)');
+    if (!(await yeniProjeIzni())) { el.value = ''; return; }
     try { const np = await store.importJSON(await file.text()); toast('İçe aktarıldı: ' + np.name); return openProject(np.id, 'parcalar'); } catch (err) { return toast('Açılamadı: ' + err.message); }
   }
   if (d.l3file || d.l3unit) return onLast3d(el, el.closest('.lastcard')?.dataset.lmode, d.l3file ? 'file' : 'unit');
@@ -1129,3 +1131,13 @@ const q = new URLSearchParams(location.search);
 if (last && !q.has('liste') && (await store.get(last))) await openProject(last, 'stampa');
 else go('projeler');
 window.__ayk = { S, store, M, G, E };   // E2E testleri için (yalnız okuma amaçlı)
+
+// Ücretsiz sürümde yeni proje sınırı (hesap/guard.js; kilit kapalıyken yok). Var olan projeler her zaman açılır ve düzenlenir.
+async function yeniProjeIzni() {
+  const y = window.__cizimYetki;
+  if (!y) return true;
+  const n = (await store.list()).length;
+  if (y.izin('proje', { adet: n, yeni: true })) return true;
+  y.yukselt('proje');
+  return false;
+}

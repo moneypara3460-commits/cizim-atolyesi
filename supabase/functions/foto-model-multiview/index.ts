@@ -4,6 +4,7 @@
 // diğer ölçüler her durumda görüntüden çıkarılmış tahmindir. Görünmeyen iç geometri uydurulmaz.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
+import { aiKapisi, aiSonrasi } from '../_shared/ai-ortak.ts';
 import { KIMLIK_ISTEGI, kimlikTemizle } from '../_shared/parca-kimlik.ts';
 import { TAMAMLA_ISTEGI, onarimTemizle, indeksHaritasi } from '../_shared/tamamla.ts';
 import { OZELLIK_ISTEGI, ozellikTemizle, disTemizle } from '../_shared/ozellik.ts';
@@ -126,6 +127,8 @@ Deno.serve(async (req) => {
   const rawAxis=typeof body.known?.axis==='string'?body.known.axis:null;
   const axis=rawAxis&&['x','y','z','diameter','length','width','height'].includes(rawAxis)?rawAxis:null;
   if(known!==null&&!axis)return json(400,{error:'Referans ölçü ekseni geçersiz.'});
+  const kapi = await aiKapisi(admin, uid);
+  if (kapi) return json(kapi.status, kapi.body);
   const {data:allowed,error:le}=await admin.rpc('ai_take_user',{p_uid:uid,p_kind:'foto',p_paid_limit:10,p_trial_limit:5,p_new_limit:2,p_global:100});
   if(le){console.error(le);return json(500,{error:'Sınır kontrolü yapılamadı'});}
   if(!allowed)return json(429,{error:'Bugünkü fotoğraftan model sınırına ulaşıldı, yarın tekrar dene.'});
@@ -141,6 +144,7 @@ Deno.serve(async (req) => {
     });
   } catch(e){console.error(e);return json(502,{error:'Yapay zekâ servisine ulaşılamadı'});}
   const out=await response.json().catch(()=>({}));
+  await aiSonrasi(admin, uid, 'foto_cok', Deno.env.get('AI_MODEL') || 'claude-sonnet-5-5', response.ok, out);
   if(!response.ok){console.error('anthropic',response.status,out?.error?.type);return json(502,{error:aiHataMesaji(response.status,out)});}
   const answer=(out.content||[]).filter((c:{type:string})=>c.type==='text').map((c:{text:string})=>c.text).join('');
   const match=/\{[\s\S]*\}/.exec(answer);

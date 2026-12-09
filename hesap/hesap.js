@@ -90,11 +90,12 @@ function renderState() {
     box.append(ul);
   }
   if (acc.onTrial) box.append(el('p', 'note', `Deneme süren devam ediyor: ${acc.trialDaysLeft} gün kaldı (${fmtDate(acc.trialEnd)} tarihine kadar). Bu sürede tüm bölümler açık.`));
-  else if (!acc.subs.length) box.append(el('p', 'note warn', 'Deneme süren doldu. Devam etmek için bir paket seç.'));
+  else if (!acc.subs.length) box.append(el('p', 'note warn', 'Deneme süren doldu. Ücretsiz sürümle devam edebilir ya da bütün özellikler için bir paket seçebilirsin.'));
   const ok = !bolum || acc.sections.includes(bolum);
-  message(bolum && !ok ? `${SECTION_NAME[bolum]} bölümünü açmak için bu bölümü içeren bir paket gerekiyor.` : '');
+  message(bolum && !ok ? `${SECTION_NAME[bolum]} şu an ücretsiz sürümde açılır. AI Mühendis, dosya çıktıları (STEP, DXF, STL, G-kodu…), sınırsız proje ve ileri analizler için bu bölümü içeren bir paket gerekiyor.` : '');
   const back = $('back');
-  back.hidden = !(geri && ok);
+  back.hidden = !geri;
+  back.textContent = ok ? 'Bölüme dön' : 'Ücretsiz sürümle devam et';
   if (geri) back.href = geri;
 }
 
@@ -171,7 +172,8 @@ async function init() {
   $('plans').hidden = false;
   if (!S.getSession()) {
     $('login').hidden = false;
-    if (bolum && !(h && h.error)) message(`${SECTION_NAME[bolum]} bölümünü açmak için giriş yap.`);
+    if (bolum && !(h && h.error)) message(`${SECTION_NAME[bolum]} ücretsiz sürümde açık. Deneme süresi ve paketler için giriş yap.`);
+    if (geri) { const f = $('free'); f.href = geri; f.hidden = false; }
     renderPlans();
     return;
   }

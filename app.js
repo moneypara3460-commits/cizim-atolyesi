@@ -45,7 +45,7 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261206e';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261209b';
 import { aracKatmani } from './muhendis/araclar.js?v=20261206e';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
@@ -76,7 +76,7 @@ import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261209a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261209b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -1417,13 +1417,18 @@ function renderPanel() {
   const p = cur();
   const idx = parts.indexOf(p);
   renderChips();
-  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" data-act="tab-${k}">${l}</button>`).join('');
+  const yetki = window.__cizimYetki;   // ücretsiz sürüm kuralları (hesap/guard.js); yoksa her şey açık
+  const kilitli = (k) => !!yetki && !yetki.izin('sekme', k);
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" data-act="tab-${k}">${l}${kilitli(k) ? ' 🔒' : ''}</button>`).join('');
   let body = '', hint = '';
   const opBtns = idx > 0 ? btn('Birleştir', 'op-add', p.op === 'add') + btn('Oyuk aç', 'op-sub', p.op === 'sub') : '';
   const snapBtns = SNAPS.map((v) => btn(v === 0 ? 'Yapışma yok' : 'Yapış ' + fmtNum(toUnit(v, settings.unit), 3), 'snap-' + v, settings.snap === v)).join('');
 
   // seçim kaldırılmışken parçaya ait sekmeler parça verisi göstermez
-  if (!hasSel() && ['dims', 'type', 'pos', 'rot', 'copy', 'shell', 'part'].includes(tab)) {
+  if (kilitli(tab)) {
+    body = yetki.sekmeKarti(tab);
+    hint = 'Ücretsiz sürüm: bu sekme paketle ya da deneme süresinde açılır. Modelin ve projelerin olduğu gibi kalır.';
+  } else if (!hasSel() && ['dims', 'type', 'pos', 'rot', 'copy', 'shell', 'part'].includes(tab)) {
     body = parts.length
       ? '<div class="lbl" style="flex:1 0 100%">Seçili parça yok. Modelde bir parçaya ya da yukarıdaki parça listesinden birine dokun.</div>'
       : '<div class="lbl" style="flex:1 0 100%">Model boş. Başlamak için bir şekil ekle (Kutu, Silindir, Küre…) ya da Kroki çiz.</div>';
@@ -5820,6 +5825,8 @@ function storeProjects(all) {
 }
 function saveProject(name) {
   const all = loadProjects();
+  const yetki = window.__cizimYetki;   // ücretsiz sürümde yeni proje sınırı; var olan proje her zaman kaydedilir
+  if (yetki && !yetki.izin('proje', { adet: Object.keys(all).length, yeni: !all[name] })) { yetki.yukselt('proje'); return; }
   all[name] = { data: snapshotSave(), at: Date.now() };
   if (storeProjects(all)) { projName = name; scheduleSave(); toast('Kaydedildi: ' + name); }
 }
@@ -6999,6 +7006,8 @@ window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() 
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();
+// ücretsiz sürüm durumu (hesap/guard.js) belli olunca sekme kilitleri güncellenir
+if (window.__cizimYetki) window.__cizimYetki.bekle().then(() => renderPanel()).catch(() => {});
 updateToolbar();
 rebuild(true);
 edgesBroken = !selfTestEdges();

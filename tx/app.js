@@ -564,6 +564,7 @@ document.addEventListener('click', async (e) => {
       // tür seçimi yerinde güncellenir (yeniden çizim yok: yazılan proje adı kaybolmaz)
       case 'type': S.newType = b.dataset.v; document.querySelectorAll('[data-a="type"]').forEach((x) => x.classList.toggle('on', x.dataset.v === S.newType)); $('np-desc').textContent = TYPE_DESC[S.newType]; return;
       case 'create': {
+        if (!(await yeniProjeIzni())) return;
         const np = M.createProject({ name: $('np-name').value, type: S.newType, season: $('np-season').value, brand: $('np-brand').value });
         await store.put(np);
         try { navigator.storage?.persist?.(); } catch (er) { /* */ }
@@ -585,7 +586,7 @@ document.addEventListener('click', async (e) => {
       }
       case 'import': {
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-        inp.onchange = async () => { try { if (inp.files[0].size > 40 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 40 MB)'); const q = await store.importJSON(await inp.files[0].text()); toast('İçe aktarıldı: ' + q.name); render(); } catch (er) { toast('⚠ ' + er.message); } };
+        inp.onchange = async () => { try { if (inp.files[0].size > 40 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 40 MB)'); if (!(await yeniProjeIzni())) return; const q = await store.importJSON(await inp.files[0].text()); toast('İçe aktarıldı: ' + q.name); render(); } catch (er) { toast('⚠ ' + er.message); } };
         inp.click(); return;
       }
       case 'home': await flush(); S.view = 'home'; S.p = null; return render();
@@ -813,3 +814,13 @@ window.__txKeys = TX_KEYS;
 window.__txDurum = () => ({ gorunum: S.view, sekme: S.tab, sekmeler: TABS.filter(([k]) => S.p && (k !== 'pat' || S.p.woven) && (k !== 'knit' || S.p.knit)).map(([k, l]) => ({ anahtar: k, ad: l })), proje: S.view === 'home' ? null : S.p, dogrulama: S.p && S.view !== 'home' ? M.validate(S.p).slice(0, 40) : [] });
 
 render();
+
+// Ücretsiz sürümde yeni proje sınırı (hesap/guard.js; kilit kapalıyken yok). Var olan projeler her zaman açılır ve düzenlenir.
+async function yeniProjeIzni() {
+  const y = window.__cizimYetki;
+  if (!y) return true;
+  const n = (await store.list()).length;
+  if (y.izin('proje', { adet: n, yeni: true })) return true;
+  y.yukselt('proje');
+  return false;
+}
