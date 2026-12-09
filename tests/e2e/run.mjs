@@ -2513,6 +2513,16 @@ await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası plan�
   const vAd = await page.evaluate(() => window.__sonIndirme);
   expect(/^Mil ve burç-montaj\.(webm|mp4)$/.test(vAd) && v.size > 2000, 'montaj videosu: ' + vAd + ' ' + v.size);
   expect(/⏺ Video/.test(await body(page)) && !/Kayıtta/.test(await body(page)), 'kayıt bitti');
+  // iş emri PDF (montaj sırası dahil): adet 2
+  await tab(page, 'calc');
+  await act(page, 'is-emri'); await page.waitForSelector('#ie');
+  expect(/montaj sırası, kontrol/.test(await page.locator('#ie').innerText()), 'montaj sırası girecek');
+  await page.fill('#ie-adet', '2');
+  const ie = await download(page, () => page.locator('#ie [data-ie="olustur"]').click());
+  const ieAd = await page.evaluate(() => window.__sonIndirme);
+  expect(/^Mil ve burç-is-emri\.pdf$/.test(ieAd) && ie.text.startsWith('%PDF') && /\/Count [1-9]/.test(ie.text) && ie.size > 20000, 'iş emri PDF: ' + ieAd + ' ' + ie.size);
+  expect(!(await page.locator('#ie').count()), 'pencere kapandı');
+  await tab(page, 'asm');
   await act(page, 'projects'); await page.locator('#pname').fill('e2e-montaj'); await act(page, 'dlg-save'); await page.waitForTimeout(200);
   const n = await chips(page);
   await page.reload(); await waitReady(page); await act(page, 'projects'); await page.locator('[data-open="e2e-montaj"]').click(); await page.waitForTimeout(800);

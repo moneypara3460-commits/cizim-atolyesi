@@ -76,6 +76,8 @@ import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { openKatalog } from './katalog/ui.js?v=20261209c';
 import { openCetvel } from './cetvel/ui.js?v=20261209c';
+import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261209c';
+import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
 const APP_VER = '20261209c'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
@@ -1628,7 +1630,7 @@ function renderPanel() {
         row('Ağırlık merkezi', mp.centroid ? 'X ' + fmtNum(toUnit(mp.centroid[0], settings.unit), 1) + '  Y ' + fmtNum(toUnit(mp.centroid[1], settings.unit), 1) + '  Z ' + fmtNum(toUnit(mp.centroid[2], settings.unit), 1) : '-') +
         row('Genel ölçü', lenText(sz.x) + ' × ' + lenText(sz.z) + ' × ' + lenText(sz.y));
     }
-    body += '<div class="lbl h">Ağırlık ve maliyet</div>' + btn('⚖ Parça parça ağırlık, ağırlık merkezi, denge, kaldırma', 'wg-go') + btn('₺ Üretim maliyeti (hammadde, işçilik, makine, adet)', 'cs-go') + btn('🧩 Montaj sırası ve patlatılmış görünüm', 'as-go-tab') + btn('🔮 Geleceğimi göster (sanal dayanım, titreşim, sıcaklık, ömür testi)', 'sm-go-tab') + btn('⚙ CNC freze: takım yolu ve G-kodu', 'cn-go-tab') + btn('🧱 B-Rep (OCCT): hassas boolean, yuvarlama, STEP / IGES', 'oc-go-tab') + btn('📐 Mühendislik analizi: statik, modal, ısı, burkulma', 'fm-go-tab') +
+    body += '<div class="lbl h">Ağırlık ve maliyet</div>' + btn('⚖ Parça parça ağırlık, ağırlık merkezi, denge, kaldırma', 'wg-go') + btn('₺ Üretim maliyeti (hammadde, işçilik, makine, adet)', 'cs-go') + btn('📋 İş emri PDF (parça listesi, işlem sırası, kesim listesi, kontrol)', 'is-emri') + btn('🧩 Montaj sırası ve patlatılmış görünüm', 'as-go-tab') + btn('🔮 Geleceğimi göster (sanal dayanım, titreşim, sıcaklık, ömür testi)', 'sm-go-tab') + btn('⚙ CNC freze: takım yolu ve G-kodu', 'cn-go-tab') + btn('🧱 B-Rep (OCCT): hassas boolean, yuvarlama, STEP / IGES', 'oc-go-tab') + btn('📐 Mühendislik analizi: statik, modal, ısı, burkulma', 'fm-go-tab') +
       '<div class="lbl h">Üretim</div>' + btn('🏭 Üretimi analiz et (çakışma, montaj, kaynak, 🧐 usta gözü)', 'mfg-go') + btn('✂ Akıllı kesim optimizasyonu (profil boy / fire / maliyet)', 'cut-opt') +
       '<div class="lbl h">Dışa aktar</div>' + btn('📋 Parça listesi (CSV)', 'bom-csv') + btn('📐 DXF (ön / yan / üst)', 'dxf-out') +
       btn('🧊 STEP (SolidWorks, Fusion, FreeCAD)', 'step-out') + btn('🖨 3MF (3B yazıcı)', 'mf-out');
@@ -4661,6 +4663,45 @@ function animTick(now) {
   animApply(f);
   if (done) animStop(true);
 }
+// İş emri PDF: adet ve iş emri numarası sorulur; parça listesi, işlem sırası (öneri), kesim listesi, satın alma, montaj
+// sırası (Montaj planı çalıştırıldıysa), kontrol listesi ve imza alanları (isemri.js)
+function isEmriAc() {
+  if (!parts.some((q) => !q.hidden && !q.aux)) { toast('Önce bir model olmalı'); return; }
+  document.getElementById('ie')?.remove();
+  const simdi = new Date(), iki = (n) => String(n).padStart(2, '0');
+  const no = 'İE-' + simdi.getFullYear() + iki(simdi.getMonth() + 1) + iki(simdi.getDate()) + '-' + iki(simdi.getHours()) + iki(simdi.getMinutes());
+  const asm = asmUI && asmUI.state && asmUI.state.res;
+  const d = document.createElement('div');
+  d.id = 'ie'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'İş emri');
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:flex-end;justify-content:center';
+  d.innerHTML = `<div style="background:#0f172a;color:#e5e7eb;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));font:15px/1.45 system-ui,sans-serif">
+<b style="font-size:17px">📋 İş emri (PDF)</b>
+<div style="color:#94a3b8;font-size:13px;margin:4px 0 10px">Parça listesi, önerilen işlem sırası, profil kesim listesi, satın alınacaklar, ${asm ? 'montaj sırası, ' : ''}kontrol listesi ve imza alanları.${asm ? '' : ' Montaj sırasının da girmesi için önce Montaj planı sekmesini çalıştır.'}</div>
+<label style="display:block;margin:6px 0">Adet <input id="ie-adet" type="number" min="1" step="1" value="1" style="font:inherit;font-size:16px;width:110px;margin-left:8px;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:8px;padding:7px"></label>
+<label style="display:block;margin:6px 0">İş emri no <input id="ie-no" type="text" value="${esc(no)}" maxlength="40" style="font:inherit;font-size:16px;width:200px;margin-left:8px;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:8px;padding:7px"></label>
+<div style="display:flex;gap:8px;margin-top:12px"><button data-ie="olustur" style="flex:1;background:#16a34a;color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700">PDF oluştur</button><button data-ie="kapat" style="background:#1e293b;color:#fff;border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600">Vazgeç</button></div></div>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ie]');
+    if (e.target === d || (b && b.dataset.ie === 'kapat')) { d.remove(); return; }
+    if (!b || b.dataset.ie !== 'olustur') return;
+    b.disabled = true; b.textContent = 'Hazırlanıyor…';
+    try {
+      const V = isEmriVerisi({
+        proje: projName || 'model', adet: +d.querySelector('#ie-adet').value || 1, no: d.querySelector('#ie-no').value.trim(),
+        parcalar: parts, malzeme: (q) => partMat(q).name + (q.mat ? '' : ' *'),
+        kaynakDikis: weldPlan && Array.isArray(weldPlan.welds) ? weldPlan.welds.filter((w) => w.status === 'approved').length : 0,
+        montaj: asm ? asm.steps.map((st) => st.text) : null,
+      });
+      const sayfalar = isEmriSayfalari(V);
+      const jp = [];
+      for (const c of sayfalar) { const bl = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); jp.push({ jpeg: new Uint8Array(await bl.arrayBuffer()), w: c.width, h: c.height }); }
+      saveBlob(new Blob([pdfFromJpegs(jp)], { type: 'application/pdf' }), fileBase() + '-is-emri.pdf');
+      toast('İş emri indirildi (' + sayfalar.length + ' sayfa)');
+      d.remove();
+    } catch (er) { console.error(er); toast('İş emri oluşturulamadı'); b.disabled = false; b.textContent = 'PDF oluştur'; }
+  });
+}
 // Ekrandaki 3B görünümün videosu (hareket etüdü, montaj sırası). Dönüş: MediaRecorder (durdurulunca dosya iner) ya da null.
 function videoKaydiBaslat(ek) {
   let stream = null, mr = null;
@@ -6085,6 +6126,7 @@ document.addEventListener('click', (e) => {
     });
     return;
   }
+  if (act === 'is-emri') { isEmriAc(); return; }
   if (act === 'cetvel') {
     openCetvel({
       toast,
