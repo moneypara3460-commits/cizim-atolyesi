@@ -5,6 +5,7 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
 import { MeshBVH } from 'three-mesh-bvh';
+import { threeYama } from './three-yama.js?v=20261210a';
 import {
   TYPE_LABEL, DEFAULTS, heightOf, signedVolume, newPart, History, toSTLBinary, parseVoice,
   UNITS, toUnit, fromUnit, fmtNum, fmtIn, snap, dist3,
@@ -79,6 +80,7 @@ import { openCetvel } from './cetvel/ui.js?v=20261210b';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
+threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
 const APP_VER = '20261210d'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
