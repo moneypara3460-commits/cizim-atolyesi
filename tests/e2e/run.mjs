@@ -1095,6 +1095,37 @@ await T('Ürün Kataloğu — Rulmanlar: bölüm listede, "6204 2rs" ve "rulman 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu — Demir profiller: "ipe 200 3000" araması, EN 10365 kartı ve ağırlık hesabı, boy değiştir, çizime ekle (köşe yarıçaplı kesit, boy kadar çekme), kayıttan geri gelir', 'V-Profil', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  expect(/Demir profiller/.test(await page.locator('#ktl-ic').innerText()), 'profil bölümü listede');
+  await page.fill('#ktl-q', 'ipe 200 3000');
+  await page.waitForFunction(() => /IPE profil/.test(document.querySelector('#ktl-ic .urun')?.innerText || ''));
+  await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === '200' && (await page.inputValue('#ktl-boy')) === '3000', 'IPE 200 ve 3000 seçili');
+  let tbl = await page.locator('#ktl table').innerText();
+  expect(/EN 10365/.test(tbl) && /Yükseklik h\s*200/.test(tbl) && /Başlık kalınlığı tf\s*8,5/.test(tbl) && /Köşe yarıçapı r\s*12/.test(tbl) && /Ağırlık \(hesap\)\s*22,\d kg\/m/.test(tbl), 'IPE 200 kartı: ' + tbl);
+  await page.fill('#ktl-boy', '1500'); await page.dispatchEvent('#ktl-boy', 'change');
+  tbl = await page.locator('#ktl table').innerText();
+  expect(/Bu boyda \(hesap\)\s*33,\d+ kg/.test(tbl), '1,5 m ≈ 33,5 kg: ' + tbl);
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(800);
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, mode: q.mode, plane: q.plane, aux: !!q.aux, std: q.std, h: q.h, n: q.pts ? q.pts.length : 0 })), n0);
+  expect(y.length === 1 && y[0].type === 'sketch' && y[0].mode === 'extrude' && y[0].h === 1500 && y[0].n > 40, 'tek parça, boy 1500, yaylı kesit: ' + JSON.stringify(y));
+  expect(y[0].std.aile === 'ipe' && y[0].std.yazi === 'IPE 200 L=1500', 'standart yazısı: ' + JSON.stringify(y[0].std));
+  const bb = await page.evaluate(() => { const g = window.__app.lastClean; g.computeBoundingBox(); const b = g.boundingBox; return [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z]; });
+  expect(Math.abs(bb[1] - 1500) < 1, 'profil dik, yükseklik = boy 1500: ' + JSON.stringify(bb));
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => q.std && q.std.yazi), n0);
+  expect(JSON.stringify(g) === '["IPE 200 L=1500"]', 'kayıttan geri geldi: ' + JSON.stringify(g));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
   const { page } = a;
   // eğim sensörü: n olay (süzgeç oturana kadar)

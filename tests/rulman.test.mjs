@@ -61,8 +61,8 @@ t('Bilgi ve normal: varsayılan 20 mm mil; bilinmeyen ölçü varsayılana döne
 });
 
 t('Toplu katalog (tum.js): hırdavat değişmeden çalışır, rulman eklenir', () => {
-  assert.deepEqual(T.BOLUMLER.map((b) => b[0]), ['hirdavat', 'rulman']);
-  assert.equal(T.AILELER.length, H.AILELER.length + 3);
+  assert.deepEqual(T.BOLUMLER.map((b) => b[0]).slice(0, 2), ['hirdavat', 'rulman']);
+  assert.equal(T.AILELER.filter((a) => a.grup === 'rulman').length, 3);
   assert.deepEqual(T.tarif({ aile: 'iso4762', olcu: 'M8', boy: 30 }), H.tarif({ aile: 'iso4762', olcu: 'M8', boy: 30 }));
   assert.equal(new Set(T.AILELER.map((a) => a.id)).size, T.AILELER.length, 'aile kimlikleri tekil');
 });
