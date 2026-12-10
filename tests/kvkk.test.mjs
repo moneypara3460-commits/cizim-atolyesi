@@ -2,12 +2,14 @@
 // KVKK / veri aktarımı korumaları: yapay zekâ bilgilendirme onayı (ai-onay.js), her yapay zekâ isteğinden önce onay
 // çağrısı, hesap silmede kimlik loglanmaması, depoya kişisel veri (e-posta) yazılmaması, gizlilik metni ile kodun tutarlılığı.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (f) => readFileSync(path.join(ROOT, f), 'utf8');
+// Kaynak metni okuyan denetimler yalnız kaynak ağaçta (derlenmiş kopyada dist/ kod küçültülmüş, tools/ yok)
+const KAYNAK = existsSync(path.join(ROOT, 'tools', 'build.mjs'));
 const tests = [];
 const t = (name, fn) => tests.push([name, fn]);
 
@@ -31,6 +33,7 @@ t('ai-onay: tarayıcı dışında (belge yok) engellemez', async () => {
 // Yapay zekâ uç noktasına giden her fetch'ten önce aynı fonksiyonda aiOnayZorunlu() çağrılmalı
 const AI_DOSYALAR = ['ayk/ai.js', 'muhendis/ui.js', 'scan/ai-duzenle-ui.js', 'scan/photo-multiview-ui.js', 'scan/scan-ui.js'];
 t('her yapay zekâ isteğinden önce bilgilendirme onayı istenir', () => {
+  if (!KAYNAK) return;   // derlenmiş kopyada metin küçültülmüş; kaynak ağaçta denetlenir
   for (const f of AI_DOSYALAR) {
     const s = oku(f);
     assert.match(s, /import \{ aiOnayZorunlu \} from '\.\.\/ai-onay\.js\?v=/, f + ': içe aktarma');
@@ -45,6 +48,7 @@ t('her yapay zekâ isteğinden önce bilgilendirme onayı istenir', () => {
   }
 });
 t('istemcide yapay zekâ fonksiyonlarına giden başka çağrı yok (yeni özellik eklenirse bu listeye ve onaya bağlanmalı)', () => {
+  if (!KAYNAK) return;   // derlenmiş kopyada metin küçültülmüş; kaynak ağaçta denetlenir
   const bul = (d, acc = []) => {
     for (const e of readdirSync(path.join(ROOT, d), { withFileTypes: true })) {
       const r = path.join(d, e.name);
@@ -59,6 +63,7 @@ t('istemcide yapay zekâ fonksiyonlarına giden başka çağrı yok (yeni özell
   assert.deepEqual(kullanan, beklenen);
 });
 t('hesap silme: silinen kullanıcının kimliği loglanmaz; cihazdaki sohbet ve onay kaydı temizlenir', () => {
+  if (!KAYNAK) return;   // derlenmiş kopyada metin küçültülmüş; kaynak ağaçta denetlenir
   const s = oku('supabase/functions/hesap-sil/index.ts');
   assert.doesNotMatch(s, /console\.log\([^)]*uid/);
   const h = oku('hesap/hesap.js');
