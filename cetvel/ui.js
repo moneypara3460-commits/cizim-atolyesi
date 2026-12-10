@@ -1,7 +1,9 @@
 // Telefon cetveli penceresi: 📐 Açı / su terazisi (eğim sensörü), 📏 ekran cetveli (kartla ayarlanır),
 // 📷 fotoğraftan ölçü (kart / A4 / bilinen uzunluk referansıyla). Ölçü seçili parçaya aktarılabilir.
-// api: { toast(m), alanlar() → { ad, liste: [{ ad, key, deger }] } | null, aktar(key, mm) → bool, aciAktar(eksen, deg) → bool }
+// 〰 titreşim (rezonans avcısı) ve 🎤 tırlama sekmeleri olcum-ui.js'te.
+// api: { toast(m), alanlar() → { ad, liste: [{ ad, key, deger }] } | null, aktar(key, mm) → bool, aciAktar(eksen, deg) → bool, modelFrekanslari()? → [Hz] }
 import * as C from './hesap.js?v=20261210b';
+import { createOlcumUI } from './olcum-ui.js?v=20261210a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',').replace('-0,0', '0,0');
@@ -24,7 +26,7 @@ export function openCetvel(api) {
 #ctv .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid #1e293b}#ctv .hd b{flex:1;font-size:17px}
 #ctv button{font:inherit;color:#fff;background:#1e293b;border:0;border-radius:9px;padding:9px 12px;font-weight:600;cursor:pointer;width:auto;min-width:0;min-height:0;height:auto;margin:0;flex:none}
 #ctv button.on{background:#2563eb}#ctv button.ok{background:#16a34a}#ctv button.yil{background:#172036}
-#ctv .sk{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid #1e293b}#ctv .sk button{flex:1}
+#ctv .sk{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid #1e293b;overflow-x:auto;scrollbar-width:none}#ctv .sk button{flex:1 0 auto;white-space:nowrap}
 #ctv .ic{flex:1;overflow:auto;padding:10px 12px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;position:relative}
 #ctv .buyuk{font-size:64px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1;margin:6px 0}
 #ctv .dr{text-align:center;font-weight:700;padding:8px;border-radius:10px;margin:6px 0}#ctv .dr.iyi{background:#14532d;color:#bbf7d0}#ctv .dr.orta{background:#1e293b}
@@ -47,10 +49,11 @@ export function openCetvel(api) {
   root.id = 'ctv';
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Telefon cetveli');
   root.innerHTML = `<div class="hd"><b>📐 Telefon cetveli</b><button data-a="kapat" aria-label="Kapat">✕</button></div>
-<div class="sk"><button data-a="sekme" data-v="aci">📐 Açı / Terazi</button><button data-a="sekme" data-v="cetvel">📏 Cetvel</button><button data-a="sekme" data-v="foto">📷 Fotoğraftan</button></div>
+<div class="sk"><button data-a="sekme" data-v="aci">📐 Açı / Terazi</button><button data-a="sekme" data-v="cetvel">📏 Cetvel</button><button data-a="sekme" data-v="foto">📷 Fotoğraftan</button><button data-a="sekme" data-v="titresim">〰 Titreşim</button><button data-a="sekme" data-v="tirlama">🎤 Tırlama</button></div>
 <div class="ic" id="ctv-ic"></div>`;
   document.body.appendChild(root);
   const ic = root.querySelector('#ctv-ic');
+  const olc = createOlcumUI({ api, ic: () => ic, yenile: () => ciz() });
 
   // ---------------- sensör ----------------
   let g = null, sonlar = [], sensorVar = false, sensorYok = false, izinIstendi = false, dinliyor = false, cizBekle = false, kalAdim = null, bekleZaman = null;
@@ -70,6 +73,7 @@ export function openCetvel(api) {
   const izinGerek = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
 
   function kapat() {
+    olc.kapat();
     window.removeEventListener('deviceorientation', yon);
     clearTimeout(bekleZaman);
     root.remove();
@@ -319,20 +323,24 @@ ${durum.foto ? `<div class="muted" id="ctv-adim">${adimMetni()}</div><canvas id=
     root.querySelectorAll('.sk button').forEach((b) => b.classList.toggle('on', b.dataset.v === durum.sekme));
     if (durum.sekme === 'aci') { ic.innerHTML = aciHtml(); const k = ic.querySelector('#ctv-kal'); if (k) k.innerHTML = kalHtml(); if (ic.querySelector('#ctv-aci')) aciGuncelle(); }
     else if (durum.sekme === 'cetvel') { ic.innerHTML = cetvelHtml(); const cv = ic.querySelector('#ctv-cet'); if (cv) { cetvelSurukle(cv); cetvelCiz(); } }
+    else if (durum.sekme === 'titresim' || durum.sekme === 'tirlama') { ic.innerHTML = olc.html(durum.sekme); olc.sonra(durum.sekme, ic); }
     else { ic.innerHTML = fotoHtml(); const cv = ic.querySelector('#ctv-foto'); if (cv) { fotoOlaylar(cv); fotoCiz(); } }
   }
 
   root.addEventListener('change', (e) => {
+    if (olc.input(e.target)) return;
     if (e.target.id === 'ctv-dosya') fotoYukle(e.target.files && e.target.files[0]);
   });
   root.addEventListener('input', (e) => {
+    if (olc.input(e.target)) return;
     if (e.target.id === 'ctv-refmm') { durum.refMm = Math.max(0, +e.target.value || 0); fotoCiz(); }
   });
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (a === 'kapat') { kapat(); return; }
-    if (a === 'sekme') { durum.sekme = v; kalAdim = null; ciz(); return; }
+    if (a === 'sekme') { if (olc.olcuyor) { api.toast('Ölçüm sürüyor: önce bitmesini bekle'); return; } durum.sekme = v; kalAdim = null; ciz(); return; }
+    if (await olc.act(a, v)) return;
     if (a === 'izin') {
       izinIstendi = true;
       try { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { api.toast('Sensör izni verilmedi'); ciz(); return; } } catch (er) { api.toast('Sensör izni alınamadı'); ciz(); return; }

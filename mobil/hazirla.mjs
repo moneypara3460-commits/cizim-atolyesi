@@ -57,9 +57,11 @@ function web() {
 
 function android() {
   const man = path.join(AND, 'app/src/main/AndroidManifest.xml');
-  // Kamera (el ile kontrol, tarama, fotoğraftan model)
+  // Kamera (el ile kontrol, tarama, fotoğraftan model) ve mikrofon (tırlama dinleyici)
   degistir(man, '<uses-permission android:name="android.permission.INTERNET" />',
-    '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />');
+    '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />'
+    // Tırlama dinleyici: WebView getUserMedia({ audio }) → Capacitor çalışma anında RECORD_AUDIO ister (ses cihazda işlenir)
+    + '\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />');
   // Google girişinden dönüş: com.cizimatolyesi.app://giris
   const s = fs.readFileSync(man, 'utf8');
   const i = s.indexOf('</intent-filter>');
