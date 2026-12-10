@@ -162,5 +162,30 @@ t('yedek kuralları: kendi klasörüne son / once / gun-0..6 yazar; başkasını
   esit(yedekDene(U2, `delete from storage.objects where bucket_id = 'yedek' returning 1`).stdout.trim(), '', 'başkası silemez');
   esit(psql(`begin; set local role anon; select count(*) from storage.objects; commit;`, 't').stdout.trim(), 0, 'girişsiz görmez');
 });
+// KVKK saklama-imha (20261209000000): süresi dolan satırlar silinir, süresi dolmayanlara dokunulmaz; yalnız sunucu rolü
+t('KVKK saklama: 90 günden eski sayaç, 2 yıldan eski e-posta özeti, süresi geçmiş testçi uzatması silinir; günceller kalır', () => {
+  q(`insert into public.ai_usage (day, who, n) values (current_date - 91, 'model:eski', 1), (current_date - 89, 'model:yeni', 1)`);
+  q(`insert into public.deneme_kullanildi (email_hash, at) values ('eskiozet', now() - interval '2 years 1 day'), ('yeniozet', now() - interval '1 year')`);
+  q(`insert into public.deneme_uzatma (email_hash, bitis) values ('bitmis', now() - interval '31 days'), ('suren', now() + interval '10 days')`);
+  q(`insert into public.guvenlik_olaylari (tur, at) values ('eski_olay', now() - interval '31 days')`);
+  const on = JSON.parse(q(`select public.kvkk_saklama_onizle()`));
+  esit(on.ai_usage + ',' + on.deneme_kullanildi + ',' + on.deneme_uzatma, '1,1,1', 'önizleme');
+  q(`select public.kvkk_saklama()`);
+  esit(q(`select count(*) from public.ai_usage where who in ('model:eski')`), 0, 'eski sayaç');
+  esit(q(`select count(*) from public.ai_usage where who in ('model:yeni')`), 1, 'yeni sayaç kalır');
+  esit(q(`select string_agg(email_hash, ',' order by email_hash) from public.deneme_kullanildi where email_hash like '%ozet'`), 'yeniozet', 'özet');
+  esit(q(`select string_agg(email_hash, ',') from public.deneme_uzatma where email_hash in ('bitmis', 'suren')`), 'suren', 'uzatma');
+  esit(q(`select count(*) from public.guvenlik_olaylari where tur = 'eski_olay'`), 0, 'eski olay');
+  for (const [rol, beklenen] of [['anon', 'f'], ['authenticated', 'f'], ['service_role', 't']]) {
+    esit(q(`select has_function_privilege('${rol}', 'public.kvkk_saklama()', 'execute')`), beklenen, rol + ' kvkk_saklama');
+    esit(q(`select has_function_privilege('${rol}', 'public.kvkk_saklama_onizle()', 'execute')`), beklenen, rol + ' önizleme');
+  }
+});
+t('testçi uzatma: deneme_uzatma tablosu istemciye kapalı; yeni hesap uzatılmış bitişi alır', () => {
+  esit(q(`select has_table_privilege('authenticated', 'public.deneme_uzatma', 'select')`), 'f', 'authenticated select');
+  q(`insert into public.deneme_uzatma (email_hash, bitis) values (encode(sha256(convert_to('testci@ornek.com', 'UTF8')), 'hex'), now() + interval '100 days')`);
+  const T = kul('Testci@ornek.com');
+  esit(q(`select trial_ends_at > now() + interval '90 days' from public.profiles where id = '${T}'`), 't', 'uzatılmış deneme');
+});
 
 if (!process.exitCode) console.log('Hepsi geçti (' + n + ')');

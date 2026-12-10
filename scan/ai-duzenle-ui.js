@@ -1,6 +1,7 @@
 // Yazıyla düzenle: alttan açılan pencere. Komut yazılır, yapay zekâ değişiklik listesini döner, model hemen değişir;
 // "Geri al" tek adımda eski hâline döndürür. api: { ozet(), uygula(sonuc) → { yazi, ok }, geriAl(), toast }
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle';
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
@@ -52,6 +53,7 @@ export function openAiDuzenle(api) {
     $('aid-res').innerHTML = '<span class="muted">Yapay zekâ modeli düzenliyor…</span>';
     try {
       const h = await basliklar();
+      await aiOnayZorunlu();
       let r;
       try { r = await fetch(ENDPOINT, { method: 'POST', headers: h, body: JSON.stringify({ komut, parcalar }) }); } catch (_) { throw new Error(AG_HATASI); }
       const j = await r.json().catch(() => ({}));

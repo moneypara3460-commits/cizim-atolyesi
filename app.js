@@ -24,7 +24,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261205c';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261209d';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261210a';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -39,19 +39,19 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261209d';
+import { createAssemblyUI } from './assembly-ui.js?v=20261210a';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261209d';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261210a';
 import { aracKatmani } from './muhendis/araclar.js?v=20261206e';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261209d';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261210a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -68,19 +68,19 @@ import * as STD from './stdparca.js?v=20261120b';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261204a';
-import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261202k';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261210a';
+import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210a';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261204a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
-import { openKatalog } from './katalog/ui.js?v=20261209d';
-import { openCetvel } from './cetvel/ui.js?v=20261209d';
-import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261209d';
+import { openKatalog } from './katalog/ui.js?v=20261210a';
+import { openCetvel } from './cetvel/ui.js?v=20261210a';
+import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210a';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261209d'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261210a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -5927,7 +5927,7 @@ document.addEventListener('click', (e) => {
   }
 
   const act = t.dataset.act;
-  if (act === 'yedek-ac') { closeDialog(); import('./yedek/ui.js?v=20261209d').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); return; }
+  if (act === 'yedek-ac') { closeDialog(); import('./yedek/ui.js?v=20261210a').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); return; }
   if (act === 'mfg-go') { tab = 'mfg'; renderPanel(); mfg.run(); return; }
   if (act && act.startsWith('mfg-') && mfg.act(act)) return;
   if (act && act.startsWith('wd-') && weldUI.act(act)) return;
