@@ -2367,6 +2367,29 @@ await T('Hesap zinciri: kayış–kasnaktan mile (yük, tork, devir), milden rul
   expect(/dişli hesabından aktarıldı/.test(await body(page)) && (await page.locator('#tabbody [data-mk="mil.T"]').inputValue()) === '32.13', 'dişli → mil');
 });
 
+await T('Sıcakta geçme: şablon (alüminyum göbek sıcakta gevşer), malzeme ve mil sınıfı değişince sonuç yenilenir, durum ekle / sil, PDF', 'M-Gecme', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-mek');
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mkm="${k}"]`); const tg = await i.evaluate((e) => e.tagName); if (tg === 'SELECT') await i.selectOption(String(v)); else await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  await act(page, 'mk-mtur-gecme'); await act(page, 'mk-mngornek');
+  let b = await body(page);
+  expect(/Sıcakta geçme/.test(b) && /20 °C: sıkı geçme/.test(b) && /✗ Düzeltilmeli/.test(b) && /sıkılık tamamen kaybolur/.test(b) && /göbeği en az \d+ °C'ye ısıt/.test(b), 'şablon: ' + b.slice(0, 300));
+  expect(await page.evaluate(() => document.querySelectorAll('#tabbody svg rect[rx]').length === 3), 'grafikte 3 çubuk');
+  await set('gecme.mDelik', 'celik'); await set('gecme.mil', 's6');
+  b = await body(page);
+  expect(/✓ Uygun/.test(b) && /genleşme farkı yok/.test(b) && /%47/.test(b), 'çelik göbek + s6: ' + b.slice(0, 300));
+  await act(page, 'mk-mngadd'); await set('gecme.d.2.Tm', 200);
+  expect(await page.locator('#tabbody [data-mkm="gecme.d.2.ad"]').count() === 1, '3. durum var');
+  await act(page, 'mk-mngdel-2');
+  expect(await page.locator('#tabbody [data-mkm="gecme.d.2.ad"]').count() === 0, 'durum silindi');
+  await set('gecme.D', 150);
+  expect(/3–120 mm/.test(await body(page)), 'tablo dışı çap uyarısı');
+  await set('gecme.mil', 'elle'); await set('gecme.es', 40); await set('gecme.ei', 15);
+  expect(/geçiş geçme/.test(await body(page)), 'elle sapma ile hesap');
+  const pdf = await download(page, () => act(page, 'mk-mngpdf'));
+  expect(/^%PDF/.test(pdf.text) && /_sicakta_gecme\.pdf$/.test(pdf.name), 'PDF');
+});
+
 await T('Tolerans zinciri, kaynak ve pnömatik devre: şablonlar, halka ekle / yön / sil, gereken dikiş uygulanır, Hesaplar\'daki silindir eklenir, PDF\'ler', 'M-Elemanlar2', async ({ page }) => {
   await tab(page, 'meka');
   await act(page, 'mk-v-mek');

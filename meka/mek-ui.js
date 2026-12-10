@@ -14,17 +14,18 @@ import { pnoSanitize, pnoHesap, pnoRapor, PNO_ORNEK, silYeni, ROD as PNO_ROD, HO
 import { kasnaktanMile, dislidenMile, konveyordenMile, uygula, valflerdenYukler, yukAktar } from './aktarim.js?v=20261128c';
 import { konvSanitize, konvHesap, konvRapor, KONV_ORNEK, TABLA } from './konveyor.js?v=20261128a';
 import { cyaySanitize, cyayHesap, cyayRapor, CYAY_ORNEK } from './cekmeyay.js?v=20261129a';
+import { gecmeSanitize, gecmeHesap, gecmeRapor, GECME_ORNEK, durumEkle, MALZ_SEC as GECME_MALZ, MIL_SEC, DELIK_SEC, TUR_AD } from './gecme.js?v=20261210a';
 import { yukEkle, elekSanitize } from './elec.js?v=20261118f';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 const PI = Math.PI;
-export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak', 'pno', 'konv', 'cyay'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak), pno: pnoSanitize(x.pno), konv: konvSanitize(x.konv), cyay: cyaySanitize(x.cyay) }; }
+export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak', 'pno', 'konv', 'cyay', 'gecme'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak), pno: pnoSanitize(x.pno), konv: konvSanitize(x.konv), cyay: cyaySanitize(x.cyay), gecme: gecmeSanitize(x.gecme) }; }
 
 export function createMekUI(h) {
   const { api, esc } = h;
   let aci = 30, hedefStrok = '', hedefPsi = '', hedefR = '';
-  const Q = () => { const P = h.getP(); if (!P.mek || !P.mek.malta || !P.mek.dort || !P.mek.disli || !P.mek.yay || !P.mek.kasnak || !P.mek.kama || !P.mek.civata || !P.mek.tol || !P.mek.kaynak || !P.mek.pno || !P.mek.konv || !P.mek.cyay) P.mek = mekSanitize(P.mek); return P.mek; };
+  const Q = () => { const P = h.getP(); if (!P.mek || !P.mek.malta || !P.mek.dort || !P.mek.disli || !P.mek.yay || !P.mek.kasnak || !P.mek.kama || !P.mek.civata || !P.mek.tol || !P.mek.kaynak || !P.mek.pno || !P.mek.konv || !P.mek.cyay || !P.mek.gecme) P.mek = mekSanitize(P.mek); return P.mek; };
   const tr = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '—');
   const num = (attr, v, step = 'any') => `<input type="number" inputmode="decimal" step="${step}" data-mkm="${attr}" value="${Number.isFinite(v) ? v : ''}">`;
   const fld = (label, inner, birim = '') => `<label class="mk-f"><span>${esc(label)}</span>${inner}${birim ? `<i>${esc(birim)}</i>` : ''}</label>`;
@@ -334,6 +335,40 @@ export function createMekUI(h) {
     return s;
   }
 
+  /* ---------------- Makine elemanları: sıcakta geçme ---------------- */
+  function gecmeSvg(r) {
+    const S = [{ ad: '20 °C (çizim)', min: r.c0.min, max: r.c0.max }, ...r.durumlar], rowH = 22, W = 340, L = 100, n = S.length;
+    let lo = Math.min(0, ...S.map((q) => q.min)), hi = Math.max(0, ...S.map((q) => q.max)); const pad = (hi - lo) * 0.08 || 5; lo -= pad; hi += pad;
+    const X = (v) => L + (v - lo) / (hi - lo) * (W - L - 6), H = n * rowH + 22;
+    let s = `<rect x="${X(lo).toFixed(1)}" y="0" width="${(X(0) - X(lo)).toFixed(1)}" height="${n * rowH}" fill="#ef4444" fill-opacity="0.08"/><rect x="${X(0).toFixed(1)}" y="0" width="${(X(hi) - X(0)).toFixed(1)}" height="${n * rowH}" fill="#22c55e" fill-opacity="0.08"/>`;
+    S.forEach((q, i) => {
+      const y = i * rowH + rowH / 2, renk = q.max <= 0 ? '#f87171' : q.min >= 0 ? '#4ade80' : '#fbbf24';
+      s += `<text x="${L - 4}" y="${y + 3}" fill="#cbd5e1" font-size="8" text-anchor="end">${esc(String(q.ad).slice(0, 20))}</text><rect x="${X(q.min).toFixed(1)}" y="${y - 5}" width="${Math.max(1.5, X(q.max) - X(q.min)).toFixed(1)}" height="10" rx="2" fill="${renk}"/>`;
+    });
+    s += `<line x1="${X(0).toFixed(1)}" y1="0" x2="${X(0).toFixed(1)}" y2="${n * rowH + 2}" stroke="#e2e8f0" stroke-width="1"/><text x="${X(0).toFixed(1)}" y="${n * rowH + 12}" fill="#e2e8f0" font-size="8" text-anchor="middle">0</text>`
+      + `<text x="${(X(lo) + 2).toFixed(1)}" y="${n * rowH + 20}" fill="#fca5a5" font-size="8">← sıkılık</text><text x="${(X(hi) - 2).toFixed(1)}" y="${n * rowH + 20}" fill="#86efac" font-size="8" text-anchor="end">boşluk →</text>`;
+    return `<div class="mk-tbl"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:380px;display:block;margin:auto">${s}</svg></div><div class="mk-n">Her çubuk bir durumda olabilecek en gevşek ile en sıkı parça arasıdır (µm). Yeşil: hep boşluk, kırmızı: hep sıkı, sarı: ikisi de olabilir.</div>`;
+  }
+  function gecmeHtml(G) {
+    let s = '<div class="mk-card"><b>🌡 Sıcakta geçme</b> — Delik ile mil 20 °C\'de çizilir; makine çalışırken ısınır. Farklı malzemeler farklı genleşir: boşluklu geçme sıkışabilir, sıkı geçme gevşeyebilir.<div class="mk-n">Geçmeyi ve iki parçanın malzemesini seç, sonra makinenin karşılaşacağı sıcaklıkları yaz (delik ve mil ayrı ayrı).</div><div class="mk-btns"><button data-act="mk-mngornek">📋 Şablon: Alüminyum kasnak, çelik mil</button></div></div>';
+    s += '<div class="mk-card"><b>Geçme</b><div class="mk-grid">' + fld('Bağlantı adı', `<input type="text" data-mkm="gecme.ad" value="${esc(G.ad)}">`) + fld('Nominal çap', num('gecme.D', G.D, 0.1), 'mm')
+      + fld('Delik toleransı', sel('gecme.delik', G.delik, DELIK_SEC)) + (G.delik === 'elle' ? fld('Delik üst sapma', num('gecme.ES', G.ES, 0.5), 'µm') + fld('Delik alt sapma', num('gecme.EI', G.EI, 0.5), 'µm') : '')
+      + fld('Mil toleransı', sel('gecme.mil', G.mil, MIL_SEC)) + (G.mil === 'elle' ? fld('Mil üst sapma', num('gecme.es', G.es, 0.5), 'µm') + fld('Mil alt sapma', num('gecme.ei', G.ei, 0.5), 'µm') : '')
+      + fld('Delikli parça (göbek) malzemesi', sel('gecme.mDelik', G.mDelik, GECME_MALZ)) + (G.mDelik === 'ozel' ? fld('Göbek α', num('gecme.aDelik', G.aDelik, 0.1), '×10⁻⁶ 1/°C') : '')
+      + fld('Mil malzemesi', sel('gecme.mMil', G.mMil, GECME_MALZ)) + (G.mMil === 'ozel' ? fld('Mil α', num('gecme.aMil', G.aMil, 0.1), '×10⁻⁶ 1/°C') : '') + '</div></div>';
+    s += '<div class="mk-card"><b>Çalışma durumları</b>';
+    G.durumlar.forEach((d, i) => {
+      s += `<div class="mk-card" style="margin:6px 0"><div class="mk-grid">${fld((i + 1) + '. durum', `<input type="text" data-mkm="gecme.d.${i}.ad" value="${esc(d.ad)}">`)}${fld('Delikli parça sıcaklığı', num(`gecme.d.${i}.Td`, d.Td, 1), '°C')}${fld('Mil sıcaklığı', num(`gecme.d.${i}.Tm`, d.Tm, 1), '°C')}</div><div class="mk-btns"><button data-act="mk-mngdel-${i}">🗑 Sil</button></div></div>`;
+    });
+    s += '<div class="mk-btns"><button data-act="mk-mngadd">＋ Durum ekle</button></div><div class="mk-n">Motor ve rulman milleri çoğu zaman göbekten sıcaktır. Soğuk depo, kış ilk çalıştırma, yıkama gibi durumları da ekle.</div></div>';
+    const r = gecmeHesap(G), sp = (v) => { const u = Math.round(v * 1e4) / 10; return (u > 0 ? '+' : '') + String(u).replace('.', ','); };
+    if (r.hata) return s + `<div class="mk-card"><div class="mk-c hata">✗ ${esc(r.hata)}</div></div>`;
+    s += `<div class="mk-card"><b>Sonuç</b> ${r.uygun ? '<span class="mk-c ok">✓ Uygun</span>' : '<span class="mk-c hata">✗ Düzeltilmeli</span>'}<div class="mk-s">20 °C: <b>${esc(TUR_AD[r.tur0])} geçme</b> · delik ${sp(r.dl.es)} / ${sp(r.dl.ei)} µm · mil ${sp(r.ml.es)} / ${sp(r.ml.ei)} µm</div>` + gecmeSvg(r);
+    s += '<div class="mk-tbl"><table><tr><th>Durum</th><th>Değişim</th><th>Geçme</th></tr>' + `<tr><td>20 °C</td><td>—</td><td>${esc(TUR_AD[r.tur0])}</td></tr>` + r.durumlar.map((d) => `<tr><td>${esc(d.ad)}</td><td>${d.delta >= 0 ? '+' : ''}${tr(d.delta, 1)} µm</td><td>${esc(TUR_AD[d.tur])}</td></tr>`).join('') + '</table></div>';
+    s += kont(r.kontroller) + '<div class="mk-btns"><button data-act="mk-mngpdf">📄 Rapor (PDF)</button></div><div class="mk-n">Isıl genleşme katsayıları tipik değerlerdir; kesin sonuç için malzemenin üretici verisini kullan.</div></div>';
+    return s;
+  }
+
   /* ---------------- Makine elemanları: köşe kaynağı ---------------- */
   function kaynakSvg(r) {
     const g = r.g, W = 300, H = 170, cx = 110, cy = 85, k = 110 / Math.max(g.desen === 'boru' ? g.D : g.d, g.desen === 'dikdortgen' ? g.b : 0, 1);
@@ -447,8 +482,8 @@ export function createMekUI(h) {
   function html() {
     const M = Q();
     const tb = (k, t) => `<button data-act="mk-mtur-${k}" class="${M.tur === k ? 'on' : ''}">${t}</button>`;
-    let s = `<div class="mk-tabs">${tb('malta', '✚ Malta haçı')}${tb('krank', '⟳ Krank–biyel')}${tb('dort', '⧖ Dört çubuk')}${tb('disli', '⚙ Dişli')}${tb('yay', '🌀 Basma yayı')}${tb('cyay', '〰 Çekme yayı')}${tb('konv', '🛤 Konveyör')}</div><div class="mk-n">Makine elemanları:</div><div class="mk-tabs">${tb('kasnak', '➰ Kayış–kasnak')}${tb('kama', '🔑 Kama')}${tb('civata', '🔩 Cıvata')}${tb('tol', '📏 Tolerans zinciri')}${tb('kaynak', '🔥 Kaynak')}${tb('pno', '💨 Pnömatik devre')}</div>`;
-    const H = { krank: () => krankHtml(M.krank), dort: () => dortHtml(M.dort), disli: () => disliHtml(M.disli), yay: () => yayHtml(M.yay), kasnak: () => kasnakHtml(M.kasnak), kama: () => kamaHtml(M.kama), civata: () => civataHtml(M.civata), tol: () => tolHtml(M.tol), kaynak: () => kaynakHtml(M.kaynak), pno: () => pnoHtml(M.pno), konv: () => konvHtml(M.konv), cyay: () => cyayHtml(M.cyay) };
+    let s = `<div class="mk-tabs">${tb('malta', '✚ Malta haçı')}${tb('krank', '⟳ Krank–biyel')}${tb('dort', '⧖ Dört çubuk')}${tb('disli', '⚙ Dişli')}${tb('yay', '🌀 Basma yayı')}${tb('cyay', '〰 Çekme yayı')}${tb('konv', '🛤 Konveyör')}</div><div class="mk-n">Makine elemanları:</div><div class="mk-tabs">${tb('kasnak', '➰ Kayış–kasnak')}${tb('kama', '🔑 Kama')}${tb('civata', '🔩 Cıvata')}${tb('tol', '📏 Tolerans zinciri')}${tb('gecme', '🌡 Sıcakta geçme')}${tb('kaynak', '🔥 Kaynak')}${tb('pno', '💨 Pnömatik devre')}</div>`;
+    const H = { krank: () => krankHtml(M.krank), dort: () => dortHtml(M.dort), disli: () => disliHtml(M.disli), yay: () => yayHtml(M.yay), kasnak: () => kasnakHtml(M.kasnak), kama: () => kamaHtml(M.kama), civata: () => civataHtml(M.civata), tol: () => tolHtml(M.tol), gecme: () => gecmeHtml(M.gecme), kaynak: () => kaynakHtml(M.kaynak), pno: () => pnoHtml(M.pno), konv: () => konvHtml(M.konv), cyay: () => cyayHtml(M.cyay) };
     return s + (H[M.tur] ? H[M.tur]() : maltaHtml(M.malta));
   }
   function input(el) {
@@ -469,6 +504,11 @@ export function createMekUI(h) {
       if (mt[2] === 'ad' || mt[2] === 'sinif') hh[mt[2]] = el.value; else if (Number.isFinite(v)) hh[mt[2]] = v;
       M.tol = tolSanitize(M.tol); h.changed(); return;
     }
+    if ((mt = /^gecme\.d\.(\d+)\.(ad|Td|Tm)$/.exec(k))) {
+      const d = M.gecme.durumlar[+mt[1]]; if (!d) return;
+      if (mt[2] === 'ad') d.ad = el.value; else if (Number.isFinite(v)) d[mt[2]] = v;
+      M.gecme = gecmeSanitize(M.gecme); h.changed(); return;
+    }
     const [grp, f] = k.split('.');
     if (!M[grp] || !(f in M[grp])) return;
     if (typeof M[grp][f] === 'string') M[grp][f] = el.value; else if (Number.isFinite(v)) M[grp][f] = v;
@@ -478,7 +518,7 @@ export function createMekUI(h) {
   function act(a) {
     let m;
     const M = Q(), ad = (x) => (api.name() || 'proje') + x;
-    if ((m = /^mk-mtur-(malta|krank|dort|disli|yay|kasnak|kama|civata|tol|kaynak|pno|konv|cyay)$/.exec(a))) { M.tur = m[1]; aci = 30; h.changed(); return true; }
+    if ((m = /^mk-mtur-(malta|krank|dort|disli|yay|kasnak|kama|civata|tol|kaynak|pno|konv|cyay|gecme)$/.exec(a))) { M.tur = m[1]; aci = 30; h.changed(); return true; }
     if (a === 'mk-mornek') { M.malta = MALTA_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mkornek') { M.krank = KRANK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mstrok') {
@@ -508,6 +548,10 @@ export function createMekUI(h) {
     if (a === 'mk-mnwornek') { M.kaynak = KAYNAK_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mnwa') { const r = kaynakHesap(M.kaynak); if (!r.hata) { M.kaynak.a = r.aGer; h.changed(); api.toast('Dikiş a = ' + tr(r.aGer, 1) + ' mm'); } return true; }
     if (a === 'mk-mnwpdf') { const r = kaynakHesap(M.kaynak); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(kaynakRapor(r, api.name() || '')), ad('_kaynak.pdf')); api.toast('İndirildi'); return true; }
+    if (a === 'mk-mngornek') { M.gecme = GECME_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
+    if (a === 'mk-mngadd') { if (M.gecme.durumlar.length >= 6) { api.toast('En çok 6 durum'); return true; } M.gecme.durumlar.push(durumEkle({ ad: (M.gecme.durumlar.length + 1) + '. durum', Td: 40, Tm: 40 })); h.changed(); return true; }
+    if ((m = /^mk-mngdel-(\d+)$/.exec(a))) { if (M.gecme.durumlar.length > 1) { M.gecme.durumlar.splice(+m[1], 1); h.changed(); } else api.toast('En az bir çalışma durumu kalmalı'); return true; }
+    if (a === 'mk-mngpdf') { const r = gecmeHesap(M.gecme); if (r.hata) { api.toast(r.hata); return true; } api.saveBlob(raporPdf(gecmeRapor(r, api.name() || '')), ad('_sicakta_gecme.pdf')); api.toast('İndirildi'); return true; }
     if (a === 'mk-mntornek') { M.tol = TOL_ORNEK(); h.changed(); api.toast('Şablon yüklendi (temsilî değerler)'); return true; }
     if (a === 'mk-mntadd') { M.tol.halkalar.push(halkaYeni({ ad: (M.tol.halkalar.length + 1) + '. halka' })); h.changed(); return true; }
     if ((m = /^mk-mntdel-(\d+)$/.exec(a))) { M.tol.halkalar.splice(+m[1], 1); h.changed(); return true; }
@@ -574,7 +618,7 @@ export function createMekUI(h) {
     const M = Q(), L = [
       ['malta', 'Malta haçı', maltaHesap, maltaRapor], ['krank', 'Krank–biyel', krankHesap, krankRapor], ['dort', 'Dört çubuk', dortHesap, dortRapor],
       ['disli', 'Dişli mukavemeti', disliHesap, disliRapor], ['yay', 'Basma yayı', yayHesap, yayRapor], ['kasnak', 'Kayış–kasnak', kasnakHesap, kasnakRapor],
-      ['kama', 'Kama', kamaHesap, kamaRapor], ['civata', 'Cıvata', civataHesap, civataRapor], ['tol', 'Tolerans zinciri', tolHesap, tolRapor],
+      ['kama', 'Kama', kamaHesap, kamaRapor], ['civata', 'Cıvata', civataHesap, civataRapor], ['tol', 'Tolerans zinciri', tolHesap, tolRapor], ['gecme', 'Sıcakta geçme', gecmeHesap, gecmeRapor],
       ['kaynak', 'Köşe kaynağı', kaynakHesap, kaynakRapor], ['pno', 'Pnömatik devre', pnoHesap, pnoRapor], ['konv', 'Bant konveyör', konvHesap, konvRapor], ['cyay', 'Çekme yayı', cyayHesap, cyayRapor],
     ];
     return L.map(([k, baslik, hes, rap]) => ({ id: 'm-' + k, ad: baslik, satir: () => { try { const r = hes(M[k]); return r.hata ? null : rap(r, ad); } catch (e) { return null; } } }));
