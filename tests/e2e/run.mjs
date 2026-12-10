@@ -1092,6 +1092,124 @@ await T('Ürün Kataloğu — Rulmanlar: bölüm listede, "6204 2rs" ve "rulman 
   await page.reload(); await waitReady(page);
   const g = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => !q.aux).map((q) => q.std && q.std.olcu), n0);
   expect(JSON.stringify(g) === '["6204","6305"]', 'kayıttan geri geldi: ' + JSON.stringify(g));
+});
+
+await T('Ters takılamaz kontrolü (poka-yoke): kulaklı braket + simetrik 4 delik → ters takılabilir, öneriler; kulak kaldırılınca simetrik; model değişince sonuç yenilenir', 'A-Pokayoke', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const P = window.__app.parts, B = { d: 50, d2: 0, di: 20, r: 0, c: 0, rx: 0, ry: 0, rz: 0 };
+    P.splice(0, P.length,
+      { ...B, id: 1, type: 'box', op: 'add', w: 100, l: 60, h: 10, x: 0, y: 0, z: 0, name: 'Braket' },
+      { ...B, id: 2, type: 'box', op: 'add', w: 20, l: 20, h: 20, x: 40, y: 10, z: 20, name: 'Kulak', aux: true, parent: 1, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } },
+      ...[[-40, -20], [40, -20], [-40, 20], [40, 20]].map(([x, z], i) => ({ ...B, id: 3 + i, type: 'cylinder', op: 'sub', w: 10, l: 10, h: 30, d: 8, di: 0, x, y: -10, z })));
+    window.__app.refreshAll(true);
+  });
+  await page.waitForFunction(() => window.__app.lastClean && window.__app.lastClean.boundingBox && Math.round(window.__app.lastClean.boundingBox.max.y) === 30, null, { timeout: 30000 });
+  await tab(page, 'asm');
+  await act(page, 'as-py');
+  await waitText(page, '#tabbody', /yanlış yönde takılabilir/, 15000);
+  let b = await body(page);
+  expect(/1 parça yanlış yönde takılabilir/.test(b) && /Braket/.test(b) && /yatayda 180° döndürülmüş/.test(b) && !/alt üst çevrilmiş/.test(b), 'braket riskli (yalnız yatay dönüş): ' + b.slice(0, 600));
+  expect(/kaydır/.test(b) && /ISO 8734/.test(b) && /simetrik yap/.test(b), 'üç öneri');
+  await act(page, 'as-py-o-1');
+  expect(await page.evaluate(() => window.__app.sel) === 1, 'modelde gösterildi (seçildi)');
+  // kulak kaldırılınca parça simetrik: sonuç sıfırlanır, yeniden kontrolde risk yok
+  await page.evaluate(() => { const P = window.__app.parts; P.splice(P.findIndex((q) => q.id === 2), 1); window.__app.refreshAll(true); });
+  await page.waitForFunction(() => Math.round(window.__app.lastClean.boundingBox.max.y) === 10, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  expect(!/yanlış yönde takılabilir/.test(await body(page)), 'model değişince eski sonuç kalktı');
+  await act(page, 'as-py');
+  await waitText(page, '#tabbody', /Yanlış yönde takılabilen parça yok/, 15000);
+  expect(/Simetrik, yönü fark etmez/.test(await body(page)), 'simetrik');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Montaj kitapçığı: iki plaka 4 delikle → adım resimleri çekilir, PDF iner (kapak + adımlar), sonraki parçalar resimde gizlenip sonra geri gelir, alet / tork verisi', 'A-Kitap', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const P = window.__app.parts, B = { d: 50, d2: 0, di: 20, r: 0, c: 0, rx: 0, ry: 0, rz: 0 };
+    P.splice(0, P.length,
+      { ...B, id: 1, type: 'box', op: 'add', w: 200, l: 100, h: 10, x: 0, y: 0, z: 0, name: 'Alt plaka' },
+      { ...B, id: 2, type: 'box', op: 'add', w: 100, l: 60, h: 10, x: 0, y: 10, z: 0, name: 'Üst plaka' },
+      ...[[-40, -20], [40, -20], [-40, 20], [40, 20]].map(([x, z], i) => ({ ...B, id: 3 + i, type: 'cylinder', op: 'sub', w: 10, l: 10, h: 30, d: 9, di: 0, x, y: -10, z, name: 'Delik ' + (i + 1) })));
+    window.__app.refreshAll(true);
+  });
+  await page.waitForFunction(() => window.__app.lastClean && window.__app.lastClean.boundingBox && Math.round(window.__app.lastClean.boundingBox.max.y) === 20, null, { timeout: 30000 });
+  await tab(page, 'asm');
+  await act(page, 'as-go');
+  await waitText(page, '#tabbody', /Montaj sırası \(2 adım\)/, 20000);
+  const pdf = await download(page, () => act(page, 'as-kitap'));
+  expect(/^%PDF/.test(pdf.text) && /-montaj-kitapcigi\.pdf$/.test(pdf.name), 'PDF: ' + pdf.name);
+  const sayfa = (pdf.text.match(/\/Type\s*\/Page[^s]/g) || []).length;
+  expect(sayfa >= 2 && sayfa <= 4, 'kapak + adım sayfaları: ' + sayfa);
+  expect(pdf.size > 60000, 'resimli sayfalar: ' + pdf.size);
+  await waitText(page, '#toast', /Montaj kitapçığı indirildi \(\d+ sayfa, 2 adım\)/, 10000);
+  expect(await page.evaluate(() => { const g = window.__app.asmGroup; return !g || g.children.every((n) => n.visible); }), 'gizlenen parçalar geri geldi');
+  expect(/📘 Montaj kitapçığı/.test(await body(page)), 'düğme yeniden hazır');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Telefon ölçümü: 〰 Titreşim darbe testi (ivme sensörü olaylarıyla) doğal frekansı ve rezonansı bulur, çalışırken ölçüm devir katını tanır; 🎤 Tırlama (sahte mikrofon sesi) tırlamayı bulup kararlı devir önerir; sensör yoksa anlaşılır mesaj', 'V-Titresim', async (a) => {
+  const { page } = a;
+  await act(page, 'cetvel');
+  await page.waitForSelector('#ctv');
+  await page.click('#ctv [data-a="sekme"][data-v="titresim"]');
+  await page.fill('#ti-devir', '490'); await page.dispatchEvent('#ti-devir', 'input');
+  await page.selectOption('#ti-sure', '5');
+  // sensörsüz: 2,5 sn içinde veri gelmezse anlaşılır mesaj
+  await page.click('#ctv [data-a="ti-olc"]');
+  await page.waitForFunction(() => /İvme sensörü okunamadı/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  // darbe testi: ~60 Hz sensör, 2. saniyede vuruş, 8 Hz %3 sönümlü titreşim
+  const sensor = (tur) => page.evaluate((tur) => new Promise((bitti) => {
+    // gerçek telefon gibi: sensör saniyede 60 örnek üretir, sayfaya topluca (gecikmeli) teslim edilebilir
+    const t0 = performance.now(), w = 2 * Math.PI * 8, z = 0.03; let k = 0;
+    const id = setInterval(() => {
+      const gecen = (performance.now() - t0) / 1000;
+      for (; k / 60 <= gecen; k++) {
+        const t = k / 60; let a = 0;
+        if (tur === 'darbe') { const u = t - 2; a = u < 0 ? 0 : 6 * Math.exp(-z * w * u) * Math.sin(w * Math.sqrt(1 - z * z) * u); } else a = 0.5 * Math.sin(2 * Math.PI * (490 / 60) * t);
+        window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.2 * a, y: 0.1, z: 9.81 + a }, interval: 16 }));
+      }
+      if (gecen > 5.6) { clearInterval(id); bitti(); }
+    }, 16);
+  }), tur);
+  await page.click('#ctv [data-a="ti-olc"]');
+  await sensor('darbe');
+  await page.waitForFunction(() => /Doğal frekans/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  let b = await page.locator('#ctv-ic').innerText();
+  const sonuc = b.slice(b.indexOf('Doğal frekans'));
+  const fn = +((sonuc.match(/(\d+,\d) Hz/) || [])[1] || '0').replace(',', '.');
+  expect(Math.abs(fn - 8) < 0.4, 'doğal frekans ~8 Hz: ' + sonuc.slice(0, 400).replace(/\s+/g, ' '));
+  expect(/REZONANS/.test(b) && /490 d\/dk/.test(b), 'rezonans uyarısı: ' + b.slice(0, 600));
+  expect(await page.evaluate(() => { const c = document.querySelector('#ti-sp'); return !!c && c.width > 100; }), 'spektrum çizildi');
+  // çalışırken: 490 d/dk 1× tepe
+  await page.click('#ctv [data-a="ti-mod"][data-v="calisma"]');
+  await page.click('#ctv [data-a="ti-olc"]');
+  await sensor('calisma');
+  await page.waitForFunction(() => /Titreşim spektrumu/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  b = await page.locator('#ctv-ic').innerText();
+  expect(/490 d\/dk'nın 1× katı/.test(b) && /dengesizlik/.test(b), 'çalışırken 1×: ' + b.slice(0, 600));
+  // tırlama: sahte mikrofon (400 / 800 Hz diş geçişi + 1730 Hz tırlama)
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ac = new AudioContext(); await ac.resume();
+      const hedef = ac.createMediaStreamDestination();
+      for (const [f, g] of [[400, 0.2], [800, 0.1], [1730, 0.25]]) { const o = ac.createOscillator(), k = ac.createGain(); o.frequency.value = f; k.gain.value = g; o.connect(k).connect(hedef); o.start(); }
+      return hedef.stream;
+    };
+  });
+  await page.click('#ctv [data-a="sekme"][data-v="tirlama"]');
+  for (const [id, v] of [['tr-n', 6000], ['tr-z', 4], ['tr-min', 1000], ['tr-max', 12000]]) { await page.fill('#' + id, String(v)); await page.dispatchEvent('#' + id, 'input'); }
+  await page.click('#ctv [data-a="tr-dinle"]');
+  await page.waitForFunction(() => /Tırlama var|Olası tırlama|Tırlama yok|⚠/.test(document.querySelector('#ctv-ic').innerText) && !/dinleniyor/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 15000 });
+  b = await page.locator('#ctv-ic').innerText();
+  expect(/Tırlama var/.test(b) && /173\d Hz/.test(b), 'tırlama bulundu: ' + b.slice(0, 500));
+  // Bulunan tırlama frekansı ses kartının örnekleme hızına göre birkaç Hz oynar (CI 44,1 kHz, telefon 48 kHz);
+  // kararlı devir n = 60·fc / (z·k) bulunan fc'den hesaplanmalı: z = 4 → k = 4 için 15·fc/4, k = 5 için 15·fc/5.
+  const fcBul = +((b.match(/Tırlama var\s*(\d+(?:\.\d+)?) Hz/) || [])[1] || '0').replace('.', '');
+  const devirler = [...b.matchAll(/([\d.]+) d\/dk/g)].map((m) => +m[1].replace(/\./g, ''));
+  expect(Math.abs(fcBul - 1730) <= 6, 'tırlama frekansı 1730 ± 6 Hz: ' + fcBul + ' — ' + b.replace(/\s+/g, ' ').slice(0, 500));
+  expect([4, 5].every((k) => devirler.some((n) => Math.abs(n - 15 * fcBul / k) <= 3)), 'kararlı devirler (fc = ' + fcBul + '): ' + devirler.join(', ') + ' — ' + b.replace(/\s+/g, ' ').slice(0, 700));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
@@ -2138,6 +2256,46 @@ await T('Mekatronik eksantrik 2: kanallı disk + sallanan kol şablonu uygun; ti
   expect((await page.locator('#tabbody [data-mkq="e"]').count()) === 1 && (await page.locator('#tabbody [data-mkq="kanalDerin"]').count()) === 0 && /Kol konumu/.test(await body(page)), 'tip değişimi');
 });
 
+await T('Hareketi anlat: cümleden hareket çözümlenir, mekanizmalar karşılaştırılır (eksantrik önerilir), düzeltme hesabı yeniler, 3B taslak çizilir, eksantrik hesabına aktarılır, PDF rapor', 'M-Hareket', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => localStorage.removeItem('cizim:meka'));
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await tab(page, 'meka');
+  await act(page, 'mk-v-hareket');
+  await page.fill('#tabbody [data-mkw="metin"]', '40 mm it, 0,5 sn bekle, geri dön, dakikada 60 adet');
+  await act(page, 'mk-w-dusun');
+  await waitText(page, '#tabbody', /Önerilen/, 10000);
+  let b = await body(page);
+  expect(/strok 40 mm/.test(b) && /dakikada 60/.test(b) && /İleride bekleme 0,5/.test(b), 'anladığım: ' + b.slice(0, 500));
+  const ilk = await page.evaluate(() => document.querySelector('#tabbody .mk-card[style*="16a34a"] b').textContent);
+  expect(/Eksantrik/.test(ilk), 'eksantrik önerilir: ' + ilk);
+  expect(/Krank–biyel/.test(b) && /Pnömatik silindir/.test(b) && /Servo motor \+ bilyalı vida/.test(b), 'dört aday listelendi');
+  // ayarlanabilir strok istenince servo öne geçer
+  await page.check('#tabbody [data-mkw="s.esnek"]'); await page.dispatchEvent('#tabbody [data-mkw="s.esnek"]', 'change'); await page.waitForTimeout(200);
+  const ilk2 = await page.evaluate(() => document.querySelector('#tabbody .mk-card[style*="16a34a"] b').textContent);
+  expect(/Servo/.test(ilk2), 'ayarlanabilir → servo: ' + ilk2);
+  await page.uncheck('#tabbody [data-mkw="s.esnek"]'); await page.dispatchEvent('#tabbody [data-mkw="s.esnek"]', 'change'); await page.waitForTimeout(200);
+  // 3B taslak
+  await act(page, 'mk-w-ciz-kam'); await page.waitForTimeout(800);
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ name: q.name, op: q.op, aux: !!q.aux, std: !!q.std })), n0);
+  expect(y.length === 4 && !y[0].aux && y.slice(1).every((q) => q.aux) && y.some((q) => q.op === 'sub') && y.every((q) => !q.std), 'kam taslağı 4 parça: ' + JSON.stringify(y));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000), 'model çizildi');
+  // PDF rapor
+  const pdf = await download(page, () => act(page, 'mk-w-pdf'));
+  expect(/^%PDF/.test(pdf.text) && pdf.size > 1000, 'PDF rapor: ' + pdf.size);
+  // eksantrik hesabına aktar
+  await act(page, 'mk-w-aktar-kam'); await page.waitForTimeout(300);
+  b = await body(page);
+  const planDeg = await page.evaluate(() => [...document.querySelectorAll('#tabbody [data-mkq^="p."]')].map((i) => i.value).join(' '));
+  expect(/Eksantrik/.test(b) && planDeg === '0 0 54 0 117 40 297 40 360 0', 'plan eksantrik ekranında: ' + planDeg);
+  // döner bölüntü: Malta haçı
+  await act(page, 'mk-v-hareket');
+  await act(page, 'mk-w-ornek-2'); await page.waitForTimeout(300);
+  b = await body(page);
+  expect(/Malta haçı/.test(b) && /Yuva sayısı\s*4/.test(b), 'döner örnek: Malta 4 yuva');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Mekatronik eksantrik 3: çift disk (iki disk, iki G-kodu, kama kanalı) ve tambur (açınım, 4. eksen G-kodu, freze = makara denetimi); PDF', 'M-Eksantrik3', async ({ page }) => {
   await tab(page, 'meka');
   await act(page, 'mk-v-kam');
@@ -2343,6 +2501,29 @@ await T('Hesap zinciri: kayış–kasnaktan mile (yük, tork, devir), milden rul
   expect(/Kama/.test(b) && /mil hesabından aktarıldı/.test(b) && (await page.locator('#tabbody [data-mkm="kama.d"]').inputValue()) === '25' && /Bu mil için kama: 8 × 7/.test(b), 'mil → kama');
   await act(page, 'mk-mtur-disli'); await act(page, 'mk-mgornek'); await act(page, 'mk-mgmil');
   expect(/dişli hesabından aktarıldı/.test(await body(page)) && (await page.locator('#tabbody [data-mk="mil.T"]').inputValue()) === '32.13', 'dişli → mil');
+});
+
+await T('Sıcakta geçme: şablon (alüminyum göbek sıcakta gevşer), malzeme ve mil sınıfı değişince sonuç yenilenir, durum ekle / sil, PDF', 'M-Gecme', async ({ page }) => {
+  await tab(page, 'meka');
+  await act(page, 'mk-v-mek');
+  const set = async (k, v) => { const i = page.locator(`#tabbody [data-mkm="${k}"]`); const tg = await i.evaluate((e) => e.tagName); if (tg === 'SELECT') await i.selectOption(String(v)); else await i.fill(String(v)); await i.dispatchEvent('change'); await page.waitForTimeout(150); };
+  await act(page, 'mk-mtur-gecme'); await act(page, 'mk-mngornek');
+  let b = await body(page);
+  expect(/Sıcakta geçme/.test(b) && /20 °C: sıkı geçme/.test(b) && /✗ Düzeltilmeli/.test(b) && /sıkılık tamamen kaybolur/.test(b) && /göbeği en az \d+ °C'ye ısıt/.test(b), 'şablon: ' + b.slice(0, 300));
+  expect(await page.evaluate(() => document.querySelectorAll('#tabbody svg rect[rx]').length === 3), 'grafikte 3 çubuk');
+  await set('gecme.mDelik', 'celik'); await set('gecme.mil', 's6');
+  b = await body(page);
+  expect(/✓ Uygun/.test(b) && /genleşme farkı yok/.test(b) && /%47/.test(b), 'çelik göbek + s6: ' + b.slice(0, 300));
+  await act(page, 'mk-mngadd'); await set('gecme.d.2.Tm', 200);
+  expect(await page.locator('#tabbody [data-mkm="gecme.d.2.ad"]').count() === 1, '3. durum var');
+  await act(page, 'mk-mngdel-2');
+  expect(await page.locator('#tabbody [data-mkm="gecme.d.2.ad"]').count() === 0, 'durum silindi');
+  await set('gecme.D', 150);
+  expect(/3–120 mm/.test(await body(page)), 'tablo dışı çap uyarısı');
+  await set('gecme.mil', 'elle'); await set('gecme.es', 40); await set('gecme.ei', 15);
+  expect(/geçiş geçme/.test(await body(page)), 'elle sapma ile hesap');
+  const pdf = await download(page, () => act(page, 'mk-mngpdf'));
+  expect(/^%PDF/.test(pdf.text) && /_sicakta_gecme\.pdf$/.test(pdf.name), 'PDF');
 });
 
 await T('Tolerans zinciri, kaynak ve pnömatik devre: şablonlar, halka ekle / yön / sil, gereken dikiş uygulanır, Hesaplar\'daki silindir eklenir, PDF\'ler', 'M-Elemanlar2', async ({ page }) => {
