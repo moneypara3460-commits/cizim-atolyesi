@@ -1126,6 +1126,41 @@ await T('Ürün Kataloğu — Demir profiller: "ipe 200 3000" araması, EN 10365
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu — UPN / kutu / köşebent ve pim, segman, kama, O-ring: arama, standart kartı, çizime ekle (kutu içi boş), kayıttan geri gelir', 'V-KatalogEk', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  const ekle = async (q, urun, kontrol) => {
+    if (!(await page.locator('#ktl').count())) { await act(page, 'katalog'); await page.waitForSelector('#ktl'); }
+    await page.fill('#ktl-q', q);
+    await page.waitForFunction((u) => (document.querySelector('#ktl-ic .urun')?.innerText || '').includes(u), urun);
+    await page.press('#ktl-q', 'Enter');
+    await page.waitForSelector('#ktl [data-a="ekle"]');
+    const tbl = await page.locator('#ktl table').innerText();
+    expect(kontrol(tbl), q + ' kartı: ' + tbl.replace(/\s+/g, ' '));
+    await page.locator('#ktl [data-a="ekle"]').click();
+    await page.waitForTimeout(800);
+    if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  };
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  expect(/Pim, segman, kama, O-ring/.test(await page.locator('#ktl-ic').innerText()), 'yeni bölüm listede');
+  await ekle('kutu 60x40x3 2000', 'Kutu profil', (tb) => /EN 10219/.test(tb) && /Dış ölçü\s*60 × 40 mm/.test(tb) && /Ağırlık \(EN 10219\)\s*4,25 kg\/m/.test(tb) && /Bu boyda\s*8,5 kg/.test(tb));
+  await ekle('upn 100', 'UPN', (tb) => /EN 10279/.test(tb) && /Başlık genişliği b\s*50 mm/.test(tb) && /10,6 kg\/m/.test(tb));
+  await ekle('köşebent 50x50x5', 'Köşebent', (tb) => /EN 10056-1/.test(tb) && /Kök yarıçapı r1\s*7 mm/.test(tb) && /3,77 kg\/m/.test(tb));
+  await ekle('kama 8x7 40', 'Paralel kama', (tb) => /DIN 6885-1/.test(tb) && /22 mm üstü – 30 mm dahil/.test(tb) && /Mil kanalı derinliği t1\s*4 mm/.test(tb));
+  await ekle('oring 112', 'O-ring', (tb) => /ISO 3601-1/.test(tb) && /İç çap d1\s*12,37 mm/.test(tb) && /Dış çap\s*17,61 mm/.test(tb));
+  await ekle('mil segmanı 20', 'Segman (mil', (tb) => /DIN 471/.test(tb) && /Kanal çapı d2\s*19 mm/.test(tb) && /Kanal genişliği m\s*1,3 mm/.test(tb));
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, h: q.h, delik: (q.more || []).length, yazi: q.std && q.std.yazi })), n0);
+  expect(y.length === 6, '6 parça: ' + JSON.stringify(y));
+  expect(y[0].type === 'sketch' && y[0].h === 2000 && y[0].delik === 1, 'kutu 2 m, içi boş: ' + JSON.stringify(y[0]));
+  expect(JSON.stringify(y.map((q) => q.yazi)) === JSON.stringify(['Kutu 60×40×3 L=2000', 'UPN 100 L=1000', 'L 50×50×5 L=1000', 'Kama DIN 6885 A 8×7 × 40', 'O-ring 112 (12,37 × 2,62)', 'Mil segmanı DIN 471 Ø20']), 'yazılar: ' + JSON.stringify(y.map((q) => q.yazi)));
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => q.std && q.std.yazi), n0);
+  expect(g.length === 6 && g[0] === 'Kutu 60×40×3 L=2000', 'kayıttan geri geldi: ' + JSON.stringify(g));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
   const { page } = a;
   // eğim sensörü: n olay (süzgeç oturana kadar)

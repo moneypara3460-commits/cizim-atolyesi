@@ -1,8 +1,8 @@
 // Ürün Kataloğu penceresi: bölüm → grup → ürün → ölçü / boy → "Çizime ekle". Büyük arama (yazı ya da ses),
 // favoriler ve son kullanılanlar bu cihazda saklanır.
 // api: { ekle(tarif) → void, toast(m) }
-import * as H from './tum.js?v=20261210d';
-import { ara } from './ara.js?v=20261210d';
+import * as H from './tum.js?v=20261211a';
+import { ara } from './ara.js?v=20261211a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KAYIT = 'cizim:katalog';
@@ -72,7 +72,7 @@ export function openKatalog(api) {
           h += `<div class="muted" style="margin-top:8px">${SIMGE[g]} ${esc(gad)}</div>` + H.AILELER.filter((a) => a.grup === g).map((a) => urunSatir(a.id)).join('');
         }
       }
-      h += '<div class="muted" style="margin-top:14px">Bütün ölçüler ISO / DIN standart çizelgelerinden alınır ve en az iki kaynakla karşılaştırılır; standardı her ürünün yanında yazar. Sıradaki bölümler: diğer profiller (UPN, kutu, köşebent) ve sac, diğer makine elemanları, tesisat, elektrik, hazır ürünler.</div>';
+      h += '<div class="muted" style="margin-top:14px">Bütün ölçüler ISO / DIN standart çizelgelerinden alınır ve en az iki kaynakla karşılaştırılır; standardı her ürünün yanında yazar. Sıradaki bölümler: sac, diğer makine elemanları, tesisat, elektrik, hazır ürünler.</div>';
     }
     ic.innerHTML = h;
   }

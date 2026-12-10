@@ -3,10 +3,11 @@
 // modüle yönlendirilir. Yeni bölüm: modülü yaz, BOLUMLER'e ekle.
 import * as H from './hirdavat.js?v=20261210c';
 import * as R from './rulman.js?v=20261210c';
-import * as P from './profil.js?v=20261210d';
+import * as P from './profil.js?v=20261211a';
+import * as E from './eleman.js?v=20261211a';
 
 // [kimlik, başlık, modül] — yalnız içi dolu bölümler (bitmemiş bölüm "var" gibi gösterilmez)
-export const BOLUMLER = [['hirdavat', '🧰 Hırdavat (bağlantı elemanları)', H], ['rulman', '⚙️ Rulmanlar', R], ['profil', '🏗️ Demir profiller', P]];
+export const BOLUMLER = [['hirdavat', '🧰 Hırdavat (bağlantı elemanları)', H], ['rulman', '⚙️ Rulmanlar', R], ['profil', '🏗️ Demir profiller', P], ['eleman', '🔩 Pim, segman, kama, O-ring', E]];
 export const GRUPLAR = BOLUMLER.flatMap(([, , M]) => M.GRUPLAR);
 export const AILELER = BOLUMLER.flatMap(([, , M]) => M.AILELER);
 export const AILE = Object.fromEntries(AILELER.map((a) => [a.id, a]));

@@ -1,7 +1,7 @@
 // Ürün Kataloğu araması (saf fonksiyon): atölye dilindeki kısa yazıyı anlar — "m8 alyan 30", "havşa m6x20",
 // "fiberli somun 10", "geniş pul m12". Ölçü (M8 / 8) ve boy (30 ya da 8x30) yazıdan ayrılır, aile adı ve
 // eşanlamlılarıyla puanlanır.
-import { AILELER, AILE, olculer, boylar, numaradanAile } from './tum.js?v=20261210d';
+import { AILELER, AILE, olculer, boylar, numaradanAile } from './tum.js?v=20261211a';
 
 export const katla = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9.×x ]+/g, ' ');
 
@@ -11,16 +11,25 @@ export function cozumle(q) {
   t = t.replace(/\bh\s?profil/g, ' hea profil ').replace(/\bi\s?profil/g, ' ipe profil ');
   // demir profil: "ipe 200", "IPE200", "hea 160", "he 160 a"
   let profil = null;
-  const pn = /\b(ipe|hea|he)\s?(\d{2,3})(\s?a)?\b/.exec(t);
+  const pn = /\b(ipe|hea|he|upn|npu)\s?(\d{2,3})(\s?a)?\b/.exec(t);
   if (pn && (pn[1] !== 'he' || pn[3])) {
-    const id = pn[1] === 'ipe' ? 'ipe' : 'hea';
+    const id = pn[1] === 'ipe' ? 'ipe' : pn[1] === 'upn' || pn[1] === 'npu' ? 'upn' : 'hea';
     profil = { aile: id, olcu: AILE[id] && AILE[id].tablo[pn[2]] ? pn[2] : null };
     t = t.replace(pn[0], ' ' + id + ' ');
+  }
+  // kutu / köşebent: "40x40x3", "kutu 60 x 40 x 3", "köşebent 50x50x5"
+  const uc = !profil && /\b(\d{2,3}) x (\d{2,3}) x (\d{1,2})\b/.exec(t);
+  if (uc) {
+    const k = uc[1] + '×' + uc[2] + '×' + uc[3], kos = /\bkosebent|\bl profil|\baci demir/.test(t), kut = /\bkutu/.test(t);
+    const ids = ['kutu', 'kosebent', 'kosebent-esitsiz'].filter((id) => AILE[id] && AILE[id].tablo[k]);
+    const id = kos ? ids.find((i) => i !== 'kutu') || (AILE['kosebent'] && (+uc[1] === +uc[2] ? 'kosebent' : 'kosebent-esitsiz')) : kut ? 'kutu' : ids[0];
+    if (id) { profil = { aile: id, olcu: AILE[id].tablo[k] ? k : null }; t = t.replace(uc[0], ' ' + (id === 'kutu' ? 'kutu' : 'kosebent') + ' '); }
   }
   const rn = /\b(6[0-3]\d\d)(?:\s?(?:2rs\w*|zz|2z|dd\w*|rs|z))?\b/.exec(t);   // rulman numarası: 6204, 6204 2rs, 6204zz
   if (!profil && rn && numaradanAile(rn[1])) { rulman = rn[1]; t = t.replace(rn[0], ' rulman '); }
   const sn = /\b(?:iso|din|en|ts)\s?(\d{3,5})(?:\s?-\s?\d)?\b/.exec(t);
   if (sn) { stdNo = sn[1]; t = t.replace(sn[0], ' '); }
+  const ham = [...t.matchAll(/\b\d+(?:\.\d+)?\b/g)].map((x) => x[0]);   // pim / segman / kama / O-ring için ham sayılar
   const m = /\bm\s?(\d{1,2}(?:\.\d)?)\b/.exec(t);
   if (m) { olcu = 'M' + m[1]; t = t.replace(m[0], ' '); }
   const xb = /\bx (\d{1,5})\b/.exec(t);
@@ -32,15 +41,30 @@ export function cozumle(q) {
   // "rulman 25" / "25 mil rulman": sayı mil çapıdır (M ölçüsü ya da boy değil)
   let mil = null;
   if (!rulman && /\brulman/.test(t)) { const n = olcu ? parseFloat(olcu.slice(1)) : boy; if (n != null) { mil = n; olcu = null; boy = null; } }
-  return { sozler, olcu, boy, stdNo, rulman, mil, profil };
+  return { sozler, olcu, boy, stdNo, rulman, mil, profil, ham };
+}
+
+// Pim / segman / kama / O-ring: ölçü ve boy ham sayılardan ("pim 6x30", "segman 20", "kama 8x7 40", "kama mil 25", "oring 112")
+export function elemanCoz(a, ham) {
+  const n = ham.map(Number), T = a.tablo;
+  if (a.id === 'pim') { const k = ham[0] && ham[0].replace('.', ','); return { olcu: T[k] ? k : null, boy: n[1] ?? null }; }
+  if (a.id === 'oring') { const k = ham[0] && ham[0].padStart(3, '0'); return { olcu: T[k] ? k : null, boy: null }; }
+  if (a.id === 'kama') {
+    const k = ham.length >= 2 && ham[0] + '×' + ham[1];
+    if (k && T[k]) return { olcu: k, boy: n[2] ?? null };
+    const d = n[0], m = d != null && Object.keys(T).find((x) => d > T[x][0] && d <= T[x][1]);
+    return { olcu: m || null, boy: null };
+  }
+  return { olcu: ham[0] && T[ham[0]] ? ham[0] : null, boy: null };
 }
 
 export function ara(q) {
-  const { sozler, olcu, boy, stdNo, rulman, mil, profil } = cozumle(q);
+  const { sozler, olcu, boy, stdNo, rulman, mil, profil, ham } = cozumle(q);
   const rAile = rulman && numaradanAile(rulman).aile;
   // rulmanda ölçü rulman numarasıdır; "rulman 20" gibi yazılırsa mil çapı (d) 20 olan satır alınır
   const rOlcu = (a) => {
     if (a.grup === 'profil') return profil && a.id === profil.aile ? profil.olcu : olcu;
+    if (a.grup === 'eleman') return elemanCoz(a, ham).olcu;
     return a.grup !== 'rulman' ? olcu : a.id === rAile ? rulman : mil != null ? olculer(a.id).find((n) => a.tablo[n][0] === mil) || null : null;
   };
   const sonuc = [];
@@ -62,6 +86,7 @@ export function ara(q) {
   sonuc.sort((x, y) => y.puan - x.puan || AILELER.indexOf(AILE[x.aile]) - AILELER.indexOf(AILE[y.aile]));
   // boy yalnız o ailede geçerliyse
   const ilk = sonuc[0] && AILE[sonuc[0].aile];
-  const gecerliBoy = ilk && boy != null && (ilk.serbestBoy ? boy >= ilk.serbestBoy[0] && boy <= ilk.serbestBoy[1] : boylar(ilk.id, olcu || 'M8').includes(boy)) ? boy : null;
+  const by = ilk && ilk.grup === 'eleman' ? elemanCoz(ilk, ham).boy : boy;
+  const gecerliBoy = ilk && by != null && (ilk.serbestBoy ? by >= ilk.serbestBoy[0] && by <= ilk.serbestBoy[1] : boylar(ilk.id, olcu || 'M8').includes(by)) ? by : null;
   return { sonuc, olcu: ilk ? rOlcu(ilk) : olcu, boy: gecerliBoy, ham: { sozler, boy } };
 }
