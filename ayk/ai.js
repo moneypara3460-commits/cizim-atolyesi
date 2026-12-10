@@ -2,7 +2,7 @@
 // Sonuç otomatik parça ayarlarına çevrilir; usta isterse değiştirir.
 import { MODELS, paramShown } from './auto.js?v=20261127a';
 import { aiHata } from '../ai-hata.js?v=20261202a';
-import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
 
 export const AI_URL = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ayk-model-oku';
 const KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';   // yayınlanabilir (herkese açık) anahtar

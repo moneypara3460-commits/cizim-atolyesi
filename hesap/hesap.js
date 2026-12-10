@@ -30,7 +30,27 @@ $('google').addEventListener('click', () => {
 });
 $('logout').addEventListener('click', () => { S.logout(); location.replace(location.pathname + location.search); });
 $('restore').addEventListener('click', () => restore(false));
-$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261210a').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
+$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261210b').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
+// Yapay zekâ yurt dışı aktarım rızası (KVKK m.9/6-a): durum ve geri alma
+const AIO = '../ai-onay.js?v=20261210b';
+async function rizaDurum() {
+  try {
+    const O = await import(AIO);
+    const t = O.onayTarihi();
+    $('airizadurum').textContent = t ? 'Rıza verdin: ' + new Date(t).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' }) + '.' : (O.onayliMi() ? 'Rıza verdin.' : 'Bu cihazda rıza verilmemiş. Bir yapay zekâ özelliğini ilk kullandığında sorulur.');
+    $('airizageri').hidden = !O.onayliMi();
+  } catch (e) { $('airizadurum').textContent = ''; }
+}
+rizaDurum();
+$('airizageri').addEventListener('click', async () => {
+  const b = $('airizageri'); b.disabled = true;
+  try {
+    const O = await import(AIO);
+    const sunucu = await O.aiRizaGeriAl();
+    toast(sunucu ? 'Rızan geri alındı. Yapay zekâ özellikleri yeniden rıza verene kadar çalışmaz.' : 'Rızan bu cihazda geri alındı (sunucuya şu an yazılamadı; yapay zekâ yine de rızasız çalışmaz).');
+  } catch (e) { toast('Geri alınamadı: ' + e.message); }
+  b.disabled = false; rizaDurum();
+});
 $('delok').addEventListener('input', (e) => { $('delacc').disabled = e.target.value.trim().toLocaleUpperCase('tr') !== 'SİL'; });
 $('delacc').addEventListener('click', async () => {
   const b = $('delacc'); b.disabled = true; b.textContent = 'Siliniyor…';
@@ -38,7 +58,7 @@ $('delacc').addEventListener('click', async () => {
     await S.deleteAccount();
     try { localStorage.removeItem('cizim:oturum'); localStorage.removeItem('cizim:erisim'); } catch (e) { /* yok */ }
     // hesaba bağlı cihaz verisi: AI Mühendis sohbet geçmişi ve yapay zekâ bilgilendirme onayı (çizimler kullanıcının, dokunulmaz)
-    try { for (const k of Object.keys(localStorage)) if (k.startsWith('cizim:muhendis') || k === 'cizim:ai-onay') localStorage.removeItem(k); } catch (e) { /* yok */ }
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('cizim:muhendis') || k.startsWith('cizim:ai-onay')) localStorage.removeItem(k); } catch (e) { /* yok */ }
     toast('Hesabın ve sunucudaki verilerin silindi.');
     setTimeout(() => location.replace(location.pathname + location.search), 1500);
   } catch (e) { b.disabled = false; b.textContent = 'Hesabımı kalıcı olarak sil'; toast('Silinemedi: ' + e.message); }

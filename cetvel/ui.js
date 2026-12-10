@@ -1,7 +1,7 @@
 // Telefon cetveli penceresi: 📐 Açı / su terazisi (eğim sensörü), 📏 ekran cetveli (kartla ayarlanır),
 // 📷 fotoğraftan ölçü (kart / A4 / bilinen uzunluk referansıyla). Ölçü seçili parçaya aktarılabilir.
 // api: { toast(m), alanlar() → { ad, liste: [{ ad, key, deger }] } | null, aktar(key, mm) → bool, aciAktar(eksen, deg) → bool }
-import * as C from './hesap.js?v=20261210a';
+import * as C from './hesap.js?v=20261210b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',').replace('-0,0', '0,0');

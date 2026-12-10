@@ -5,9 +5,9 @@ import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
-import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261210a';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261210b';
 import { aiHata } from '../ai-hata.js?v=20261202a';
-import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)
