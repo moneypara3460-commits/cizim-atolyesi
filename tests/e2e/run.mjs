@@ -2090,6 +2090,46 @@ await T('Mekatronik eksantrik 2: kanallı disk + sallanan kol şablonu uygun; ti
   expect((await page.locator('#tabbody [data-mkq="e"]').count()) === 1 && (await page.locator('#tabbody [data-mkq="kanalDerin"]').count()) === 0 && /Kol konumu/.test(await body(page)), 'tip değişimi');
 });
 
+await T('Hareketi anlat: cümleden hareket çözümlenir, mekanizmalar karşılaştırılır (eksantrik önerilir), düzeltme hesabı yeniler, 3B taslak çizilir, eksantrik hesabına aktarılır, PDF rapor', 'M-Hareket', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => localStorage.removeItem('cizim:meka'));
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await tab(page, 'meka');
+  await act(page, 'mk-v-hareket');
+  await page.fill('#tabbody [data-mkw="metin"]', '40 mm it, 0,5 sn bekle, geri dön, dakikada 60 adet');
+  await act(page, 'mk-w-dusun');
+  await waitText(page, '#tabbody', /Önerilen/, 10000);
+  let b = await body(page);
+  expect(/strok 40 mm/.test(b) && /dakikada 60/.test(b) && /İleride bekleme 0,5/.test(b), 'anladığım: ' + b.slice(0, 500));
+  const ilk = await page.evaluate(() => document.querySelector('#tabbody .mk-card[style*="16a34a"] b').textContent);
+  expect(/Eksantrik/.test(ilk), 'eksantrik önerilir: ' + ilk);
+  expect(/Krank–biyel/.test(b) && /Pnömatik silindir/.test(b) && /Servo motor \+ bilyalı vida/.test(b), 'dört aday listelendi');
+  // ayarlanabilir strok istenince servo öne geçer
+  await page.check('#tabbody [data-mkw="s.esnek"]'); await page.dispatchEvent('#tabbody [data-mkw="s.esnek"]', 'change'); await page.waitForTimeout(200);
+  const ilk2 = await page.evaluate(() => document.querySelector('#tabbody .mk-card[style*="16a34a"] b').textContent);
+  expect(/Servo/.test(ilk2), 'ayarlanabilir → servo: ' + ilk2);
+  await page.uncheck('#tabbody [data-mkw="s.esnek"]'); await page.dispatchEvent('#tabbody [data-mkw="s.esnek"]', 'change'); await page.waitForTimeout(200);
+  // 3B taslak
+  await act(page, 'mk-w-ciz-kam'); await page.waitForTimeout(800);
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ name: q.name, op: q.op, aux: !!q.aux, std: !!q.std })), n0);
+  expect(y.length === 4 && !y[0].aux && y.slice(1).every((q) => q.aux) && y.some((q) => q.op === 'sub') && y.every((q) => !q.std), 'kam taslağı 4 parça: ' + JSON.stringify(y));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000), 'model çizildi');
+  // PDF rapor
+  const pdf = await download(page, () => act(page, 'mk-w-pdf'));
+  expect(/^%PDF/.test(pdf.text) && pdf.size > 1000, 'PDF rapor: ' + pdf.size);
+  // eksantrik hesabına aktar
+  await act(page, 'mk-w-aktar-kam'); await page.waitForTimeout(300);
+  b = await body(page);
+  const planDeg = await page.evaluate(() => [...document.querySelectorAll('#tabbody [data-mkq^="p."]')].map((i) => i.value).join(' '));
+  expect(/Eksantrik/.test(b) && planDeg === '0 0 54 0 117 40 297 40 360 0', 'plan eksantrik ekranında: ' + planDeg);
+  // döner bölüntü: Malta haçı
+  await act(page, 'mk-v-hareket');
+  await act(page, 'mk-w-ornek-2'); await page.waitForTimeout(300);
+  b = await body(page);
+  expect(/Malta haçı/.test(b) && /Yuva sayısı\s*4/.test(b), 'döner örnek: Malta 4 yuva');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Mekatronik eksantrik 3: çift disk (iki disk, iki G-kodu, kama kanalı) ve tambur (açınım, 4. eksen G-kodu, freze = makara denetimi); PDF', 'M-Eksantrik3', async ({ page }) => {
   await tab(page, 'meka');
   await act(page, 'mk-v-kam');

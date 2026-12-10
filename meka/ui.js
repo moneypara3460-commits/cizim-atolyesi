@@ -11,6 +11,7 @@ import { createGuvUI } from './guv-ui.js?v=20261119a';
 import { guvSanitize } from './guv.js?v=20261119a';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import { createKamUI } from './kam-ui.js?v=20261127c';
+import { createHareketUI, hareketSanitize } from './hareket-ui.js?v=20261210a';
 import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
 import { createMekUI, mekSanitize } from './mek-ui.js?v=20261129b';
@@ -130,6 +131,7 @@ export function createMekaUI(api) {
     Q.sim = simSanitize(Q.sim);
     Q.iz = izSanitize(Q.iz);
     Q.kam = kamSanitize(Q.kam);
+    Q.hareket = hareketSanitize(o && o.hareket);
     Q.cevrim = cevrimSanitize(Q.cevrim);
     Q.mek = mekSanitize(Q.mek);
     Q.teklif = teklifSanitize(Q.teklif);
@@ -162,6 +164,16 @@ export function createMekaUI(api) {
   });
   const iz = createIzUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, kaynak, kartlar: CARDS.map(([k, t]) => [k, t.replace(/^\S+\s/, '')]) });
   const kam = createKamUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
+  // "Hareketi anlat": seçilen mekanizmanın değerleri ayrıntılı hesap ekranına aktarılır
+  const hareketAktar = (yer, deger) => {
+    if (yer === 'kam') { P.kam = kamSanitize({ ...P.kam, ...deger }); view = 'kam'; }
+    else if (yer === 'krank' || yer === 'malta') { P.mek = mekSanitize({ ...P.mek, tur: yer, [yer]: { ...(P.mek && P.mek[yer]), ...deger } }); view = 'mek'; }
+    else if (CARDS.some(([k]) => k === yer)) { C()[yer] = { ...C()[yer], ...deger }; C().kart = yer; view = 'hesap'; }
+    else return;
+    api.toast('Değerler ayrıntılı hesaba aktarıldı');
+    changed();
+  };
+  const hareket = createHareketUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, aktar: hareketAktar });
   const mek = createMekUI({ api, getP: () => P, changed: () => changed(), esc, pdfText, toHesap: () => { view = 'hesap'; } });
   const teklif = createTeklifUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
   const dfa = createDfaUI({ api, getP: () => P, changed: () => changed(), esc, pdfText });
@@ -402,8 +414,8 @@ export function createMekaUI(api) {
   }
   function html() {
     let h = '<style>' + CSS + '</style><div class="mk"><div class="lbl h">Mekatronik Mühendisliği</div>';
-    h += '<div class="mk-tabs mk-top">' + [['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['satin', '🛒 Satın alma'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['bakim', '🛠 Bakım planı'], ['rapor', '📚 Proje raporu'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-    h += view === 'satin' ? satinHtml() : view === 'bakim' ? bakim.html() : view === 'rapor' ? raporHtml() : view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
+    h += '<div class="mk-tabs mk-top">' + [['hareket', '💡 Hareketi anlat'], ['hesap', '🧮 Hesaplar'], ['agac', '🌳 Ürün ağacı (' + P.items.length + ')'], ['liste', '📋 Parça listesi'], ['satin', '🛒 Satın alma'], ['elek', '⚡ Elektrik (' + P.elek.yukler.length + ')'], ['plc', '🖥 PLC (' + P.plc.sinyaller.length + ')'], ['guv', '🛡 Güvenlik (' + P.guv.tehlikeler.length + ')'], ['sim', '⏱ Benzetim (' + P.sim.hareketler.length + ')'], ['kam', '⚙ Eksantrik (kam)'], ['cevrim', '⏲ Çevrim diyagramı'], ['mek', '🔩 Mekanizmalar'], ['teklif', '💰 Teklif'], ['dfa', '🧩 Montaj kolaylığı'], ['bakim', '🛠 Bakım planı'], ['rapor', '📚 Proje raporu'], ['iz', '🔏 İzlenebilirlik (' + P.iz.gereksinimler.length + ')'], ['kut', '📚 Kütüphane (' + lib.length + ')']].map(([a, t]) => `<button data-act="mk-v-${a}" class="${a === view ? 'on' : ''}">${t}</button>`).join('') + '</div>';
+    h += view === 'hareket' ? hareket.html() : view === 'satin' ? satinHtml() : view === 'bakim' ? bakim.html() : view === 'rapor' ? raporHtml() : view === 'dfa' ? dfa.html() : view === 'teklif' ? teklif.html() : view === 'mek' ? mek.html() : view === 'cevrim' ? cevrim.html() : view === 'kam' ? kam.html() : view === 'iz' ? iz.html() : view === 'sim' ? sim.html() : view === 'guv' ? guv.html() : view === 'plc' ? plc.html() : view === 'elek' ? elek.html() : view === 'agac' ? agacHtml() : view === 'liste' ? listeHtml() : view === 'kut' ? kutHtml() : hesapHtml();
     h += '<div class="mk-card mk-n">Ön tasarım hesabıdır. Motor, vida ve rulman değerlerini üreticinin güncel kataloğundan gir; seçim yetkili mühendis onayıyla kesinleşir. Örnek değerler temsilîdir, gerçek ürün değeri değildir.</div></div>';
     return h;
   }
@@ -415,6 +427,7 @@ export function createMekaUI(api) {
     if (d.mks) { sim.input(el); return; }
     if (d.mkz) { iz.input(el); return; }
     if (d.mkq) { kam.input(el); return; }
+    if (d.mkw) { hareket.input(el); return; }
     if (d.mkt) { cevrim.input(el); return; }
     if (d.mkm) { mek.input(el); return; }
     if (d.mkf) { teklif.input(el); return; }
@@ -451,6 +464,7 @@ export function createMekaUI(api) {
     if (/^mk-s/.test(a) && sim.act(a)) return true;
     if (/^mk-z/.test(a) && iz.act(a)) return true;
     if (/^mk-q/.test(a) && kam.act(a)) return true;
+    if (/^mk-w-/.test(a) && hareket.act(a)) return true;
     if (/^mk-t/.test(a) && cevrim.act(a)) return true;
     if (/^mk-m/.test(a) && mek.act(a)) return true;
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
