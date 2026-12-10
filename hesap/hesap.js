@@ -30,13 +30,15 @@ $('google').addEventListener('click', () => {
 });
 $('logout').addEventListener('click', () => { S.logout(); location.replace(location.pathname + location.search); });
 $('restore').addEventListener('click', () => restore(false));
-$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261209d').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
+$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261210a').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
 $('delok').addEventListener('input', (e) => { $('delacc').disabled = e.target.value.trim().toLocaleUpperCase('tr') !== 'SİL'; });
 $('delacc').addEventListener('click', async () => {
   const b = $('delacc'); b.disabled = true; b.textContent = 'Siliniyor…';
   try {
     await S.deleteAccount();
     try { localStorage.removeItem('cizim:oturum'); localStorage.removeItem('cizim:erisim'); } catch (e) { /* yok */ }
+    // hesaba bağlı cihaz verisi: AI Mühendis sohbet geçmişi ve yapay zekâ bilgilendirme onayı (çizimler kullanıcının, dokunulmaz)
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('cizim:muhendis') || k === 'cizim:ai-onay') localStorage.removeItem(k); } catch (e) { /* yok */ }
     toast('Hesabın ve sunucudaki verilerin silindi.');
     setTimeout(() => location.replace(location.pathname + location.search), 1500);
   } catch (e) { b.disabled = false; b.textContent = 'Hesabımı kalıcı olarak sil'; toast('Silinemedi: ' + e.message); }

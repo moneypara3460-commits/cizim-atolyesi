@@ -1,6 +1,7 @@
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261202f';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
 import { kimlikKarti, kutuphaneKarsiligi } from './parca-kimlik.js?v=20261202j';
 import { olcuyeOturt, olcuDenetle, kesinlikOzeti } from './olcu-oturt.js?v=20261203b';
 import { onarimKarti, oturtmaHtml } from './onarim-kart.js?v=20261203a';
@@ -76,6 +77,7 @@ export function openMultiViewPhotoModel(api) {
         const images=[];
         for(const p of list)images.push({view:p.view,image:await imageFileToDataUrl(p.file)});
         const h=await headers();
+        await aiOnayZorunlu();
         let response;
         try{response=await fetch(ENDPOINT,{method:'POST',headers:h,body:JSON.stringify({images,hint:$('mv-hint').value.trim(),known:known?{mm:known,axis}:undefined,kirik:$('mv-kirik').checked||undefined})});}
         catch(e){throw new Error(AG_HATASI);}

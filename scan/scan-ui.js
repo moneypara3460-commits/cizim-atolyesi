@@ -5,8 +5,9 @@ import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
-import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261204a';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261210a';
 import { aiHata } from '../ai-hata.js?v=20261202a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)
@@ -225,6 +226,7 @@ async function photoDialog(file, api) {
       try {
         const image = await shrinkImg(bmp);
         const h = await aiHeaders();
+        await aiOnayZorunlu();
         let r;
         try { r = await fetch(PHOTO_URL, { method: 'POST', headers: h, body: JSON.stringify({ image, hint, known: known ? { mm: known } : undefined }) }); }
         catch (e) { throw new Error('İnternet bağlantısı yok ya da sunucuya ulaşılamadı'); }

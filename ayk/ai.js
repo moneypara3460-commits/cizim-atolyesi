@@ -2,6 +2,7 @@
 // Sonuç otomatik parça ayarlarına çevrilir; usta isterse değiştirir.
 import { MODELS, paramShown } from './auto.js?v=20261127a';
 import { aiHata } from '../ai-hata.js?v=20261202a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
 
 export const AI_URL = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ayk-model-oku';
 const KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';   // yayınlanabilir (herkese açık) anahtar
@@ -16,6 +17,7 @@ async function headers() {
 export async function readModelPhoto(img) {
   if (typeof img !== 'string' || !img.startsWith('data:image/')) throw new Error('Model resmi yok');
   const h = await headers();
+  await aiOnayZorunlu();
   let r;
   try {
     r = await fetch(AI_URL, { method: 'POST', headers: h, body: JSON.stringify({ image: img }) });
@@ -70,6 +72,7 @@ export async function readModelParts(imgs, last) {
   const images = [];
   for (const i of imgs.slice(0, 6)) images.push(await shrink(i));
   const h = await headers();
+  await aiOnayZorunlu();
   let r;
   try {
     r = await fetch(PARTS_URL, { method: 'POST', headers: h, body: JSON.stringify({ images, last }) });
