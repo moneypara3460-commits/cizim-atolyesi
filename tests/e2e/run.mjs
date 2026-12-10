@@ -1157,7 +1157,12 @@ await T('Telefon ölçümü: 〰 Titreşim darbe testi (ivme sensörü olayları
   await page.waitForFunction(() => /Tırlama var|Olası tırlama|Tırlama yok|⚠/.test(document.querySelector('#ctv-ic').innerText) && !/dinleniyor/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 15000 });
   b = await page.locator('#ctv-ic').innerText();
   expect(/Tırlama var/.test(b) && /173\d Hz/.test(b), 'tırlama bulundu: ' + b.slice(0, 500));
-  expect(/6\.48\d d\/dk/.test(b) && /5\.19\d d\/dk/.test(b), 'kararlı devirler: ' + b.slice(0, 700));
+  // Bulunan tırlama frekansı ses kartının örnekleme hızına göre birkaç Hz oynar (CI 44,1 kHz, telefon 48 kHz);
+  // kararlı devir n = 60·fc / (z·k) bulunan fc'den hesaplanmalı: z = 4 → k = 4 için 15·fc/4, k = 5 için 15·fc/5.
+  const fcBul = +((b.match(/Tırlama var\s*(\d+(?:\.\d+)?) Hz/) || [])[1] || '0').replace('.', '');
+  const devirler = [...b.matchAll(/([\d.]+) d\/dk/g)].map((m) => +m[1].replace(/\./g, ''));
+  expect(Math.abs(fcBul - 1730) <= 6, 'tırlama frekansı 1730 ± 6 Hz: ' + fcBul + ' — ' + b.replace(/\s+/g, ' ').slice(0, 500));
+  expect([4, 5].every((k) => devirler.some((n) => Math.abs(n - 15 * fcBul / k) <= 3)), 'kararlı devirler (fc = ' + fcBul + '): ' + devirler.join(', ') + ' — ' + b.replace(/\s+/g, ' ').slice(0, 700));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
