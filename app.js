@@ -24,7 +24,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261205c';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261210b';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261210c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -39,7 +39,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261210b';
+import { createAssemblyUI } from './assembly-ui.js?v=20261210c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -51,7 +51,7 @@ import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261210b';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261210c';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -71,16 +71,17 @@ import { createFemUI } from './fem-ui.js?v=20261204a';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261210b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
-import { createMekaUI } from './meka/ui.js?v=20261204a';
+import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
+import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261210b';
-import { openCetvel } from './cetvel/ui.js?v=20261210b';
+import { openCetvel } from './cetvel/ui.js?v=20261210c';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 
-const APP_VER = '20261210b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261210e'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -1221,7 +1222,7 @@ function modelChanged() {
   if (camUI && camUI.active) { camUI.invalidate(); if (tab === 'cam') setTimeout(renderPanel, 0); }
   if (typeof cam5UI !== 'undefined' && cam5UI && cam5UI.active) { cam5UI.invalidate(); if (tab === 'cam') setTimeout(renderPanel, 0); }
   if (typeof occtUI !== 'undefined' && occtUI && occtUI.active) { occtUI.invalidate(); if (tab === 'occt') setTimeout(renderPanel, 0); }
-  if (asmUI && asmUI.active) { asmUI.invalidate(); if (tab === 'asm') setTimeout(renderPanel, 0); }
+  if (asmUI) { const etkin = asmUI.active || !!asmUI.state.py; asmUI.invalidate(); if (etkin && tab === 'asm') setTimeout(renderPanel, 0); }
   if (typeof kalipUI !== 'undefined' && kalipUI) { kalipUI.invalidate(); if (tab === 'kalip') setTimeout(renderPanel, 0); }
 }
 
@@ -2488,6 +2489,7 @@ const mekaUI = createMekaUI({
   toast: (m) => toast(m),
   name: () => (projName || 'model').replace(/[^\w\-çğıöşüÇĞİÖŞÜ ]+/g, '_'),
   saveBlob: (b, n) => saveBlob(b, n),
+  ekle: (t) => { tarifEkle(t); toast(t.ad + ' çizime eklendi'); },   // "Hareketi anlat" 3B taslağı
   parts: () => parts.map((q, i) => ({ id: q.id, name: partName(q, i) })),
   descs: () => parts.filter((q) => !q.hidden).map(occtDesc),   // STEP AP242 için B-Rep parça tanımları
   occt: (op, args) => occtUI.call(op, args),
@@ -2831,6 +2833,7 @@ function asmApply(st, selId) {
   for (const node of asmGroup.children) {
     const s = st.get(node.userData.id) || { off: [0, 0, 0], mode: 'placed' };
     node.position.set(s.off[0], s.off[1], s.off[2]);
+    node.visible = s.mode !== 'hidden';   // montaj kitapçığı resmi: sonraki adımların parçaları görünmez
     const mesh = node.children[0], ln = node.children[1];
     mesh.material = node.userData.id === selId ? ASM_MAT.sel : ASM_MAT[s.mode] || ASM_MAT.placed;
     mesh.renderOrder = s.mode === 'ghost' ? 2 : 0;
@@ -2860,8 +2863,64 @@ var asmUI = createAssemblyUI({   // var: yeniden çizim modül yüklenirken ça�
   toast,
   name: () => projName || 'model',
   snapshot: shot3D,
+  // montaj kitapçığı resimleri: kamera görünen montaj parçalarına sığdırılır, iş bitince eski açı geri gelir
+  // resim(): ekran görüntüsü bu kutunun ekrandaki izdüşümüne (pay bırakılarak) kırpılır; bütün adımlar aynı çerçevede
+  kadraj() {
+    const pos = camera.position.clone(), tgt = controls.target.clone(), box = new THREE.Box3();
+    for (const n of asmGroup.children) if (n.visible) box.expandByObject(n);
+    if (!box.isEmpty()) fit(box);
+    const resim = () => {
+      const c = shot3D();
+      if (box.isEmpty()) return c;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+        const px = (v.x + 1) / 2 * c.width, py = (1 - v.y) / 2 * c.height;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const pay = 0.08 * Math.max(x1 - x0, y1 - y0) + 8;
+      x0 = Math.max(0, Math.floor(x0 - pay)); y0 = Math.max(0, Math.floor(y0 - pay)); x1 = Math.min(c.width, Math.ceil(x1 + pay)); y1 = Math.min(c.height, Math.ceil(y1 + pay));
+      if (!(x1 - x0 > 40 && y1 - y0 > 40)) return c;
+      const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      return o;
+    };
+    return { resim, geri: () => { camera.position.copy(pos); controls.target.copy(tgt); controls.update(); } };
+  },
   videoBaslat: () => videoKaydiBaslat('montaj'),
+  pokayoke: pokaYokeModel,
+  odakla(id) {
+    if (asmUI && asmUI.active) { const box = new THREE.Box3(); for (const n of asmGroup.children) if (n.userData.id === id) box.expandByObject(n); if (!box.isEmpty()) fit(box.clone().expandByScalar(box.getSize(new THREE.Vector3()).length() * 0.6)); return; }
+    const b = lastBrushes.find((x) => x.p.id === id); if (!b) return;
+    selOff = null; sel = id; refreshOverlays();
+    if (!b.geo.boundingBox) b.geo.computeBoundingBox();
+    fit(b.geo.boundingBox.clone().expandByScalar(b.geo.boundingBox.getSize(new THREE.Vector3()).length() * 0.6));
+  },
 });
+// Ters takılamaz kontrolü: sabit bağlı alt parçalar (aux) ana parçayla tek gövde; standart / hazır parçalar denetlenmez
+function pokaYokeModel() {
+  const items = ownItems();
+  if (!items.length) throw new Error('Önce bir model olmalı');
+  // tek gövde sayılanlar: sabit bağlı alt parça (aux → ana), onaylı kaynak, CSG'ye girmeyen küçük çakışma (ortak)
+  const ana = new Map(items.map((it) => [it.id, it.id]));
+  const bul = (x) => { while (ana.get(x) !== x) { ana.set(x, ana.get(ana.get(x))); x = ana.get(x); } return x; };
+  const bagla = (a, b) => { if (!ana.has(a) || !ana.has(b)) return; const ra = bul(a), rb = bul(b); if (ra !== rb) ana.set(rb, ra); };
+  for (const it of items) {
+    if (it.p.aux && it.p.parent != null) bagla(it.p.parent, it.id);
+    for (const o of it.ortak || []) bagla(it.id, o);
+  }
+  for (const w of (weldPlan && weldPlan.welds) || []) if (w.status === 'approved' && w.parts && w.parts.length === 2) bagla(w.parts[0], w.parts[1]);
+  const gruplar = new Map();
+  for (const it of items) {
+    const kokId = bul(it.id), r = parts.find((x) => x.id === kokId) || it.p;
+    let g = gruplar.get(kokId);
+    if (!g) gruplar.set(kokId, (g = { id: kokId, ad: partName(r, parts.indexOf(r)), tris: [], std: false }));
+    g.tris.push(it.tris);
+    if (it.p.std || it.p.eleman || it.p.type === 'mesh') g.std = true;
+  }
+  const holes = lastBrushes.filter(({ p }) => parts.indexOf(p) > 0 && p.op === 'sub').map(({ p, geo }) => ({ id: p.id, ad: partName(p, parts.indexOf(p)), tris: geoTris(geo) }));
+  return pokaYoke([...gruplar.values()], holes);
+}
 
 /* ---- 🔮 Geleceğimi Göster: sanal test ortamı (3B sonuç çizimi) ---- */
 const simGroup = new THREE.Group();
@@ -4089,7 +4148,7 @@ function faceTarifEkle(t, basliVida) {
         if (sp.mode === 'revolve') { p.plane = 'front'; p.h = 0; } else { p.plane = 'top'; p.h = sp.h; if (sp.more) p.more = sp.more.map((l) => l.map((q) => q.slice())); }
       } else Object.assign(p, { d: sp.d, di: sp.di, h: sp.h });
       Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad }, faceTransform(0, 0, -sp.taban));
-      if (!main) { main = p; p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
+      if (!main) { main = p; if (t.std) p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
       else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
       parts.push(p);
     }
@@ -4157,7 +4216,7 @@ function tarifEkle(t) {
       if (sp.mode === 'revolve') { p.plane = 'front'; p.h = 0; } else { p.plane = 'top'; p.h = sp.h; if (sp.more) p.more = sp.more.map((l) => l.map((q) => q.slice())); }
     } else Object.assign(p, { d: sp.d, di: sp.di, h: sp.h });
     Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad, x: dx, y: sp.taban + kay, z: 0, rx: 0, ry: 0, rz: 0 });
-    if (!main) { main = p; p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
+    if (!main) { main = p; if (t.std) p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
     else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     parts.push(p);
   }
@@ -4457,7 +4516,7 @@ document.addEventListener('change', (e) => {
   if (el.dataset && el.dataset.wf) { weldUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.wg) { weightUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.kl) { kalipUI.input(el); return; }
-  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc || el.dataset.mkg)) { mekaUI.input(el); return; }
+  if (el.dataset && (el.dataset.mk || el.dataset.mkb || el.dataset.mkl || el.dataset.mki || el.dataset.mke || el.dataset.mkp || el.dataset.mky || el.dataset.mks || el.dataset.mkz || el.dataset.mkq || el.dataset.mkt || el.dataset.mkm || el.dataset.mkf || el.dataset.mkd || el.dataset.mkh || el.dataset.mkc || el.dataset.mkg || el.dataset.mkw)) { mekaUI.input(el); return; }
   if (el.dataset && el.dataset.cf) { costUI.input(el, 'change'); return; }
   if (el.dataset && el.dataset.as) { asmUI.input(el, 'change'); return; }
   if (el.dataset && (el.dataset.cs || el.dataset.cn || el.dataset.cq || el.dataset.ct || el.dataset.co || el.dataset.ckn || el.dataset.ckt)) { camUI.input(el, 'change'); return; }
@@ -6146,6 +6205,8 @@ document.addEventListener('click', (e) => {
         if (!hasSel() || !['x', 'y', 'z'].includes(eksen)) return false;
         commit(); carry(cur(), () => { cur()['r' + eksen] = deg; }); refreshAll(); return true;
       },
+      // Rezonans avcısı: Analiz sekmesindeki son doğal frekans hesabı (yoksa boş)
+      modelFrekanslari: () => { const r = femData && Array.isArray(femData.results) ? femData.results.find((x) => x && x.type === 'modal' && x.summary && Array.isArray(x.summary.f)) : null; return r ? r.summary.f.filter((f) => f > 0) : []; },
     });
     return;
   }
@@ -7088,7 +7149,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();
