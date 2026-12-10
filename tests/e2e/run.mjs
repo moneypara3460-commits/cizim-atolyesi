@@ -1047,6 +1047,54 @@ await T('Ürün Kataloğu: atölye diliyle arama ("m8 alyan 30", "DIN 933 M12", 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu — Rulmanlar: bölüm listede, "6204 2rs" ve "rulman 25" araması, ISO 15 kartı ve kaynak, çizime ekle (dış bilezik ana parça, d / D / B tam), kayıttan geri gelir', 'V-Rulman', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  const liste = await page.locator('#ktl-ic').innerText();
+  expect(/Rulmanlar/.test(liste) && /62 serisi/.test(liste), 'rulman bölümü listede: ' + liste.slice(0, 200));
+  await page.fill('#ktl-q', '6204 2rs');
+  await page.waitForFunction(() => /62 serisi/.test(document.querySelector('#ktl-ic .urun')?.innerText || ''));
+  await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === '6204', '6204 seçili');
+  let tbl = await page.locator('#ktl table').innerText();
+  expect(/ISO 15/.test(tbl) && /İç çap d \(mil\)\s*20/.test(tbl) && /Dış çap D \(yuva\)\s*47/.test(tbl) && /Genişlik B\s*14/.test(tbl), '6204 kartı: ' + tbl);
+  const kart = await page.locator('#ktl .kart').innerText();
+  expect(/Kaynak:/.test(kart) && /Bilyalar çizilmez/.test(kart) && !/Dişler kozmetik/.test(kart), 'kaynak ve not: ' + kart);
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  // mil çapıyla: "rulman 25" → 6005; 63 serisine geç → 6305
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  await act(page, 'katalog'); await page.waitForSelector('#ktl');
+  await page.fill('#ktl-q', 'rulman 25'); await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === '6005', 'mil 25 → 6005');
+  await page.locator('#ktl [data-a="geri"]').click();
+  await page.fill('#ktl-q', '');
+  await page.locator('#ktl .urun', { hasText: '63 serisi' }).click();
+  await page.locator('#ktl .olc button', { hasText: '6305' }).click();
+  tbl = await page.locator('#ktl table').innerText();
+  expect(/Dış çap D \(yuva\)\s*62/.test(tbl) && /Genişlik B\s*17/.test(tbl), '6305 kartı: ' + tbl);
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, aux: !!q.aux, std: q.std, d: q.d, di: q.di, h: q.h, y: q.y })), n0);
+  const ana = y.filter((q) => !q.aux);
+  expect(ana.length === 2 && y.length === 8, 'iki rulman, her biri 4 parça: ' + JSON.stringify(y));
+  expect(ana[0].std.aile === 'r62' && ana[0].std.olcu === '6204' && ana[0].type === 'tube' && ana[0].d === 47 && ana[0].h === 14, '6204 dış bilezik: ' + JSON.stringify(ana[0]));
+  const ic = y[y.indexOf(ana[0]) + 1];
+  expect(ic.aux && ic.di === 20 && ic.h === 14, '6204 iç bilezik mil 20: ' + JSON.stringify(ic));
+  expect(ana[1].std.aile === 'r63' && ana[1].std.yazi === '6305 (Ø25 / Ø62 × 17)', '6305: ' + JSON.stringify(ana[1]));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000), 'model çizildi');
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => !q.aux).map((q) => q.std && q.std.olcu), n0);
+  expect(JSON.stringify(g) === '["6204","6305"]', 'kayıttan geri geldi: ' + JSON.stringify(g));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
   const { page } = a;
   // eğim sensörü: n olay (süzgeç oturana kadar)
