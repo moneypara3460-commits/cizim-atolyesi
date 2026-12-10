@@ -1,7 +1,7 @@
 // "🔎 Nasıl yaparım?" — tam ekran yardım: kullanıcı ne yapmak istediğini kendi cümlesiyle yazar, ilgili konular adım adım açılır.
 // openYardim({ bolum: 'makine' | 'tekstil' | 'ayakkabi' | null, sorgu?, git?: (konu.git) => void })
 import { ara, dizinle } from './ara.js?v=20261129a';
-import { KONULAR } from './konular.js?v=20261210b';
+import { KONULAR } from './konular.js?v=20261210c';
 
 const STIL = `#yardim{position:fixed;inset:0;z-index:70;background:#0b1220;color:#e2e8f0;display:flex;flex-direction:column;font:15px/1.45 system-ui,sans-serif}
 #yardim .ust{display:flex;gap:8px;align-items:center;padding:10px 12px 6px}#yardim .ust b{flex:1;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#yardim .ust button{white-space:nowrap;padding:8px 12px;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important}#yardim .ust b{flex:1 1 auto;min-width:0}

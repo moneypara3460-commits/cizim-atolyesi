@@ -24,7 +24,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261205c';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261210b';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261210c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -51,7 +51,7 @@ import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261210b';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261210c';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -76,7 +76,7 @@ import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261210b';
-import { openCetvel } from './cetvel/ui.js?v=20261210b';
+import { openCetvel } from './cetvel/ui.js?v=20261210c';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
@@ -6205,6 +6205,8 @@ document.addEventListener('click', (e) => {
         if (!hasSel() || !['x', 'y', 'z'].includes(eksen)) return false;
         commit(); carry(cur(), () => { cur()['r' + eksen] = deg; }); refreshAll(); return true;
       },
+      // Rezonans avcısı: Analiz sekmesindeki son doğal frekans hesabı (yoksa boş)
+      modelFrekanslari: () => { const r = femData && Array.isArray(femData.results) ? femData.results.find((x) => x && x.type === 'modal' && x.summary && Array.isArray(x.summary.f)) : null; return r ? r.summary.f.filter((f) => f > 0) : []; },
     });
     return;
   }

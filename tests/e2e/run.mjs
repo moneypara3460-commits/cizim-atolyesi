@@ -1102,6 +1102,65 @@ await T('Montaj kitapçığı: iki plaka 4 delikle → adım resimleri çekilir,
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Telefon ölçümü: 〰 Titreşim darbe testi (ivme sensörü olaylarıyla) doğal frekansı ve rezonansı bulur, çalışırken ölçüm devir katını tanır; 🎤 Tırlama (sahte mikrofon sesi) tırlamayı bulup kararlı devir önerir; sensör yoksa anlaşılır mesaj', 'V-Titresim', async (a) => {
+  const { page } = a;
+  await act(page, 'cetvel');
+  await page.waitForSelector('#ctv');
+  await page.click('#ctv [data-a="sekme"][data-v="titresim"]');
+  await page.fill('#ti-devir', '490'); await page.dispatchEvent('#ti-devir', 'input');
+  await page.selectOption('#ti-sure', '5');
+  // sensörsüz: 2,5 sn içinde veri gelmezse anlaşılır mesaj
+  await page.click('#ctv [data-a="ti-olc"]');
+  await page.waitForFunction(() => /İvme sensörü okunamadı/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  // darbe testi: ~60 Hz sensör, 2. saniyede vuruş, 8 Hz %3 sönümlü titreşim
+  const sensor = (tur) => page.evaluate((tur) => new Promise((bitti) => {
+    // gerçek telefon gibi: sensör saniyede 60 örnek üretir, sayfaya topluca (gecikmeli) teslim edilebilir
+    const t0 = performance.now(), w = 2 * Math.PI * 8, z = 0.03; let k = 0;
+    const id = setInterval(() => {
+      const gecen = (performance.now() - t0) / 1000;
+      for (; k / 60 <= gecen; k++) {
+        const t = k / 60; let a = 0;
+        if (tur === 'darbe') { const u = t - 2; a = u < 0 ? 0 : 6 * Math.exp(-z * w * u) * Math.sin(w * Math.sqrt(1 - z * z) * u); } else a = 0.5 * Math.sin(2 * Math.PI * (490 / 60) * t);
+        window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.2 * a, y: 0.1, z: 9.81 + a }, interval: 16 }));
+      }
+      if (gecen > 5.6) { clearInterval(id); bitti(); }
+    }, 16);
+  }), tur);
+  await page.click('#ctv [data-a="ti-olc"]');
+  await sensor('darbe');
+  await page.waitForFunction(() => /Doğal frekans/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  let b = await page.locator('#ctv-ic').innerText();
+  const sonuc = b.slice(b.indexOf('Doğal frekans'));
+  const fn = +((sonuc.match(/(\d+,\d) Hz/) || [])[1] || '0').replace(',', '.');
+  expect(Math.abs(fn - 8) < 0.4, 'doğal frekans ~8 Hz: ' + sonuc.slice(0, 400).replace(/\s+/g, ' '));
+  expect(/REZONANS/.test(b) && /490 d\/dk/.test(b), 'rezonans uyarısı: ' + b.slice(0, 600));
+  expect(await page.evaluate(() => { const c = document.querySelector('#ti-sp'); return !!c && c.width > 100; }), 'spektrum çizildi');
+  // çalışırken: 490 d/dk 1× tepe
+  await page.click('#ctv [data-a="ti-mod"][data-v="calisma"]');
+  await page.click('#ctv [data-a="ti-olc"]');
+  await sensor('calisma');
+  await page.waitForFunction(() => /Titreşim spektrumu/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  b = await page.locator('#ctv-ic').innerText();
+  expect(/490 d\/dk'nın 1× katı/.test(b) && /dengesizlik/.test(b), 'çalışırken 1×: ' + b.slice(0, 600));
+  // tırlama: sahte mikrofon (400 / 800 Hz diş geçişi + 1730 Hz tırlama)
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ac = new AudioContext(); await ac.resume();
+      const hedef = ac.createMediaStreamDestination();
+      for (const [f, g] of [[400, 0.2], [800, 0.1], [1730, 0.25]]) { const o = ac.createOscillator(), k = ac.createGain(); o.frequency.value = f; k.gain.value = g; o.connect(k).connect(hedef); o.start(); }
+      return hedef.stream;
+    };
+  });
+  await page.click('#ctv [data-a="sekme"][data-v="tirlama"]');
+  for (const [id, v] of [['tr-n', 6000], ['tr-z', 4], ['tr-min', 1000], ['tr-max', 12000]]) { await page.fill('#' + id, String(v)); await page.dispatchEvent('#' + id, 'input'); }
+  await page.click('#ctv [data-a="tr-dinle"]');
+  await page.waitForFunction(() => /Tırlama var|Olası tırlama|Tırlama yok|⚠/.test(document.querySelector('#ctv-ic').innerText) && !/dinleniyor/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 15000 });
+  b = await page.locator('#ctv-ic').innerText();
+  expect(/Tırlama var/.test(b) && /173\d Hz/.test(b), 'tırlama bulundu: ' + b.slice(0, 500));
+  expect(/6\.48\d d\/dk/.test(b) && /5\.19\d d\/dk/.test(b), 'kararlı devirler: ' + b.slice(0, 700));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
   const { page } = a;
   // eğim sensörü: n olay (süzgeç oturana kadar)
