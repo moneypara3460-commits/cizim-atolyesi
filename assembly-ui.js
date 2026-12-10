@@ -57,6 +57,7 @@ export function createAssemblyUI(api) {
     if (!S.view || !S.res) {
       if (S.err) h += note('⚠ ' + esc(S.err));
       h += `<button data-act="as-go" style="flex:1 0 100%;font-size:17px;font-weight:800;padding:14px;background:#16a34a;color:#fff;border-color:#16a34a">▶ MONTAJ SIRASINI BAŞLAT</button>`;
+      h += pyHtml();
       h += note('Tek dokunuşla: parçalar tanınır (cıvata, somun, mil, rulman, flanş…), bağlantılar ve delikler bulunur, çarpışmasız montaj sırası çıkarılır, 3B patlatılmış görünüm ve adım adım animasyon açılır. Kaynak sekmesinde onaylanan kaynaklar birlikte hareket eden grup sayılır.');
       return h;
     }
@@ -109,6 +110,7 @@ export function createAssemblyUI(api) {
     h += '<div class="lbl h">Parçalar (' + R.parts.length + ')</div>';
     h += R.parts.slice().sort((a, b) => a.step - b.step).map((p) => `<button data-act="as-p-${p.id}" style="all:unset;box-sizing:border-box;flex:1 0 100%;display:flex;justify-content:space-between;gap:8px;background:${S.sel === p.id ? '#3b2f0b' : '#111a2e'};border:1px solid #1e293b;border-radius:10px;padding:8px 10px;cursor:pointer;font-size:14px"><span><b>${esc(p.name)}</b><br><span style="font-size:12.5px;color:#94a3b8">${esc(p.kind)}${p.detail ? ' · ' + esc(p.detail) : ''} · ${esc(CONF[p.conf] || '')}</span></span><b>Adım ${p.step || '—'}</b></button>`).join('');
     h += btn('📄 PDF montaj raporu', 'as-pdf', false, 'flex:1 0 100%') + btn('↻ Yeniden analiz et', 'as-go', false, 'flex:1 0 100%');
+    h += pyHtml();
     h += note('Montaj sırası gerçek geometriyle bulunur: her adımda parça altı ana yönden biriyle diğerlerine çarpmadan çıkabiliyor mu bakılır (sökme sırasının tersi = montaj sırası). Döndürerek takma, esnek parçalar ve takım/el boşluğu yaklaşık değerlendirilir; sonuç bir ön plandır, üretim öncesi kontrol edilmelidir.');
     return h;
   }
@@ -131,11 +133,45 @@ export function createAssemblyUI(api) {
   }
   const btn = (l, a, on, st = '') => `<button data-act="${a}"${on ? ' class="on"' : ''}${st ? ' style="' + st + '"' : ''}>${l}</button>`;
   const note = (t) => `<div class="lbl" style="flex:1 0 100%;font-size:13px;line-height:1.4">${t}</div>`;
+  // Ters takılamaz kontrolü (poka-yoke): api.pokayoke() → pokayoke.js sonucu
+  const PY_AD = { risk: ['⚠ Ters takılabilir', '#f97316'], deliksiz: ['ℹ Bağlantı deliği yok', '#94a3b8'], tekyon: ['✓ Yalnız doğru yönde oturur', '#22c55e'], simetrik: ['✓ Simetrik, yönü fark etmez', '#22c55e'], std: ['— Standart parça', '#64748b'] };
+  function pyHtml() {
+    if (!api.pokayoke) return '';
+    let h = btn('🔁 Ters takılamaz kontrolü (poka-yoke)', 'as-py', !!S.py, 'flex:1 0 100%');
+    if (!S.py) return h;
+    if (S.py.hata) return h + note('⚠ ' + esc(S.py.hata));
+    if (S.py.busy) return h + note('⏳ Parçalar kontrol ediliyor…');
+    const R = S.py;
+    h += card(`<b style="font-size:15px">${R.risk ? '⚠ ' + R.risk + ' parça yanlış yönde takılabilir' : '✓ Yanlış yönde takılabilen parça yok'}</b><div style="font-size:12.5px;color:#94a3b8;margin-top:4px">Parça kendi merkezinden 180° (kare tabanda 90°) çevrildiğinde aynı yere sığıyor ve delikleri yine denk geliyorsa ama şekli farklıysa "ters takılabilir" denir.</div>`);
+    for (const p of R.parcalar.filter((q) => q.durum === 'risk')) {
+      const [ad, renk] = PY_AD[p.durum];
+      let inner = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(p.ad)}</b><span style="color:${renk};font-size:13px;font-weight:700">${ad}</span></div>`;
+      for (const r of p.riskler) inner += `<div style="font-size:13.5px;margin-top:4px">${esc(r.ad)} hâlde de delikler denk geliyor (şeklin %${Math.round(r.fark * 100)}'i farklı${p.yer ? ', fark ' + esc(p.yer) : ''}).</div>`;
+      for (const o of p.oneriler) inner += `<div style="font-size:13px;color:#fbbf24;margin-top:4px">💡 ${esc(o)}</div>`;
+      if (api.odakla) inner += `<div style="margin-top:6px">${btn('🔍 Modelde göster', 'as-py-o-' + p.id)}</div>`;
+      h += card(inner);
+    }
+    for (const d of ['tekyon', 'simetrik', 'deliksiz', 'std']) {
+      const L = R.parcalar.filter((q) => q.durum === d); if (!L.length) continue;
+      const [ad, renk] = PY_AD[d];
+      h += card(`<details><summary style="cursor:pointer"><span style="color:${renk};font-weight:700">${ad}</span> — ${L.length} parça</summary><div style="font-size:13px;color:#cbd5e1;margin-top:6px">${L.map((q) => esc(q.ad)).join(' · ')}</div></details>`);
+    }
+    return h;
+  }
   const card = (inner) => `<div style="flex:1 0 100%;background:#111a2e;border:1px solid #1e293b;border-radius:12px;padding:10px">${inner}</div>`;
   const row = (k, v, col) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid #1e293b;font-size:14px"><span style="color:#94a3b8">${k}</span><b style="text-align:right${col ? ';color:' + col : ''}">${v}</b></div>`;
 
   function act(a) {
     if (a === 'as-go') { start(); return true; }
+    if (a === 'as-py') {
+      if (S.py && !S.py.busy) { S.py = null; api.render(); return true; }
+      if (S.py && S.py.busy) return true;
+      S.py = { busy: true }; api.render();
+      // ekran "kontrol ediliyor" yazısını çizsin, sonra hesapla (büyük modelde parça gövdeleri birkaç saniye sürebilir)
+      setTimeout(() => { try { S.py = api.pokayoke(); } catch (e) { S.py = { hata: 'Kontrol yapılamadı: ' + e.message }; } api.render(); }, 30);
+      return true;
+    }
+    { const m0 = a.match(/^as-py-o-(\d+)$/); if (m0) { if (api.odakla) api.odakla(+m0[1]); return true; } }
     if (!S.res) return a.startsWith('as-');
     if (a === 'as-close') { stop(); api.render(); return true; }
     if (a === 'as-mode-step') { S.mode = 'step'; push(); api.render(); return true; }
@@ -194,7 +230,7 @@ export function createAssemblyUI(api) {
   return {
     html, act, input, tick: tickWrap, select, stop, start,
     get active() { return S.view && !!S.res; }, get state() { return S; },
-    invalidate() { if (S.view) { stop(); S.res = null; } },
+    invalidate() { S.py = null; if (S.view) { stop(); S.res = null; } },
   };
 }
 

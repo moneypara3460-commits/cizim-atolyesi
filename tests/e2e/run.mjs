@@ -1047,6 +1047,36 @@ await T('Ürün Kataloğu: atölye diliyle arama ("m8 alyan 30", "DIN 933 M12", 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ters takılamaz kontrolü (poka-yoke): kulaklı braket + simetrik 4 delik → ters takılabilir, öneriler; kulak kaldırılınca simetrik; model değişince sonuç yenilenir', 'A-Pokayoke', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const P = window.__app.parts, B = { d: 50, d2: 0, di: 20, r: 0, c: 0, rx: 0, ry: 0, rz: 0 };
+    P.splice(0, P.length,
+      { ...B, id: 1, type: 'box', op: 'add', w: 100, l: 60, h: 10, x: 0, y: 0, z: 0, name: 'Braket' },
+      { ...B, id: 2, type: 'box', op: 'add', w: 20, l: 20, h: 20, x: 40, y: 10, z: 20, name: 'Kulak', aux: true, parent: 1, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } },
+      ...[[-40, -20], [40, -20], [-40, 20], [40, 20]].map(([x, z], i) => ({ ...B, id: 3 + i, type: 'cylinder', op: 'sub', w: 10, l: 10, h: 30, d: 8, di: 0, x, y: -10, z })));
+    window.__app.refreshAll(true);
+  });
+  await page.waitForFunction(() => window.__app.lastClean && window.__app.lastClean.boundingBox && Math.round(window.__app.lastClean.boundingBox.max.y) === 30, null, { timeout: 30000 });
+  await tab(page, 'asm');
+  await act(page, 'as-py');
+  await waitText(page, '#tabbody', /yanlış yönde takılabilir/, 15000);
+  let b = await body(page);
+  expect(/1 parça yanlış yönde takılabilir/.test(b) && /Braket/.test(b) && /yatayda 180° döndürülmüş/.test(b) && !/alt üst çevrilmiş/.test(b), 'braket riskli (yalnız yatay dönüş): ' + b.slice(0, 600));
+  expect(/kaydır/.test(b) && /ISO 8734/.test(b) && /simetrik yap/.test(b), 'üç öneri');
+  await act(page, 'as-py-o-1');
+  expect(await page.evaluate(() => window.__app.sel) === 1, 'modelde gösterildi (seçildi)');
+  // kulak kaldırılınca parça simetrik: sonuç sıfırlanır, yeniden kontrolde risk yok
+  await page.evaluate(() => { const P = window.__app.parts; P.splice(P.findIndex((q) => q.id === 2), 1); window.__app.refreshAll(true); });
+  await page.waitForFunction(() => Math.round(window.__app.lastClean.boundingBox.max.y) === 10, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  expect(!/yanlış yönde takılabilir/.test(await body(page)), 'model değişince eski sonuç kalktı');
+  await act(page, 'as-py');
+  await waitText(page, '#tabbody', /Yanlış yönde takılabilen parça yok/, 15000);
+  expect(/Simetrik, yönü fark etmez/.test(await body(page)), 'simetrik');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
   const { page } = a;
   // eğim sensörü: n olay (süzgeç oturana kadar)

@@ -39,7 +39,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261210b';
+import { createAssemblyUI } from './assembly-ui.js?v=20261210c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -74,6 +74,7 @@ import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=2026
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
+import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261210b';
 import { openCetvel } from './cetvel/ui.js?v=20261210b';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
@@ -1221,7 +1222,7 @@ function modelChanged() {
   if (camUI && camUI.active) { camUI.invalidate(); if (tab === 'cam') setTimeout(renderPanel, 0); }
   if (typeof cam5UI !== 'undefined' && cam5UI && cam5UI.active) { cam5UI.invalidate(); if (tab === 'cam') setTimeout(renderPanel, 0); }
   if (typeof occtUI !== 'undefined' && occtUI && occtUI.active) { occtUI.invalidate(); if (tab === 'occt') setTimeout(renderPanel, 0); }
-  if (asmUI && asmUI.active) { asmUI.invalidate(); if (tab === 'asm') setTimeout(renderPanel, 0); }
+  if (asmUI) { const etkin = asmUI.active || !!asmUI.state.py; asmUI.invalidate(); if (etkin && tab === 'asm') setTimeout(renderPanel, 0); }
   if (typeof kalipUI !== 'undefined' && kalipUI) { kalipUI.invalidate(); if (tab === 'kalip') setTimeout(renderPanel, 0); }
 }
 
@@ -2862,7 +2863,39 @@ var asmUI = createAssemblyUI({   // var: yeniden çizim modül yüklenirken ça�
   name: () => projName || 'model',
   snapshot: shot3D,
   videoBaslat: () => videoKaydiBaslat('montaj'),
+  pokayoke: pokaYokeModel,
+  odakla(id) {
+    if (asmUI && asmUI.active) { const box = new THREE.Box3(); for (const n of asmGroup.children) if (n.userData.id === id) box.expandByObject(n); if (!box.isEmpty()) fit(box.clone().expandByScalar(box.getSize(new THREE.Vector3()).length() * 0.6)); return; }
+    const b = lastBrushes.find((x) => x.p.id === id); if (!b) return;
+    selOff = null; sel = id; refreshOverlays();
+    if (!b.geo.boundingBox) b.geo.computeBoundingBox();
+    fit(b.geo.boundingBox.clone().expandByScalar(b.geo.boundingBox.getSize(new THREE.Vector3()).length() * 0.6));
+  },
 });
+// Ters takılamaz kontrolü: sabit bağlı alt parçalar (aux) ana parçayla tek gövde; standart / hazır parçalar denetlenmez
+function pokaYokeModel() {
+  const items = ownItems();
+  if (!items.length) throw new Error('Önce bir model olmalı');
+  // tek gövde sayılanlar: sabit bağlı alt parça (aux → ana), onaylı kaynak, CSG'ye girmeyen küçük çakışma (ortak)
+  const ana = new Map(items.map((it) => [it.id, it.id]));
+  const bul = (x) => { while (ana.get(x) !== x) { ana.set(x, ana.get(ana.get(x))); x = ana.get(x); } return x; };
+  const bagla = (a, b) => { if (!ana.has(a) || !ana.has(b)) return; const ra = bul(a), rb = bul(b); if (ra !== rb) ana.set(rb, ra); };
+  for (const it of items) {
+    if (it.p.aux && it.p.parent != null) bagla(it.p.parent, it.id);
+    for (const o of it.ortak || []) bagla(it.id, o);
+  }
+  for (const w of (weldPlan && weldPlan.welds) || []) if (w.status === 'approved' && w.parts && w.parts.length === 2) bagla(w.parts[0], w.parts[1]);
+  const gruplar = new Map();
+  for (const it of items) {
+    const kokId = bul(it.id), r = parts.find((x) => x.id === kokId) || it.p;
+    let g = gruplar.get(kokId);
+    if (!g) gruplar.set(kokId, (g = { id: kokId, ad: partName(r, parts.indexOf(r)), tris: [], std: false }));
+    g.tris.push(it.tris);
+    if (it.p.std || it.p.eleman || it.p.type === 'mesh') g.std = true;
+  }
+  const holes = lastBrushes.filter(({ p }) => parts.indexOf(p) > 0 && p.op === 'sub').map(({ p, geo }) => ({ id: p.id, ad: partName(p, parts.indexOf(p)), tris: geoTris(geo) }));
+  return pokaYoke([...gruplar.values()], holes);
+}
 
 /* ---- 🔮 Geleceğimi Göster: sanal test ortamı (3B sonuç çizimi) ---- */
 const simGroup = new THREE.Group();
