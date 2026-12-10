@@ -228,6 +228,22 @@ await R.test('Giriş yapılmamışsa yapay zekâ isteği sunucuya hiç gitmez, a
   await ctx.close();
 });
 
+await R.test('Dosya seçici açıkken sayfa yenilense de seçilen resim kaybolmaz (ölçü kutusundan doğrudan "Model resmi ekle"ye basma)', async () => {
+  const { p, ctx, errs } = await open();
+  await p.click('[data-page="yeni"]'); await p.fill('[data-n="name"]', 'kopuk girdi'); await p.dispatchEvent('[data-n="name"]', 'change');
+  await p.selectOption('[data-lst="paper"]', 'MAT'); await p.waitForTimeout(100);
+  await p.fill('[data-lst="lengthMm"]', '268');
+  // kullanıcı ölçüyü yazıp doğrudan dosya düğmesine basar: seçici eski girdiden açılır, odaktan çıkış sayfayı yeniden çizer
+  const eski = await p.$('[data-mfile]');
+  await p.evaluate(() => document.activeElement.blur());
+  await p.waitForFunction((el) => !el.isConnected, eski);
+  await eski.setInputFiles([path.join(ROOT, 'tests/fixtures/kalip-mat-yan.jpg')]);
+  await p.waitForSelector('.mthumb', { timeout: 15000 });
+  expect(await p.locator('.mthumb').count() === 1, 'resim eklendi');
+  expect(!errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
 await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true });
 const sum = R.summary(); fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'reports', 'e2e-ayk-auto.json'), JSON.stringify(sum, null, 1));
 console.log('\n' + JSON.stringify(sum.counts));
