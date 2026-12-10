@@ -110,7 +110,18 @@ function renderNav() {
 $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-page]'); if (b) go(b.dataset.page); });
 const needProject = () => `<div class="page"><div class="empty"><b>Açık proje yok</b>Önce bir proje aç ya da yeni bir ayakkabı projesi oluştur.<div class="row" style="justify-content:center;margin-top:14px"><button type="button" data-go="projeler">Projelerim</button><button type="button" class="ok" data-go="yeni">Yeni Ayakkabı Projesi</button></div></div></div>`;
 
-async function render() {
+// Dosya seçici açıkken sayfa yeniden çizilirse (ör. ölçü kutusuna yazıp doğrudan "Model resmi ekle"ye basınca kutudan çıkış
+// sayfayı yeniler) seçilen dosya sayfadan kopmuş eski girdiye düşer ve "change" olayı main'e ulaşmaz: seçim sessizce kaybolurdu.
+// Her dosya girdisine doğrudan dinleyici: girdi kopmuşsa olay aynı işleyiciye verilir (bağlıysa olay zaten main'e ulaşır).
+function dosyaGirdileriniBagla() {
+  for (const inp of $('main').querySelectorAll('input[type="file"]')) {
+    if (inp.__kopukDinleyici) continue;
+    inp.__kopukDinleyici = true;
+    inp.addEventListener('change', (e) => { if (!inp.isConnected) mainChange(e); });
+  }
+}
+async function render() { await render0(); dosyaGirdileriniBagla(); }
+async function render0() {
   // Odaktaki kutu, sayfa değiştirilirken kaldırılınca tarayıcı "change" olayını çizimin ortasında tetikler (iç içe çizim hatası).
   // Önce odağı bırak: bekleyen değer varsa şimdi kaydedilir, sonra sayfa güvenle yeniden çizilir.
   const ae = document.activeElement;
@@ -992,7 +1003,8 @@ function readMt() {
   const f = S.mt;
   for (const el of main.querySelectorAll('[data-mt]')) { const k = el.dataset.mt; f[k] = el.type === 'checkbox' ? el.checked : k === 'tol' ? (pn(el.value) ?? 0.5) : el.value; }
 }
-main.addEventListener('change', async (e) => {
+main.addEventListener('change', (e) => mainChange(e));
+async function mainChange(e) {
   const el = e.target; if (el.closest('.ed')) return;
   const d = el.dataset, p = S.p, v = pn(el.value);
   const bad = (msg = 'Geçerli bir sayı gir') => { el.classList.add('bad'); toast(msg); };
@@ -1086,7 +1098,7 @@ main.addEventListener('change', async (e) => {
     if (d.rk === 'payMm' && el.value.trim() !== '' && !Number.isFinite(v)) return bad();
     return edit(() => { r[d.rk] = d.rk === 'payMm' ? (el.value.trim() === '' ? null : v) : el.value.slice(0, 300); }, { rerender: false });
   }
-});
+}
 document.addEventListener('keydown', (e) => {
   if (S.page === 'stampa' || !S.p) return;
   if (e.target.matches('input, textarea, select')) return;
