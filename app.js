@@ -2833,6 +2833,7 @@ function asmApply(st, selId) {
   for (const node of asmGroup.children) {
     const s = st.get(node.userData.id) || { off: [0, 0, 0], mode: 'placed' };
     node.position.set(s.off[0], s.off[1], s.off[2]);
+    node.visible = s.mode !== 'hidden';   // montaj kitapçığı resmi: sonraki adımların parçaları görünmez
     const mesh = node.children[0], ln = node.children[1];
     mesh.material = node.userData.id === selId ? ASM_MAT.sel : ASM_MAT[s.mode] || ASM_MAT.placed;
     mesh.renderOrder = s.mode === 'ghost' ? 2 : 0;
@@ -2862,6 +2863,30 @@ var asmUI = createAssemblyUI({   // var: yeniden çizim modül yüklenirken ça�
   toast,
   name: () => projName || 'model',
   snapshot: shot3D,
+  // montaj kitapçığı resimleri: kamera görünen montaj parçalarına sığdırılır, iş bitince eski açı geri gelir
+  // resim(): ekran görüntüsü bu kutunun ekrandaki izdüşümüne (pay bırakılarak) kırpılır; bütün adımlar aynı çerçevede
+  kadraj() {
+    const pos = camera.position.clone(), tgt = controls.target.clone(), box = new THREE.Box3();
+    for (const n of asmGroup.children) if (n.visible) box.expandByObject(n);
+    if (!box.isEmpty()) fit(box);
+    const resim = () => {
+      const c = shot3D();
+      if (box.isEmpty()) return c;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+        const px = (v.x + 1) / 2 * c.width, py = (1 - v.y) / 2 * c.height;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const pay = 0.08 * Math.max(x1 - x0, y1 - y0) + 8;
+      x0 = Math.max(0, Math.floor(x0 - pay)); y0 = Math.max(0, Math.floor(y0 - pay)); x1 = Math.min(c.width, Math.ceil(x1 + pay)); y1 = Math.min(c.height, Math.ceil(y1 + pay));
+      if (!(x1 - x0 > 40 && y1 - y0 > 40)) return c;
+      const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      return o;
+    };
+    return { resim, geri: () => { camera.position.copy(pos); controls.target.copy(tgt); controls.update(); } };
+  },
   videoBaslat: () => videoKaydiBaslat('montaj'),
   pokayoke: pokaYokeModel,
   odakla(id) {
@@ -7122,7 +7147,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();

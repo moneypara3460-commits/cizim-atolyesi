@@ -1,8 +1,9 @@
 // Akıllı Otomatik Montaj Sırası ve 3B Patlatılmış Görünüm — "Montaj planı" sekmesi arayüzü.
 // api: { model() → analyzeAssembly girdisi, size() → model köşegeni (mm), getAnswers(), setAnswers(o), enter(res), leave(),
-//        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()?, videoBaslat()? → MediaRecorder | null }
+//        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()?, videoBaslat()? → MediaRecorder | null, pokayoke()?, kadraj()? → { resim(), geri() } }
 import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261205c';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
+import { kitapcik } from './kitapcik.js?v=20261210a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f0 = (v) => Math.round(v).toLocaleString('tr-TR');
@@ -109,6 +110,7 @@ export function createAssemblyUI(api) {
     // parçalar
     h += '<div class="lbl h">Parçalar (' + R.parts.length + ')</div>';
     h += R.parts.slice().sort((a, b) => a.step - b.step).map((p) => `<button data-act="as-p-${p.id}" style="all:unset;box-sizing:border-box;flex:1 0 100%;display:flex;justify-content:space-between;gap:8px;background:${S.sel === p.id ? '#3b2f0b' : '#111a2e'};border:1px solid #1e293b;border-radius:10px;padding:8px 10px;cursor:pointer;font-size:14px"><span><b>${esc(p.name)}</b><br><span style="font-size:12.5px;color:#94a3b8">${esc(p.kind)}${p.detail ? ' · ' + esc(p.detail) : ''} · ${esc(CONF[p.conf] || '')}</span></span><b>Adım ${p.step || '—'}</b></button>`).join('');
+    h += btn(S.kitap ? '⏳ Kitapçık hazırlanıyor…' : '📘 Montaj kitapçığı (adım adım resimli PDF)', 'as-kitap', !!S.kitap, 'flex:1 0 100%') + note('Her adım için resim (takılan parça turuncu), sıkma torku, anahtar ağzı, alet listesi ve ters takılabilir parça uyarısı. Resimler şu anki kamera açısından çekilir: önce modeli istediğin açıya çevir.');
     h += btn('📄 PDF montaj raporu', 'as-pdf', false, 'flex:1 0 100%') + btn('↻ Yeniden analiz et', 'as-go', false, 'flex:1 0 100%');
     h += pyHtml();
     h += note('Montaj sırası gerçek geometriyle bulunur: her adımda parça altı ana yönden biriyle diğerlerine çarpmadan çıkabiliyor mu bakılır (sökme sırasının tersi = montaj sırası). Döndürerek takma, esnek parçalar ve takım/el boşluğu yaklaşık değerlendirilir; sonuç bir ön plandır, üretim öncesi kontrol edilmelidir.');
@@ -190,6 +192,7 @@ export function createAssemblyUI(api) {
     if (a === 'as-restart') { S.playing = false; go(0, false); return true; }
     if (a === 'as-unsel') { S.sel = null; push(); api.render(); return true; }
     if (a === 'as-pdf') { exportPDF(); return true; }
+    if (a === 'as-kitap') { if (!S.kitap) { S.kitap = true; api.render(); setTimeout(exportKitap, 30); } return true; }
     let m = a.match(/^as-st-(\d+)$/); if (m) { S.playing = false; go(+m[1], true); S.playing = true; S.oneShot = true; return true; }
     m = a.match(/^as-p-(\d+)$/); if (m) { select(+m[1], true); return true; }
     m = a.match(/^as-pr-(\d+)$/); if (m) { const p = S.res.problems[+m[1]]; if (p && p.parts.length) { S.sel = p.parts[0]; push(); api.focus(p.parts); api.render(); } return true; }
@@ -226,6 +229,46 @@ export function createAssemblyUI(api) {
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
       api.toast('PDF montaj raporu indirildi (' + pages.length + ' sayfa)');
     } catch (e) { api.toast('PDF oluşturulamadı: ' + e.message); }
+  }
+  // montaj kitapçığı: her adımın resmi (öncekiler yerinde, takılan parça turuncu ve takılma yönünde biraz geride, sonrakiler gizli)
+  async function exportKitap() {
+    const R = S.res;
+    try {
+      if (!R) return;
+      let py = null;
+      if (api.pokayoke) { if (S.py && !S.py.busy && !S.py.hata) py = S.py; else { try { py = api.pokayoke(); } catch (e) { py = null; } } }
+      const K = kitapcik(R, { pokayoke: py });
+      if (K.hata) { api.toast(K.hata); return; }
+      const keep = { mode: S.mode, k: S.k, t: S.t, ex: S.explode, sel: S.sel, playing: S.playing };
+      S.playing = false;
+      let kapak = null, kad = null; const resim = [];
+      if (api.snapshot) {
+        try {
+          // tam patlatılmış hâle göre bir kez kadraj: bütün adımlar aynı açıdan, takılan parça yerinin üstünde
+          const tam = new Map(); for (const st of R.steps) for (const id of st.ids) tam.set(id, { off: offs.get(id) || [0, 0, 0], mode: 'placed' });
+          api.apply(tam, null); kad = api.kadraj ? api.kadraj() : null;
+          const cek = () => (kad ? kad.resim() : api.snapshot());
+          const m = new Map(); for (const st of R.steps) for (const id of st.ids) { const o = offs.get(id) || [0, 0, 0]; m.set(id, { off: o.map((v) => v * 0.6), mode: 'placed' }); }
+          api.apply(m, null); kapak = cek();
+          R.steps.forEach((st, i) => {
+            const m2 = animState(R, offs, i, st.base ? 1 : 0);
+            for (const [id, v] of m2) if (v.mode === 'ghost') m2.set(id, { off: v.off, mode: 'hidden' });
+            api.apply(m2, null); resim.push(cek());
+          });
+        } catch (e) { kapak = null; resim.length = 0; }
+        if (kad) kad.geri();
+      }
+      Object.assign(S, { mode: keep.mode, k: keep.k, t: keep.t, explode: keep.ex, sel: keep.sel });
+      push();
+      const pages = drawKitap(K, api.name() || 'Model', kapak, resim);
+      const jp = [];
+      for (const c of pages) { const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)); jp.push({ jpeg: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height }); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pdfFromJpegs(jp)], { type: 'application/pdf' }));
+      a.download = String(api.name() || 'model').replace(/[^\w\-çğıöşüÇĞİÖŞÜ ]+/g, '_') + '-montaj-kitapcigi.pdf';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+      api.toast('Montaj kitapçığı indirildi (' + pages.length + ' sayfa, ' + K.adimlar.length + ' adım)');
+    } catch (e) { api.toast('Kitapçık oluşturulamadı: ' + e.message); }
+    finally { S.kitap = false; api.render(); }
   }
   return {
     html, act, input, tick: tickWrap, select, stop, start,
@@ -267,5 +310,49 @@ export function drawReport(R, title, shot) {
   if (R.problems.length) { head('Montaj sorunları'); for (const p of R.problems) wrap((p.sev === 'crit' ? '🔴 ' : '🟠 ') + p.title + ': ' + p.text, M, W - 2 * M, 21, p.sev === 'crit' ? '#991b1b' : '#b45309'); }
   if (R.questions.length) { head('Bilinmeyen bağlantılar'); for (const q of R.questions) wrap('? ' + q.text, M, W - 2 * M, 21, '#b45309'); }
   y += 10; wrap('Bu rapor geometriden çıkarılan bir ön montaj planıdır. Sıkma torkları, tolerans / geçme ölçüleri ve iş güvenliği ayrıca belirlenmelidir. Şekilden tanınan parça türleri tahmindir.', M, W - 2 * M, 19, '#991b1b');
+  return pages;
+}
+
+/* ---------- Montaj kitapçığı (PDF sayfaları) ---------- */
+export function drawKitap(K, title, kapak, resim) {
+  const W = 1240, H = 1754, M = 70, pages = [];
+  let g, y;
+  const newPage = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); pages.push(c); y = M; g.fillStyle = '#64748b'; g.font = '20px sans-serif'; g.textAlign = 'right'; g.fillText('Çizim Atölyesi · Montaj kitapçığı · ' + title + ' · sayfa ' + pages.length, W - M, H - 36); g.textAlign = 'left'; };
+  const need = (h) => { if (y + h > H - 90) newPage(); };
+  const font = (s, b) => { g.font = (b ? 'bold ' : '') + s + 'px sans-serif'; };
+  const wrap = (txt, x, maxW, size, color = '#0f172a', bold = false) => { font(size, bold); g.fillStyle = color; const lh = size * 1.35; let line = ''; for (const w of String(txt).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { need(lh); g.fillText(line, x, y); y += lh; line = w; } else line = t; } if (line) { need(lh); g.fillText(line, x, y); y += lh; } };
+  const head = (t) => { y += 18; need(70); font(32, true); g.fillStyle = '#0f172a'; g.fillText(t, M, y); y += 42; };
+  // yazı önce yazılır, zemin 'multiply' ile altına boyanır (beyaz sayfada zemin rengi, yazı koyu kalır); sayfa taşarsa kutu yeni sayfanın başından
+  const kutu = (renk, kenar, fn) => { need(80); const p0 = pages.length; let y0 = y; y += 14; fn(); y += 4; if (pages.length !== p0) y0 = M - 20; g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = renk; g.fillRect(M, y0 - 8, W - 2 * M, y - y0 + 4); g.restore(); g.fillStyle = kenar; g.fillRect(M, y0 - 8, 8, y - y0 + 4); y += 12; };
+  const resimKoy = (img, h0) => { const sw = W - 2 * M, h = img && img.width ? Math.min(h0, Math.round(sw * img.height / img.width)) : h0; need(h + 10); g.fillStyle = '#f1f5f9'; g.fillRect(M, y, sw, h); if (img && img.width) { const k = Math.min(sw / img.width, h / img.height); g.drawImage(img, M + (sw - img.width * k) / 2, y + (h - img.height * k) / 2, img.width * k, img.height * k); } y += h + 46; };
+  newPage();
+  font(50, true); g.fillStyle = '#0f172a'; g.fillText('MONTAJ KİTAPÇIĞI', M, y + 34); y += 78;
+  font(26); g.fillStyle = '#475569'; g.fillText(title + ' · ' + K.adimlar.length + ' adım · ' + new Date().toLocaleDateString('tr-TR'), M, y); y += 46;
+  if (kapak) resimKoy(kapak, 620);
+  head('Gereken aletler');
+  if (K.aletler.length) for (const a of K.aletler) wrap('•  ' + a.ad + (a.adet > 1 ? '  × ' + a.adet : '') + ' — ' + a.neden, M, W - 2 * M, 22);
+  else wrap('Cıvatalı bağlantı yok: anahtar gerekmiyor.', M, W - 2 * M, 22, '#475569');
+  head('Bağlantı elemanları');
+  if (K.bom.length) for (const b of K.bom) wrap('•  ' + b.adet + ' × ' + b.ad + (b.modelde ? '  (modelde ' + b.modelde + ')' : ''), M, W - 2 * M, 22);
+  else wrap('Standart ölçüsü belirlenen bağlantı elemanı yok.', M, W - 2 * M, 22, '#475569');
+  head('Parçalar');
+  for (const p of K.parcalar) wrap((p.adim ? p.adim + '. adım' : '—') + '  ·  ' + p.ad + '  (' + p.tur + ')', M, W - 2 * M, 20, '#334155');
+  if (K.tersSay) { y += 8; kutu('#fff7ed', '#ea580c', () => wrap('⚠ ' + K.tersSay + ' parça ters yönde de takılabiliyor: ilgili adımda turuncu kutuyla işaretli. Takmadan önce yönü resimle karşılaştır.', M + 22, W - 2 * M - 34, 22, '#9a3412', true)); }
+  y += 16;
+  wrap(`Sıkma torkları VDI 2230 (2015) yaklaşımıyla: ${K.sinif} sınıfı cıvata, sürtünme ${String(K.mu).replace('.', ',')} (${({ 0.1: 'yağlı', 0.14: 'hafif yağlı, galvaniz', 0.2: 'kuru / paslanmaz' })[K.mu]}), ön gerilme akmanın %90'ı. Anahtar ağızları ISO 4017 / ISO 4032 altıgen baş ve somun içindir. Montaj sırası geometriden çıkarılmıştır; döndürerek takma ve el / alet boşluğu yaklaşık değerlendirilir. İş güvenliği kuralları ayrıca uygulanır.`, M, W - 2 * M, 19, '#475569');
+  newPage();
+  K.adimlar.forEach((a, i) => {
+    need(700);
+    font(36, true); g.fillStyle = '#0f172a'; g.fillText('Adım ' + a.n + ' / ' + K.adimlar.length, M, y + 26);
+    font(24); g.fillStyle = '#64748b'; g.textAlign = 'right'; g.fillText(a.base ? 'taban' : (a.yon || ''), W - M, y + 26); g.textAlign = 'left'; y += 52;
+    if (resim[i]) resimKoy(resim[i], 520);
+    wrap(a.metin, M, W - 2 * M, 25, '#0f172a', true);
+    for (const x of a.sik) { y += 4; kutu('#f8fafc', '#334155', () => { wrap('Sık: ' + x.metin, M + 22, W - 2 * M - 34, 22, '#0f172a', true); wrap(x.delikler.join(', ') + ' · ' + x.malzeme.map((q) => q.n + ' × ' + q.what).join(', '), M + 22, W - 2 * M - 34, 19, '#475569'); }); }
+    for (const u of a.uyar) {
+      const [bg, kn, cl] = u.tur === 'ters' ? ['#fff7ed', '#ea580c', '#9a3412'] : u.tur === 'kritik' ? ['#fef2f2', '#dc2626', '#991b1b'] : u.tur === 'uyari' ? ['#fffbeb', '#d97706', '#92400e'] : ['#f0f9ff', '#0284c7', '#075985'];
+      kutu(bg, kn, () => wrap((u.tur === 'ters' ? '⚠ Ters takılabilir: ' : u.tur === 'kritik' ? '⛔ ' : u.tur === 'uyari' ? '⚠ ' : 'ℹ ') + u.metin, M + 22, W - 2 * M - 34, 21, cl, u.tur === 'ters' || u.tur === 'kritik'));
+    }
+    y += 26; g.strokeStyle = '#cbd5e1'; g.beginPath(); g.moveTo(M, y - 14); g.lineTo(W - M, y - 14); g.stroke();
+  });
   return pages;
 }

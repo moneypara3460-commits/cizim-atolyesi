@@ -1077,6 +1077,31 @@ await T('Ters takılamaz kontrolü (poka-yoke): kulaklı braket + simetrik 4 del
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Montaj kitapçığı: iki plaka 4 delikle → adım resimleri çekilir, PDF iner (kapak + adımlar), sonraki parçalar resimde gizlenip sonra geri gelir, alet / tork verisi', 'A-Kitap', async (a) => {
+  const { page } = a;
+  await page.evaluate(() => {
+    const P = window.__app.parts, B = { d: 50, d2: 0, di: 20, r: 0, c: 0, rx: 0, ry: 0, rz: 0 };
+    P.splice(0, P.length,
+      { ...B, id: 1, type: 'box', op: 'add', w: 200, l: 100, h: 10, x: 0, y: 0, z: 0, name: 'Alt plaka' },
+      { ...B, id: 2, type: 'box', op: 'add', w: 100, l: 60, h: 10, x: 0, y: 10, z: 0, name: 'Üst plaka' },
+      ...[[-40, -20], [40, -20], [-40, 20], [40, 20]].map(([x, z], i) => ({ ...B, id: 3 + i, type: 'cylinder', op: 'sub', w: 10, l: 10, h: 30, d: 9, di: 0, x, y: -10, z, name: 'Delik ' + (i + 1) })));
+    window.__app.refreshAll(true);
+  });
+  await page.waitForFunction(() => window.__app.lastClean && window.__app.lastClean.boundingBox && Math.round(window.__app.lastClean.boundingBox.max.y) === 20, null, { timeout: 30000 });
+  await tab(page, 'asm');
+  await act(page, 'as-go');
+  await waitText(page, '#tabbody', /Montaj sırası \(2 adım\)/, 20000);
+  const pdf = await download(page, () => act(page, 'as-kitap'));
+  expect(/^%PDF/.test(pdf.text) && /-montaj-kitapcigi\.pdf$/.test(pdf.name), 'PDF: ' + pdf.name);
+  const sayfa = (pdf.text.match(/\/Type\s*\/Page[^s]/g) || []).length;
+  expect(sayfa >= 2 && sayfa <= 4, 'kapak + adım sayfaları: ' + sayfa);
+  expect(pdf.size > 60000, 'resimli sayfalar: ' + pdf.size);
+  await waitText(page, '#toast', /Montaj kitapçığı indirildi \(\d+ sayfa, 2 adım\)/, 10000);
+  expect(await page.evaluate(() => { const g = window.__app.asmGroup; return !g || g.children.every((n) => n.visible); }), 'gizlenen parçalar geri geldi');
+  expect(/📘 Montaj kitapçığı/.test(await body(page)), 'düğme yeniden hazır');
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Telefon cetveli: su terazisi ve açı ölçer (eğim sensörü olaylarıyla), gönye kontrolü, sıfırla, kalibrasyon kalıcı; ekran cetveli kartla ayarlanır; fotoğraftan ölçü (kart referansı) ve ölçüyü seçili parçaya aktarma', 'V-Cetvel', async (a) => {
   const { page } = a;
   // eğim sensörü: n olay (süzgeç oturana kadar)
