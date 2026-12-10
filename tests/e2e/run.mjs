@@ -1387,6 +1387,7 @@ await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalı�
   await page.waitForFunction(() => /kaydedilemedi/.test(document.querySelector('#ai-onay [data-a="mesaj"]')?.textContent || ''), null, { timeout: 10000 });
   expect(istekler.length === 0 && !(await page.evaluate(() => localStorage.getItem('cizim:ai-onay'))), 'rıza kaydedilemeyince yapay zekâya istek gitmez');
   rizaHata = false;
+  a.errors.splice(0, a.errors.length, ...a.errors.filter((e) => !/status of 500/.test(e)));   // bilerek verilen sunucu hatası
   await page.click('#ai-onay [data-a="evet"]');
   await page.waitForSelector('#muh [data-a="uygula"]', { timeout: 20000 });
   expect(rizalar.length === 2 && rizalar[1].body.p_durum === 'verdi' && rizalar[1].body.p_surum === '2026-12-10' && rizalar[1].auth === 'Bearer test-oturum', 'rıza sunucuya sürüm + durumla, oturumla yazıldı: ' + JSON.stringify(rizalar.at(-1)));
