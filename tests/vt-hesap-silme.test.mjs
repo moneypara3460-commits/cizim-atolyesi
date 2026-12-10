@@ -69,6 +69,8 @@ q(`insert into public.ai_usage (day, who, n) values
    (current_date, 'model:${A}', 3), (current_date, 'modelp:${A}', 1), (current_date, 'playdog:${A}', 5),
    (current_date - 1, 'foto:${A}', 2), (current_date, 'model:${B}', 2)`);
 q(`insert into public.guvenlik_olaylari (tur, kim, detay) values ('ai_kisi_sinir', 'model:${A}', 'x'), ('ai_kisi_sinir', 'model:${B}', 'y')`);
+q(`insert into public.ai_maliyet (uid, tur, model) values ('${A}', 'muhendis', 'm'), ('${B}', 'muhendis', 'm')`);
+q(`insert into public.ai_yonetici (uid) values ('${A}')`);
 
 t('hesap silme: sayaçlar silinmez, kimliksiz satıra aktarılır; ortak toplam değişmez', () => {
   const once = q(`select sum(n) from public.ai_usage where day = current_date and who like 'model:%'`);
@@ -86,6 +88,12 @@ t('hesap silme: güvenlik olaylarında kimlik kalmaz, silme olay olarak yazılı
   esit(q(`select count(*) from public.guvenlik_olaylari where kim = 'model:_silinen'`), 1, 'kimliksiz olay');
   esit(q(`select count(*) from public.guvenlik_olaylari where kim = 'model:${B}'`), 1, 'başkasının olayı aynen');
   esit(q(`select count(*) from public.guvenlik_olaylari where tur = 'hesap_silme' and kim is null`), 1, 'silme olayı');
+});
+t('hesap silme: yapay zekâ maliyet kayıtlarında ve yönetici listesinde kimlik kalmaz, satırlar kimliksiz kalır', () => {
+  esit(q(`select count(*) from public.ai_maliyet where uid = '${A}'`), 0, 'maliyet kimliği');
+  esit(q(`select count(*) from public.ai_maliyet where uid is null`), 1, 'kimliksiz maliyet satırı korunur');
+  esit(q(`select count(*) from public.ai_maliyet where uid = '${B}'`), 1, 'başkasının kaydı aynen');
+  esit(q(`select count(*) from public.ai_yonetici where uid = '${A}'`), 0, 'yönetici listesi');
 });
 t('ikinci silme aynı kimliksiz satıra eklenir; boş kimlik hiçbir şey yapmaz', () => {
   const C = kul('c@ornek.com');
