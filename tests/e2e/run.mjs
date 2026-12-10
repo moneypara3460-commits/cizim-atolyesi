@@ -11,13 +11,13 @@ const only = process.argv.slice(2);
 const R = createRunner('e2e');
 const { srv, url } = await startServer();
 const browser = await launch();
-const NO_GUIDE = () => { try { localStorage.setItem('cizim:guideSeen', '1'); localStorage.setItem('cizim:ai-onay', '2026-12-08'); if (!localStorage.getItem('cizim:workspace')) localStorage.setItem('cizim:workspace', 'makine'); } catch (e) { /* */ } };
+const NO_GUIDE = () => { try { localStorage.setItem('cizim:guideSeen', '1'); localStorage.setItem('cizim:ai-onay', '2026-12-10'); if (!localStorage.getItem('cizim:workspace')) localStorage.setItem('cizim:workspace', 'makine'); } catch (e) { /* */ } };
 // Uygulama boş açılır. Senaryoların çoğu eski başlangıç modelini (tek kutu, 80×60×40 mm) varsayar: bu kutu, otomatik kayıt
 // olarak verilir (kayıt yoksa; sayfa yenilenince kullanıcının kaydı korunur). Boş açılışı sınayan senaryo { empty: true } kullanır.
 // (tarayıcıya kaynak metni olarak gider: dışarıdaki işlevlere başvuramaz, kendi içinde tam olmalı)
 const NO_GUIDE_BOX = () => {
   try {
-    localStorage.setItem('cizim:guideSeen', '1'); localStorage.setItem('cizim:ai-onay', '2026-12-08'); if (!localStorage.getItem('cizim:workspace')) localStorage.setItem('cizim:workspace', 'makine');
+    localStorage.setItem('cizim:guideSeen', '1'); localStorage.setItem('cizim:ai-onay', '2026-12-10'); if (!localStorage.getItem('cizim:workspace')) localStorage.setItem('cizim:workspace', 'makine');
     if (!localStorage.getItem('cizim:auto')) localStorage.setItem('cizim:auto', JSON.stringify({ projName: 'model', snap: JSON.stringify({ parts: [{ id: 1, type: 'box', op: 'add', w: 80, l: 60, h: 40, d: 50, d2: 0, di: 20, r: 0, c: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }], sel: 1, nextId: 2 }) }));
   } catch (e) { /* */ }
 };
@@ -1215,7 +1215,7 @@ await T('Bulut proje yedeği: Şimdi yedekle (sıkıştırılmış, yalnız kend
   expect(depo.get(UID + '/son.gz').b.length < JSON.stringify(p1).length, 'sıkıştırılmış');
   const yuklemeSayisi = log.filter((x) => x.startsWith('POST /yedek/')).length;
   // değişiklik yokken otomatik yedek yeniden yüklemez
-  await page.evaluate(async () => { const Y = await import('/yedek/yedek.js?v=20261210a'); window.__yd = await Y.yedekle(); });
+  await page.evaluate(async () => { const Y = await import('/yedek/yedek.js?v=20261210b'); window.__yd = await Y.yedekle(); });
   expect((await page.evaluate(() => window.__yd.durum)) === 'ayni', 'değişiklik yok: yükleme yapılmaz');
   expect(log.filter((x) => x.startsWith('POST /yedek/')).length === yuklemeSayisi, 'ek yükleme yok');
   await page.locator('#yd [data-y="kapat"]').click();
@@ -1359,7 +1359,7 @@ await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalı�
   if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
   const w0 = await page.evaluate(() => window.__app.parts[0].w);
   // KVKK: yapay zekâ bilgilendirmesi. "Vazgeç" → onay yazılmaz; ilk gerçek gönderimde pencere istekten ÖNCE çıkar
-  const onayMod = new URL('../ai-onay.js?v=20261210a', await page.evaluate(() => [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)).src)).href;
+  const onayMod = new URL('../ai-onay.js?v=20261210b', await page.evaluate(() => [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)).src)).href;
   const red = page.evaluate((m) => import(m).then((x) => x.aiOnay()), onayMod);
   await page.waitForSelector('#ai-onay');
   expect(/Anthropic/.test(await page.locator('#ai-onay').innerText()) && /ABD/.test(await page.locator('#ai-onay').innerText()), 'bilgilendirme sağlayıcıyı ve ülkeyi yazar');
@@ -1372,11 +1372,28 @@ await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalı�
   await page.locator('#muh [data-a="gonder"]').click();
   await page.waitForSelector('#ai-onay', { timeout: 10000 });
   expect(istekler.length === 0, 'onaydan önce yapay zekâya istek gitmez');
+  expect(await page.locator('#ai-onay [data-a="evet"]').isDisabled(), 'açık rıza kutusu işaretlenmeden gönder kapalı');
+  expect(/yeterlilik kararı/.test(await page.locator('#ai-onay').innerText()) && /9\/6-a/.test(await page.locator('#ai-onay').innerText()), 'riskler ve hukuki dayanak yazılı');
+  // rıza sunucuya kaydedilemezse (bağlantı / sunucu hatası) hiçbir şey gönderilmez, pencere açık kalır
+  let rizaHata = true;
+  const rizalar = [];
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/rest/v1/rpc/ai_riza_kaydet', async (r) => {
+    rizalar.push({ body: JSON.parse(r.request().postData() || '{}'), auth: r.request().headers().authorization });
+    if (rizaHata) return r.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: 'true' });
+  });
+  await page.check('#ai-onay [data-a="riza"]');
+  await page.click('#ai-onay [data-a="evet"]');
+  await page.waitForFunction(() => /kaydedilemedi/.test(document.querySelector('#ai-onay [data-a="mesaj"]')?.textContent || ''), null, { timeout: 10000 });
+  expect(istekler.length === 0 && !(await page.evaluate(() => localStorage.getItem('cizim:ai-onay'))), 'rıza kaydedilemeyince yapay zekâya istek gitmez');
+  rizaHata = false;
   await page.click('#ai-onay [data-a="evet"]');
   await page.waitForSelector('#muh [data-a="uygula"]', { timeout: 20000 });
+  expect(rizalar.length === 2 && rizalar[1].body.p_durum === 'verdi' && rizalar[1].body.p_surum === '2026-12-10' && rizalar[1].auth === 'Bearer test-oturum', 'rıza sunucuya sürüm + durumla, oturumla yazıldı: ' + JSON.stringify(rizalar.at(-1)));
+  expect(!!(await page.evaluate(() => localStorage.getItem('cizim:ai-onay-tarih'))), 'rıza tarihi cihazda tutulur');
   await page.waitForFunction(() => /Genişliği/.test(document.querySelector('#muh').innerText), null, { timeout: 20000 });
   expect(istekler.length === 3, 'üç tur: ' + istekler.length);
-  expect(await page.evaluate(() => localStorage.getItem('cizim:ai-onay')) === '2026-12-08', 'onay bu cihazda hatırlanır');
+  expect(await page.evaluate(() => localStorage.getItem('cizim:ai-onay')) === '2026-12-10', 'onay bu cihazda hatırlanır');
   // ikinci istekte araç sonuçları gerçek uygulama verisiyle gitti
   const sonuc = Object.fromEntries(istekler[1].mesajlar[2].content.map((b) => [b.tool_use_id, JSON.parse(b.content.replace(/…\(kısaltıldı\)$/, '') || '{}')]));
   expect(sonuc.toolu_e1.acik_sekme && Array.isArray(sonuc.toolu_e1.sekmeler) && sonuc.toolu_e1.sekmeler.some((x) => x.anahtar === 'kalip') && typeof sonuc.toolu_e1.ekran_duzeni === 'string' && sonuc.toolu_e1.ekran_duzeni.includes('Rehber'), 'ekran durumu: ' + JSON.stringify(sonuc.toolu_e1).slice(0, 200));
@@ -1415,7 +1432,7 @@ await T('AI Mühendis: panel açılır; araçlar cihazda gerçek veriyle çalı�
   expect(/geri aldı/.test(soru), 'önceki karar (geri alma) yapay zekâya not olarak gitti: ' + soru);
   await page.locator('#muh [data-a="kapat"]').click();
   await page.evaluate(() => { localStorage.removeItem('cizim:oturum'); localStorage.removeItem('cizim:muhendis:baglam'); });
-  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis') && !u.includes('/rest/v1/rpc/ai_riza_kaydet')));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
@@ -3590,7 +3607,7 @@ async function aiBolumSahte(page, istekler, cevap) {
     const body = JSON.parse(r.request().postData() || '{}'); istekler.push(body);
     await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...cevap(istekler.length, body) }) });
   });
-  await page.evaluate(() => { localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })); localStorage.removeItem('cizim:muhendis:baglam'); localStorage.setItem('cizim:ai-onay', '2026-12-08'); });   // KVKK bilgilendirmesi makine senaryosunda sınanır
+  await page.evaluate(() => { localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })); localStorage.removeItem('cizim:muhendis:baglam'); localStorage.setItem('cizim:ai-onay', '2026-12-10'); });   // KVKK bilgilendirmesi makine senaryosunda sınanır
 }
 const aiAraclar = (b) => ({ icerik: [{ type: 'tool_use', id: 'toolu_e', name: 'ekran_durumu', input: {} }, { type: 'tool_use', id: 'toolu_p', name: 'proje_ozeti', input: {} }, { type: 'tool_use', id: 'toolu_r', name: 'rehber_ara', input: { sorgu: b.q } }, { type: 'tool_use', id: 'toolu_a', name: 'arac_ac', input: { sekme: b.sekme, etiket: b.etiket } }, { type: 'tool_use', id: 'toolu_x', name: 'model_duzenleme_oner', input: { notes: 'x', ops: [] } }], bitis: 'tool_use' });
 await TX('Tekstil: AI Mühendis — bölüm adı gider, ekran / proje / rehber gerçek veriyle, Bedenler sekmesi kısayolu açılır, makine aracı çalışmaz', async (a) => {

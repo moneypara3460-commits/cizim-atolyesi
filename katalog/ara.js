@@ -1,7 +1,7 @@
 // Ürün Kataloğu araması (saf fonksiyon): atölye dilindeki kısa yazıyı anlar — "m8 alyan 30", "havşa m6x20",
 // "fiberli somun 10", "geniş pul m12". Ölçü (M8 / 8) ve boy (30 ya da 8x30) yazıdan ayrılır, aile adı ve
 // eşanlamlılarıyla puanlanır.
-import { AILELER, AILE, olculer, boylar } from './hirdavat.js?v=20261210a';
+import { AILELER, AILE, olculer, boylar } from './hirdavat.js?v=20261210b';
 
 export const katla = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9.×x ]+/g, ' ');
 

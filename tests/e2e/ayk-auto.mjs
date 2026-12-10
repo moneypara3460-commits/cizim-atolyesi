@@ -21,7 +21,7 @@ fs.writeFileSync(FILE, toPNG(scene({ shape: (u, v) => insidePoly(poly, [u, v]) }
 async function open(view, { login = true } = {}) {
   const ctx = await browser.newContext(view || { viewport: { width: 1280, height: 900 } });
   // yapay zekâ yalnız giriş yapmış kullanıcıya çalışır: testte sahte (süresi dolmamış) oturum
-  await ctx.addInitScript(() => localStorage.setItem('cizim:ai-onay', '2026-12-08'));   // KVKK bilgilendirmesi run.mjs'de sınanır
+  await ctx.addInitScript(() => localStorage.setItem('cizim:ai-onay', '2026-12-10'));   // KVKK bilgilendirmesi run.mjs'de sınanır
   if (login) await ctx.addInitScript(() => localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })));
   await ctx.route('https://unpkg.com/**', (r) => r.abort());
   const p = await ctx.newPage(); const errs = [];

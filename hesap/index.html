@@ -44,6 +44,14 @@
     <div class="row" style="margin:10px 0">
       <button id="yedekac" class="btn" type="button">☁ Proje yedeği (yedekle / geri yükle)</button>
     </div>
+    <details id="airiza">
+      <summary>Yapay zekâ: yurt dışına aktarım rızası</summary>
+      <p class="small">Yapay zekâ özellikleri, isteğini işlemek için Anthropic PBC'ye (ABD) veri gönderir. Bu aktarım senin açık rızana dayanır (KVKK m. 9/6-a).
+        Rızanı geri alırsan yapay zekâ özellikleri, yeniden rıza verene kadar çalışmaz; uygulamanın geri kalanı aynen çalışır.
+        Ayrıntı: <a href="../tanitim/gizlilik.html">Gizlilik politikası</a></p>
+      <p id="airizadurum" class="small"></p>
+      <button id="airizageri" class="btn" type="button" hidden>Rızamı geri al</button>
+    </details>
     <details class="danger">
       <summary>Hesabımı sil</summary>
       <p class="small">Hesabın ve abonelik kaydın sunucudan kalıcı olarak silinir; geri alınamaz. Günlük kullanım sayıların senden ayrılıp kimliksiz bir toplama eklenir.
@@ -67,6 +75,6 @@
   </section>
 </main>
 <div id="toast" hidden></div>
-<script type="module" src="./hesap.js?v=20261210a"></script>
+<script type="module" src="./hesap.js?v=20261210b"></script>
 </body>
 </html>

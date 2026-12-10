@@ -2,7 +2,7 @@
 // Dosyalar: <kullanıcı>/son.gz, <kullanıcı>/once.gz, <kullanıcı>/gun-0..6.gz  (sunucu kuralı: supabase/migrations/…_proje_yedek.sql)
 import { SUPABASE_URL as U, SUPABASE_KEY as K } from '../hesap/config.js';
 import { validSession, getUser } from '../hesap/session.js';
-import * as C from './cekirdek.js?v=20261210a';
+import * as C from './cekirdek.js?v=20261210b';
 
 const DURUM = 'cizim:yedek';
 export const durumOku = () => { try { return JSON.parse(localStorage.getItem(DURUM)) || {}; } catch (e) { return {}; } };

@@ -30,6 +30,54 @@ t('ai-onay: tarayıcı dışında (belge yok) engellemez', async () => {
   assert.equal(await O.aiOnay(), true);
 });
 
+t('ai-riza: giriş yoksa sunucuya yazılmaz ("oturum-yok"); oturum varsa RPC\'ye sürüm + durum gider; sunucu hatası fırlatır', async () => {
+  const gercekFetch = globalThis.fetch, istekler = [];
+  let durum = 200;
+  globalThis.fetch = async (u, o = {}) => { istekler.push({ u: String(u), o }); return { ok: durum < 300, status: durum, json: async () => ({}) }; };
+  try {
+    depo.delete('cizim:oturum');
+    assert.equal(await O.rizaKaydet('verdi'), 'oturum-yok');
+    assert.equal(istekler.length, 0, 'oturum yokken istek gitmez');
+    depo.set('cizim:oturum', JSON.stringify({ access_token: 'tok', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    assert.equal(await O.rizaKaydet('verdi'), 'tamam');
+    assert.equal(istekler.length, 1);
+    assert.ok(istekler[0].u.endsWith(O.RPC), 'RPC adresi: ' + istekler[0].u);
+    assert.equal(istekler[0].o.method, 'POST');
+    assert.equal(istekler[0].o.headers.authorization, 'Bearer tok');
+    assert.deepEqual(JSON.parse(istekler[0].o.body), { p_surum: O.SURUM, p_durum: 'verdi' });
+    durum = 500;
+    await assert.rejects(() => O.rizaKaydet('verdi'));
+    durum = 401;
+    assert.equal(await O.rizaKaydet('verdi'), 'oturum-yok');
+    // geri alma: cihazdaki kayıt hemen silinir, sunucuya "geri_aldi" yazılır
+    durum = 200;
+    localStorage.setItem(O.ONAY_ANAHTARI, O.SURUM); localStorage.setItem(O.TARIH_ANAHTARI, '2026-12-10T10:00:00.000Z');
+    assert.equal(O.onayTarihi(), '2026-12-10T10:00:00.000Z');
+    assert.equal(await O.aiRizaGeriAl(), true);
+    assert.equal(O.onayliMi(), false);
+    assert.equal(localStorage.getItem(O.TARIH_ANAHTARI), null);
+    assert.equal(JSON.parse(istekler.at(-1).o.body).p_durum, 'geri_aldi');
+    // bağlantı yokken geri alma yine cihazda geçerli
+    localStorage.setItem(O.ONAY_ANAHTARI, O.SURUM);
+    globalThis.fetch = async () => { throw new TypeError('ağ yok'); };
+    assert.equal(await O.aiRizaGeriAl(), false);
+    assert.equal(O.onayliMi(), false);
+  } finally { globalThis.fetch = gercekFetch; depo.delete('cizim:oturum'); }
+});
+t('ai-riza: pencere açık rıza ister (KVKK m. 9/6-a): riskler yazılı, kutu işaretlenmeden gönder kapalı', () => {
+  if (!KAYNAK) return;   // derlenmiş kopyada metin küçültülmüş; kaynak ağaçta denetlenir
+  const s = oku('ai-onay.js');
+  for (const ifade of ['Anthropic PBC', 'ABD', 'yeterlilik kararı', 'standart sözleşmesini imzalamıyor', 'm. 9/6-a', 'açık rıza veriyorum', 'Hesabım', 'geri alabilirsin']) assert.ok(s.includes(ifade), 'eksik: ' + ifade);
+  assert.match(s, /<input type="checkbox" data-a="riza"(?![^>]*checked)/, 'rıza kutusu önceden işaretli olmamalı');
+  assert.match(s, /data-a="evet" disabled/, 'gönder düğmesi başta kapalı');
+  assert.match(s, /if \(r === 'tamam'\) yaz\(\)/, 'cihazda yalnız sunucuya yazılınca hatırlanır');
+  const h = oku('tanitim/gizlilik.html');
+  for (const ifade of ['m. 9/6-a', 'yeterlilik kararı', 'Yapay zekâ aktarım rızası']) assert.ok(h.includes(ifade), 'gizlilik politikasında eksik: ' + ifade);
+  assert.ok(oku('tanitim/hesap-silme.html').includes('aktarım rızası'), 'hesap silme sayfası rıza kayıtlarını yazar');
+  assert.match(oku('hesap/hesap.js'), /aiRizaGeriAl\(\)/, 'Hesabım sayfasında geri alma');
+  assert.match(oku('supabase/migrations/20261210160000_ai_riza.sql'), /references auth\.users \(id\) on delete cascade/, 'hesap silinince rıza kaydı silinir');
+});
+
 // Yapay zekâ uç noktasına giden her fetch'ten önce aynı fonksiyonda aiOnayZorunlu() çağrılmalı
 const AI_DOSYALAR = ['ayk/ai.js', 'muhendis/ui.js', 'scan/ai-duzenle-ui.js', 'scan/photo-multiview-ui.js', 'scan/scan-ui.js'];
 t('her yapay zekâ isteğinden önce bilgilendirme onayı istenir', () => {

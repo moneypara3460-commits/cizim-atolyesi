@@ -1,7 +1,7 @@
 // Yazıyla düzenle: alttan açılan pencere. Komut yazılır, yapay zekâ değişiklik listesini döner, model hemen değişir;
 // "Geri al" tek adımda eski hâline döndürür. api: { ozet(), uygula(sonuc) → { yazi, ok }, geriAl(), toast }
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
-import { aiOnayZorunlu } from '../ai-onay.js?v=20261210a';
+import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
 
 const ENDPOINT = 'https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/model-duzenle';
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';

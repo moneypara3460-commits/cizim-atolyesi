@@ -188,4 +188,32 @@ t('testçi uzatma: deneme_uzatma tablosu istemciye kapalı; yeni hesap uzatılm�
   esit(q(`select trial_ends_at > now() + interval '90 days' from public.profiles where id = '${T}'`), 't', 'uzatılmış deneme');
 });
 
+// KVKK m.9/6-a: yapay zekâ yurt dışı aktarım rızası kaydı
+const rizaDene = (uid, sql) => psql(`begin; set local role authenticated; set local test.uid = '${uid}'; ${sql}; commit;`, 't');
+t('yapay zekâ rızası: kendi adına sürüm + durum yazılır; geçersiz durum / sürüm ve girişsiz çağrı reddedilir', () => {
+  const R = kul('riza@ornek.com');
+  const r1 = rizaDene(R, "select public.ai_riza_kaydet('2026-12-10', 'verdi')");
+  esit(r1.status, 0, 'rıza yazılır: ' + r1.stderr);
+  esit(q(`select surum || ':' || durum from public.ai_riza where uid = '${R}'`), '2026-12-10:verdi', 'kayıt');
+  esit(rizaDene(R, "select public.ai_riza_kaydet('2026-12-10', 'geri_aldi')").status, 0, 'geri alma yazılır');
+  esit(q(`select count(*) from public.ai_riza where uid = '${R}'`), 2, 'iki kayıt (ispat geçmişi)');
+  if (rizaDene(R, "select public.ai_riza_kaydet('2026-12-10', 'herkes')").status === 0) throw new Error('geçersiz durum kabul edildi');
+  if (rizaDene(R, "select public.ai_riza_kaydet('<script>', 'verdi')").status === 0) throw new Error('geçersiz sürüm kabul edildi');
+  if (psql("begin; set local role authenticated; select public.ai_riza_kaydet('2026-12-10', 'verdi'); commit;", 't').status === 0) throw new Error('girişsiz yazıldı');
+  if (psql("begin; set local role anon; select public.ai_riza_kaydet('2026-12-10', 'verdi'); commit;", 't').status === 0) throw new Error('anon çağırabildi');
+});
+t('yapay zekâ rızası: tablo istemciye kapalı; günde en çok 20 kayıt; hesap silinince kayıtlar silinir', () => {
+  const R = kul('riza2@ornek.com'), X = kul('riza3@ornek.com');
+  rizaDene(X, "select public.ai_riza_kaydet('2026-12-10', 'verdi')");
+  if (rizaDene(R, 'select count(*) from public.ai_riza').status === 0) throw new Error('istemci tabloyu okuyabildi');
+  if (rizaDene(R, `insert into public.ai_riza (uid, surum, durum) values ('${X}', '2026-12-10', 'geri_aldi')`).status === 0) throw new Error('istemci başkası adına yazabildi');
+  for (let i = 0; i < 22; i++) rizaDene(R, "select public.ai_riza_kaydet('2026-12-10', 'verdi')");
+  esit(q(`select count(*) from public.ai_riza where uid = '${R}'`), 20, 'günlük sınır');
+  q(`delete from auth.users where id = '${R}'`);
+  esit(q(`select count(*) from public.ai_riza where uid = '${R}'`), 0, 'hesapla birlikte silindi');
+  esit(q(`select count(*) from public.ai_riza where uid = '${X}'`), 1, 'başkasının kaydı durur');
+  esit(q(`select prosecdef::text || ' ' || array_to_string(proconfig, ',') from pg_proc where proname = 'ai_riza_kaydet'`), 'true search_path=""', 'SECURITY DEFINER + boş search_path');
+  esit(q(`select has_function_privilege('anon', 'public.ai_riza_kaydet(text,text)', 'execute')`), 'f', 'anon çağıramaz');
+});
+
 if (!process.exitCode) console.log('Hepsi geçti (' + n + ')');
