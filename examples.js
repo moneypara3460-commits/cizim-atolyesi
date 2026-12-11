@@ -12,6 +12,7 @@ export const EXAMPLES = [
   { key: 'masa', name: 'Masa iskeleti', icon: '▦', about: 'Kaynak konstrüksiyon: kesim listesi, ağırlık ve yük testi.' },
   { key: 'dirsek', name: 'Boru dirseği', icon: '⤴', about: 'Süpürme: 90° boru dirseği; malzemeye göre büküm yarıçapı uyarısı.' },
   { key: 'konveyor', name: 'Bantlı konveyör', icon: '🏭', about: 'Gerçek makine elemanlarıyla: IEC 80M B14 motor, NMRV063 redüktör, UCF205 yataklar, sigma ayaklar, ayarlı ayaklar. Sunum görünümünde bak.' },
+  { key: 'ekstruder', name: 'Plastik ekstrüder', icon: '🧵', about: 'Tek vidalı ekstrüder: döküm redüktör, IEC 132M motor, besleme gövdesi ve huni, ısıtıcı muhafazalı kovan, vida, elek değiştirici, kalıp, hidrolik ünite, şase. Sunum görünümünde bak.' },
 ];
 
 export function buildExample(key) {
@@ -73,6 +74,137 @@ export function buildExample(key) {
     case 'dirsek': {
       parts.push(P('sweep', 'add', { name: 'Boru dirseği', prof: 'tube', path: 'arc', d: 33.7, di: 28.5, br: 60, ang: 90, s0: 40, s1: 40, mat: 'celik' }));
       tip = 'Ölçü sekmesinde eğri yarıçapını 30 yap: çelik boru için büküm uyarısı çıkar. Dayanım sekmesinde ayrıntısını gör.';
+      break;
+    }
+    case 'ekstruder': {
+      // Tek vidalı ekstrüder (Ø45 vida). Ölçüler mm; tasarım örneğidir, belirli bir üreticinin makinesi değildir.
+      // X: makine ekseni (kalıp −X ucunda, redüktör +X ucunda), Y: yukarı, Z: derinlik. Vida ekseni y = Y0, z = 0.
+      const Y0 = 1050, yP = 860, yT = 870, yM = 1180;      // vida ekseni, tabla altı ve üstü, motor ekseni                 // ekseni yüksekliği, tabla altı ve üstü
+      const BEYAZ = { color: '#eef0f2', mat: 'celik' }, BEYAZ2 = { color: '#e2e5e9', mat: 'celik' }, SARI = { color: '#e3a72f', mat: 'celik' };
+      const MAVI = { color: '#1f4e9c', mat: 'celik' }, KOYU = { color: '#4b5563', mat: 'celik' }, PIRINC = { mat: 'pirinc' };
+      // X ekseni boyunca silindir / boru: taban merkezi (x0, y, z), +X yönünde h uzunluk (rz −90: yerel +Y → +X)
+      const cX = (name, d, h, x0, y, z, o = {}) => parts.push(P('cylinder', 'add', { name, d, h, x: x0, y, z, rz: -90, ...o }));
+      const tX = (name, d, di, h, x0, y, z, o = {}) => parts.push(P('tube', 'add', { name, d, di, h, x: x0, y, z, rz: -90, ...o }));
+      const cZ = (name, d, h, x, y, z0, o = {}) => parts.push(P('cylinder', 'add', { name, d, h, x, y, z: z0, rx: 90, ...o }));
+      const B = (name, w, l, h, x, y, z, o = {}) => parts.push(P('box', 'add', { name, w, l, h, x, y, z, ...o }));
+      const daire = (n, r, f) => { for (let k = 0; k < n; k++) { const a = (k + 0.5) * 2 * Math.PI / n; f(Math.round(r * Math.cos(a) * 100) / 100, Math.round(r * Math.sin(a) * 100) / 100, k); } };
+
+      // --- şase ve tabla ---
+      parts.push(P('frame', 'add', { name: 'Şase (kutu profil 80×80×3)', fr: 'table', pf: 'k80', fw: 2200, fd: 640, fh: yP - 100, fs: 160, x: 200, y: 100, ...MAVI }));
+      B('Tabla sacı 10 mm', 2200, 640, 10, 200, yP, 0, BEYAZ2);
+      for (const s of [-1, 1]) for (const [x, w] of [[-475, 740], [280, 740]]) {   // iki kanatlı yan kapak ve tutamağı
+        B('Yan kapak sacı', w, 2, 520, x, 280, s * 319, BEYAZ2);
+        B('Kapak tutamağı', 16, 18, 110, x + (x < 0 ? w / 2 - 50 : -w / 2 + 50), 480, s * 328, KOYU);
+      }
+      B('Hidrolik ünite rafı', 500, 560, 6, 1030, 330, 0, BEYAZ2);
+
+      // --- redüktör (döküm gövde) ---
+      const xR = 590, yR = yT + 10;
+      B('Redüktör taban flanşı', 480, 540, 28, xR, yT, 0, { ...BEYAZ, r: 6 });
+      B('Redüktör gövdesi (döküm)', 420, 460, 520, xR, yR, 0, { ...BEYAZ, r: 16 });
+      for (const s of [-1, 1]) for (const x of [395, 785]) B('Gövde kaburgası', 22, 36, 440, x, yR + 30, s * 246, { ...BEYAZ, r: 5 });
+      // yatak yuvaları (döküm göbek) ve kapakları: çıkış mili vida ekseninde, ara mil üstte
+      for (const s of [-1, 1]) for (const [x, y, d] of [[480, Y0, 210], [680, yM, 170]]) {
+        cZ('Yatak yuvası göbeği', d, 38, x, y, s > 0 ? 226 : -264, { ...BEYAZ, r: 6 });   // gövdeye 4 mm gömülü: yüzler çakışmasın
+        cZ('Yatak kapağı', d - 50, 12, x, y, s > 0 ? 262 : -272, BEYAZ2);
+        daire(6, (d - 50) / 2 - 14, (a, b) => cZ('Yatak kapağı cıvatası M8', 13, 8, x + a, y + b, s > 0 ? 272 : -280, KOYU));
+      }
+      B('Üst kapak', 330, 370, 24, xR, yR + 520, 0, { ...BEYAZ2, r: 8 });
+      for (const [x, z] of [[-140, -160], [0, -160], [140, -160], [-140, 160], [0, 160], [140, 160]]) parts.push(P('cylinder', 'add', { name: 'Kapak cıvatası M12', d: 18, h: 10, x: xR + x, y: yR + 544, z, ...KOYU }));
+      for (const x of [480, 700]) {                         // DIN 580 mapa biçiminde kaldırma halkası
+        parts.push(P('cylinder', 'add', { name: 'Mapa yakası', d: 44, h: 8, x, y: yR + 544, z: 0, mat: 'celik' }));
+        parts.push(P('cylinder', 'add', { name: 'Mapa gövdesi', d: 26, h: 26, x, y: yR + 552, z: 0, mat: 'celik' }));
+        parts.push(P('tube', 'add', { name: 'Mapa halkası', d: 72, di: 40, h: 14, x, y: yR + 610, z: -7, rx: 90, mat: 'celik' }));
+      }
+      cZ('Yağ gözetleme camı yuvası', 60, 10, 760, yR + 140, 230, PIRINC);
+      cZ('Yağ gözetleme camı', 38, 3, 760, yR + 140, 240, { color: '#93c5fd' });
+      cZ('Yağ boşaltma tapası', 30, 12, 760, yR + 40, 230, KOYU);
+      parts.push(P('cylinder', 'add', { name: 'Havalandırma tapası', d: 26, h: 36, x: 700, y: yR + 544, z: 120, ...PIRINC }));
+      // vida itme yatağı muhafazası ve flanşı (redüktör çıkışı, vida ekseninde)
+      cX('İtme yatağı muhafazası', 320, 70, 310, Y0, 0, { ...BEYAZ, r: 6 });
+      tX('Muhafaza flanşı', 370, 300, 20, 290, Y0, 0, BEYAZ2);
+      daire(8, 168, (a, b) => cX('Flanş cıvatası M16', 26, 12, 278, Y0 + a, b, KOYU));
+      // motor bağlantı fenerliği redüktörün arka yüzünde (IEC 132 B5 flanşı: P 300)
+      cX('Motor fenerliği', 300, 50, 800, yM, 0, { ...BEYAZ, r: 4 });
+      cX('Motor bağlantı flanşı', 330, 14, 836, yM, 0, BEYAZ2);
+
+      // --- besleme gövdesi (su soğutmalı) ve huni ---
+      const xF = 190;
+      B('Besleme gövdesi ayağı', 210, 230, Y0 - 125 - yT, xF, yT, 0, { ...BEYAZ, r: 4 });
+      B('Besleme gövdesi', 240, 260, 250, xF, Y0 - 125, 0, { ...BEYAZ, r: 8 });
+      B('Tutamak', 150, 14, 14, xF, Y0 + 75, 146, SARI);
+      for (const x of [-60, 60]) B('Tutamak ayağı', 14, 16, 14, xF + x, Y0 + 75, 138, SARI);
+      B('Temizleme kapağı', 120, 8, 75, xF - 20, Y0 - 105, 134, SARI);
+      B('Gözetleme penceresi çerçevesi', 70, 6, 100, xF + 80, Y0 - 60, 133, { color: '#cbd5e1', mat: 'aluminyum' });
+      B('Gözetleme camı', 54, 3, 84, xF + 80, Y0 - 52, 136, { color: '#93c5fd' });
+      for (const y of [Y0 - 60, Y0 + 40]) cZ('Soğutma suyu rakoru', 20, 40, xF - 70, y, -170, PIRINC);
+      parts.push(P('cylinder', 'sub', { name: 'Vida yatağı Ø46', d: 46, h: 252, x: 64, y: Y0, z: 0, rz: -90, ...BEYAZ }));   // vidadan önce: vidayı kesmez
+      parts.push(P('loft', 'add', { name: 'Huni (sac)', ls0: 'rect', ls1: 'rect', w: 150, l: 150, w2: 380, l2: 320, h: 230, x: xF, y: Y0 + 125, z: 0, ...SARI }));
+      B('Huni ağız çerçevesi', 400, 340, 12, xF, Y0 + 355, 0, SARI);
+      for (const s of [-1, 1]) B('Rulo taşıyıcı', 16, 40, 90, xF + s * 130, Y0 + 367, 150, SARI);
+      for (const s of [-1, 1]) B('Rulo taşıyıcı', 16, 40, 90, xF + s * 130, Y0 + 367, -150, SARI);
+      for (const s of [-1, 1]) cZ('Film besleme rulosu Ø50', 50, 330, xF + s * 130, Y0 + 432, -165, { mat: 'paslanmaz' });
+
+      // --- kovan, ısıtıcı muhafazası, vida ---
+      const xK0 = -700, xK1 = 70;
+      tX('Kovan (nitrürlü)', 110, 45, xK1 - xK0, xK0, Y0, 0, { mat: 'celik' });
+      tX('Kovan flanşı', 230, 110, 30, xK1 - 30, Y0, 0, BEYAZ2);
+      daire(6, 92, (a, b) => cX('Kovan flanşı cıvatası M16', 26, 12, xK1 - 42, Y0 + a, b, KOYU));
+      tX('Isıtıcı muhafazası', 236, 222, 560, -660, Y0, 0, BEYAZ);
+      for (const x of [-668, -100]) tX('Muhafaza alın kapağı', 236, 112, 8, x, Y0, 0, BEYAZ2);
+      for (const x of [-560, -380, -200]) tX('Muhafaza kelepçesi', 242, 236, 16, x, Y0, 0, { mat: 'paslanmaz' });
+      for (const x of [-520, -340, -160]) parts.push(P('cylinder', 'add', { name: 'Termokupl yuvası', d: 16, h: 34, x, y: Y0 + 116, z: 0, ...PIRINC }));
+      cX('Vida gövdesi Ø34', 34, xK1 - xK0 + 230, xK0 + 10, Y0, 0, { mat: 'paslanmaz' });
+      parts.push(P('sweep', 'add', { name: 'Vida kanadı (adım 45)', prof: 'rect', path: 'helix', w: 5.4, l: 5, hr: 19.75, pitch: 45, turns: 16, x: xK0 + 20, y: Y0, z: 0, rz: -90, mat: 'paslanmaz' }));
+
+      // --- elek değiştirici (sürgü plakalı) ve hidrolik silindiri ---
+      const xE = -760;
+      B('Elek değiştirici gövdesi', 120, 300, 280, xE, Y0 - 140, 0, { ...BEYAZ, r: 4 });
+      B('Elek sürgü plakası', 50, 560, 200, xE, Y0 - 100, -120, { color: '#9ca3af', mat: 'celik' });
+      cX('Elek tutucu (kırıcı plaka)', 140, 6, xE - 28, Y0, -280, KOYU);
+      for (const [a, b] of [[-110, -120], [-110, 120], [110, -120], [110, 120]]) cX('Gövde cıvatası M20', 30, 12, xE - 72, Y0 + a, b, KOYU);
+      B('Silindir bağlantı plakası', 140, 20, 180, xE, Y0 - 90, 150, { ...BEYAZ, r: 4 });
+      for (const [a, b] of [[-55, -60], [-55, 60], [55, -60], [55, 60]]) parts.push(P('cylinder', 'add', { name: 'Gergi mili Ø20', d: 20, h: 260, x: xE + a, y: Y0 + b, z: 160, rx: 90, mat: 'paslanmaz' }));
+      B('Silindir arka plakası', 140, 22, 180, xE, Y0 - 90, 420, { ...BEYAZ, r: 4 });
+      cZ('Hidrolik silindir', 80, 200, xE, Y0, 442, { color: '#2b2f36', mat: 'celik' });
+      cZ('Silindir arka kapağı', 96, 24, xE, Y0, 642, { color: '#2b2f36', mat: 'celik' });
+      cZ('Piston kolu Ø40', 40, 270, xE, Y0, 170, { mat: 'paslanmaz' });
+
+      // --- kalıp ---
+      cX('Kalıp adaptörü', 210, 64, -880, Y0, 0, { ...BEYAZ, r: 3 });
+      parts.push(P('cone', 'add', { name: 'Kalıp başlığı', d: 150, d2: 70, h: 70, x: -880, y: Y0, z: 0, rz: 90, ...BEYAZ2 }));
+      daire(8, 88, (a, b) => cX('Kalıp cıvatası M12', 20, 10, -890, Y0 + a, b, KOYU));
+      B('Kalıp taşıyıcı ayak', 70, 150, Y0 - 105 - yT, -850, yT, 0, { ...BEYAZ, r: 4 });
+      B('Taşıyıcı ayak tabanı', 110, 190, 12, -850, yT, 0, MAVI);
+
+      // --- acil stop çekme ipi ---
+      B('Çekme ipli acil stop şalteri', 90, 50, 55, -600, Y0 + 130, 70, { color: '#1d4ed8' });
+      cX('Acil stop çekme ipi', 5, 900, -555, Y0 + 160, 70, { color: '#dc2626' });
+      B('İp gergi braketi', 14, 40, 80, 345, Y0 + 125, 70, { mat: 'paslanmaz' });
+
+      // --- hidrolik ünite (şasenin içinde, rafta) ---
+      const xH = 960, yH = 336;
+      B('Hidrolik yağ tankı', 270, 220, 180, xH, yH, 0, { color: '#d1d5db', mat: 'aluminyum' });
+      B('Valf plakası', 290, 240, 16, xH, yH + 180, 0, { color: '#cbd5e1', mat: 'aluminyum' });
+      B('Valf bloğu', 80, 70, 60, xH + 70, yH + 196, 40, { color: '#374151' });
+      cZ('Manometre', 63, 26, xH + 70, yH + 290, 80, { color: '#d4a017' });
+      cZ('Manometre kadranı', 54, 2, xH + 70, yH + 290, 106, { color: '#f8fafc' });
+      parts.push(P('cylinder', 'add', { name: 'Doldurma kapağı', d: 40, h: 30, x: xH + 100, y: yH + 196, z: -70, color: '#111827' }));
+
+      // --- delikler (en sonda: yalnız ilgili parçayı keser, ortadaki oyuklar bütün gövdeyi yeniden işler) ---
+      parts.push(P('loft', 'sub', { name: 'Huni içi', ls0: 'rect', ls1: 'rect', w: 138, l: 138, w2: 368, l2: 308, h: 242, x: xF, y: Y0 + 125, z: 0, ...SARI }));
+      parts.push(P('box', 'sub', { name: 'Besleme ağzı 130×130', w: 130, l: 130, h: 160, rv: 12, x: xF, y: Y0 + 20, z: 0, ...BEYAZ }));
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {           // kırıcı plaka delikleri Ø7, 16 mm aralık, Ø120 içinde
+        if (Math.hypot(i, j) * 16 > 56) continue;
+        parts.push(P('cylinder', 'sub', { name: 'Kırıcı plaka deliği Ø7', d: 7, h: 10, x: xE - 30, y: Y0 + j * 16, z: -280 + i * 16, rz: -90 }));
+      }
+
+      // --- hazır elemanlar: motor, hidrolik motor, ayarlı ayaklar ---
+      elemanlar = [];
+      elemanlar.push({ o: { tur: 'motor', olcu: '132M', varyant: 'b5' }, yer: { x: 850, y: yM - 150, z: 0, ry: 180 } });
+      elemanlar.push({ o: { tur: 'motor', olcu: '71M', varyant: 'b14' }, yer: { x: xH - 40, y: yH + 196, z: 0, ry: 180 } });
+      for (const x of [-860, 200, 1260]) for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'ayak', olcu: 'M16' }, yer: { x, y: 0, z: s * 280 } });
+      tip = 'Görünüm sekmesinde "Sunum görünümü"nü aç. Resim sekmesinde kesit: kovanın içinde vida görünür. Motor ve ayaklar standart ölçülü hazır elemandır (🧰 Makine elemanları).';
       break;
     }
     case 'konveyor': {

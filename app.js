@@ -18,7 +18,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261206f';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261211d';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -83,7 +83,7 @@ import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261211c'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261211d'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -314,7 +314,7 @@ const edgeMat = new THREE.ShaderMaterial({
     uTexel: { value: new THREE.Vector2(1, 1) }, uTan: { value: new THREE.Vector2(1, 1) },
     uDR: { value: new THREE.Vector2(1, 1000) },
     uCos: { value: Math.cos(35 * RAD) }, uTol: { value: 0.0008 },
-    uColor: { value: new THREE.Color(0xf1f5f9) },
+    uColor: { value: new THREE.Color(0xf1f5f9) }, uAlpha: { value: 0.92 },
   },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
@@ -322,7 +322,7 @@ const edgeMat = new THREE.ShaderMaterial({
     uniform sampler2D tN;
     uniform vec2 uTexel; uniform vec2 uTan; uniform vec2 uDR;
     uniform float uCos; uniform float uTol;
-    uniform vec3 uColor;
+    uniform vec3 uColor; uniform float uAlpha;
     // piksel çözümü: x = nesne var mı (1/0), yz = normal xy; derinlik ayrı
     float code(vec4 c) { return floor(c.b * 255.0 + 0.5) * 256.0 + floor(c.a * 255.0 + 0.5); }
     float depthOf(vec4 c) { return uDR.x + (code(c) - 1.0) / 65534.0 * uDR.y; }
@@ -365,7 +365,7 @@ const edgeMat = new THREE.ShaderMaterial({
         e = max(edgeTo(c0, n0, z0, a), edgeTo(c0, n0, z0, b));
       }
       if (e < 0.5) discard;
-      gl_FragColor = vec4(uColor, 0.92);
+      gl_FragColor = vec4(uColor, uAlpha);
     }`,
 });
 const edgeScene = new THREE.Scene();
@@ -436,8 +436,34 @@ const SUNUM_MALZ = {
   aluminyum: { color: 0xc8ced5, metalness: 0.88, roughness: 0.3 }, al6061: { color: 0xc8ced5, metalness: 0.88, roughness: 0.3 },
   pirinc: { color: 0xd1a94f, metalness: 1, roughness: 0.28 }, bakir: { color: 0xc97a4a, metalness: 1, roughness: 0.3 }, titanyum: { color: 0x9aa0a6, metalness: 0.9, roughness: 0.38 },
 };
+// boya dokusu: toz boyanın ince portakal kabuğu ve döküm yüzeyin hafif dalgası. Normal, dünya konumundan (mm)
+// üretilen gürültüyle oynatılır: UV gerekmez, kamera dönünce yüzeyde sabit kalır; uzaktan (piksel dokudan iriyken) söner, titremez.
+const BOYA_GLSL = `
+  varying vec3 vBoyaP;
+  float bh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float bn(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(bh(i), bh(i + vec3(1, 0, 0)), f.x), mix(bh(i + vec3(0, 1, 0)), bh(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(bh(i + vec3(0, 0, 1)), bh(i + vec3(1, 0, 1)), f.x), mix(bh(i + vec3(0, 1, 1)), bh(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  vec3 bv(vec3 p) { return vec3(bn(p), bn(p + vec3(31.4, 7.1, 3.3)), bn(p + vec3(5.7, 47.9, 19.1))) - 0.5; }`;
+function boyaDokusu(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vBoyaP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBoyaP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = BOYA_GLSL + '\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        float pw = length(fwidth(vBoyaP));                       // bir pikselin yüzeyde kapladığı mm
+        float inc = 1.0 - smoothstep(0.35, 1.1, pw / 1.4);       // 1,4 mm'lik portakal kabuğu
+        float iri = 1.0 - smoothstep(0.6, 2.5, pw / 14.0);       // 14 mm'lik döküm dalgası
+        vec3 d = bv(vBoyaP / 1.4) * 0.10 * inc + bv(vBoyaP / 14.0) * 0.05 * iri;
+        normal = normalize(normal + mat3(viewMatrix) * d);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'boya1';
+  return m;
+}
 function sunumMalzeme(color, mid) {
-  if (color) return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(color), metalness: 0.25, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.25 });
+  if (color) return boyaDokusu(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(color), metalness: 0.25, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.25 }));
   const m = matById(mid || 'celik'), k = SUNUM_MALZ[m.id];
   if (k) return new THREE.MeshStandardMaterial(k);
   if (m.kind === 'wood') return new THREE.MeshStandardMaterial({ color: 0xc8a06a, metalness: 0, roughness: 0.7 });
@@ -469,7 +495,7 @@ function sunumUygula() {
   scene.environment = on ? sunumOrtam() : null;
   scene.background = on ? sunumArka() : new THREE.Color(0x0f172a);
   lastBg.set(on ? 0xe3e8ee : 0x0f172a);
-  edgeMat.uniforms.uColor.value.set(on ? 0x1f2933 : 0xf1f5f9);
+  edgeMat.uniforms.uColor.value.set(on ? 0x1f2933 : 0xf1f5f9); edgeMat.uniforms.uAlpha.value = on ? 0.5 : 0.92;
   gridMesh.visible = !on; golgeZemin.visible = on;
   selLineMat.color.set(on ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : 0.95; selLineMat.needsUpdate = true;
   selMat.color.set(on ? 0x60a5fa : 0xfacc15); selMat.opacity = on ? 0.07 : 0.12;
@@ -1047,7 +1073,8 @@ function buildResult(useColors) {
   };
   vis.forEach((p, i) => {
     const sub = i > 0 && p.op === 'sub';
-    const m = matFor(sub ? baseColor : p.color, sub ? vis[0] : p);
+    // oyuğun açtığı yüzler: oyuğa renk verilmişse o renk (ör. sarı huninin içi), verilmemişse ilk gövdenin rengi
+    const m = matFor(sub ? p.color || baseColor : p.color, sub && !p.color ? vis[0] : p);
     yuvaMalzeme.set(malzemeYuvasi.get(m), m);
     const b = makeBrush(p, m);
     brushes.push({ p, geo: b.geometry });
@@ -1307,7 +1334,7 @@ function refreshOverlays() {
     const isSel = hasSel() && p.id === p0.id;
     const isSub = p.op === 'sub' && parts.indexOf(p) > 0;
     let pick;
-    if (isSub && (isSel || !p.aux)) {
+    if (isSub && (isSel || (!p.aux && settings.gorunum !== 'sunum'))) {   // sunumda oyuk hayaleti yok: yalnız bitmiş parça
       pick = new THREE.Mesh(geo, isSel ? ghostSelMat : ghostMat);
     } else {
       pick = new THREE.Mesh(geo, pickMat);
