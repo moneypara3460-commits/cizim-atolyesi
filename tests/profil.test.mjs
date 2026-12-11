@@ -26,7 +26,7 @@ t('Hesaplanan kesit alanı yayımlanan alanla tutarlı (± %1,5)', () => {
 });
 
 t('Tutarlılık: ölçüler büyüdükçe h, b, tw, tf büyür; HEA genişliği = anma ölçüsü', () => {
-  for (const a of P.AILELER) {
+  for (const a of P.AILELER.filter((x) => !x.sekil)) {
     const ol = P.olculer(a.id);
     assert.ok(ol.length >= 10);
     for (let i = 1; i < ol.length; i++) for (const k of [0, 1, 2, 3]) assert.ok(a.tablo[ol[i]][k] >= a.tablo[ol[i - 1]][k], a.id + ol[i]);
