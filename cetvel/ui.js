@@ -3,7 +3,7 @@
 // 〰 titreşim (rezonans avcısı) ve 🎤 tırlama sekmeleri olcum-ui.js'te.
 // api: { toast(m), alanlar() → { ad, liste: [{ ad, key, deger }] } | null, aktar(key, mm) → bool, aciAktar(eksen, deg) → bool, modelFrekanslari()? → [Hz] }
 import * as C from './hesap.js?v=20261210b';
-import { createOlcumUI } from './olcum-ui.js?v=20261210a';
+import { createOlcumUI } from './olcum-ui.js?v=20261211c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',').replace('-0,0', '0,0');

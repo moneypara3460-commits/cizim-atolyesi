@@ -1,8 +1,8 @@
 // Çalıştır: node tests/titresim.test.mjs — telefon sensörüyle titreşim (rezonans avcısı) ve tırlama dinleyici
 import assert from 'node:assert/strict';
 import { fft, spektrum, tepeler, yarimGuc, katlanma, egilimsiz } from '../cetvel/spektrum.js';
-import { hazirla, darbe, calisma, degerlendir, SINIR, seviye } from '../cetvel/titresim.js';
-import { cozumle, rapor } from '../cetvel/tirlama.js';
+import { hazirla, darbe, calisma, degerlendir, SINIR, seviye, egimDegisimi, GECERLI } from '../cetvel/titresim.js';
+import { cozumle, rapor, aralikHata } from '../cetvel/tirlama.js';
 import { sayilar } from '../cetvel/olcum-ui.js';
 import { resonance } from '../fea.js';
 
@@ -44,6 +44,14 @@ t('Darbe testi: sönen titreşimden doğal frekans ve sönüm oranı (8 Hz, %3)'
   assert.ok(K.some((c) => /Modelde hesaplanan 9,2 Hz/.test(c.metin) && /%-13/.test(c.metin) && /model gerçeğe uyuyor/.test(c.metin)));
   assert.ok(K.some((c) => /30 Hz'e \(1800 d\/dk\)/.test(c.metin)));
   const K2 = degerlendir(r, { devirler: [1450] }); assert.ok(K2.some((c) => c.ok && c.duzey === 'ok' && /yeterince uzak/.test(c.metin)));
+});
+t('Örnekleme hızı: olaylar topluca / gecikmeli teslim edilse de (ilk ve son olay geç) frekans kaymaz', () => {
+  const O = olcum(60, 8, (tt) => [0.5 * Math.sin(2 * Math.PI * 8.17 * tt), 0, 0]);
+  // teslim: 6'şarlı demetler, ilk olay 150 ms, son olay 120 ms gecikmeli
+  const T = O.map((o, i) => ({ ...o, t: 1000 * (Math.ceil((i + 1) / 6) * 6) / 60 + (i === 0 ? 150 : 0) + (i === O.length - 1 ? 120 : 0) }));
+  T[0].t = Math.max(T[0].t, 0);
+  const o = hazirla(T); near(o.fs, 60, 0.3, 'fs');
+  const r = calisma(o, { devirler: [490] }); near(r.tepeler[0].f, 8.17, 0.05, 'tepe'); assert.equal(r.tepeler[0].esles[0].k, 1);
 });
 t('Darbe testi hataları: darbe yok, çok erken, sensör yok', () => {
   assert.ok(/Darbe algılanamadı/.test(darbe(hazirla(olcum(60, 5, () => [0, 0, 0]))).hata));
@@ -89,8 +97,70 @@ t('Tırlama yok: yalnız diş geçişi ve katları; boşta da olan ses ayıklan�
   const zayif = cozumle(sesSp([[400, 0.2], [1730, 0.03]]), { n: 6000, z: 4 });
   assert.equal(zayif.durum, 'supheli');
   assert.ok(/Takımın|ağız/.test(cozumle(sesSp([[400, 0.2]]), { n: 0, z: 4 }).hata));
-  const dar = cozumle(sesSp([[400, 0.2], [1730, 0.25]]), { n: 6000, z: 4, nmin: 6100, nmax: 6300 });
+  const dar = cozumle(sesSp([[400, 0.2], [1730, 0.25]]), { n: 6000, z: 4, nmin: 5900, nmax: 6100 });
   assert.equal(dar.oneriler.length, 0); assert.ok(rapor(dar).some((c) => /kararlı devir bulunamadı/.test(c.metin)));
+});
+// gerçek telefonda görülen yanlış sonuçlar (11.12.2026, Poco X7 Pro): makine yokken, telefon elde
+// elde tutulan telefon: yerçekimi yönü elin hareketiyle birkaç derece salınır (1–3 Hz), üstüne tırnakla vuruş
+// (yavaş kayma 0,3 Hz + titreme 1,3 / 2,9 Hz); jiro: dönme hızı da verilir (°/sn)
+function elde(fs, sure, { vurus = null, gurultu = 0.02, jiro = false } = {}) {
+  const O = [], n = Math.round(fs * sure);
+  const aci = (tt) => 2.5 * Math.sin(2 * Math.PI * 0.3 * tt) + 1.5 * Math.sin(2 * Math.PI * 1.3 * tt) + 1 * Math.sin(2 * Math.PI * 2.9 * tt + 1);
+  for (let i = 0; i < n; i++) {
+    const tt = i / fs, th = aci(tt) * Math.PI / 180;
+    const v = vurus != null && tt >= vurus && tt < vurus + 0.05 ? 4 : 0;
+    const o = { t: 1000 * tt, x: 9.81 * Math.sin(th) + v + gurultu * rnd(), y: 0.3 + gurultu * rnd(), z: 9.81 * Math.cos(th) + gurultu * rnd() };
+    if (jiro) o.r = [0, (aci(tt + 1e-3) - aci(tt)) / 1e-3, 0.3 * rnd()];
+    O.push(o);
+  }
+  return O;
+}
+// masadaki telefon: sabit yerçekimi, sensör gürültüsü; isteğe bağlı tek kısa vuruş (sönen titreşim yok)
+function masada(fs, sure, { vurus = null, gurultu = 0.03 } = {}) {
+  const O = [], n = Math.round(fs * sure);
+  for (let i = 0; i < n; i++) { const tt = i / fs, v = vurus != null && Math.abs(tt - vurus) < 0.5 / fs ? 3 : 0; O.push({ t: 1000 * tt, x: 0.05 + gurultu * rnd(), y: 0.1 + gurultu * rnd(), z: 9.81 + v + gurultu * rnd() }); }
+  return O;
+}
+t('Elde tutulan telefon: darbe testi ve çalışırken ölçüm sonuç üretmez, "hareket etti" der; makineye konan telefon geçer', () => {
+  const d = darbe(hazirla(elde(60, 10, { vurus: 3 })));
+  assert.ok(/hareket etti \(eğimi/.test(d.hata || '') && d.hareket, JSON.stringify({ hata: d.hata, fn: d.fn }));
+  const dj = darbe(hazirla(elde(60, 10, { vurus: 3, jiro: true })));
+  assert.ok(/hareket etti \(dönme hızı/.test(dj.hata || ''), dj.hata);
+  const c = calisma(hazirla(elde(60, 10)), { devirler: [1200] });
+  assert.ok(/hareket etti/.test(c.hata || '') && /elde tutarak ölçülmez/.test(c.hata), c.hata);
+  assert.deepEqual(degerlendir(c, { devirler: [1200] }), []);
+  // sabit duran telefonda eğim değişimi küçük; yerçekimsiz veride denetlenemez (null)
+  assert.ok(egimDegisimi(hazirla(masada(60, 5))) < 0.5);
+  assert.equal(egimDegisimi(hazirla(masada(60, 5).map((o) => ({ ...o, z: o.z - 9.81 })))), null);
+});
+t('Masadaki telefona tırnakla vuruş: sönen titreşim yok → doğal frekans uydurulmaz', () => {
+  const d = darbe(hazirla(masada(60, 10, { vurus: 3 })));
+  assert.ok(/sönen bir titreşim yok|belirgin bir titreşim kalmadı/.test(d.hata || ''), JSON.stringify({ hata: d.hata, fn: d.fn }));
+  // gerçek makinede düşük frekanslı titreşim (3–6 Hz, 1–3 m/s²) ve sönen salınım "hareket" sayılmaz
+  const mk = (f) => { const O = []; for (let i = 0; i < 600; i++) { const tt = i / 60, s = f(tt); O.push({ t: 1000 * tt, x: s[0], y: 0.1, z: 9.81 + s[1], r: [0.2 * s[0], 0.1, 0] }); } return hazirla(O); };
+  for (const f of [3, 5, 8]) for (const A of [1, 3]) assert.ok(!calisma(mk((tt) => [A * Math.sin(2 * Math.PI * f * tt), 0.5 * A * Math.sin(2 * Math.PI * f * tt + 1)]), {}).hata, f + ' Hz ' + A);
+  for (const f of [3, 4, 6, 10]) { const w = 2 * Math.PI * f; const r = darbe(mk((tt) => { const u = tt - 2, a = u < 0 ? 0 : 8 * Math.exp(-0.03 * w * u) * Math.sin(w * u); return [0.6 * a, a]; })); assert.ok(!r.hata && Math.abs(r.fn - f) < 0.2, f + ' Hz darbe: ' + (r.hata || r.fn)); }
+});
+t('Makine çalışmıyorken "çalışırken" ölçüm: tepe listelenmez, "belirgin titreşim yok"; bilinmeyen tepe ✓ değil ⚠', () => {
+  const r = calisma(hazirla(masada(60, 10, { gurultu: 0.02 })), { devirler: [1200] });
+  assert.ok(!r.hata && r.sessiz && r.tepeler.length === 0, JSON.stringify({ hata: r.hata, rms: r.rms }));
+  const K = degerlendir(r, { devirler: [1200] }), m = K.map((c) => c.metin).join(' | ');
+  assert.ok(/Belirgin titreşim yok/.test(m) && !/tepe/.test(m), m);
+  const O = olcum(60, 10, (tt) => [0.3 * Math.sin(2 * Math.PI * 22 * tt), 0, 0]);
+  const K2 = degerlendir(calisma(hazirla(O), { devirler: [900] }), { devirler: [900] });
+  const u = K2.find((c) => /uymuyor/.test(c.metin)); assert.ok(u && u.ok === false && u.duzey === 'uyari', JSON.stringify(u));
+});
+t('Tırlama: sessiz ortamda "kesim sesi algılanmadı" (tırlama yok denmez); boştaki sesle aynıysa da; devir aralığı yanlış yazılırsa uyarı', () => {
+  const sessiz = cozumle(sesSp([]), { n: 6000, z: 4 });
+  assert.equal(sessiz.durum, 'sessiz'); assert.equal(sessiz.oneriler.length, 0);
+  const m = rapor(sessiz).map((c) => c.metin).join(' | ');
+  assert.ok(/Kesim sesi algılanmadı/.test(m) && !/Tırlama izi yok/.test(m), m);
+  // şebeke uğultusu 400 Hz'te (50 Hz'in katı) boşta da var: kesim sesi sayılmaz
+  const ugul = sesSp([[400, 0.05], [150, 0.05]]);
+  const r2 = cozumle(sesSp([[400, 0.05], [150, 0.05]]), { n: 6000, z: 4, bos: ugul });
+  assert.equal(r2.durum, 'sessiz'); assert.ok(rapor(r2).some((c) => /boştaki sesten ayırt edilemedi/.test(c.metin)));
+  assert.ok(/devir aralığının \(5 – 6\) dışında/.test(cozumle(sesSp([[400, 0.2]]), { n: 6000, z: 4, nmin: 5, nmax: 6 }).hata || ''));
+  assert.equal(aralikHata(6000, 5000, 12000), null); assert.equal(aralikHata(6000, 0, Infinity), null); assert.ok(aralikHata(6000, 7000, Infinity));
 });
 t('Devir yazısı: boşluk, virgül, binlik nokta', () => {
   assert.deepEqual(sayilar('1450 900'), [1450, 900]); assert.deepEqual(sayilar('1450, 900;300'), [1450, 900, 300]); assert.deepEqual(sayilar('1.450'), [1450]); assert.deepEqual(sayilar(''), []);
