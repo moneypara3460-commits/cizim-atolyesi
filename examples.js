@@ -155,7 +155,7 @@ export function buildExample(key) {
       for (const x of [-560, -380, -200]) tX('Muhafaza kelepçesi', 242, 236, 16, x, Y0, 0, { mat: 'paslanmaz' });
       for (const x of [-520, -340, -160]) parts.push(P('cylinder', 'add', { name: 'Termokupl yuvası', d: 16, h: 34, x, y: Y0 + 116, z: 0, ...PIRINC }));
       cX('Vida gövdesi Ø34', 34, xK1 - xK0 + 230, xK0 + 10, Y0, 0, { mat: 'paslanmaz' });
-      parts.push(P('sweep', 'add', { name: 'Vida kanadı (adım 45)', prof: 'rect', path: 'helix', w: 5.4, l: 5, hr: 19.75, pitch: 45, turns: 16, x: xK0 + 20, y: Y0, z: 0, rz: -90, mat: 'paslanmaz' }));
+      parts.push(P('sweep', 'add', { name: 'Vida kanadı (adım 45)', prof: 'rect', path: 'helix', w: 6, l: 6, hr: 19.3, pitch: 45, turns: 16, x: xK0 + 20, y: Y0, z: 0, rz: -90, mat: 'paslanmaz' }));
 
       // --- elek değiştirici (sürgü plakalı) ve hidrolik silindiri ---
       const xE = -760;

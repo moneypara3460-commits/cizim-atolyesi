@@ -1548,7 +1548,7 @@ await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kov
   expect(r.el.includes('IEC 132M B5 motor') && r.el.includes('IEC 71M B14 motor') && r.ayak === 6, 'elemanlar: ' + JSON.stringify(r));
   // 132M B5 flanşı (P 300) redüktör fenerliğinde: motor ekseni y = 1180, gövde redüktörün arkasına (+X) uzanır
   expect(Math.abs(r.m.y - 1030) < 1 && r.m.x > 850, 'motor yeri: ' + JSON.stringify(r.m));
-  // vida kovan ekseninde ve kovan deliğinden ince (Ø34 gövde, kanat dış çapı Ø44,5 < kovan Ø45)
+  // vida kovan ekseninde ve kovan deliğinden ince (Ø34 gövde, kanat dış çapı Ø44,6 < kovan Ø45)
   expect(r.kanat && r.kanat.type === 'sweep' && r.kanat.path === 'helix' && r.kanat.pitch === 45 && r.vida.d < r.kovan.di && r.vida.y === r.kovan.y && r.vida.z === r.kovan.z, 'vida: ' + JSON.stringify(r));
   await page.waitForTimeout(2500);
   const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
@@ -1559,6 +1559,22 @@ await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kov
   const s = await page.evaluate(() => window.__app.settings.gorunum);
   page.off('pageerror', dinle);
   expect(s === 'sunum' && !hata.length, 'sunum: ' + s + ' ' + hata.join(' | '));
+  // köşe gölgesi düğmesi ve yüksek kaliteli resim: ekrandan büyük, boş değil (piksellerde renk çeşitliliği var)
+  expect(/Köşe gölgesi: açık/.test(await body(page)), 'köşe gölgesi düğmesi');
+  const hq = await page.evaluate(() => {
+    const c = window.__app.hqResimCanvas(), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, renk = new Set();
+    for (let i = 0; i < d.length; i += 4 * 101) renk.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4));
+    return { w: c.width, h: c.height, vw: document.getElementById('view').clientWidth, renk: renk.size };
+  });
+  expect(hq.w > hq.vw && hq.renk > 25, 'yüksek kaliteli resim: ' + JSON.stringify(hq));
+  // kesit: kapak (parça renginde taralı kesit yüzü) kurulur ve açılır; kapatınca kapanır
+  await act(page, 'sec-toggle'); await page.waitForTimeout(800);
+  const k1 = await page.evaluate(() => window.__app.kapakDurum());
+  const hk = []; page.on('pageerror', (e) => hk.push(String(e.message || e)));
+  await page.waitForTimeout(800);
+  await act(page, 'sec-toggle'); await page.waitForTimeout(500);
+  const k2 = await page.evaluate(() => window.__app.kapakDurum());
+  expect(k1.kurulu && k1.acik && !k2.acik && !hk.length, 'kesit kapağı: ' + JSON.stringify([k1, k2, hk]));
   const ms = await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 1; }); const t = performance.now(); A.refreshAll(false); const d = performance.now() - t; A.parts.forEach((q) => { delete q.__soguk; }); return Math.round(d); });
   expect(ms < 20000, 'soğuk yeniden çizim ' + ms + ' ms');
   await act(page, 'sunum'); await page.waitForTimeout(500);
