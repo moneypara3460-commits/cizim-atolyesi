@@ -88,7 +88,7 @@ t('Arama: atölye dili, standart numarası, ölçü × boy; yanlış ailede olma
   assert.equal(ilk('setskur m5 10'), 'iso4026');
   assert.ok(!ara('geniş pul m20').sonuc.some((x) => x.aile === 'iso7093' && x.puan > 0), 'M20 geniş pul tabloda yok');
   assert.deepEqual(ara('pompa motoru 5 kw').sonuc, []);
-  assert.deepEqual(cozumle('DIN 933 M12x40'), { sozler: [], olcu: 'M12', boy: 40, stdNo: '933', rulman: null, mil: null });
+  assert.deepEqual(cozumle('DIN 933 M12x40'), { sozler: [], olcu: 'M12', boy: 40, stdNo: '933', rulman: null, mil: null, profil: null });
 });
 
 let fail = 0;
