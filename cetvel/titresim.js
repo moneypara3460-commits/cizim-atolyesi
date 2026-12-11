@@ -23,9 +23,15 @@ const tf = (v, d = 1) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** 
 export function hazirla(ornekler) {
   const n = ornekler.length;
   if (n < 32) return { hata: 'Yeterli ölçüm yok (' + n + ' örnek). Sensör veri vermiyor olabilir.' };
-  const sure = (ornekler[n - 1].t - ornekler[0].t) / 1000;
-  if (!(sure > 0.5)) return { hata: 'Ölçüm süresi çok kısa' };
-  const fs = (n - 1) / sure, E = ['x', 'y', 'z'].map((k) => Float64Array.from(ornekler, (o) => +o[k] || 0));
+  if (!((ornekler[n - 1].t - ornekler[0].t) / 1000 > 0.5)) return { hata: 'Ölçüm süresi çok kısa' };
+  // örnekleme hızı: zaman damgası ~ sıra doğrusunun eğimi (en küçük kareler). Olaylar sayfaya topluca / gecikmeli teslim
+  // edilebildiği için (yoğun işlemci, ilk ve son olayın gecikmesi) yalnız ilk ve son damgadan hesaplamak frekansı kaydırır
+  let si = 0, st = 0; for (let i = 0; i < n; i++) { si += i; st += ornekler[i].t; }
+  const mi = si / n, mt = st / n; let sit = 0, sii = 0;
+  for (let i = 0; i < n; i++) { sit += (i - mi) * (ornekler[i].t - mt); sii += (i - mi) ** 2; }
+  const adim = sit / sii;   // ms / örnek
+  if (!(adim > 0)) return { hata: 'Ölçüm süresi çok kısa' };
+  const fs = 1000 / adim, sure = (n - 1) / fs, E = ['x', 'y', 'z'].map((k) => Float64Array.from(ornekler, (o) => +o[k] || 0));
   // jiroskop (dönme hızı, °/sn): her örnekte varsa
   const W = ornekler.every((o) => Array.isArray(o.r) && o.r.every(Number.isFinite)) ? [0, 1, 2].map((k) => Float64Array.from(ornekler, (o) => o.r[k])) : null;
   return { fs, sure, n, E, W };

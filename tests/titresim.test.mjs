@@ -45,6 +45,14 @@ t('Darbe testi: sönen titreşimden doğal frekans ve sönüm oranı (8 Hz, %3)'
   assert.ok(K.some((c) => /30 Hz'e \(1800 d\/dk\)/.test(c.metin)));
   const K2 = degerlendir(r, { devirler: [1450] }); assert.ok(K2.some((c) => c.ok && c.duzey === 'ok' && /yeterince uzak/.test(c.metin)));
 });
+t('Örnekleme hızı: olaylar topluca / gecikmeli teslim edilse de (ilk ve son olay geç) frekans kaymaz', () => {
+  const O = olcum(60, 8, (tt) => [0.5 * Math.sin(2 * Math.PI * 8.17 * tt), 0, 0]);
+  // teslim: 6'şarlı demetler, ilk olay 150 ms, son olay 120 ms gecikmeli
+  const T = O.map((o, i) => ({ ...o, t: 1000 * (Math.ceil((i + 1) / 6) * 6) / 60 + (i === 0 ? 150 : 0) + (i === O.length - 1 ? 120 : 0) }));
+  T[0].t = Math.max(T[0].t, 0);
+  const o = hazirla(T); near(o.fs, 60, 0.3, 'fs');
+  const r = calisma(o, { devirler: [490] }); near(r.tepeler[0].f, 8.17, 0.05, 'tepe'); assert.equal(r.tepeler[0].esles[0].k, 1);
+});
 t('Darbe testi hataları: darbe yok, çok erken, sensör yok', () => {
   assert.ok(/Darbe algılanamadı/.test(darbe(hazirla(olcum(60, 5, () => [0, 0, 0]))).hata));
   assert.ok(/başına çok yakın/.test(darbe(hazirla(olcum(60, 5, (tt) => (tt < 0.05 ? [0, 0, 30] : [0, 0, 0])))).hata));
