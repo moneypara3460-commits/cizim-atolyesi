@@ -139,6 +139,22 @@ Komut, ilgili sekmeyi açar ve o sekmedeki gerçek düğmeye basar (elle basmakl
 | Ctrl+G | Etkin CNC modunun G-kodu |
 | F9 | Bulunulan sekmede çalıştır: Analiz çöz · Gelecek dayanım testi · CNC takım yolu · Üretim kontrolü · Montaj planı analizi · B-Rep doğrula |
 
+**Araçlar (tek harf, çizim alanı seçiliyken; bir yazı alanındayken çalışmaz):**
+
+| Tuş | İş |
+|---|---|
+| U | Ürün Kataloğu (cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring) |
+| E | Makine elemanları (motor, redüktör, yataklı rulman, sigma profil, ayak, teker) |
+| T | Telefon cetveli (son kullanılan sekmede açılır) |
+| R | Titreşim ölçümü (rezonans avcısı) |
+| D | Tırlama dinleyici |
+| I | İş emri PDF |
+| P | Ters takılamaz kontrolü (poka-yoke), Montaj planı sekmesinde |
+| V | Montaj videosu (montaj sırası yoksa önce çıkarılır) |
+| Shift+K | Montaj kitapçığı PDF (montaj sırası yoksa önce çıkarılır) |
+| A | Hareketi anlat (Mekatronik) |
+| G | Sıcakta geçme (Mekatronik › Mekanizmalar) |
+
 Teknik resim ekranında: **Esc** kapat · **Ctrl+P** PDF · **Ctrl+Shift+P** PNG · **Z** büyüt / küçült · **K** kesit ↔ izometrik.
 
 | Komut (Türkçe / İngilizce) | İş |
@@ -152,6 +168,9 @@ Teknik resim ekranında: **Esc** kapat · **Ctrl+P** PDF · **Ctrl+Shift+P** PNG
 | B-REP, DOĞRULA / VALIDATE | OCCT ile kur ve doğrula |
 | ÜRETİLEBİLİRLİK / DFM · KESİM OPTİMİZASYONU | Üretim kontrolü · kesim planı |
 | ÜRETİM RAPORU · AĞIRLIK RAPORU · MALİYET RAPORU · KAYNAK RAPORU · MONTAJ RAPORU · MEKATRONİK RAPORU | PDF raporlar |
+| KATALOG · MAKİNE ELEMANLARI · CETVEL · TİTREŞİM ÖLÇ / RESONANCE · TIRLAMA / CHATTER · İŞ EMRİ / WORK ORDER | Araçlar |
+| MONTAJ KİTAPÇIĞI · MONTAJ VİDEOSU · TERS TAKILAMAZ / POKA-YOKE | Montaj planı |
+| HAREKETİ ANLAT · SICAKTA GEÇME | Mekatronik |
 | ÇALIŞTIR / RUN | F9 ile aynı |
 
 ## 4. Tekstil ve Moda

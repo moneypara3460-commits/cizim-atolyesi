@@ -3745,6 +3745,80 @@ await T('Komutlar 3: TEKNİK RESİM (Z, Esc), Ctrl+P PDF, STL, PARÇA LİSTESİ,
   await waitText(page, '#tabbody', /Yeniden analiz et|ÜRETİMİ ANALİZ ET/, 60000);
 });
 
+await T('Yeni araçların tuşları: U katalog, E makine elemanları, T cetvel, R titreşim, D tırlama, I iş emri, P ters takılamaz, Shift+K montaj kitapçığı (sıra yoksa önce çıkarır), V montaj videosu, A hareketi anlat, G sıcakta geçme; yazılı komutlar ve yeni arayüzde arama', 'L-Yeni', async (a) => {
+  const { page } = a;
+  const line = (l) => page.evaluate((l) => window.__commandSystem.runLine(l).then((r) => r.result).catch((e) => 'HATA:' + e.code), l);
+  const focusView = () => page.evaluate(() => document.getElementById('view').focus());
+  const bas = async (k) => { await focusView(); await page.keyboard.press(k); await page.waitForTimeout(250); };
+  await page.evaluate(() => {
+    const P = window.__app.parts, B = { d: 50, d2: 0, di: 20, r: 0, c: 0, rx: 0, ry: 0, rz: 0 };
+    P.splice(0, P.length,
+      { ...B, id: 1, type: 'box', op: 'add', w: 200, l: 100, h: 10, x: 0, y: 0, z: 0, name: 'Alt plaka' },
+      { ...B, id: 2, type: 'box', op: 'add', w: 100, l: 60, h: 10, x: 0, y: 10, z: 0, name: 'Üst plaka' },
+      ...[[-40, -20], [40, -20], [-40, 20], [40, 20]].map(([x, z], i) => ({ ...B, id: 3 + i, type: 'cylinder', op: 'sub', w: 10, l: 10, h: 30, d: 9, di: 0, x, y: -10, z, name: 'Delik ' + (i + 1) })));
+    window.__app.refreshAll(true);
+  });
+  await page.waitForFunction(() => window.__app.lastClean && window.__app.lastClean.boundingBox && Math.round(window.__app.lastClean.boundingBox.max.y) === 20, null, { timeout: 30000 });
+  // açılan pencereler
+  await bas('u'); await page.waitForSelector('#ktl'); await page.locator('#ktl [data-a="kapat"]').click(); await page.waitForTimeout(150);
+  expect(await page.locator('#ktl').count() === 0, 'U katalog açıp kapandı');
+  await bas('e'); await page.waitForSelector('#elm'); await page.evaluate(() => document.getElementById('elm').remove());
+  const cetvelSekme = async (k, v) => {
+    await bas(k); await page.waitForSelector('#ctv');
+    const on = await page.locator('#ctv .sk button.on').getAttribute('data-v');
+    expect(on === v, k + ' cetveli ' + v + ' sekmesinde açtı: ' + on);
+    await page.locator('#ctv [data-a="kapat"]').click(); await page.waitForTimeout(150);
+  };
+  await cetvelSekme('r', 'titresim');
+  await cetvelSekme('d', 'tirlama');
+  await cetvelSekme('t', 'tirlama');   // T son kullanılan sekmede açar
+  await bas('i'); await page.waitForSelector('#ie'); await page.locator('#ie [data-ie="kapat"]').click();
+  // montaj planı
+  await bas('p');
+  await waitText(page, '#tabbody', /Ters takılabilir|Yalnız doğru yönde|Simetrik|Bağlantı deliği yok/, 30000);
+  expect(await page.evaluate(() => window.__app.tab) === 'asm', 'P montaj planı sekmesini açtı');
+  expect(!/Montaj sırası \(\d+ adım\)/.test(await body(page)), 'henüz montaj sırası yok');
+  const pdf = await download(page, () => bas('Shift+K'));
+  expect(/^%PDF/.test(pdf.text) && /-montaj-kitapcigi\.pdf$/.test(pdf.name), 'Shift+K önce montaj sırasını çıkarıp kitapçığı indirdi: ' + pdf.name);
+  await waitText(page, '#tabbody', /📘 Montaj kitapçığı/, 20000);
+  await page.evaluate(() => { const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__sonIndirme = this.download; return c.call(this); }; });
+  const v = await download(page, () => bas('v'));
+  expect(/-montaj\.(webm|mp4)$/.test(await page.evaluate(() => window.__sonIndirme)) && v.size > 2000, 'V montaj videosu: ' + v.size);
+  // mekatronik
+  await bas('a');
+  await waitText(page, '#tabbody', /Hareketi anlat, makineyi uygulama düşünsün/, 10000);
+  expect(await page.evaluate(() => window.__app.tab) === 'meka', 'A mekatronik sekmesi');
+  await bas('g');
+  await waitText(page, '#tabbody', /🌡 Sıcakta geçme/, 10000);
+  // yazılı komutlar
+  await line('GİT ÖLÇÜ');
+  expect(await line('TIRLAMA') !== 'HATA:UNKNOWN_COMMAND', 'TIRLAMA komutu var');
+  await page.waitForSelector('#ctv'); expect(await page.locator('#ctv .sk button.on').getAttribute('data-v') === 'tirlama', 'TIRLAMA komutu');
+  await page.locator('#ctv [data-a="kapat"]').click();
+  await line('HAREKETİ ANLAT'); await waitText(page, '#tabbody', /Hareketi anlat, makineyi/, 10000);
+  await line('KATALOG'); await page.waitForSelector('#ktl'); await page.locator('#ktl [data-a="kapat"]').click();
+  // yazı alanında harfler komut çalıştırmaz
+  const inp = page.locator('#tabbody input[type="text"], #tabbody textarea').first();
+  if (await inp.count()) { await inp.focus(); await page.keyboard.press('u'); await page.waitForTimeout(150); expect(await page.locator('#ktl').count() === 0, 'yazı alanında U katalog açmadı'); }
+  // ? ekranında yeni tuşlar
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('?'); await page.waitForSelector('#kbh');
+  const ls = await page.locator('#kbh .ls').innerText();
+  expect(['Ürün Kataloğu', 'Titreşim ölçümü', 'Tırlama dinleyici', 'Montaj kitapçığı (PDF)', 'Ters takılamaz kontrolü', 'Hareketi anlat', 'Sıcakta geçme'].every((x) => ls.includes(x)), 'yardım listesinde yeni araçlar');
+  await page.keyboard.press('Escape');
+  // yeni arayüz: arama
+  if (await page.evaluate(() => !!window.__shell)) {
+    for (const [q, re] of [['tırlama', /Tırlama dinleyici/], ['titreşim', /Titreşim ölçümü/], ['kitapçık', /Montaj kitapçığı/], ['poka', /Ters takılamaz/], ['sıcakta', /Sıcakta geçme/]]) {
+      await focusView(); await page.keyboard.press('Control+k'); await page.waitForTimeout(200);
+      await page.locator('#pal-q').fill(q); await page.waitForTimeout(200);
+      const t = await page.locator('#pal-list').innerText();
+      expect(re.test(t), 'arama "' + q + '": ' + t.slice(0, 120));
+      await page.keyboard.press('Escape');
+    }
+  }
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Kısayol yardımı: ? açar, arama süzer, liste yalnız okunur (değiştirme yok), açıkken alttaki ekran tuş almaz, Esc kapatır; KISAYOLLAR komutu; 2B ekranında 2B bölümü önce', 'L-Komut', async ({ page }) => {
   const n = () => page.evaluate(() => window.__app.parts.length);
   await page.evaluate(() => document.activeElement && document.activeElement.blur());

@@ -44,6 +44,8 @@ export function openCetvel(api) {
 #ctv .aktar button{margin:3px 0}`;
     document.head.appendChild(st);
   }
+  // klavye komutu / kısayolla belirli sekmede açılabilir (ör. TİTREŞİM, TIRLAMA)
+  if (['aci', 'cetvel', 'foto', 'titresim', 'tirlama'].includes(api.sekme)) durum.sekme = api.sekme;
   const ayar = ayarOku();
   const root = document.createElement('div');
   root.id = 'ctv';
