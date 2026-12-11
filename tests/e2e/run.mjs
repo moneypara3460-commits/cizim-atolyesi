@@ -1198,6 +1198,11 @@ await T('Telefon ölçümü: 〰 Titreşim darbe testi (ivme sensörü olayları
       const gecen = (performance.now() - t0) / 1000;
       for (; k / 60 <= gecen; k++) {
         const t = k / 60; let a = 0;
+        if (tur === 'elde') {   // elde tutulan telefon: yerçekimi yönü elin hareketiyle salınır, jiroskop dönme gösterir
+          const th = (2.5 * Math.sin(2 * Math.PI * 0.3 * t) + 1.5 * Math.sin(2 * Math.PI * 1.3 * t)) * Math.PI / 180, dth = 2.5 * 0.6 * Math.PI * Math.cos(2 * Math.PI * 0.3 * t) + 1.5 * 2.6 * Math.PI * Math.cos(2 * Math.PI * 1.3 * t);
+          window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9.81 * Math.sin(th), y: 0.3, z: 9.81 * Math.cos(th) }, rotationRate: { alpha: 0, beta: dth, gamma: 0 }, interval: 16 }));
+          continue;
+        }
         if (tur === 'darbe') { const u = t - 2; a = u < 0 ? 0 : 6 * Math.exp(-z * w * u) * Math.sin(w * Math.sqrt(1 - z * z) * u); } else a = 0.5 * Math.sin(2 * Math.PI * (490 / 60) * t);
         window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.2 * a, y: 0.1, z: 9.81 + a }, interval: 16 }));
       }
@@ -1220,6 +1225,12 @@ await T('Telefon ölçümü: 〰 Titreşim darbe testi (ivme sensörü olayları
   await page.waitForFunction(() => /Titreşim spektrumu/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
   b = await page.locator('#ctv-ic').innerText();
   expect(/490 d\/dk'nın 1× katı/.test(b) && /dengesizlik/.test(b), 'çalışırken 1×: ' + b.slice(0, 600));
+  // elde tutulan telefon: sonuç üretilmez, nedeni yazılır (gerçek telefonda görülen hata, 11.12.2026)
+  await page.click('#ctv [data-a="ti-olc"]');
+  await sensor('elde');
+  await page.waitForFunction(() => /hareket etti/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 8000 });
+  b = await page.locator('#ctv-ic').innerText();
+  expect(/elde tutarak ölçülmez/.test(b) && !/Titreşim spektrumu/.test(b), 'elde: ' + b.slice(0, 500));
   // tırlama: sahte mikrofon (400 / 800 Hz diş geçişi + 1730 Hz tırlama)
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -1241,6 +1252,19 @@ await T('Telefon ölçümü: 〰 Titreşim darbe testi (ivme sensörü olayları
   const devirler = [...b.matchAll(/([\d.]+) d\/dk/g)].map((m) => +m[1].replace(/\./g, ''));
   expect(Math.abs(fcBul - 1730) <= 6, 'tırlama frekansı 1730 ± 6 Hz: ' + fcBul + ' — ' + b.replace(/\s+/g, ' ').slice(0, 500));
   expect([4, 5].every((k) => devirler.some((n) => Math.abs(n - 15 * fcBul / k) <= 3)), 'kararlı devirler (fc = ' + fcBul + '): ' + devirler.join(', ') + ' — ' + b.replace(/\s+/g, ' ').slice(0, 700));
+  // devir aralığı d/dk yerine binle yazılmış (5 – 6): dinlemeden uyarır
+  for (const [id, v] of [['tr-min', 5], ['tr-max', 6]]) { await page.fill('#' + id, String(v)); await page.dispatchEvent('#' + id, 'input'); }
+  await page.click('#ctv [data-a="tr-dinle"]');
+  await page.waitForFunction(() => /devir aralığının \(5 – 6\) dışında/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 5000 });
+  for (const id of ['tr-min', 'tr-max']) { await page.fill('#' + id, ''); await page.dispatchEvent('#' + id, 'input'); }
+  // sessiz ortam (makine çalışmıyor): "tırlama yok" denmez, kesim sesi algılanmadı denir
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => { const ac = new AudioContext(); await ac.resume(); const hedef = ac.createMediaStreamDestination(); const o = ac.createOscillator(), k = ac.createGain(); o.frequency.value = 50; k.gain.value = 0.0005; o.connect(k).connect(hedef); o.start(); return hedef.stream; };
+  });
+  await page.click('#ctv [data-a="tr-dinle"]');
+  await page.waitForFunction(() => /Kesim sesi algılanmadı|Tırlama yok|Tırlama var/.test(document.querySelector('#ctv-ic').innerText) && !/dinleniyor/.test(document.querySelector('#ctv-ic').innerText), null, { timeout: 15000 });
+  b = await page.locator('#ctv-ic').innerText();
+  expect(/Kesim sesi algılanmadı/.test(b) && !/Tırlama izi yok/.test(b), 'sessiz ortam: ' + b.replace(/\s+/g, ' ').slice(0, 500));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 

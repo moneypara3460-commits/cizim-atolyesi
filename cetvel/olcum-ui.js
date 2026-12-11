@@ -1,8 +1,8 @@
 // Telefon cetveli penceresinin iki ölçüm sekmesi: 〰 Titreşim (rezonans avcısı, ivme sensörü) ve 🎤 Tırlama (CNC kesim sesi, mikrofon).
 // Ölçüm cihazda işlenir; ses ve sensör verisi kaydedilmez, gönderilmez.
 // h: { api: { toast(m), modelFrekanslari()? → [Hz] }, ic() → içerik kutusu, yenile() → pencereyi yeniden çiz }
-import { hazirla, darbe, calisma, degerlendir } from './titresim.js?v=20261210a';
-import { cozumle, rapor } from './tirlama.js?v=20261210a';
+import { hazirla, darbe, calisma, degerlendir } from './titresim.js?v=20261211c';
+import { cozumle, rapor, aralikHata } from './tirlama.js?v=20261211c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tf = (v, d = 1) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',') : '—');
@@ -70,7 +70,12 @@ ${model.length ? `<div class="muted">Modeldeki doğal frekanslar (Analiz sekmesi
   function tiBaslat() {
     const S = D.ti, orn = [], t0 = performance.now(), sure = S.sure * 1000;
     let son = 0, zaman = null;
-    const dinle = (e) => { const a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return; orn.push({ t: performance.now(), x: a.x, y: a.y, z: a.z }); };
+    const dinle = (e) => {
+      const a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return;
+      const o = { t: performance.now(), x: a.x, y: a.y, z: a.z }, w = e.rotationRate;   // jiroskop (°/sn): telefon elde mi
+      if (w && [w.alpha, w.beta, w.gamma].every((v) => typeof v === 'number' && Number.isFinite(v))) o.r = [w.alpha, w.beta, w.gamma];
+      orn.push(o);
+    };
     const canli = () => {
       const k = h.ic().querySelector('#ti-canli'); if (!k) return;
       const t = (performance.now() - t0) / 1000, fs = orn.length > 2 ? (orn.length - 1) / ((orn[orn.length - 1].t - orn[0].t) / 1000) : 0;
@@ -113,7 +118,7 @@ ${model.length ? `<div class="muted">Modeldeki doğal frekanslar (Analiz sekmesi
     if (S.sonuc && S.sonuc.hata) s += `<div class="kart" style="border-color:#a16207">⚠ ${esc(S.sonuc.hata)}</div>`;
     else if (S.sonuc) {
       const r = S.sonuc;
-      s += `<div class="kart"><b>${r.durum === 'tirlama' ? '⛔ Tırlama var' : r.durum === 'supheli' ? '⚠ Olası tırlama' : '✓ Tırlama yok'}</b>${r.aday ? `<div class="sonuc">${tf(r.aday.f, 0)} Hz</div>` : ''}<canvas id="tr-sp" style="width:100%;height:170px;border-radius:8px"></canvas><div class="muted">Turuncu kesik: diş geçiş frekansı ve katları · turuncu nokta: tırlama sesi</div></div>`;
+      s += `<div class="kart"><b>${r.durum === 'tirlama' ? '⛔ Tırlama var' : r.durum === 'supheli' ? '⚠ Olası tırlama' : r.durum === 'sessiz' ? '⚠ Kesim sesi algılanmadı' : '✓ Tırlama yok'}</b>${r.aday ? `<div class="sonuc">${tf(r.aday.f, 0)} Hz</div>` : ''}<canvas id="tr-sp" style="width:100%;height:170px;border-radius:8px"></canvas><div class="muted">Turuncu kesik: diş geçiş frekansı ve katları · turuncu nokta: tırlama sesi</div></div>`;
       if (r.oneriler && r.oneriler.length) s += `<div class="kart"><b>Önerilen devir</b>${r.oneriler.map((o) => `<div class="sonuc" style="font-size:22px">${o.n.toLocaleString('tr-TR')} d/dk <span class="muted">(${o.yuzde >= 0 ? '+' : ''}${tf(o.yuzde, 0)}%)</span></div>`).join('')}</div>`;
       s += kont(S.K || []);
     }
@@ -131,6 +136,8 @@ ${model.length ? `<div class="muted">Modeldeki doğal frekanslar (Analiz sekmesi
     if (!bos) {
       const n = +ayar.trN, z = +ayar.trZ;
       if (!(n > 0) || !(z >= 1)) { api.toast('İş mili devrini ve takımın ağız sayısını yaz'); return; }
+      const ah = aralikHata(n, +ayar.trMin || 0, +ayar.trMax || Infinity);
+      if (ah) { S.sonuc = { hata: ah }; S.K = null; h.yenile(); return; }
     }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { S.sonuc = { hata: 'Bu tarayıcı mikrofona erişemiyor' }; h.yenile(); return; }
     let akis = null, ac = null;

@@ -3,16 +3,25 @@
 // katları dahil) uyuyorsa normaldir; bunlara uymayan, gürültünün çok üstünde güçlü bir tepe tırlamadır (kendi kendini besleyen
 // titreşim, takım–iş parçası sisteminin doğal frekansına yakın). Kararlı devir: diş geçiş frekansı tırlama frekansının tam
 // bölenine getirilir, n = 60·f_c / (z·(k+1)) (Smith–Tlusty kuralı; kararlılık loblarının tepeleri). Sesten tahmindir.
-import { tepeler } from './spektrum.js?v=20261210a';
+import { tepeler } from './spektrum.js?v=20261211a';
 
 const tf = (v, d = 0) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',') : '—');
 // dB: belirgin = gürültü tabanının en az bu kadar üstü; tirlama = en güçlü uyumlu tepeden en çok bu kadar aşağıda;
 // zayif = en güçlü sesten en çok bu kadar aşağıda (daha zayıfı pencere sızıntısı / uzak yan bant sayılır)
 export const ESIK = { belirgin: 15, tirlama: 6, zayif: 30 };
 
+// devir aralığı yazımı: iş mili devri aralığın dışındaysa (ör. 5000 – 6000 yerine 5 – 6 yazılmış) uyarı metni, değilse null
+export function aralikHata(n, nmin = 0, nmax = Infinity) {
+  const a = nmin > 0 ? nmin : 0, b = nmax > 0 && Number.isFinite(nmax) ? nmax : Infinity;
+  if (!(n > 0) || (a === 0 && b === Infinity)) return null;
+  if (b <= a || n < a || n > b) return `İş mili devri (${tf(n)} d/dk) makinenin devir aralığının (${a ? tf(a) : '—'} – ${b < Infinity ? tf(b) : '—'}) dışında: aralığı d/dk olarak yaz (ör. 5000 – 12000) ya da boş bırak.`;
+  return null;
+}
+
 // ses spektrumu: f (Hz), dB (her kutu, güç ortalaması). fmin/fmax: incelenen bant
 export function cozumle(sp, { n, z, nmin = 0, nmax = Infinity, bos = null, fmin = 50, fmax = 8000 } = {}) {
   if (!(n > 0) || !(z >= 1)) return { hata: 'İş mili devrini ve takımın diş (ağız) sayısını gir' };
+  const ah = aralikHata(n, nmin, nmax); if (ah) return { hata: ah };
   if (!sp || !sp.f || sp.f.length < 16) return { hata: 'Ses kaydı yok' };
   const df = sp.f[1] - sp.f[0], fmx = Math.min(fmax, sp.f[sp.f.length - 1]);
   const A = Float64Array.from(sp.dB, (d) => 10 ** (d / 20));
@@ -35,6 +44,10 @@ export function cozumle(sp, { n, z, nmin = 0, nmax = Infinity, bos = null, fmin 
   const uy = T.filter((t) => t.uyumlu), enUy = uy.length ? Math.max(...uy.map((t) => t.dB)) : -Infinity;
   const enG = T.length ? Math.max(...T.map((t) => t.dB)) : -Infinity;
   const aday = T.filter((t) => !t.uyumlu && !t.arka && !t.sizinti && t.ust >= ESIK.belirgin && t.dB >= enG - ESIK.zayif).sort((a, b) => b.dB - a.dB)[0] || null;
+  // kesim sesi var mı: kesim, diş geçiş frekansında (ya da katlarında) gürültünün belirgin üstünde bir ses çıkarır; boşta da olan
+  // ses (ortam, şebeke uğultusu) sayılmaz. Yoksa sessiz ortam ya da yanlış devir / ağız sayısı: tırlama hakkında bir şey söylenemez
+  const kesimVar = T.some((t) => t.dis >= 1 && t.ust >= ESIK.belirgin && !(bos && bosDB(t.f) >= t.dB - 6));
+  if (!kesimVar) return { n, z, fSp, ftp, taban, tepeler: T, aday: null, durum: 'sessiz', oneriler: [], nmin, nmax, df, bosVar: !!bos };
   const durum = !aday ? 'yok' : aday.dB >= enUy - ESIK.tirlama ? 'tirlama' : 'supheli';
   let oneriler = [];
   if (aday) {
@@ -51,6 +64,7 @@ export function rapor(r) {
   const K = [], ok = (gecti, duzey, metin) => K.push({ ok: gecti, duzey, metin });
   if (!r || r.hata) return K;
   ok(true, 'bilgi', `İş mili ${tf(r.n)} d/dk = ${tf(r.fSp, 1)} Hz; diş geçiş frekansı ${tf(r.ftp, 1)} Hz (${r.z} ağız). Çözünürlük ${tf(r.df, 1)} Hz.`);
+  if (r.durum === 'sessiz') { ok(false, 'uyari', `Kesim sesi algılanmadı: diş geçiş frekansında (${tf(r.ftp)} Hz) ve katlarında belirgin ses yok${r.bosVar ? ', kesim sesi boştaki sesten ayırt edilemedi' : ''}. Tırlama değerlendirilemez. Makine keserken dinlet, telefonu tezgâha yaklaştır (talaş ve sıvıdan uzak); iş mili devrinin ve ağız sayısının doğru yazıldığını kontrol et.`); return K; }
   if (r.durum === 'yok') { ok(true, 'ok', 'Tırlama izi yok: güçlü tepeler iş mili ve diş geçiş frekansının katlarında (normal kesim sesi).'); return K; }
   const a = r.aday;
   if (r.durum === 'tirlama') ok(false, 'hata', `TIRLAMA: ${tf(a.f)} Hz'te devir katlarına uymayan güçlü ses (gürültünün ${tf(a.ust)} dB üstünde). Takım yüzeyi dalgalı bırakır, kesici ucu çabuk kırar.`);
