@@ -1533,6 +1533,37 @@ await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça 
   expect(!(await page.locator('#elm').count()), 'pencere kapandı');
 });
 
+await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kovanın içinde, sunum görünümünde hatasız çizilir, usta gözünde kritik yok', 'V-Ekstruder', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-ex="ekstruder"]').click());
+  await page.waitForFunction(() => window.__app.parts.length > 150 && window.__app.lastClean, null, { timeout: 180000 });
+  await page.waitForTimeout(1000);
+  const r = await page.evaluate(() => {
+    const P = window.__app.parts, bul = (re) => P.find((q) => re.test(q.name));
+    const el = P.filter((q) => q.eleman).map((q) => q.eleman.ad);
+    const m = bul(/^IEC 132M B5 motor$/), kovan = bul(/^Kovan \(nitrürlü\)/), vida = bul(/^Vida gövdesi/), kanat = bul(/^Vida kanadı/);
+    return { el: [...new Set(el)], ayak: el.filter((x) => x === 'Ayarlı ayak M16').length, m: m && { x: m.x, y: m.y }, kovan: kovan && { di: kovan.di, y: kovan.y, z: kovan.z }, vida: vida && { d: vida.d, y: vida.y, z: vida.z }, kanat: kanat && { type: kanat.type, path: kanat.path, pitch: kanat.pitch, hr: kanat.hr }, sub: P.filter((q) => q.op === 'sub').length };
+  });
+  expect(r.el.includes('IEC 132M B5 motor') && r.el.includes('IEC 71M B14 motor') && r.ayak === 6, 'elemanlar: ' + JSON.stringify(r));
+  // 132M B5 flanşı (P 300) redüktör fenerliğinde: motor ekseni y = 1180, gövde redüktörün arkasına (+X) uzanır
+  expect(Math.abs(r.m.y - 1030) < 1 && r.m.x > 850, 'motor yeri: ' + JSON.stringify(r.m));
+  // vida kovan ekseninde ve kovan deliğinden ince (Ø34 gövde, kanat dış çapı Ø44,5 < kovan Ø45)
+  expect(r.kanat && r.kanat.type === 'sweep' && r.kanat.path === 'helix' && r.kanat.pitch === 45 && r.vida.d < r.kovan.di && r.vida.y === r.kovan.y && r.vida.z === r.kovan.z, 'vida: ' + JSON.stringify(r));
+  await page.waitForTimeout(2500);
+  const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
+  expect(!/kritik/.test(usta), 'usta gözü: ' + usta);
+  // sunum görünümü: boyalı yüzey dokusu ve gölgeyle çizilir, konsolda hata yok; oyuk hayaletleri (kırmızı) gösterilmez
+  const hata = []; const dinle = (e) => hata.push(String(e.message || e)); page.on('pageerror', dinle);
+  await tab(page, 'view'); await act(page, 'sunum'); await page.waitForTimeout(2500);
+  const s = await page.evaluate(() => window.__app.settings.gorunum);
+  page.off('pageerror', dinle);
+  expect(s === 'sunum' && !hata.length, 'sunum: ' + s + ' ' + hata.join(' | '));
+  const ms = await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 1; }); const t = performance.now(); A.refreshAll(false); const d = performance.now() - t; A.parts.forEach((q) => { delete q.__soguk; }); return Math.round(d); });
+  expect(ms < 20000, 'soğuk yeniden çizim ' + ms + ' ms');
+  await act(page, 'sunum'); await page.waitForTimeout(500);
+});
+
 await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);
