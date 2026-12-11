@@ -1548,7 +1548,7 @@ await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kov
   expect(r.el.includes('IEC 132M B5 motor') && r.el.includes('IEC 71M B14 motor') && r.ayak === 6, 'elemanlar: ' + JSON.stringify(r));
   // 132M B5 flanşı (P 300) redüktör fenerliğinde: motor ekseni y = 1180, gövde redüktörün arkasına (+X) uzanır
   expect(Math.abs(r.m.y - 1030) < 1 && r.m.x > 850, 'motor yeri: ' + JSON.stringify(r.m));
-  // vida kovan ekseninde ve kovan deliğinden ince (Ø34 gövde, kanat dış çapı Ø44,5 < kovan Ø45)
+  // vida kovan ekseninde ve kovan deliğinden ince (Ø34 gövde, kanat dış çapı Ø44,6 < kovan Ø45)
   expect(r.kanat && r.kanat.type === 'sweep' && r.kanat.path === 'helix' && r.kanat.pitch === 45 && r.vida.d < r.kovan.di && r.vida.y === r.kovan.y && r.vida.z === r.kovan.z, 'vida: ' + JSON.stringify(r));
   await page.waitForTimeout(2500);
   const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
@@ -1559,6 +1559,22 @@ await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kov
   const s = await page.evaluate(() => window.__app.settings.gorunum);
   page.off('pageerror', dinle);
   expect(s === 'sunum' && !hata.length, 'sunum: ' + s + ' ' + hata.join(' | '));
+  // köşe gölgesi düğmesi ve yüksek kaliteli resim: ekrandan büyük, boş değil (piksellerde renk çeşitliliği var)
+  expect(/Köşe gölgesi: açık/.test(await body(page)), 'köşe gölgesi düğmesi');
+  const hq = await page.evaluate(() => {
+    const c = window.__app.hqResimCanvas(), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, renk = new Set();
+    for (let i = 0; i < d.length; i += 4 * 101) renk.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4));
+    return { w: c.width, h: c.height, vw: document.getElementById('view').clientWidth, renk: renk.size };
+  });
+  expect(hq.w > hq.vw && hq.renk > 25, 'yüksek kaliteli resim: ' + JSON.stringify(hq));
+  // kesit: kapak (parça renginde taralı kesit yüzü) kurulur ve açılır; kapatınca kapanır
+  await act(page, 'sec-toggle'); await page.waitForTimeout(800);
+  const k1 = await page.evaluate(() => window.__app.kapakDurum());
+  const hk = []; page.on('pageerror', (e) => hk.push(String(e.message || e)));
+  await page.waitForTimeout(800);
+  await act(page, 'sec-toggle'); await page.waitForTimeout(500);
+  const k2 = await page.evaluate(() => window.__app.kapakDurum());
+  expect(k1.kurulu && k1.acik && !k2.acik && !hk.length, 'kesit kapağı: ' + JSON.stringify([k1, k2, hk]));
   const ms = await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 1; }); const t = performance.now(); A.refreshAll(false); const d = performance.now() - t; A.parts.forEach((q) => { delete q.__soguk; }); return Math.round(d); });
   expect(ms < 20000, 'soğuk yeniden çizim ' + ms + ' ms');
   await act(page, 'sunum'); await page.waitForTimeout(500);
@@ -1783,6 +1799,102 @@ await T('AI Mühendis şase: 3B profil ve kaynak düğümleri okur; düğüm ta�
   const undone = await page.evaluate(() => { const p = window.__app.parts.find((q) => q.id === 99001); return { y: p.dg[1][1], ck: p.ck }; });
   expect(undone.y === 150 && undone.ck.length === 6 && !undone.ck.some((q) => q[0] === 0 && q[1] === 2), 'Geri al şaseyi eski hâline döndürdü');
   await page.locator('#muh [data-a="kapat"]').click();
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('AI Mühendis ayak (kullanıcının gerçek şikâyeti): "şasenin ayakları yok, ayak ekle" — hazır masa iskeleti okunur, dikme altlarına tek kartta 4 ayarlı ayak; son araçtan sonra boş yanıt hata vermez', 'AI-Muhendis-Ayak', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  await page.evaluate(() => {
+    window.__app.parts.push({ id: 99101, type: 'frame', op: 'add', name: 'Konstrüksiyon', fr: 'table', pf: 'k40', fw: 1200, fd: 1000, fh: 750, fs: 150, fn: 3, fj: 'butt', x: 0, y: 200, z: 0, rx: 0, ry: 0, rz: 0, w: 30, l: 30, h: 20, d: 30, d2: 0, di: 20, r: 0, c: 0 });
+    window.__app.refreshAll(true);
+  });
+  let veri = null;
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    istekler.push(body);
+    const n = istekler.length;
+    let y;
+    if (n === 1) y = { icerik: [{ type: 'tool_use', id: 'toolu_s1', name: 'sase_analiz', input: {} }], bitis: 'tool_use' };
+    else if (n === 2) {
+      const ts = body.mesajlar.flatMap((m) => m.content || []).find((b) => b.type === 'tool_result' && b.tool_use_id === 'toolu_s1');
+      veri = ts ? JSON.parse(ts.content) : {};
+      const dy = veri.ayak_yerlesimi ? veri.ayak_yerlesimi.profil_alti_yukseklik.M12 : 0;
+      const konumlar = (veri.dikme_alt_uclari || []).map((u) => ({ x: u.x, y: u.y - dy, z: u.z }));
+      y = { icerik: [{ type: 'text', text: 'Masa iskeletinin 4 dikmesinin altına M12 ayarlı ayak öneriyorum.' }, { type: 'tool_use', id: 'toolu_a1', name: 'hazir_eleman_oner', input: { tur: 'ayak', olcu: 'M12', konumlar } }, { type: 'tool_use', id: 'toolu_g1', name: 'parca_goster', input: { id: 99101 } }], bitis: 'tool_use' };
+    } else y = { icerik: [], bitis: 'end_turn' };   // kullanıcının gördüğü hata: araçtan sonra boş yanıt
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam');
+  });
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  await page.fill('#muh-k', 'bu çizdiğim şasenin ayakları yok onlara ayak ekle');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForSelector('#muh [data-a="hazir-ekle"]', { timeout: 30000 });
+  await page.waitForFunction(() => !/Düşünüyor|inceliyor/.test(document.querySelector('#muh').innerText), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const txt = await page.locator('#muh').innerText();
+  expect(istekler.length === 3 && !/boş yanıt/.test(txt), 'boş son yanıt hata göstermedi: ' + istekler.length + ' ' + txt.slice(-300));
+  expect(veri && !veri.hata && veri.tip === 'table' && veri.dikme_alt_uclari.length === 4 && veri.dikme_alt_uclari.every((u) => Math.abs(u.y - 200) < 0.5) && veri.ayak_yerlesimi.profil_alti_yukseklik.M12 > 50, 'hazır masa iskeleti okundu, 4 dikme altı: ' + JSON.stringify(veri).slice(0, 500));
+  const xs = veri.dikme_alt_uclari.map((u) => Math.abs(u.x)), zs = veri.dikme_alt_uclari.map((u) => Math.abs(u.z));
+  expect(xs.every((v) => v > 500 && v < 600) && zs.every((v) => v > 400 && v < 500), 'dikmeler köşelerde: ' + JSON.stringify(veri.dikme_alt_uclari));
+  expect(/× 4/.test(txt), 'tek kart, 4 adet');
+  const once = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#muh [data-a="hazir-ekle"]').click();
+  await page.waitForTimeout(800);
+  const ek = await page.evaluate(() => window.__app.parts.filter((q) => q.eleman && q.eleman.tur === 'ayak').map((q) => [q.x, q.y, q.z, q.h]));
+  expect(ek.length === 4, 'dört ayak eklendi: ' + JSON.stringify(ek));
+  // ayakların mili dikme ekseninde (x, z) ve üst somunu profilin altında
+  const dk = veri.dikme_alt_uclari;
+  expect(ek.every(([x, , z]) => dk.some((u) => Math.abs(u.x - x) < 1 && Math.abs(u.z - z) < 1)), 'ayaklar dikme eksenlerinde');
+  await page.locator('#muh [data-a="geri"]').click();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__app.parts.filter((q) => q.eleman && q.eleman.tur === 'ayak').length) === 0 && (await page.evaluate(() => window.__app.parts.length)) === once, 'tek Geri al dört ayağı birden kaldırdı');
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('AI Mühendis arka planda: çalışırken ✕ yapay zekâyı durdurmaz, panel küçülür (model izlenir), köşedeki çip durumu gösterir, dokununca cevapla geri açılır; boşken ✕ kapatır', 'AI-Muhendis-Arka', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    istekler.push(1);
+    const n = istekler.length;
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const y = n === 1 ? { icerik: [{ type: 'tool_use', id: 'toolu_p1', name: 'proje_ozeti', input: {} }], bitis: 'tool_use' } : { icerik: [{ type: 'text', text: 'Projede 2 parça var, ikisi de düzgün.' }], bitis: 'end_turn' };
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam');
+  });
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  await page.fill('#muh-k', 'projemi incele');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForTimeout(400);
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.waitForTimeout(300);
+  const ara = await page.evaluate(() => ({ panel: !!document.getElementById('muh'), gorunur: !!document.getElementById('muh') && getComputedStyle(document.getElementById('muh')).display !== 'none', cip: document.getElementById('muh-cip') && document.getElementById('muh-cip').textContent }));
+  expect(ara.panel && !ara.gorunur && /AI çalışıyor/.test(ara.cip || ''), 'çalışırken ✕: panel küçüldü, çip çalışıyor diyor: ' + JSON.stringify(ara));
+  // bu sırada model kullanılabilir: çizim alanı görünür ve tıklanabilir
+  expect(await page.evaluate(() => { const v = document.getElementById('view'); const r = v.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 40); return !!e && (e === v || v.contains(e)); }), 'model ekranı açık');
+  await page.waitForFunction(() => /cevap verdi/.test((document.getElementById('muh-cip') || {}).textContent || ''), null, { timeout: 15000 });
+  expect(istekler.length === 2, 'yapay zekâ işi bitirdi (araç turu + cevap): ' + istekler.length);
+  await page.locator('#muh-cip').click();
+  await page.waitForTimeout(300);
+  const son = await page.evaluate(() => ({ gorunur: getComputedStyle(document.getElementById('muh')).display !== 'none', cip: !!document.getElementById('muh-cip'), metin: document.getElementById('muh').innerText }));
+  expect(son.gorunur && !son.cip && /Projede 2 parça var/.test(son.metin) && !/durdur/i.test(son.metin.replace('■ Durdur', '')), 'çipe dokununca cevapla açıldı: ' + JSON.stringify(son).slice(0, 300));
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => !document.getElementById('muh') && !document.getElementById('muh-cip')), 'boşken ✕ paneli kapattı');
   await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
   a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));

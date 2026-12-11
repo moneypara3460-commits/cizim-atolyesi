@@ -18,7 +18,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261211d';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261211e';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -46,9 +46,9 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261210b';
-import { aracKatmani } from './muhendis/araclar.js?v=20261206e';
-import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
+import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
+import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
@@ -77,13 +77,13 @@ import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261211a';
-import { openCetvel } from './cetvel/ui.js?v=20261211c';
+import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261211d'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261211f'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -275,7 +275,7 @@ function updateInfinite() {
 // Bunun yerine tek bir RGBA8 hedefe yazıyoruz: R,G = normal (oktahedral), B,A = 16 bit doğrusal derinlik
 // (modelin kapladığı aralığa sıkıştırılmış). Arka plan = (0,0,0,0).
 const rt = new THREE.WebGLRenderTarget(4, 4, {
-  minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+  minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, stencilBuffer: true,   // şablon: kesit kapağı bu geçişte de çizilir
 });
 const normalMat = new THREE.ShaderMaterial({
   clipping: true,
@@ -373,6 +373,91 @@ const edgeQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), edgeMat);
 edgeQuad.frustumCulled = false;
 edgeScene.add(edgeQuad);
 const edgeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+/* ---- Ortam gölgesi (sunum): ekran uzayında, kenar çizgilerinin normal + derinlik dokusundan ----
+   Her pikselde yarıçap içindeki komşu yüzeylere bakılır: piksel normalinin önünde kalan yakın yüzey ışığı keser (köşe, birleşim,
+   cıvata dibi kararır). Yarım çözünürlükte hesaplanır, birleştirirken yumuşatılır. */
+const aoRT = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+const aoMat = new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: { tN: { value: rt.texture }, uTan: { value: new THREE.Vector2(1, 1) }, uDR: edgeMat.uniforms.uDR, uR: { value: 30 }, uProj: { value: 500 }, uTexel: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform sampler2D tN; uniform vec2 uTan; uniform vec2 uDR; uniform float uR; uniform float uProj; uniform vec2 uTexel;
+    float code(vec4 c) { return floor(c.b * 255.0 + 0.5) * 256.0 + floor(c.a * 255.0 + 0.5); }
+    float depthOf(vec4 c) { return uDR.x + (code(c) - 1.0) / 65534.0 * uDR.y; }
+    vec3 normalOf(vec4 c) {
+      vec2 e = c.rg * 2.0 - 1.0;
+      vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+      if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+      return normalize(n);
+    }
+    vec3 ray(vec2 uv) { vec2 p = uv * 2.0 - 1.0; return vec3(p.x * uTan.x, p.y * uTan.y, -1.0); }
+    // doku piksel merkezine oturt: konum, derinliği okunan pikselin kendi ışınından kurulmalı (eğik yüzeyde benek olmasın)
+    vec2 snap(vec2 uv) { return (floor(uv / uTexel) + 0.5) * uTexel; }
+    void main() {
+      vec2 uv0 = snap(vUv);
+      vec4 c0 = texture2D(tN, uv0);
+      if (code(c0) < 0.5) { gl_FragColor = vec4(1.0); return; }
+      vec3 n = normalOf(c0);
+      float z0 = depthOf(c0);
+      vec3 P = ray(uv0) * z0;
+      float rPx = min(uR * uProj / z0, 90.0);
+      if (rPx < 2.0) { gl_FragColor = vec4(1.0); return; }
+      float a0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float occ = 0.0, R2 = uR * uR;
+      for (int i = 0; i < 12; i++) {
+        float t = (float(i) + 0.5) / 12.0;
+        float a = a0 + float(i) * 2.3999632;
+        vec2 uv = snap(uv0 + vec2(cos(a), sin(a)) * t * rPx * uTexel);
+        vec4 c = texture2D(tN, uv);
+        if (code(c) < 0.5) continue;
+        vec3 v = ray(uv) * depthOf(c) - P;
+        float vv = dot(v, v);
+        occ += max(0.0, dot(v, n) * inversesqrt(vv + 1e-6) - 0.15) * max(0.0, 1.0 - vv / R2);
+      }
+      float g = clamp(1.0 - occ / 12.0 * 3.0, 0.0, 1.0);
+      gl_FragColor = vec4(g, g, g, 1.0);
+    }`,
+});
+const aoBirlesMat = new THREE.ShaderMaterial({
+  transparent: true, depthTest: false, depthWrite: false,
+  uniforms: { tA: { value: aoRT.texture }, uTexel: { value: new THREE.Vector2(1, 1) }, uGuc: { value: 0.85 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tA; uniform vec2 uTexel; uniform float uGuc;
+    void main() {
+      vec2 d = uTexel * 1.5;
+      float g = (texture2D(tA, vUv + vec2(d.x, d.y)).r + texture2D(tA, vUv + vec2(-d.x, d.y)).r + texture2D(tA, vUv + vec2(d.x, -d.y)).r + texture2D(tA, vUv + vec2(-d.x, -d.y)).r) * 0.25;
+      float k = (1.0 - g) * uGuc;
+      if (k < 0.004) discard;
+      gl_FragColor = vec4(0.0, 0.0, 0.0, k);
+    }`,
+});
+const aoQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), aoMat);
+aoQuad.frustumCulled = false;
+const aoSahne = new THREE.Scene();
+aoSahne.add(aoQuad);
+function aoCiz() {
+  const v = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const w = Math.max(1, Math.round(v.x / 2)), h = Math.max(1, Math.round(v.y / 2));
+  if (aoRT.width !== w || aoRT.height !== h) aoRT.setSize(w, h);
+  const bb = lastClean && lastClean.boundingBox;
+  const R = bb && !bb.isEmpty() ? bb.getSize(new THREE.Vector3()).length() : 500;
+  aoMat.uniforms.uR.value = Math.max(2, R * 0.02);                                  // etki yarıçapı: model boyunun ~%1'i
+  aoMat.uniforms.uProj.value = v.y / (2 * Math.tan(camera.fov * RAD / 2));        // 1 mm, 1 mm uzaklıkta kaç piksel
+  aoMat.uniforms.uTexel.value.set(1 / v.x, 1 / v.y);
+  aoQuad.material = aoMat;
+  renderer.setRenderTarget(aoRT);
+  renderer.render(aoSahne, edgeCam);
+  renderer.setRenderTarget(null);
+  aoBirlesMat.uniforms.uTexel.value.set(1 / w, 1 / h);
+  aoQuad.material = aoBirlesMat;
+  renderer.autoClear = false;
+  renderer.render(aoSahne, edgeCam);
+  renderer.autoClear = true;
+}
 
 // Kendini sınama: bilinen bir düzlemi normal geçişiyle çizip geri okur. Cihaz derinliği/normali
 // yanlış kodluyorsa (bazı telefon GPU'ları) kenar çizgileri otomatik kapanır, ekran bozulmaz.
@@ -516,9 +601,11 @@ function setDepthRange() {
   edgeMat.uniforms.uDR.value.set(lo, hi - lo);
   normalMat.uniforms.uDR.value.set(lo, hi - lo);
 }
-function drawEdges() {
+// normal + derinlik geçişi (kenar çizgisi ve ortam gölgesi ikisi de bunu okur); kesit açıksa kapak da yazılır
+function normalGecisi() {
   const t = Math.tan(camera.fov * RAD / 2);
   edgeMat.uniforms.uTan.value.set(t * camera.aspect, t);
+  aoMat.uniforms.uTan.value.set(t * camera.aspect, t);
   setDepthRange();
   camera.layers.disable(1);
   const bg = scene.background;
@@ -529,13 +616,30 @@ function drawEdges() {
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
   scene.overrideMaterial = null;
+  if (kapakAcik()) {
+    kapak.duzlem.material = kapakNormalMat;
+    renderer.autoClear = false; renderer.render(kapakSahne, camera); renderer.autoClear = true;
+    kapak.duzlem.material = kapakMat;
+  }
   scene.background = bg;
   camera.layers.enable(1);
   renderer.setRenderTarget(null);
   renderer.setClearColor(lastBg, 1);
+}
+function kenarCiz() {
   renderer.autoClear = false;
   renderer.render(edgeScene, edgeCam);
   renderer.autoClear = true;
+}
+function drawEdges() { normalGecisi(); kenarCiz(); }
+// ana çizimden sonra: sunumda ortam gölgesi (köşe ve birleşim yerlerinin kararması), sonra kenar çizgileri
+function sonIslem() {
+  if (!modelMesh || edgesBroken || !modelGroup.visible) return;
+  const kenar = settings.edges !== false, ao = settings.gorunum === 'sunum' && settings.ao !== false;
+  if (!kenar && !ao) return;
+  normalGecisi();
+  if (ao) aoCiz();
+  if (kenar) kenarCiz();
 }
 
 /* ---- malzemeler, CSG ---- */
@@ -557,7 +661,88 @@ function matFor(color, p) {
   malzemeYuvasi.set(m, (color || '') + '|' + (color ? '' : mid));
   return m;
 }
-const capMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.BackSide });
+/* ---- Kesit yüzeyi (kapak): şablon (stencil) tamponuyla ----
+   Kesit düzleminde bir yüzey çizilir; yalnız bir gövdenin İÇİNDE kalan noktalarda görünür (düzlemin arkasındaki arka yüz sayısı −
+   ön yüz sayısı ≠ 0). Düzlem derinlik yazdığı için gövdenin içindeki yüzler (çakışan gövdeler, iç boşluk duvarları) arkada kalır.
+   Rengi: o noktanın arkasındaki ilk arka yüzün parça rengi (ayrı bir hedefe çizilip okunur), üstüne 45° tarama. */
+const kapakSahne = new THREE.Scene(), kapakRenkSahne = new THREE.Scene();
+let kapakRT = null, kapak = null;   // kapak: { arka, on, duzlem, renk } — model kurulunca
+const sablon = (side, op) => new THREE.MeshBasicMaterial({ side, depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op });
+const kapakArkaMat = sablon(THREE.BackSide, THREE.IncrementWrapStencilOp), kapakOnMat = sablon(THREE.FrontSide, THREE.DecrementWrapStencilOp);
+const kapakIc = { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp };
+const kapakMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, ...kapakIc,
+  uniforms: { tC: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 } },
+  vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tC; uniform vec2 uRes; uniform float uPx;
+    void main() {
+      vec4 c = texture2D(tC, gl_FragCoord.xy / uRes);
+      vec3 col = c.a > 0.5 ? c.rgb : vec3(0.55, 0.6, 0.66);
+      col *= 0.8;
+      if (mod(gl_FragCoord.x - gl_FragCoord.y, 9.0 * uPx) < 1.3 * uPx) col *= 0.55;   // 45° kesit taraması
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+// kenar çizgisi geçişinde kapak: normal + derinlik yazar (kapağın sınırı çizgi olur, içte kalan kenarlar gizlenir)
+const kapakNormalMat = normalMat.clone();
+kapakNormalMat.uniforms.uDR = normalMat.uniforms.uDR;
+Object.assign(kapakNormalMat, { clipping: false, side: THREE.DoubleSide, ...kapakIc });
+const kapakRenkCache = new Map();
+function kapakRenkMat(m) {
+  const k = m && m.color ? m.color.getHex() : 0x8c99a8;
+  let r = kapakRenkCache.get(k);
+  if (!r) { r = new THREE.MeshBasicMaterial({ color: k, side: THREE.BackSide, toneMapped: false }); r.color.setHex(k); kapakRenkCache.set(k, r); applySectionTo(r); }
+  return r;
+}
+function kapakKur(geo, mats) {
+  kapakSahne.clear(); kapakRenkSahne.clear(); kapak = null;
+  if (!geo) return;
+  const arka = new THREE.Mesh(geo, kapakArkaMat), on = new THREE.Mesh(geo, kapakOnMat);
+  arka.renderOrder = on.renderOrder = 1;
+  const duzlem = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), kapakMat);
+  duzlem.renderOrder = 2;
+  duzlem.onAfterRender = (r) => r.clearStencil();
+  const renk = new THREE.Mesh(geo, Array.isArray(mats) ? mats.map(kapakRenkMat) : kapakRenkMat(mats));
+  for (const o of [arka, on, duzlem, renk]) o.frustumCulled = false;
+  kapakSahne.add(arka, on, duzlem); kapakRenkSahne.add(renk);
+  kapak = { arka, on, duzlem, renk, geo };
+  kapakYerlestir();
+}
+// kapak düzlemi: kesit düzleminde, modelin kutusunu örtecek büyüklükte
+function kapakYerlestir() {
+  if (!kapak) return;
+  const bb = kapak.geo.boundingBox || (kapak.geo.computeBoundingBox(), kapak.geo.boundingBox);
+  const n = secPlane.normal, c = bb.getCenter(new THREE.Vector3()), R = bb.getSize(new THREE.Vector3()).length() + 10;
+  const d = kapak.duzlem;
+  d.position.copy(c).addScaledVector(n, -secPlane.distanceToPoint(c));
+  d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+  d.scale.set(R * 2, R * 2, 1);
+  d.updateMatrixWorld();
+}
+const kapakAcik = () => !!(kapak && section.on && modelGroup.visible && modelMesh);
+// kapağın renk kaynağı: kesilmiş modelin arka yüzleri, parça rengiyle (her karede, ana çizimden önce)
+function kapakRenkCiz() {
+  const v = renderer.getDrawingBufferSize(new THREE.Vector2());
+  if (!kapakRT) kapakRT = new THREE.WebGLRenderTarget(v.x, v.y, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  else if (kapakRT.width !== v.x || kapakRT.height !== v.y) kapakRT.setSize(v.x, v.y);
+  const keep = renderer.getClearColor(new THREE.Color()), ka = renderer.getClearAlpha();
+  renderer.setRenderTarget(kapakRT); renderer.setClearColor(0x000000, 0); renderer.clear();
+  renderer.render(kapakRenkSahne, camera);
+  renderer.setRenderTarget(null); renderer.setClearColor(keep, ka);
+  kapakMat.uniforms.tC.value = kapakRT.texture;
+  kapakMat.uniforms.uRes.value.set(v.x, v.y);
+  kapakMat.uniforms.uPx.value = Math.max(1, renderer.getPixelRatio());
+}
+// ana çizim: sahne + (kesit açıksa) kapak, aynı derinlik ve şablon tamponunda
+function anaCiz() {
+  const k = kapakAcik();
+  if (k) kapakRenkCiz();
+  renderer.render(scene, camera);
+  if (k) { renderer.autoClear = false; renderer.render(kapakSahne, camera); renderer.autoClear = true; }
+}
 const ghostMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
 const ghostSelMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
 const selMat = new THREE.MeshBasicMaterial({
@@ -570,7 +755,6 @@ const evaluator = new Evaluator();
 evaluator.useGroups = false;
 
 let modelMesh = null;
-let capMesh = null;
 const modelGroup = new THREE.Group();
 scene.add(modelGroup);
 let ovl = new THREE.Group();
@@ -614,8 +798,8 @@ renderer.setAnimationLoop((now) => {
   controls.update();
   updateInfinite();
   updateLabelScales();
-  renderer.render(scene, camera);
-  if (modelMesh && settings.edges !== false && !edgesBroken && modelGroup.visible) drawEdges();
+  anaCiz();
+  sonIslem();
 });
 
 function fit(box, dirOverride) {
@@ -961,9 +1145,9 @@ function applySection() {
   const s = sectionPlane(section.axis, section.pos, section.flip);
   secPlane = new THREE.Plane(new THREE.Vector3(...s.normal), s.constant);
   for (const m of matCache.values()) applySectionTo(m);
-  for (const m of [capMat, ghostMat, ghostSelMat, selMat, normalMat]) applySectionTo(m);
+  for (const m of [ghostMat, ghostSelMat, selMat, normalMat, kapakArkaMat, kapakOnMat, ...kapakRenkCache.values()]) applySectionTo(m);
   normalMat.side = section.on ? THREE.DoubleSide : THREE.FrontSide;
-  if (capMesh) capMesh.visible = section.on;
+  kapakYerlestir();
 }
 function modelRange(axis) {
   if (!lastClean) return [-50, 50];
@@ -1164,7 +1348,7 @@ function rebuild0(refit) {
     ownedGeos = [];
     modelGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     modelGroup.clear();
-    modelMesh = null; capMesh = null;
+    modelMesh = null; kapakKur(null);
 
     const vis = modelParts();
     if (!vis.length) { lastClean = null; lastBrushes = []; refreshOverlays(); modelChanged(); setMsg(parts.length ? 'Tüm parçalar gizli' : '', false); return; }   // boş model: boş çizim alanı
@@ -1206,10 +1390,7 @@ function rebuild0(refit) {
     modelMesh.castShadow = modelMesh.receiveShadow = settings.gorunum === 'sunum';
     modelGroup.add(modelMesh);
     if (settings.gorunum === 'sunum') sunumGolge(clean.boundingBox);
-    capMesh = new THREE.Mesh(clean, capMat);
-    capMesh.layers.set(1);
-    capMesh.visible = section.on;
-    modelGroup.add(capMesh);
+    kapakKur(clean, materials);
     try { drawThreadLines(vis); } catch (e) { /* kozmetik diş çizilemezse model yine gösterilir */ }
 
     setMsg(rollTo != null && rollTo < parts.length ? '⏪ Geri sarıldı: ilk ' + rollTo + ' / ' + parts.length + ' adım gösteriliyor (ƒx Değişken → Geçmiş)' : '', false);
@@ -1722,6 +1903,7 @@ function renderPanel() {
       btn('Perspektif: ' + (settings.ortho ? 'yok (ortografik)' : 'var'), 'ortho', settings.ortho) +
       btn('📏 Ölçüm aracı: ' + (measure.on ? 'açık' : 'kapalı'), 'measure', measure.on) +
       btn('✨ Sunum görünümü: ' + (settings.gorunum === 'sunum' ? 'açık' : 'kapalı'), 'sunum', settings.gorunum === 'sunum') +
+      (settings.gorunum === 'sunum' ? btn('🌓 Köşe gölgesi: ' + (settings.ao === false || edgesBroken ? 'kapalı' : 'açık'), 'ao', settings.ao !== false && !edgesBroken) + btn('📸 Yüksek kaliteli resim (PNG)', 'hq-resim') : '') +
       btn('Kenar çizgileri: ' + (settings.edges === false || edgesBroken ? 'kapalı' : 'açık'), 'edges', settings.edges !== false && !edgesBroken) +
       '<div class="lbl h">Modelin üstündeki ölçü yazıları</div>' +
       btn('Yok', 'dim-off', settings.dim === 'off') + btn('Tüm model', 'dim-model', settings.dim === 'model') + btn('Her parça', 'dim-part', settings.dim === 'part') +
@@ -2304,7 +2486,7 @@ const mfg = createMfg({
   version: () => rebuildCount,
   openCutOpt: () => openCutOpt({ name: fileBase(), fromCad: cadCutPieces }),
   snapshot() {
-    renderer.render(scene, camera);
+    anaCiz(); sonIslem();
     const src = renderer.domElement, c = document.createElement('canvas');
     c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
     return c;
@@ -2341,8 +2523,42 @@ function drawWelds() {
   }
   updateLabelScales();
 }
+// Yüksek kaliteli resim: sunum görünümünde, ekranın birkaç katı çözünürlükte çizilip yarıya küçültülür (kenarlar yumuşar),
+// gölge haritası büyütülür; seçim/ölçü işaretleri resme girmez. Telefon belleği için çizim tamponu ~8 milyon piksele sınırlı.
+function hqResimCanvas() {
+  const gl = renderer.getContext();
+  const w0 = view.clientWidth, h0 = view.clientHeight, pr0 = renderer.getPixelRatio();
+  const sinir = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096);
+  const pr = Math.max(pr0, Math.min(4800 / Math.max(w0, h0), sinir / Math.max(w0, h0), Math.sqrt(8e6 / (w0 * h0))));
+  const ovlVis = ovl.visible, golge = light.shadow.mapSize.x;
+  try {
+    ovl.visible = false;
+    renderer.setPixelRatio(pr); renderer.setSize(w0, h0, false);
+    const v = renderer.getDrawingBufferSize(new THREE.Vector2());
+    rt.setSize(v.x, v.y); edgeMat.uniforms.uTexel.value.set(1 / v.x, 1 / v.y);
+    if (light.castShadow) { light.shadow.mapSize.set(4096, 4096); if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; } }
+    anaCiz(); sonIslem();
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.x / 2); c.height = Math.round(v.y / 2);
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(renderer.domElement, 0, 0, v.x, v.y, 0, 0, c.width, c.height);
+    return c;
+  } finally {
+    ovl.visible = ovlVis;
+    if (light.shadow.mapSize.x !== golge) { light.shadow.mapSize.set(golge, golge); if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; } }
+    renderer.setPixelRatio(pr0); resize();
+  }
+}
+function hqResim() {
+  if (!modelMesh) { toast('Önce bir model çiz'); return; }
+  if (settings.gorunum !== 'sunum') { settings.gorunum = 'sunum'; sunumUygula(); rebuild(); afterSettings(); }
+  let c;
+  try { c = hqResimCanvas(); } catch (e) { toast('Resim alınamadı: ' + (e && e.message ? e.message : e)); return; }
+  c.toBlob((bl) => { if (!bl) { toast('Resim alınamadı'); return; } saveBlob(bl, fileBase() + '-sunum.png'); toast('Resim indirildi: ' + c.width + '×' + c.height + ' piksel'); }, 'image/png');
+}
 function shot3D() {
-  renderer.render(scene, camera);
+  anaCiz(); sonIslem();
   const src = renderer.domElement, c = document.createElement('canvas');
   c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
   return c;
@@ -2747,19 +2963,48 @@ var muhAraclar = aracKatmani({
   montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
   yukTesti: (g) => yukTesti(ownItems().map((it) => { const q = parts.find((x) => x.id === it.id); return { id: it.id, name: it.name, tris: it.tris, matId: partMat(q || it.p).id }; }), MATERIALS, g, cozWorker),
   saseBilgisi: (g = {}) => {
-    // şase: verilen kimlik → seçili parça → projedeki tek serbest şase
-    const serbest = (q) => q && q.type === 'frame' && q.fr === 'serbest';
-    const hepsi = parts.filter((q) => serbest(q) && !q.hidden);
-    const p = Number.isInteger(g.id) ? parts.find((q) => q.id === g.id) : hasSel() && serbest(cur()) ? cur() : hepsi.length === 1 ? hepsi[0] : null;
-    if (!serbest(p)) return { hata: hepsi.length > 1 ? 'Projede birden çok serbest şase var: id ver ya da kullanıcıdan birini seçmesini iste. Şaseler: ' + hepsi.map((q) => q.id + ' ' + (q.name || 'Şase')).join(', ') : 'Projede Kendin çiz ile oluşturulmuş serbest bir şase yok.' };
+    // şase: verilen kimlik → seçili parça → projedeki tek konstrüksiyon. Hazır tipler (masa, kutu, raf…) de okunur;
+    // serbest (Kendin çiz) şasede ayrıca kaynak çizimin düğüm / çubukları gelir.
+    const sase = (q) => q && q.type === 'frame';
+    const serbest = (q) => sase(q) && q.fr === 'serbest';
+    const hepsi = parts.filter((q) => sase(q) && !q.hidden);
+    const p = Number.isInteger(g.id) ? parts.find((q) => q.id === g.id) : hasSel() && sase(cur()) ? cur() : hepsi.length === 1 ? hepsi[0] : null;
+    if (sase(p) && !serbest(p)) return { parca_id: p.id, parca_no: parts.indexOf(p) + 1, parca_adi: partName(p, parts.indexOf(p)), tip: p.fr || 'table', ...saseAIozeti(frameCalc(p), g, {}), ...saseAyakBilgisi(p) };
+    if (!serbest(p)) return { hata: hepsi.length > 1 ? 'Projede birden çok konstrüksiyon var: id ver ya da kullanıcıdan birini seçmesini iste. Şaseler: ' + hepsi.map((q) => q.id + ' (' + (parts.indexOf(q) + 1) + '. ' + partName(q, parts.indexOf(q)) + ')').join(', ') : 'Projede Kendin çiz ile oluşturulmuş serbest bir şase yok.' };
     if (!Array.isArray(p.dg) || !p.dg.length || !Array.isArray(p.ck) || !p.ck.length) return { hata: 'Şasenin çiziminde bağlı profil yok.' };
-    return { parca_id: p.id, parca_adi: p.name || 'Şase', ...saseAIozeti(frameCalc(p), g, p) };
+    return { parca_id: p.id, parca_no: parts.indexOf(p) + 1, parca_adi: p.name || 'Şase', ...saseAIozeti(frameCalc(p), g, p), ...saseAyakBilgisi(p) };
   },
   dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
 });
+// Şasenin dikme alt uçları (dünya koordinatında) ve ayarlı ayak / teker yerleşimi için hazır değerler: AI ayağı tahminle değil
+// bu noktalara koyar. Ayak: üst kontra somunu profilin altına dayanır (mil profile girer); y = alt uç − somun üstü yüksekliği.
+function saseAyakBilgisi(p) {
+  const calc = frameCalc(p), uclar = new Map();
+  for (const m of calc.members || []) {
+    if (!m.a || !m.b) continue;
+    const dx = Math.abs(m.b[0] - m.a[0]), dy = Math.abs(m.b[1] - m.a[1]), dz = Math.abs(m.b[2] - m.a[2]);
+    if (dy < 1 || dx > 1 || dz > 1) continue;   // yalnız düşey üyeler (dikme)
+    const alt = m.a[1] < m.b[1] ? m.a : m.b, w = toWorld(p, new THREE.Vector3(alt[0], alt[1], alt[2]));
+    const k = Math.round(w.x) + ',' + Math.round(w.z);
+    if (!uclar.has(k) || uclar.get(k).y > w.y) uclar.set(k, { x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10 });
+  }
+  const liste = [...uclar.values()];
+  if (!liste.length) return { dikme_alt_uclari: [] };
+  const enAlt = Math.min(...liste.map((u) => u.y)), zemindekiler = liste.filter((u) => u.y < enAlt + 1);
+  const ayak = {};
+  for (const [olcu, [mm, , hb, Lm]] of Object.entries(ELM.AYAK)) ayak[olcu] = Math.round((hb + Lm * 0.55 + mm * 0.8) * 10) / 10;
+  return {
+    dikme_alt_uclari: zemindekiler,
+    ayak_yerlesimi: {
+      not: 'Ayarlı ayak (hazir_eleman_oner tur "ayak"): her dikme alt ucunun x, z\'sine; y = alt uç y − profil_alti_yukseklik[ölçü]. Sonuç y < 0 ise ayak zemine girer: önce şaseyi bu kadar yükseltmeyi model_duzenleme_oner ile öner (set y) ya da kullanıcıya sor. Hepsini tek kartta konumlar listesiyle öner.',
+      profil_alti_yukseklik: ayak,
+      sase_zemin_yuksekligi_mm: Math.round(enAlt * 10) / 10,
+    },
+  };
+}
 function muhendisAc() {
   openMuhendis({
-    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer) => elemanEkle(o, yer || null),
+    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer, yerler) => hazirCokluEkle(o, yer, yerler),
     bolum: 'makine', tuval: renderer.domElement,
     oneriUygula: aiOneriUygula, oneriOnizle: muhOnizle, onizlemeKapat: muhOnizlemeKapat, geriAl: doUndo, toast,
     sekmeAc: (k) => { gotoTab(k); renderPanel(); },
@@ -4231,6 +4476,19 @@ function elemanEkle(o, yer = null, sessiz = false) {
   scheduleSave();
   toast(e.bilgi.ad + ' eklendi');
   return main;
+}
+// AI kartından: aynı hazır eleman birkaç noktaya (ör. şasenin dört ayağı) tek geri alma adımıyla
+function hazirCokluEkle(o, yer, yerler) {
+  if (!Array.isArray(yerler) || yerler.length < 2) return elemanEkle(o, (Array.isArray(yerler) && yerler[0]) || yer || null);
+  commit();
+  let ilk = null, n = 0;
+  for (const y of yerler) { const m = elemanEkle(o, y, true); if (m) { n++; if (!ilk) ilk = m; } }
+  if (!ilk) return null;
+  selOff = null; sel = ilk.id;
+  refreshAll(true);
+  scheduleSave();
+  toast(n + ' adet eklendi');
+  return ilk;
 }
 function stdSerbestEkle(o) { tarifEkle(STD.tarif(o)); }
 function tarifEkle(t) {
@@ -6109,6 +6367,8 @@ document.addEventListener('click', (e) => {
   if (act === 'sheet-make') { makeSheet(false); return; }
   if (act === 'dc-bom' || act === 'dc-delik') { commit(); const k = act.slice(3); drawCfg[k] = !drawCfg[k]; renderPanel(); scheduleSave(); return; }
   if (act === 'edges') { settings.edges = settings.edges === false; afterSettings(); return; }
+  if (act === 'ao') { settings.ao = settings.ao === false; afterSettings(); return; }
+  if (act === 'hq-resim') { hqResim(); return; }
   if (act === 'sunum') { settings.gorunum = settings.gorunum === 'sunum' ? '' : 'sunum'; sunumUygula(); rebuild(); afterSettings(); toast(settings.gorunum === 'sunum' ? 'Sunum görünümü: gölge, yansıma ve gerçek malzeme' : 'Çizim görünümü'); return; }
   if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib' || act === 'fmode-kanal') { cp.fmode = act.slice(6); renderPanel(); return; }
   if (act === 'face-kanal') { faceKanal(); return; }
@@ -7019,6 +7279,7 @@ const prodCmd = (id, tr, en, trAl, enAl, run, desc, shortcuts) => registerCadCom
 // dışa aktarma
 prodCmd('export.step', 'STEP dışa aktar', 'Export STEP', ['step', 'step kaydet'], ['step out', 'export step'], () => clickAct('step-out'), { tr: 'SolidWorks, Fusion, FreeCAD için (Ctrl+E)', en: 'For SolidWorks, Fusion, FreeCAD (Ctrl+E)' }, ['CTRL+E']);
 prodCmd('export.stl', 'STL indir', 'Export STL', ['stl', 'stl indir'], ['export stl'], () => clickAct('stl'));
+prodCmd('export.hqresim', 'Yüksek kaliteli resim (PNG)', 'High quality image', ['yüksek kaliteli resim', 'sunum resmi', 'render al'], ['render image', 'hq image'], () => clickAct('hq-resim'), { tr: 'Sunum görünümünde büyük çözünürlüklü PNG', en: 'Large presentation PNG' });
 prodCmd('export.3mf', '3MF indir (3B yazıcı)', 'Export 3MF', ['3mf'], ['export 3mf'], () => clickAct('mf-out'));
 prodCmd('export.dxfViews', 'DXF görünüşler', 'Export DXF views', ['dxf görünüş', 'dxf görünüşler'], ['dxf views', 'export dxf'], () => clickAct('dxf-out'), { tr: 'Ön, yan ve üst görünüş DXF', en: 'Front, side, top DXF' });
 prodCmd('export.bom', 'Parça listesi (CSV)', 'Bill of materials (CSV)', ['parça listesi', 'malzeme listesi'], ['bom', 'bill of materials'], () => clickAct('bom-csv'));
@@ -7210,6 +7471,8 @@ try {
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
 window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
+window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 
 if (settings.gorunum === 'sunum') sunumUygula();
 renderPanel();

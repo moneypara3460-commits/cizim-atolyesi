@@ -143,6 +143,37 @@ t('usta dili: istenen atölye ifadeleri ve şase analiz akışı sistem talimat�
   assert.ok(ARAC_TURU.sase_analiz === 'okuma');
 });
 
+t('araç döngüsü: araç sonucundan sonra boş yanıt soruyu bitirir, konuşma geçerli kalır (eskiden "boş yanıt verdi" hatası)', async () => {
+  const k = [U('ayak ekle')];
+  let n = 0;
+  const r = await soruCalistir(k, {
+    gonder: async () => (++n === 1 ? { icerik: [{ type: 'text', text: 'Motor sacı burada.' }, { type: 'tool_use', id: 'toolu_g1', name: 'parca_goster', input: { id: 6 } }], bitis: 'tool_use' } : { icerik: [], bitis: 'end_turn' }),
+    aracCalistir: async () => ({ durum: 'düğme gösterildi' }),
+  });
+  assert.equal(r.durum, 'bitti'); assert.equal(n, 2);
+  const son = k.at(-1);
+  assert.equal(son.role, 'assistant'); assert.ok(son.meta && son.meta.gizli, 'boş yanıt görünmez kayıt olarak kapanır');
+  k.push(U('teşekkürler'));
+  const m2 = mesajlarTemizle(istekMesajlari(k));
+  // eski uygulama sürümü boş yanıtı boş mesaj olarak saklar: sunucu onu atlar, konuşma bozulmaz
+  const eski = [U('a'), { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_e1', name: 'parca_goster', input: { id: 6 } }] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_e1', content: '{}' }] }, { role: 'assistant', content: [] }, U('b')];
+  const me = mesajlarTemizle(eski);
+  assert.ok(me.mesajlar && me.mesajlar.length === 3 && me.mesajlar[2].content.some((b) => b.type === 'tool_result') && me.mesajlar[2].content.some((b) => b.type === 'text'), 'eski boş yanıt atlanır: ' + JSON.stringify(me).slice(0, 300));
+  assert.ok(m2.mesajlar, "sonraki soru sunucu temizleyicisinden geçer: " + m2.hata + JSON.stringify(k).slice(0, 600));
+});
+t('hazır eleman: konumlar listesiyle aynı eleman tek kartta birkaç yere (şasenin dört ayağı); bozuk konumlar reddedilir', async () => {
+  const dugmeler = [];
+  const A = aracKatmani({ baglamIzni: () => true, dugme: (...a) => dugmeler.push(a) });
+  const konumlar = [{ x: -580, y: -100.8, z: -480 }, { x: 580, y: -100.8, z: -480 }, { x: -580, y: -100.8, z: 480 }, { x: 580, y: -100.8, z: 480 }];
+  const r = await A.calistir('hazir_eleman_oner', { tur: 'ayak', olcu: 'M12', konumlar }, 'k-ayak');
+  assert.equal(r.adet, 4); assert.ok(/tek kart/.test(r.durum));
+  const v = dugmeler.at(-1)[1];
+  assert.equal(v.yerler.length, 4); assert.deepEqual(v.yerler[1], { x: 580, y: -100.8, z: -480 }); assert.match(v.ad, /× 4/);
+  assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'ayak', olcu: 'M12', konumlar: [{ a: 1 }] }, 'k-bos')).hata);
+  assert.ok(ARACLAR.find((a) => a.name === 'hazir_eleman_oner').input_schema.properties.konumlar, 'sunucu tarifinde konumlar var');
+  assert.ok(/AYARLI MAKİNE AYAĞI/.test(SISTEM) && /"no"/.test(SISTEM), 'sistem: ayak = ayarlı ayak, parçalar çip numarasıyla');
+});
+
 let ok = 0;
 for (const [n, f] of tests) { try { await f(); ok++; console.log('ok   ' + n); } catch (e) { console.log('HATA ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); process.exitCode = 1; } }
 console.log(ok + '/' + tests.length + ' geçti');

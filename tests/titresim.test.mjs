@@ -100,6 +100,16 @@ t('Tırlama yok: yalnız diş geçişi ve katları; boşta da olan ses ayıklan�
   const dar = cozumle(sesSp([[400, 0.2], [1730, 0.25]]), { n: 6000, z: 4, nmin: 5900, nmax: 6100 });
   assert.equal(dar.oneriler.length, 0); assert.ok(rapor(dar).some((c) => /kararlı devir bulunamadı/.test(c.metin)));
 });
+t('Neredeyse sessiz kayıt (bütün tepeler −70 dB altında): aynı biçimde olsa bile kesim sesi sayılmaz, tırlama uydurulmaz', () => {
+  const yuksek = sesSp([[400, 0.2], [800, 0.1], [1730, 0.25]]);
+  assert.equal(cozumle(yuksek, { n: 6000, z: 4 }).durum, 'tirlama');
+  const kis = (sp, d) => ({ f: sp.f, dB: Float64Array.from(sp.dB, (v) => v - d) });
+  const r = cozumle(kis(yuksek, 75), { n: 6000, z: 4 });
+  assert.equal(r.durum, 'sessiz', JSON.stringify(r.tepeler.slice(0, 3)));
+  assert.ok(rapor(r).some((c) => /Kesim sesi algılanmadı/.test(c.metin)));
+  // eşiğin üstünde kalan (biraz kısık) kayıt yine değerlendirilir
+  assert.equal(cozumle(kis(yuksek, 20), { n: 6000, z: 4 }).durum, 'tirlama');
+});
 // gerçek telefonda görülen yanlış sonuçlar (11.12.2026, Poco X7 Pro): makine yokken, telefon elde
 // elde tutulan telefon: yerçekimi yönü elin hareketiyle birkaç derece salınır (1–3 Hz), üstüne tırnakla vuruş
 // (yavaş kayma 0,3 Hz + titreme 1,3 / 2,9 Hz); jiro: dönme hızı da verilir (°/sn)
