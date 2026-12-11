@@ -77,13 +77,13 @@ import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261211a';
-import { openCetvel } from './cetvel/ui.js?v=20261210c';
+import { openCetvel } from './cetvel/ui.js?v=20261211b';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261211a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261211b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -6190,9 +6190,10 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'is-emri') { isEmriAc(); return; }
-  if (act === 'cetvel') {
+  if (act === 'cetvel' || act.startsWith('cetvel-')) {
     openCetvel({
       toast,
+      sekme: act.slice(7) || undefined,   // cetvel-titresim / cetvel-tirlama: o sekmede açılır
       // seçili parçanın uzunluk alanları (açı alanları hariç); ölçü mm olarak yazılır, birim ayarı yalnız gösterimdir
       alanlar: () => {
         if (!hasSel()) return null;
@@ -7025,6 +7026,36 @@ prodCmd('report.cost', 'Maliyet raporu (PDF)', 'Cost report (PDF)', ['maliyet ra
 prodCmd('report.weld', 'Kaynak raporu (PDF)', 'Weld report (PDF)', ['kaynak raporu'], ['weld report'], () => pressInTab('weld', ['wd-pdf']));
 prodCmd('report.assembly', 'Montaj raporu (PDF)', 'Assembly report (PDF)', ['montaj raporu', 'montaj sırası'], ['assembly report'], () => pressInTab('asm', ['as-pdf', 'as-go']));
 prodCmd('report.meka', 'Mekatronik raporu (PDF)', 'Mechatronics report (PDF)', ['mekatronik raporu'], ['mechatronics report'], () => pressInTab('meka', ['mk-bompdf', 'mk-pdf'], 'Mekatronik sekmesinde bir hesap kartı doldur'));
+// yeni araçlar: katalog, makine elemanları, telefonla ölçüm, iş emri (tek harfli tuşlar yalnız çizim alanı seçiliyken)
+prodCmd('tool.katalog', 'Ürün Kataloğu', 'Product catalog', ['katalog', 'ürün kataloğu', 'standart parça kataloğu'], ['catalog', 'product catalog'], () => clickAct('katalog'), { tr: 'Cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring (U)', en: 'Standard parts (U)' }, ['U']);
+prodCmd('tool.elemanlar', 'Makine elemanları', 'Machine elements', ['makine elemanları', 'hazır makine elemanları'], ['machine elements'], () => clickAct('elemanlar'), { tr: 'Motor, redüktör, yataklı rulman, sigma profil, ayak, teker (E)', en: 'Motor, gearbox, bearing unit (E)' }, ['E']);
+prodCmd('tool.cetvel', 'Telefon cetveli', 'Phone ruler', ['cetvel', 'telefon cetveli', 'su terazisi', 'açı ölçer'], ['ruler', 'level'], () => clickAct('cetvel'), { tr: 'Su terazisi, açı ölçer, ekran cetveli, fotoğraftan ölçü (T)', en: 'Level, protractor, ruler (T)' }, ['T']);
+prodCmd('tool.titresim', 'Titreşim ölçümü', 'Vibration measurement', ['titreşim ölç', 'titreşim ölçümü', 'rezonans', 'rezonans avcısı'], ['vibration', 'resonance'], () => clickAct('cetvel-titresim'), { tr: 'Telefonun ivme sensörüyle doğal frekans ve devir katları (R)', en: 'Natural frequency with the phone sensor (R)' }, ['R']);
+prodCmd('tool.tirlama', 'Tırlama dinleyici', 'Chatter listener', ['tırlama', 'tırlama dinle', 'kesimi dinle'], ['chatter'], () => clickAct('cetvel-tirlama'), { tr: 'Kesim sesinden tırlama ve kararlı devirler (D)', en: 'Chatter from cutting sound (D)' }, ['D']);
+prodCmd('report.isemri', 'İş emri (PDF)', 'Work order (PDF)', ['iş emri', 'is emri'], ['work order'], () => clickAct('is-emri'), { tr: 'Parça listesi, işlem sırası, kesim listesi, satın alma, kontrol ve imza (I)', en: 'Work order PDF (I)' }, ['I']);
+// montaj planı araçları: sonuç yoksa önce montaj sırası çıkarılır (analiz birkaç saniye sürebilir)
+async function asmSonra(act, missing) {
+  if (tab !== 'asm') gotoTab('asm');
+  const bul = () => [...document.querySelectorAll(`#tabbody [data-act="${act}"]`)].find((x) => !x.disabled);
+  for (let i = 0; i < 8 && !bul(); i++) await new Promise((r) => setTimeout(r, 150));
+  if (!bul()) {
+    const go = [...document.querySelectorAll('#tabbody [data-act="as-go"]')].find((x) => !x.disabled);
+    if (!go) { toast(missing); return false; }
+    go.click();
+    for (let i = 0; i < 200 && !bul(); i++) await new Promise((r) => setTimeout(r, 150));
+  }
+  const b = bul();
+  if (!b) { toast(missing); return false; }
+  b.click(); return true;
+}
+prodCmd('asm.kitapcik', 'Montaj kitapçığı (PDF)', 'Assembly booklet (PDF)', ['montaj kitapçığı', 'kitapçık'], ['assembly booklet', 'assembly instructions'], () => asmSonra('as-kitap', 'Montaj kitapçığı için modelde en az iki parça olmalı'), { tr: 'Adım adım resimli montaj talimatı, sıkma torkları, alet listesi (Shift+K)', en: 'Step-by-step assembly PDF (Shift+K)' }, ['SHIFT+K']);
+prodCmd('asm.video', 'Montaj videosu', 'Assembly video', ['montaj videosu', 'montaj video'], ['assembly video'], () => asmSonra('as-rec', 'Montaj videosu için modelde en az iki parça olmalı'), { tr: 'Montaj sırası baştan sona oynatılır, WebM olarak iner (V)', en: 'Records the assembly sequence (V)' }, ['V']);
+prodCmd('asm.pokayoke', 'Ters takılamaz kontrolü', 'Poka-yoke check', ['poka yoke', 'pokayoke', 'ters takılma', 'ters takılamaz'], ['poka-yoke', 'mistake proofing'], () => pressInTab('asm', ['as-py'], 'Montaj planı sekmesini aç'), { tr: 'Ters çevrilince yine oturan parçaları bulur (P)', en: 'Finds parts that fit upside down (P)' }, ['P']);
+prodCmd('meka.hareket', 'Hareketi anlat', 'Describe the motion', ['hareketi anlat', 'hareket anlat'], ['describe motion'], () => pressInTab('meka', ['mk-v-hareket'], 'Mekatronik sekmesini aç'), { tr: 'Hareketi yaz; uygun mekanizmayı uygulama seçsin (A)', en: 'Describe a motion, get a mechanism (A)' }, ['A']);
+prodCmd('meka.gecme', 'Sıcakta geçme', 'Fit at temperature', ['sıcakta geçme', 'geçme sıcaklığı'], ['thermal fit', 'fit temperature'], async () => {
+  if (!(await pressInTab('meka', ['mk-v-mek'], 'Mekatronik sekmesini aç'))) return false;
+  return pressInTab('meka', ['mk-mtur-gecme'], 'Mekanizmalar bölümü açılamadı');
+}, { tr: 'Delik / mil geçmesi çalışma sıcaklığında (ISO 286) (G)', en: 'Hole / shaft fit at temperature (G)' }, ['G']);
 // F9: bulunulan sekmenin "çalıştır" düğmesi
 const RUN_IN_TAB = { fem: ['fm-solve'], sim: ['sm-run'], cam: ['c5-run', 'cn-go'], mfg: ['mfg-run', 'mfg-go'], asm: ['as-go'], occt: ['oc-model'] };
 prodCmd('run.tab', 'Sekmede çalıştır', 'Run in tab', ['çalıştır'], ['run'], () => {
