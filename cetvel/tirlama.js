@@ -8,7 +8,10 @@ import { tepeler } from './spektrum.js?v=20261211a';
 const tf = (v, d = 0) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',') : '—');
 // dB: belirgin = gürültü tabanının en az bu kadar üstü; tirlama = en güçlü uyumlu tepeden en çok bu kadar aşağıda;
 // zayif = en güçlü sesten en çok bu kadar aşağıda (daha zayıfı pencere sızıntısı / uzak yan bant sayılır)
-export const ESIK = { belirgin: 15, tirlama: 6, zayif: 30 };
+// sesli: bir kesim sesinin en az bu seviyede (dB, AnalyserNode ölçeği) olması gerekir. Tam ölçekli bir sinüs yaklaşık −15 dB,
+// sessiz bir odada telefon mikrofonunun kendi gürültüsü bunun çok altındadır; bu eşiğin altındaki tepeler (pencere sızıntısı,
+// ses kartı kırpıntısı) kesim sesi sayılmaz — yoksa neredeyse sessiz bir kayıttan "tırlama var" sonucu çıkabilir
+export const ESIK = { belirgin: 15, tirlama: 6, zayif: 30, sesli: -70 };
 
 // devir aralığı yazımı: iş mili devri aralığın dışındaysa (ör. 5000 – 6000 yerine 5 – 6 yazılmış) uyarı metni, değilse null
 export function aralikHata(n, nmin = 0, nmax = Infinity) {
@@ -46,7 +49,7 @@ export function cozumle(sp, { n, z, nmin = 0, nmax = Infinity, bos = null, fmin 
   const aday = T.filter((t) => !t.uyumlu && !t.arka && !t.sizinti && t.ust >= ESIK.belirgin && t.dB >= enG - ESIK.zayif).sort((a, b) => b.dB - a.dB)[0] || null;
   // kesim sesi var mı: kesim, diş geçiş frekansında (ya da katlarında) gürültünün belirgin üstünde bir ses çıkarır; boşta da olan
   // ses (ortam, şebeke uğultusu) sayılmaz. Yoksa sessiz ortam ya da yanlış devir / ağız sayısı: tırlama hakkında bir şey söylenemez
-  const kesimVar = T.some((t) => t.dis >= 1 && t.ust >= ESIK.belirgin && !(bos && bosDB(t.f) >= t.dB - 6));
+  const kesimVar = T.some((t) => t.dis >= 1 && t.ust >= ESIK.belirgin && t.dB >= ESIK.sesli && !(bos && bosDB(t.f) >= t.dB - 6));
   if (!kesimVar) return { n, z, fSp, ftp, taban, tepeler: T, aday: null, durum: 'sessiz', oneriler: [], nmin, nmax, df, bosVar: !!bos };
   const durum = !aday ? 'yok' : aday.dB >= enUy - ESIK.tirlama ? 'tirlama' : 'supheli';
   let oneriler = [];

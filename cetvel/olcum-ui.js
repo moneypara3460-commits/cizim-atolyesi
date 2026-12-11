@@ -2,7 +2,7 @@
 // Ölçüm cihazda işlenir; ses ve sensör verisi kaydedilmez, gönderilmez.
 // h: { api: { toast(m), modelFrekanslari()? → [Hz] }, ic() → içerik kutusu, yenile() → pencereyi yeniden çiz }
 import { hazirla, darbe, calisma, degerlendir } from './titresim.js?v=20261211c';
-import { cozumle, rapor, aralikHata } from './tirlama.js?v=20261211c';
+import { cozumle, rapor, aralikHata } from './tirlama.js?v=20261211e';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tf = (v, d = 1) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',') : '—');
