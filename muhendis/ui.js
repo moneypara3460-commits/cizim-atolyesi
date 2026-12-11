@@ -48,7 +48,8 @@ const izinYaz = (v) => { try { localStorage.setItem(IZIN, v ? '1' : '0'); } catc
 
 let acik = null;
 export function openMuhendis(api) {
-  if (acik) { acik.kapat(); return; }
+  if (acik) { if (acik.kucukMu()) acik.goster(); else acik.kapat(); return; }
+  let kucuk = false, cip = null;   // çalışırken küçültülmüş panel ve köşedeki çip
   if (!document.getElementById('muh-css')) {
     const st = document.createElement('style'); st.id = 'muh-css';
     st.textContent = `#muh{position:fixed;z-index:60;background:#0b1220;color:#e5e7eb;display:flex;flex-direction:column;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 -10px 40px #000a}
@@ -69,7 +70,9 @@ export function openMuhendis(api) {
 #muh .gr{display:flex;gap:6px;align-items:center;margin-top:6px}#muh .gr .bos{flex:1}
 #muh .fotolar{display:flex;gap:6px;flex-wrap:wrap}#muh .fotolar img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #334155}
 #muh .ekc{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;background:#172036;border:1px solid #334155;border-radius:8px;padding:4px 8px;max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#muh.gizli{display:none}
+#muh.gizli,#muh.kucuk{display:none}
+#muh-cip{position:fixed;z-index:61;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:min(78vw,360px);font:600 14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#4c1d95;border:1px solid #7c3aed;border-radius:999px;padding:10px 14px;box-shadow:0 6px 24px #000a;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#muh-cip.bitti{background:#14532d;border-color:#22c55e}#muh-cip.hata{background:#7f1d1d;border-color:#ef4444}
 #muh-onz{position:fixed;z-index:61;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:#0b1220f2;color:#e5e7eb;border:1px solid #7c3aed;border-radius:14px;padding:10px 12px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 8px 30px #000a}
 @media (min-width:1000px){#muh-onz{left:auto;width:420px;right:12px}}
 #muh-onz b{font-size:15px}#muh-onz .r{display:flex;gap:8px;margin-top:8px}#muh-onz button{font:inherit;font-weight:700;color:#fff;border:0;border-radius:9px;padding:8px 12px;cursor:pointer;background:#1e293b}#muh-onz button.ana{background:#7c3aed}
@@ -124,6 +127,7 @@ export function openMuhendis(api) {
   }
 
   function ciz(asagi = true) {
+    cipCiz();
     const ak = $('muh-ak');
     let h = '';
     if (!S.konusma.length && !S.yerel.length) {
@@ -373,8 +377,24 @@ export function openMuhendis(api) {
     gonder(true);
   };
   window.addEventListener('online', cevrimici);
-  function kapat() { onizlemeBitir(); if (S.iptal) S.iptal.var = true; yaz(S, ANAHTAR); window.removeEventListener('online', cevrimici); root.remove(); acik = null; api.araclar.dugmeHedef = null; }
-  acik = { kapat, S, onizlemeBitir };
+  // Çalışırken ✕: yapay zekâ durmaz, panel küçülür (kullanıcı modeli izler); köşedeki çipe dokununca geri açılır.
+  // Durdurmak için paneldeki "■ Durdur" düğmesi. Çalışmıyorken ✕ paneli kapatır.
+  function cipCiz() {
+    if (!kucuk) { if (cip) { cip.remove(); cip = null; } return; }
+    if (!cip) { cip = document.createElement('button'); cip.id = 'muh-cip'; cip.type = 'button'; cip.addEventListener('click', goster); document.body.appendChild(cip); }
+    const bitti = !S.calisiyor, hata = bitti && !!S.hata;
+    cip.textContent = !bitti ? '🤖 AI çalışıyor: ' + (S.durum || 'Düşünüyor…') + ' · aç' : hata ? '⚠ AI Mühendis: bir sorun çıktı · aç' : '✓ AI Mühendis cevap verdi · aç';
+    cip.classList.toggle('bitti', bitti && !hata); cip.classList.toggle('hata', hata);
+    cip.setAttribute('aria-label', cip.textContent);
+  }
+  function kucult() { onizlemeBitir(); kucuk = true; root.classList.add('kucuk'); cipCiz(); }
+  function goster() { kucuk = false; root.classList.remove('kucuk'); cipCiz(); ciz(); }
+  function kapat() {
+    if (S.calisiyor) { kucult(); return; }
+    kucuk = false; cipCiz();
+    onizlemeBitir(); if (S.iptal) S.iptal.var = true; yaz(S, ANAHTAR); window.removeEventListener('online', cevrimici); root.remove(); acik = null; api.araclar.dugmeHedef = null;
+  }
+  acik = { kapat, S, onizlemeBitir, goster, kucukMu: () => kucuk };
   ciz();
   if (S.bekleyen && navigator.onLine !== false) setTimeout(cevrimici, 400);
   setTimeout(() => { if (!matchMedia('(max-width:999px)').matches) $('muh-k').focus(); }, 50);

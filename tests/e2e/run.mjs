@@ -1861,6 +1861,45 @@ await T('AI Mühendis ayak (kullanıcının gerçek şikâyeti): "şasenin ayakl
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('AI Mühendis arka planda: çalışırken ✕ yapay zekâyı durdurmaz, panel küçülür (model izlenir), köşedeki çip durumu gösterir, dokununca cevapla geri açılır; boşken ✕ kapatır', 'AI-Muhendis-Arka', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    istekler.push(1);
+    const n = istekler.length;
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const y = n === 1 ? { icerik: [{ type: 'tool_use', id: 'toolu_p1', name: 'proje_ozeti', input: {} }], bitis: 'tool_use' } : { icerik: [{ type: 'text', text: 'Projede 2 parça var, ikisi de düzgün.' }], bitis: 'end_turn' };
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam');
+  });
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  await page.fill('#muh-k', 'projemi incele');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForTimeout(400);
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.waitForTimeout(300);
+  const ara = await page.evaluate(() => ({ panel: !!document.getElementById('muh'), gorunur: !!document.getElementById('muh') && getComputedStyle(document.getElementById('muh')).display !== 'none', cip: document.getElementById('muh-cip') && document.getElementById('muh-cip').textContent }));
+  expect(ara.panel && !ara.gorunur && /AI çalışıyor/.test(ara.cip || ''), 'çalışırken ✕: panel küçüldü, çip çalışıyor diyor: ' + JSON.stringify(ara));
+  // bu sırada model kullanılabilir: çizim alanı görünür ve tıklanabilir
+  expect(await page.evaluate(() => { const v = document.getElementById('view'); const r = v.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 40); return !!e && (e === v || v.contains(e)); }), 'model ekranı açık');
+  await page.waitForFunction(() => /cevap verdi/.test((document.getElementById('muh-cip') || {}).textContent || ''), null, { timeout: 15000 });
+  expect(istekler.length === 2, 'yapay zekâ işi bitirdi (araç turu + cevap): ' + istekler.length);
+  await page.locator('#muh-cip').click();
+  await page.waitForTimeout(300);
+  const son = await page.evaluate(() => ({ gorunur: getComputedStyle(document.getElementById('muh')).display !== 'none', cip: !!document.getElementById('muh-cip'), metin: document.getElementById('muh').innerText }));
+  expect(son.gorunur && !son.cip && /Projede 2 parça var/.test(son.metin) && !/durdur/i.test(son.metin.replace('■ Durdur', '')), 'çipe dokununca cevapla açıldı: ' + JSON.stringify(son).slice(0, 300));
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => !document.getElementById('muh') && !document.getElementById('muh-cip')), 'boşken ✕ paneli kapattı');
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('AI Mühendis şase (kullanıcının gerçek şikâyeti): "alt profil diğer alt profile eşit değil" — şase seçili değilken okunur, 350 / 150 mm farkı ölçüyle gelir; eşitleme önerisi uygulanınca bütün alt kuşaklar aynı yükseklikte, düğümler birleşir, geri al döner', 'AI-Muhendis-Sase', async (a) => {
   const { page } = a;
   const istekler = [];
