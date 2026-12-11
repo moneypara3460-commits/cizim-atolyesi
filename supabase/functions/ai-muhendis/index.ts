@@ -96,6 +96,9 @@ Deno.serve(async (req) => {
   const { error: me } = await admin.from('ai_maliyet').insert({ uid, tur: 'muhendis', model: kullanilan, seviye, ...m });
   if (me) console.error('maliyet', me.message);
   const icerik = yanitTemizle(out.content, okunan.body.parcaKimlikleri, bolum);
-  if (!icerik.length) return json(502, { error: 'Yapay zekâ boş yanıt verdi. Tekrar dene.' });
+  // araç sonucundan sonra boş yanıt: yapay zekâ söyleyeceğini önceki turda söyledi (ör. son araç "parçayı göster" düğmesiydi); hata değil
+  const sonMesaj = mesajlar[mesajlar.length - 1];
+  const aracSonrasi = !!sonMesaj && sonMesaj.role === 'user' && Array.isArray(sonMesaj.content) && sonMesaj.content.some((b: { type?: string }) => b && b.type === 'tool_result');
+  if (!icerik.length && !aracSonrasi) return json(502, { error: 'Yapay zekâ boş yanıt verdi. Tekrar dene.' });
   return json(200, { ok: true, icerik, bitis: String(out.stop_reason || '') });
 });

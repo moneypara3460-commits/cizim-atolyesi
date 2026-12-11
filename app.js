@@ -46,9 +46,9 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261210b';
-import { aracKatmani } from './muhendis/araclar.js?v=20261206e';
-import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261206a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
+import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
+import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
@@ -83,7 +83,7 @@ import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261211e'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261211f'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -2963,19 +2963,48 @@ var muhAraclar = aracKatmani({
   montaj: muhMontaj, agirlik: muhAgirlik, uretim: muhUretim, kalip: muhKalip, dayanim: muhDayanim,
   yukTesti: (g) => yukTesti(ownItems().map((it) => { const q = parts.find((x) => x.id === it.id); return { id: it.id, name: it.name, tris: it.tris, matId: partMat(q || it.p).id }; }), MATERIALS, g, cozWorker),
   saseBilgisi: (g = {}) => {
-    // şase: verilen kimlik → seçili parça → projedeki tek serbest şase
-    const serbest = (q) => q && q.type === 'frame' && q.fr === 'serbest';
-    const hepsi = parts.filter((q) => serbest(q) && !q.hidden);
-    const p = Number.isInteger(g.id) ? parts.find((q) => q.id === g.id) : hasSel() && serbest(cur()) ? cur() : hepsi.length === 1 ? hepsi[0] : null;
-    if (!serbest(p)) return { hata: hepsi.length > 1 ? 'Projede birden çok serbest şase var: id ver ya da kullanıcıdan birini seçmesini iste. Şaseler: ' + hepsi.map((q) => q.id + ' ' + (q.name || 'Şase')).join(', ') : 'Projede Kendin çiz ile oluşturulmuş serbest bir şase yok.' };
+    // şase: verilen kimlik → seçili parça → projedeki tek konstrüksiyon. Hazır tipler (masa, kutu, raf…) de okunur;
+    // serbest (Kendin çiz) şasede ayrıca kaynak çizimin düğüm / çubukları gelir.
+    const sase = (q) => q && q.type === 'frame';
+    const serbest = (q) => sase(q) && q.fr === 'serbest';
+    const hepsi = parts.filter((q) => sase(q) && !q.hidden);
+    const p = Number.isInteger(g.id) ? parts.find((q) => q.id === g.id) : hasSel() && sase(cur()) ? cur() : hepsi.length === 1 ? hepsi[0] : null;
+    if (sase(p) && !serbest(p)) return { parca_id: p.id, parca_no: parts.indexOf(p) + 1, parca_adi: partName(p, parts.indexOf(p)), tip: p.fr || 'table', ...saseAIozeti(frameCalc(p), g, {}), ...saseAyakBilgisi(p) };
+    if (!serbest(p)) return { hata: hepsi.length > 1 ? 'Projede birden çok konstrüksiyon var: id ver ya da kullanıcıdan birini seçmesini iste. Şaseler: ' + hepsi.map((q) => q.id + ' (' + (parts.indexOf(q) + 1) + '. ' + partName(q, parts.indexOf(q)) + ')').join(', ') : 'Projede Kendin çiz ile oluşturulmuş serbest bir şase yok.' };
     if (!Array.isArray(p.dg) || !p.dg.length || !Array.isArray(p.ck) || !p.ck.length) return { hata: 'Şasenin çiziminde bağlı profil yok.' };
-    return { parca_id: p.id, parca_adi: p.name || 'Şase', ...saseAIozeti(frameCalc(p), g, p) };
+    return { parca_id: p.id, parca_no: parts.indexOf(p) + 1, parca_adi: p.name || 'Şase', ...saseAIozeti(frameCalc(p), g, p), ...saseAyakBilgisi(p) };
   },
   dugme: (tur, veri, kimlik) => { if (muhAraclar.dugmeHedef) muhAraclar.dugmeHedef(tur, veri, kimlik); },
 });
+// Şasenin dikme alt uçları (dünya koordinatında) ve ayarlı ayak / teker yerleşimi için hazır değerler: AI ayağı tahminle değil
+// bu noktalara koyar. Ayak: üst kontra somunu profilin altına dayanır (mil profile girer); y = alt uç − somun üstü yüksekliği.
+function saseAyakBilgisi(p) {
+  const calc = frameCalc(p), uclar = new Map();
+  for (const m of calc.members || []) {
+    if (!m.a || !m.b) continue;
+    const dx = Math.abs(m.b[0] - m.a[0]), dy = Math.abs(m.b[1] - m.a[1]), dz = Math.abs(m.b[2] - m.a[2]);
+    if (dy < 1 || dx > 1 || dz > 1) continue;   // yalnız düşey üyeler (dikme)
+    const alt = m.a[1] < m.b[1] ? m.a : m.b, w = toWorld(p, new THREE.Vector3(alt[0], alt[1], alt[2]));
+    const k = Math.round(w.x) + ',' + Math.round(w.z);
+    if (!uclar.has(k) || uclar.get(k).y > w.y) uclar.set(k, { x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10 });
+  }
+  const liste = [...uclar.values()];
+  if (!liste.length) return { dikme_alt_uclari: [] };
+  const enAlt = Math.min(...liste.map((u) => u.y)), zemindekiler = liste.filter((u) => u.y < enAlt + 1);
+  const ayak = {};
+  for (const [olcu, [mm, , hb, Lm]] of Object.entries(ELM.AYAK)) ayak[olcu] = Math.round((hb + Lm * 0.55 + mm * 0.8) * 10) / 10;
+  return {
+    dikme_alt_uclari: zemindekiler,
+    ayak_yerlesimi: {
+      not: 'Ayarlı ayak (hazir_eleman_oner tur "ayak"): her dikme alt ucunun x, z\'sine; y = alt uç y − profil_alti_yukseklik[ölçü]. Sonuç y < 0 ise ayak zemine girer: önce şaseyi bu kadar yükseltmeyi model_duzenleme_oner ile öner (set y) ya da kullanıcıya sor. Hepsini tek kartta konumlar listesiyle öner.',
+      profil_alti_yukseklik: ayak,
+      sase_zemin_yuksekligi_mm: Math.round(enAlt * 10) / 10,
+    },
+  };
+}
 function muhendisAc() {
   openMuhendis({
-    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer) => elemanEkle(o, yer || null),
+    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer, yerler) => hazirCokluEkle(o, yer, yerler),
     bolum: 'makine', tuval: renderer.domElement,
     oneriUygula: aiOneriUygula, oneriOnizle: muhOnizle, onizlemeKapat: muhOnizlemeKapat, geriAl: doUndo, toast,
     sekmeAc: (k) => { gotoTab(k); renderPanel(); },
@@ -4447,6 +4476,19 @@ function elemanEkle(o, yer = null, sessiz = false) {
   scheduleSave();
   toast(e.bilgi.ad + ' eklendi');
   return main;
+}
+// AI kartından: aynı hazır eleman birkaç noktaya (ör. şasenin dört ayağı) tek geri alma adımıyla
+function hazirCokluEkle(o, yer, yerler) {
+  if (!Array.isArray(yerler) || yerler.length < 2) return elemanEkle(o, (Array.isArray(yerler) && yerler[0]) || yer || null);
+  commit();
+  let ilk = null, n = 0;
+  for (const y of yerler) { const m = elemanEkle(o, y, true); if (m) { n++; if (!ilk) ilk = m; } }
+  if (!ilk) return null;
+  selOff = null; sel = ilk.id;
+  refreshAll(true);
+  scheduleSave();
+  toast(n + ' adet eklendi');
+  return ilk;
 }
 function stdSerbestEkle(o) { tarifEkle(STD.tarif(o)); }
 function tarifEkle(t) {

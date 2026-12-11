@@ -1804,6 +1804,63 @@ await T('AI Mühendis şase: 3B profil ve kaynak düğümleri okur; düğüm ta�
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('AI Mühendis ayak (kullanıcının gerçek şikâyeti): "şasenin ayakları yok, ayak ekle" — hazır masa iskeleti okunur, dikme altlarına tek kartta 4 ayarlı ayak; son araçtan sonra boş yanıt hata vermez', 'AI-Muhendis-Ayak', async (a) => {
+  const { page } = a;
+  const istekler = [];
+  await page.evaluate(() => {
+    window.__app.parts.push({ id: 99101, type: 'frame', op: 'add', name: 'Konstrüksiyon', fr: 'table', pf: 'k40', fw: 1200, fd: 1000, fh: 750, fs: 150, fn: 3, fj: 'butt', x: 0, y: 200, z: 0, rx: 0, ry: 0, rz: 0, w: 30, l: 30, h: 20, d: 30, d2: 0, di: 20, r: 0, c: 0 });
+    window.__app.refreshAll(true);
+  });
+  let veri = null;
+  await page.route('https://anqfdlahimxdjovecsyk.supabase.co/functions/v1/ai-muhendis', async (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    istekler.push(body);
+    const n = istekler.length;
+    let y;
+    if (n === 1) y = { icerik: [{ type: 'tool_use', id: 'toolu_s1', name: 'sase_analiz', input: {} }], bitis: 'tool_use' };
+    else if (n === 2) {
+      const ts = body.mesajlar.flatMap((m) => m.content || []).find((b) => b.type === 'tool_result' && b.tool_use_id === 'toolu_s1');
+      veri = ts ? JSON.parse(ts.content) : {};
+      const dy = veri.ayak_yerlesimi ? veri.ayak_yerlesimi.profil_alti_yukseklik.M12 : 0;
+      const konumlar = (veri.dikme_alt_uclari || []).map((u) => ({ x: u.x, y: u.y - dy, z: u.z }));
+      y = { icerik: [{ type: 'text', text: 'Masa iskeletinin 4 dikmesinin altına M12 ayarlı ayak öneriyorum.' }, { type: 'tool_use', id: 'toolu_a1', name: 'hazir_eleman_oner', input: { tur: 'ayak', olcu: 'M12', konumlar } }, { type: 'tool_use', id: 'toolu_g1', name: 'parca_goster', input: { id: 99101 } }], bitis: 'tool_use' };
+    } else y = { icerik: [], bitis: 'end_turn' };   // kullanıcının gördüğü hata: araçtan sonra boş yanıt
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, ...y }) });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test-oturum', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.removeItem('cizim:muhendis:v1'); localStorage.removeItem('cizim:muhendis:baglam');
+  });
+  await act(page, 'muhendis');
+  await page.waitForSelector('#muh textarea');
+  await page.fill('#muh-k', 'bu çizdiğim şasenin ayakları yok onlara ayak ekle');
+  await page.locator('#muh [data-a="gonder"]').click();
+  await page.waitForSelector('#muh [data-a="hazir-ekle"]', { timeout: 30000 });
+  await page.waitForFunction(() => !/Düşünüyor|inceliyor/.test(document.querySelector('#muh').innerText), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const txt = await page.locator('#muh').innerText();
+  expect(istekler.length === 3 && !/boş yanıt/.test(txt), 'boş son yanıt hata göstermedi: ' + istekler.length + ' ' + txt.slice(-300));
+  expect(veri && !veri.hata && veri.tip === 'table' && veri.dikme_alt_uclari.length === 4 && veri.dikme_alt_uclari.every((u) => Math.abs(u.y - 200) < 0.5) && veri.ayak_yerlesimi.profil_alti_yukseklik.M12 > 50, 'hazır masa iskeleti okundu, 4 dikme altı: ' + JSON.stringify(veri).slice(0, 500));
+  const xs = veri.dikme_alt_uclari.map((u) => Math.abs(u.x)), zs = veri.dikme_alt_uclari.map((u) => Math.abs(u.z));
+  expect(xs.every((v) => v > 500 && v < 600) && zs.every((v) => v > 400 && v < 500), 'dikmeler köşelerde: ' + JSON.stringify(veri.dikme_alt_uclari));
+  expect(/× 4/.test(txt), 'tek kart, 4 adet');
+  const once = await page.evaluate(() => window.__app.parts.length);
+  await page.locator('#muh [data-a="hazir-ekle"]').click();
+  await page.waitForTimeout(800);
+  const ek = await page.evaluate(() => window.__app.parts.filter((q) => q.eleman && q.eleman.tur === 'ayak').map((q) => [q.x, q.y, q.z, q.h]));
+  expect(ek.length === 4, 'dört ayak eklendi: ' + JSON.stringify(ek));
+  // ayakların mili dikme ekseninde (x, z) ve üst somunu profilin altında
+  const dk = veri.dikme_alt_uclari;
+  expect(ek.every(([x, , z]) => dk.some((u) => Math.abs(u.x - x) < 1 && Math.abs(u.z - z) < 1)), 'ayaklar dikme eksenlerinde');
+  await page.locator('#muh [data-a="geri"]').click();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__app.parts.filter((q) => q.eleman && q.eleman.tur === 'ayak').length) === 0 && (await page.evaluate(() => window.__app.parts.length)) === once, 'tek Geri al dört ayağı birden kaldırdı');
+  await page.locator('#muh [data-a="kapat"]').click();
+  await page.evaluate(() => localStorage.removeItem('cizim:oturum'));
+  a.net.external.splice(0, a.net.external.length, ...a.net.external.filter((u) => !u.includes('/functions/v1/ai-muhendis')));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('AI Mühendis şase (kullanıcının gerçek şikâyeti): "alt profil diğer alt profile eşit değil" — şase seçili değilken okunur, 350 / 150 mm farkı ölçüyle gelir; eşitleme önerisi uygulanınca bütün alt kuşaklar aynı yükseklikte, düğümler birleşir, geri al döner', 'AI-Muhendis-Sase', async (a) => {
   const { page } = a;
   const istekler = [];

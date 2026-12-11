@@ -58,9 +58,12 @@ export function aracKatmani(api) {
       const varyantlar={ motor:['b3','b5','b14','b35'], imbus:['pul','yok'], teker:['oynak','sabit'] };
       const varyant=varyantlar[tur] ? (varyantlar[tur].includes(g.varyant) ? g.varyant : (tur==='motor'?'b3':tur==='teker'?'oynak':'pul')) : '';
       const o={tur,olcu,...(tur==='zincir'?{dis:+g.dis,delik:+g.delik}:{}),...(varyant?{varyant}:{}),...(['sigma','kama','imbus'].includes(tur)?{boy:Math.max(8,Math.min(6000,Number(g.boy)||(tur==='sigma'?500:tur==='kama'?40:20)))}:{}),...(tur==='ucf'&&Number.isFinite(+g.sac)?{sac:Math.max(0,Math.min(50,+g.sac))}:{})};
-      const yer={}; for(const k of ['x','y','z','rx','ry','rz']) if(Number.isFinite(+g[k])) yer[k]=Math.max(-100000,Math.min(100000,+g[k]));
-      api.dugme('hazir',{o,yer:Object.keys(yer).length?yer:null,ad:tur+' '+olcu,not:String(g.not||'Uygulamanın hazır 3B makine elemanı kütüphanesinden eklenecek.')},kimlik);
-      return {durum:'Hazır eleman onay kartı gösterildi. Kullanıcı Ekle düğmesine basmadan model değişmez.',parca:o};
+      const yerOku=(s)=>{ const y={}; for(const k of ['x','y','z','rx','ry','rz']) if(s && s[k]!=null && Number.isFinite(+s[k])) y[k]=Math.max(-100000,Math.min(100000,+s[k])); return y; };
+      const yer=yerOku(g);
+      const yerler=Array.isArray(g.konumlar)?g.konumlar.slice(0,24).map(yerOku).filter((y)=>Object.keys(y).length):[];
+      if (Array.isArray(g.konumlar) && g.konumlar.length && !yerler.length) return { hata:'konumlar listesinde geçerli x/y/z yok.' };
+      api.dugme('hazir',{o,yer:Object.keys(yer).length?yer:null,yerler:yerler.length?yerler:null,adet:yerler.length||1,ad:tur+' '+olcu+(yerler.length>1?' × '+yerler.length:''),not:String(g.not||'Uygulamanın hazır 3B makine elemanı kütüphanesinden eklenecek.')},kimlik);
+      return {durum:'Hazır eleman onay kartı gösterildi'+(yerler.length>1?' ('+yerler.length+' konum, tek kart)':'')+'. Kullanıcı Ekle düğmesine basmadan model değişmez.',parca:o,adet:yerler.length||1};
     },
     sase_analiz(g) {
       if (!izin()) return IZIN_YOK;
@@ -74,14 +77,14 @@ export function aracKatmani(api) {
       const liste = oz.slice(0, 150).map((o) => {
         const q = ekle.get(o.id) || {};
         const m = api.malzeme(q);
-        return { ...o, malzeme: m ? m.name : undefined, gizli: q.hidden ? true : undefined, eleman: q.eleman ? q.eleman.ad : undefined, standart: q.std ? q.std.yazi : undefined, alt_parca: q.aux ? true : undefined };
+        return { no: parts.indexOf(q) + 1, ...o, malzeme: m ? m.name : undefined, gizli: q.hidden ? true : undefined, eleman: q.eleman ? q.eleman.ad : undefined, standart: q.std ? q.std.yazi : undefined, alt_parca: q.aux ? true : undefined };
       });
       const sel = api.secili();
       return {
         proje: P.ad, surum: P.surum, birim: P.birim, parca_sayisi: parts.length, gosterilen: liste.length,
-        secili_parca: sel != null && ekle.has(sel) ? { id: sel, ad: api.parcaAdi(ekle.get(sel)) } : null,
+        secili_parca: sel != null && ekle.has(sel) ? { id: sel, no: parts.indexOf(ekle.get(sel)) + 1, ad: api.parcaAdi(ekle.get(sel)) } : null,
         model_sinir_kutusu: api.modelKutusu(), parcalar: liste,
-        aciklama: 'Ölçüler mm. Y yukarı, model y=0 zemininde. op "sub" oyuk / delik demek; sıradaki oyuk kendinden önceki parçaları keser. box: parçanın dünya sınır kutusu.',
+        aciklama: 'no = kullanıcının ekrandaki parça çipinde gördüğü sıra numarası ("5. Sac"); kullanıcıya parçayı hep "no. ad" diye an, iç kimliği (id) söyleme; id yalnız araç çağrılarında kullanılır. Ölçüler mm. Y yukarı, model y=0 zemininde. op "sub" oyuk / delik demek; sıradaki oyuk kendinden önceki parçaları keser. box: parçanın dünya sınır kutusu.',
         kutusu_olmayan: kut.size < parts.length ? parts.length - kut.size : 0,
       };
     },

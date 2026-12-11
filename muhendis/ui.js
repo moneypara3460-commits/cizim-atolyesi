@@ -3,7 +3,7 @@
 //        oneriUygula({notes,ops}) → {ok,yazi}, oneriOnizle({notes,ops}) → {ok,yazi}, onizlemeKapat(), geriAl(),
 //        sekmeAc(k), komutCalistir(id), parcaGoster(id), toast(m), tuval (çizim alanı öğesi) }
 // Tekstil / ayakkabıda parça, öneri ve önizleme işlevleri yoktur (yalnız okuma ve yönlendirme).
-import { ENDPOINT, bicimle, esc, saklanacak, soruCalistir, konusmaKapat, oneriSatirlari } from './sohbet.js?v=20261206a';
+import { ENDPOINT, bicimle, esc, saklanacak, soruCalistir, konusmaKapat, oneriSatirlari } from './sohbet.js?v=20261211f';
 import { SINIR_EK, ekTuru, fotoHazirla, pdfHazirla, videoHazirla, ekBloklari, ekEtiketi } from './ekler.js?v=20261205a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 import { yerelCevap, yerelNeden, NEDEN_BASLIK } from './cevrimdisi.js?v=20261210b';
@@ -285,7 +285,7 @@ export function openMuhendis(api) {
     if (a === 'hazir-ekle' && K.tur === 'hazir' && K.durum !== 'uygulandi') {
       if (K.iz && K.iz !== api.modelIzi()) { kartAyarla(k, { durum: 'eski' }); return; }
       try {
-        const r = api.hazirElemanEkle ? api.hazirElemanEkle(K.veri.o, K.veri.yer) : null;
+        const r = api.hazirElemanEkle ? api.hazirElemanEkle(K.veri.o, K.veri.yer, K.veri.yerler) : null;
         if (!r) { api.toast('Hazır eleman eklenemedi'); return; }
         kartAyarla(k, { durum: 'uygulandi' });
         S.bildirim.push('[Bilgi: kullanıcı hazır katalog elemanını modele ekledi.]');

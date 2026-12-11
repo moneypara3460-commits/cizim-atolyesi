@@ -84,6 +84,9 @@ export async function soruCalistir(konusma, { gonder, aracCalistir, olay = () =>
     const yanit = await gonder(istekMesajlari(konusma));
     if (iptal.var) return { durum: 'iptal' };
     const icerik = Array.isArray(yanit.icerik) ? yanit.icerik : [];
+    // araç sonucundan sonra söyleyecek sözü kalmadıysa (ör. son araç "parçayı göster" düğmesiydi) yanıt boş gelir: soru bitti.
+    // Konuşma geçerli kalsın diye görünmeyen kısa bir yanıt eklenir (yapay zekâya giden geçmişte roller sırayla kalır).
+    if (!icerik.length) { konusma.push({ role: 'assistant', content: [{ type: 'text', text: '(Tamam.)' }], meta: { gizli: true } }); return { durum: 'bitti', bitis: yanit.bitis }; }
     konusma.push({ role: 'assistant', content: icerik });
     olay('yanit', icerik);
     const cagrilar = icerik.filter((b) => b.type === 'tool_use');
