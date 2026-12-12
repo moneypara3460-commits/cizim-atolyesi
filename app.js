@@ -83,7 +83,7 @@ import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261211f'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261212a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -212,7 +212,7 @@ const gridMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
-  uniforms: { uCell: { value: 10 }, uFade: { value: 1 }, uFar: { value: 1000 } },
+  uniforms: { uCell: { value: 10 }, uFade: { value: 1 }, uFar: { value: 1000 }, uAcik: { value: 0 } },
   vertexShader: `
     varying vec3 vPos;
     void main() {
@@ -225,6 +225,7 @@ const gridMat = new THREE.ShaderMaterial({
     uniform float uCell;
     uniform float uFade;
     uniform float uFar;
+    uniform float uAcik;
     float gridLine(vec2 p, float cell) {
       vec2 c = p / cell;
       vec2 g = abs(fract(c - 0.5) - 0.5) / fwidth(c);
@@ -238,8 +239,8 @@ const gridMat = new THREE.ShaderMaterial({
       vec2 aw = fwidth(vPos.xz) * 1.5;
       float axX = 1.0 - min(abs(vPos.z) / max(aw.y, 1e-6), 1.0);
       float axZ = 1.0 - min(abs(vPos.x) / max(aw.x, 1e-6), 1.0);
-      vec3 col = vec3(0.39, 0.45, 0.55);
-      float a = max(minor * 0.35, major * 0.7);
+      vec3 col = mix(vec3(0.39, 0.45, 0.55), vec3(0.36, 0.42, 0.52), uAcik);   // açık arka planda biraz koyu, daha belirgin çizgi
+      float a = max(minor * mix(0.35, 0.42, uAcik), major * mix(0.7, 0.62, uAcik));
       col = mix(col, vec3(0.94, 0.27, 0.27), axX);
       col = mix(col, vec3(0.23, 0.51, 0.96), axZ);
       a = max(a, max(axX, axZ) * 0.9);
@@ -569,8 +570,10 @@ function sunumGolge(bb) {
   light.shadow.bias = -0.0004; light.shadow.normalBias = R * 0.004;
   golgeZemin.position.set(c.x, bb.min.y - R * 0.0005, c.z); golgeZemin.scale.set(R * 8, 1, R * 8);
 }
+// çalışma ekranının arka planı: açık (degrade, varsayılan) ya da koyu. Sunum görünümü her zaman açık.
+const arkaAcik = () => settings.gorunum === 'sunum' || settings.arka !== 'koyu';
 function sunumUygula() {
-  const on = settings.gorunum === 'sunum';
+  const on = settings.gorunum === 'sunum', acik = arkaAcik();
   renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -578,12 +581,12 @@ function sunumUygula() {
   light.intensity = on ? 1.7 : 0.9; ambLight.intensity = on ? 0.12 : 0.6;
   if (!on) { light.position.set(200, 300, 200); light.target.position.set(0, 0, 0); }
   scene.environment = on ? sunumOrtam() : null;
-  scene.background = on ? sunumArka() : new THREE.Color(0x0f172a);
-  lastBg.set(on ? 0xe3e8ee : 0x0f172a);
-  edgeMat.uniforms.uColor.value.set(on ? 0x1f2933 : 0xf1f5f9); edgeMat.uniforms.uAlpha.value = on ? 0.5 : 0.92;
-  gridMesh.visible = !on; golgeZemin.visible = on;
-  selLineMat.color.set(on ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : 0.95; selLineMat.needsUpdate = true;
-  selMat.color.set(on ? 0x60a5fa : 0xfacc15); selMat.opacity = on ? 0.07 : 0.12;
+  scene.background = acik ? sunumArka() : new THREE.Color(0x0f172a);
+  lastBg.set(acik ? 0xe3e8ee : 0x0f172a);
+  edgeMat.uniforms.uColor.value.set(acik ? 0x1f2933 : 0xf1f5f9); edgeMat.uniforms.uAlpha.value = on ? 0.5 : acik ? 0.8 : 0.92;
+  gridMesh.visible = !on; gridMat.uniforms.uAcik.value = acik ? 1 : 0; golgeZemin.visible = on;
+  selLineMat.color.set(acik ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : acik ? 0.9 : 0.95; selLineMat.needsUpdate = true;
+  selMat.color.set(acik ? 0x2563eb : 0xfacc15); selMat.opacity = on ? 0.07 : acik ? 0.14 : 0.12;
   document.body.classList.toggle('sunum', on);
   matCache.forEach((m) => m.dispose()); matCache.clear();
 }
@@ -1902,6 +1905,7 @@ function renderPanel() {
       '<div class="lbl h">Ekran</div>' +
       btn('Perspektif: ' + (settings.ortho ? 'yok (ortografik)' : 'var'), 'ortho', settings.ortho) +
       btn('📏 Ölçüm aracı: ' + (measure.on ? 'açık' : 'kapalı'), 'measure', measure.on) +
+      btn('🎨 Arka plan: ' + (settings.arka === 'koyu' ? 'koyu' : 'açık'), 'arka', settings.arka !== 'koyu') +
       btn('✨ Sunum görünümü: ' + (settings.gorunum === 'sunum' ? 'açık' : 'kapalı'), 'sunum', settings.gorunum === 'sunum') +
       (settings.gorunum === 'sunum' ? btn('🌓 Köşe gölgesi: ' + (settings.ao === false || edgesBroken ? 'kapalı' : 'açık'), 'ao', settings.ao !== false && !edgesBroken) + btn('📸 Yüksek kaliteli resim (PNG)', 'hq-resim') : '') +
       btn('Kenar çizgileri: ' + (settings.edges === false || edgesBroken ? 'kapalı' : 'açık'), 'edges', settings.edges !== false && !edgesBroken) +
@@ -6369,6 +6373,7 @@ document.addEventListener('click', (e) => {
   if (act === 'edges') { settings.edges = settings.edges === false; afterSettings(); return; }
   if (act === 'ao') { settings.ao = settings.ao === false; afterSettings(); return; }
   if (act === 'hq-resim') { hqResim(); return; }
+  if (act === 'arka') { settings.arka = settings.arka === 'koyu' ? 'acik' : 'koyu'; sunumUygula(); rebuild(); afterSettings(); toast(settings.arka === 'koyu' ? 'Koyu arka plan' : 'Açık arka plan'); return; }
   if (act === 'sunum') { settings.gorunum = settings.gorunum === 'sunum' ? '' : 'sunum'; sunumUygula(); rebuild(); afterSettings(); toast(settings.gorunum === 'sunum' ? 'Sunum görünümü: gölge, yansıma ve gerçek malzeme' : 'Çizim görünümü'); return; }
   if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib' || act === 'fmode-kanal') { cp.fmode = act.slice(6); renderPanel(); return; }
   if (act === 'face-kanal') { faceKanal(); return; }
@@ -7470,11 +7475,11 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 
-if (settings.gorunum === 'sunum') sunumUygula();
+sunumUygula();   // açılışta arka plan / sunum ayarı uygulanır
 renderPanel();
 // ücretsiz sürüm durumu (hesap/guard.js) belli olunca sekme kilitleri güncellenir
 if (window.__cizimYetki) window.__cizimYetki.bekle().then(() => renderPanel()).catch(() => {});
