@@ -83,7 +83,7 @@ import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261212a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261213b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -570,6 +570,119 @@ function sunumGolge(bb) {
   light.shadow.bias = -0.0004; light.shadow.normalBias = R * 0.004;
   golgeZemin.position.set(c.x, bb.min.y - R * 0.0005, c.z); golgeZemin.scale.set(R * 8, 1, R * 8);
 }
+
+/* ---- Zemin: düz zemin; modelin altında yumuşak temas gölgesi ve hafif yansıma ----
+   Izgara varsayılan kapalı (Görünüm → Izgara). Gölge: model zeminden yukarı bakan bir kameradan derinlik olarak bir kez çizilip
+   bulanıklaştırılır (yalnız model değişince); yansıma: model zemin düzleminde aynalanıp tabana yakın yerde belirgin, yukarı doğru
+   sönen saydam çizilir (derinlik yazılır: üst üste binen yüzler çoğunlukla iki kez karışmaz). İkisi de 1. katmanda: kenar çizgisi
+   ve ortam gölgesi geçişine girmez, dokunarak seçilmez. */
+const zeminGrp = new THREE.Group(); zeminGrp.visible = false; scene.add(zeminGrp);
+const yansimaGrp = new THREE.Group(); zeminGrp.add(yansimaGrp);
+const yansimaU = { uOp: { value: 0.3 }, uFloor: { value: 0 }, uH: { value: 1 } };
+const yansimaCache = new Map();
+function yansimaMat(src) {
+  const k = src && src.color ? src.color.getHex() : 0x9aa5b1;
+  let m = yansimaCache.get(k);
+  if (m) return m;
+  m = new THREE.MeshBasicMaterial({ color: k, transparent: true, depthWrite: true });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, yansimaU);
+    sh.vertexShader = 'varying float vRefY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRefY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = 'varying float vRefY; uniform float uOp; uniform float uFloor; uniform float uH;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n  diffuseColor.a *= uOp * pow(1.0 - clamp((uFloor - vRefY) / uH, 0.0, 1.0), 1.6);');
+  };
+  m.customProgramCacheKey = () => 'yansima1';
+  yansimaCache.set(k, m);
+  return m;
+}
+const ZEMIN_N = 512;
+const golgeRT = [0, 1].map(() => new THREE.WebGLRenderTarget(ZEMIN_N, ZEMIN_N, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }));
+const golgeDerinMat = new THREE.ShaderMaterial({
+  uniforms: {},
+  vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'void main() { float d = 1.0 - gl_FragCoord.z; gl_FragColor = vec4(0.0, 0.0, 0.0, pow(d, 1.5)); }',
+  side: THREE.DoubleSide,
+});
+const golgeSahne = new THREE.Scene();
+const golgeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const bulanikMat = new THREE.ShaderMaterial({
+  uniforms: { tD: { value: null }, uDir: { value: new THREE.Vector2(1, 0) } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tD; uniform vec2 uDir;
+    void main() {
+      vec4 c = texture2D(tD, vUv) * 0.2270270270;
+      c += (texture2D(tD, vUv + uDir * 1.3846153846) + texture2D(tD, vUv - uDir * 1.3846153846)) * 0.3162162162;
+      c += (texture2D(tD, vUv + uDir * 3.2307692308) + texture2D(tD, vUv - uDir * 3.2307692308)) * 0.0702702703;
+      gl_FragColor = c;
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const bulanikSahne = new THREE.Scene(), bulanikCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+bulanikSahne.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bulanikMat));
+const golgeZemini = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ map: golgeRT[1].texture, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+golgeZemini.layers.set(1); golgeZemini.renderOrder = -1; golgeZemini.frustumCulled = false; golgeZemini.visible = false;
+zeminGrp.add(golgeZemini);
+let zemin = null;   // { y, geo, bb, tri, R, bekle, t }
+const YANSIMA_ENFAZLA = 400000;   // bu kadar üçgenden ağır modelde yansıma kendiliğinden kapanır (telefon yavaşlamasın)
+function zeminTemizle() {
+  yansimaGrp.clear(); golgeSahne.clear(); zemin = null; golgeZemini.visible = false;
+}
+function zeminKur(geo, mats) {
+  zeminTemizle();
+  const bb = geo && geo.boundingBox;
+  if (!bb || bb.isEmpty()) return;
+  const size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+  const R = Math.max(size.length() / 2, 1), y = bb.min.y;
+  const tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+  zemin = { y, geo, bb, tri, R };
+  // yansıma: zemin düzleminde aynalanmış kopya (aynı geometri, ters ölçek: üç.js ters sarımı kendisi düzeltir)
+  const arr = Array.isArray(mats) ? mats : [mats];
+  const renk = new THREE.Mesh(geo, Array.isArray(mats) ? arr.map(yansimaMat) : yansimaMat(arr[0]));
+  for (const [m, ro] of [[renk, -2]]) {
+    m.scale.set(1, -1, 1); m.position.y = 2 * y; m.renderOrder = ro; m.layers.set(1); m.frustumCulled = false;
+    m.updateMatrix(); m.matrixAutoUpdate = false; yansimaGrp.add(m);
+  }
+  yansimaU.uFloor.value = y; yansimaU.uH.value = Math.max(size.y, 1e-3);
+  // temas gölgesi plan: modelin ayak izinden biraz geniş
+  const half = Math.max(size.x, size.z, 1) / 2 * 1.5 + R * 0.05;
+  golgeZemini.position.set(c.x, y - R * 0.0004, c.z); golgeZemini.scale.set(-half * 2, 1, half * 2);   // −x: aşağıdan bakan kameranın aynası
+  golgeCam.left = -half; golgeCam.right = half; golgeCam.top = half; golgeCam.bottom = -half;
+  golgeCam.near = 0; golgeCam.far = Math.max(size.y, 1e-3) * 1.02;
+  golgeCam.up.set(0, 0, -1); golgeCam.position.set(c.x, y, c.z); golgeCam.lookAt(c.x, y + 1, c.z);
+  golgeCam.updateProjectionMatrix(); golgeCam.updateMatrixWorld();
+  zemin.bekle = true; zemin.t = performance.now();   // gölge, model yarım saniye değişmeyince (zeminGuncelle) bir kez çizilir
+}
+function golgeCiz(geo) {
+  if (!zemin || zemin.geo !== geo) return;
+  golgeSahne.clear(); golgeSahne.add(new THREE.Mesh(geo, golgeDerinMat));
+  const keep = renderer.getClearColor(new THREE.Color()), ka = renderer.getClearAlpha(), ac = renderer.autoClear;
+  renderer.autoClear = true;
+  renderer.setRenderTarget(golgeRT[0]); renderer.setClearColor(0x000000, 0); renderer.clear();
+  renderer.render(golgeSahne, golgeCam);
+  golgeSahne.clear();
+  const px = 1 / ZEMIN_N;
+  for (const k of [2.4, 1.0]) {
+    for (const [a, b, d] of [[0, 1, [px * k, 0]], [1, 0, [0, px * k]]]) {
+      bulanikMat.uniforms.tD.value = golgeRT[a].texture; bulanikMat.uniforms.uDir.value.set(d[0], d[1]);
+      renderer.setRenderTarget(golgeRT[b]); renderer.clear(); renderer.render(bulanikSahne, bulanikCam);
+    }
+  }
+  renderer.setRenderTarget(null); renderer.setClearColor(keep, ka); renderer.autoClear = ac;
+  golgeHazir = true;
+}
+let golgeHazir = false;
+// her karede: görünürlük (model gizliyse, kesit açıksa, kamera zeminin altındaysa yansıma yok)
+function zeminGuncelle() {
+  const v = !!(zemin && modelMesh && modelGroup.visible && !section.on);
+  const sun = settings.gorunum === 'sunum';
+  zeminGrp.visible = v;
+  if (!v) return;
+  if (zemin.bekle && !sun && performance.now() - zemin.t > 500) { zemin.bekle = false; golgeCiz(zemin.geo); }
+  yansimaGrp.visible = settings.yansima !== false && zemin.tri < YANSIMA_ENFAZLA && camera.position.y > zemin.y;
+  golgeZemini.visible = !sun && golgeHazir;
+  golgeZemini.material.opacity = arkaAcik() ? 0.6 : 0.8;
+}
 // çalışma ekranının arka planı: açık (degrade, varsayılan) ya da koyu. Sunum görünümü her zaman açık.
 const arkaAcik = () => settings.gorunum === 'sunum' || settings.arka !== 'koyu';
 function sunumUygula() {
@@ -584,7 +697,7 @@ function sunumUygula() {
   scene.background = acik ? sunumArka() : new THREE.Color(0x0f172a);
   lastBg.set(acik ? 0xe3e8ee : 0x0f172a);
   edgeMat.uniforms.uColor.value.set(acik ? 0x1f2933 : 0xf1f5f9); edgeMat.uniforms.uAlpha.value = on ? 0.5 : acik ? 0.8 : 0.92;
-  gridMesh.visible = !on; gridMat.uniforms.uAcik.value = acik ? 1 : 0; golgeZemin.visible = on;
+  gridMesh.visible = !on && settings.izgara === true; gridMat.uniforms.uAcik.value = acik ? 1 : 0; golgeZemin.visible = on;
   selLineMat.color.set(acik ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : acik ? 0.9 : 0.95; selLineMat.needsUpdate = true;
   selMat.color.set(acik ? 0x2563eb : 0xfacc15); selMat.opacity = on ? 0.07 : acik ? 0.14 : 0.12;
   document.body.classList.toggle('sunum', on);
@@ -801,6 +914,7 @@ renderer.setAnimationLoop((now) => {
   controls.update();
   updateInfinite();
   updateLabelScales();
+  zeminGuncelle();
   anaCiz();
   sonIslem();
 });
@@ -1351,7 +1465,7 @@ function rebuild0(refit) {
     ownedGeos = [];
     modelGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     modelGroup.clear();
-    modelMesh = null; kapakKur(null);
+    modelMesh = null; kapakKur(null); zeminTemizle(); golgeHazir = false;
 
     const vis = modelParts();
     if (!vis.length) { lastClean = null; lastBrushes = []; refreshOverlays(); modelChanged(); setMsg(parts.length ? 'Tüm parçalar gizli' : '', false); return; }   // boş model: boş çizim alanı
@@ -1394,6 +1508,7 @@ function rebuild0(refit) {
     modelGroup.add(modelMesh);
     if (settings.gorunum === 'sunum') sunumGolge(clean.boundingBox);
     kapakKur(clean, materials);
+    zeminKur(clean, materials);
     try { drawThreadLines(vis); } catch (e) { /* kozmetik diş çizilemezse model yine gösterilir */ }
 
     setMsg(rollTo != null && rollTo < parts.length ? '⏪ Geri sarıldı: ilk ' + rollTo + ' / ' + parts.length + ' adım gösteriliyor (ƒx Değişken → Geçmiş)' : '', false);
@@ -1905,6 +2020,8 @@ function renderPanel() {
       '<div class="lbl h">Ekran</div>' +
       btn('Perspektif: ' + (settings.ortho ? 'yok (ortografik)' : 'var'), 'ortho', settings.ortho) +
       btn('📏 Ölçüm aracı: ' + (measure.on ? 'açık' : 'kapalı'), 'measure', measure.on) +
+      btn('▦ Izgara çizgileri: ' + (settings.izgara === true ? 'açık' : 'kapalı'), 'izgara', settings.izgara === true) +
+      btn('🪞 Zemin yansıması: ' + (settings.yansima === false ? 'kapalı' : 'açık'), 'yansima', settings.yansima !== false) +
       btn('🎨 Arka plan: ' + (settings.arka === 'koyu' ? 'koyu' : 'açık'), 'arka', settings.arka !== 'koyu') +
       btn('✨ Sunum görünümü: ' + (settings.gorunum === 'sunum' ? 'açık' : 'kapalı'), 'sunum', settings.gorunum === 'sunum') +
       (settings.gorunum === 'sunum' ? btn('🌓 Köşe gölgesi: ' + (settings.ao === false || edgesBroken ? 'kapalı' : 'açık'), 'ao', settings.ao !== false && !edgesBroken) + btn('📸 Yüksek kaliteli resim (PNG)', 'hq-resim') : '') +
@@ -6373,6 +6490,8 @@ document.addEventListener('click', (e) => {
   if (act === 'edges') { settings.edges = settings.edges === false; afterSettings(); return; }
   if (act === 'ao') { settings.ao = settings.ao === false; afterSettings(); return; }
   if (act === 'hq-resim') { hqResim(); return; }
+  if (act === 'izgara') { settings.izgara = settings.izgara !== true; sunumUygula(); afterSettings(); toast(settings.izgara ? 'Izgara açık' : 'Düz zemin'); return; }
+  if (act === 'yansima') { settings.yansima = settings.yansima === false; afterSettings(); toast(settings.yansima === false ? 'Zemin yansıması kapalı' : 'Zemin yansıması açık'); return; }
   if (act === 'arka') { settings.arka = settings.arka === 'koyu' ? 'acik' : 'koyu'; sunumUygula(); rebuild(); afterSettings(); toast(settings.arka === 'koyu' ? 'Koyu arka plan' : 'Açık arka plan'); return; }
   if (act === 'sunum') { settings.gorunum = settings.gorunum === 'sunum' ? '' : 'sunum'; sunumUygula(); rebuild(); afterSettings(); toast(settings.gorunum === 'sunum' ? 'Sunum görünümü: gölge, yansıma ve gerçek malzeme' : 'Çizim görünümü'); return; }
   if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib' || act === 'fmode-kanal') { cp.fmode = act.slice(6); renderPanel(); return; }
@@ -7475,7 +7594,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 
