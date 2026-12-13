@@ -937,7 +937,7 @@ await T('Sunum görünümü: açık zemin, yansıma, gölge, koyu kenar çizgisi
   if (!(await page.evaluate(() => window.__app.parts.length))) await act(page, 'add-box');
   await page.evaluate(() => { const p = window.__app.parts[0]; delete p.color; p.mat = 'aluminyum'; window.__app.rebuild(); });
   const once = await page.evaluate(() => window.__app.sunum);
-  expect(!once.on && !once.shadow && once.grid && once.arka === 'acik' && once.bgTex && once.edge === '1f2933', 'başta çizim görünümü (açık arka plan, gölgesiz): ' + JSON.stringify(once));
+  expect(!once.on && !once.shadow && !once.grid && !once.izgara && once.arka === 'acik' && once.bgTex && once.edge === '1f2933', 'başta çizim görünümü (açık arka plan, düz zemin, gölgesiz): ' + JSON.stringify(once));
   await act(page, 'tab-view'); await page.waitForTimeout(400);
   await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(800);
   const s = await page.evaluate(() => window.__app.sunum);
@@ -948,11 +948,11 @@ await T('Sunum görünümü: açık zemin, yansıma, gölge, koyu kenar çizgisi
   { const mm = (await page.evaluate(() => window.__app.sunum)).mats; expect(mm[0] === 'MeshPhysicalMaterial:ef4444:0.25', 'renkli parça boyalı: ' + mm.join(',') + ' / ' + await page.evaluate(() => document.getElementById('msg').textContent + ' n=' + window.__app.parts.length)); }
   await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(600);
   const k = await page.evaluate(() => window.__app.sunum);
-  expect(!k.on && !k.shadow && !k.env && k.bgTex && k.grid && !k.zemin && k.edge === '1f2933', 'kapandı: ' + JSON.stringify(k));
+  expect(!k.on && !k.shadow && !k.env && k.bgTex && !k.grid && !k.zemin && k.edge === '1f2933', 'kapandı: ' + JSON.stringify(k));
   // arka plan: koyu seçilince eski koyu görünüm (düz renk, açık kenar çizgisi); ayar kaydedilir; yeniden açılışta korunur
   await page.locator('#tabbody [data-act="arka"]').click(); await page.waitForTimeout(500);
   const d = await page.evaluate(() => window.__app.sunum);
-  expect(d.arka === 'koyu' && !d.bgTex && d.grid && d.edge === 'f1f5f9' && !d.on, 'koyu arka plan: ' + JSON.stringify(d));
+  expect(d.arka === 'koyu' && !d.bgTex && !d.grid && d.edge === 'f1f5f9' && !d.on, 'koyu arka plan: ' + JSON.stringify(d));
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:settings')).arka === 'koyu'), 'arka plan ayarı kaydedildi');
   await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(600);
   expect((await page.evaluate(() => window.__app.sunum)).bgTex, 'sunumda arka plan her zaman açık');
@@ -960,6 +960,22 @@ await T('Sunum görünümü: açık zemin, yansıma, gölge, koyu kenar çizgisi
   await page.locator('#tabbody [data-act="arka"]').click(); await page.waitForTimeout(500);
   const f = await page.evaluate(() => window.__app.sunum);
   expect(f.arka === 'acik' && f.bgTex && f.edge === '1f2933', 'açık arka plana dönüş: ' + JSON.stringify(f));
+  // düz zemin: ızgara kapalı; modelin altında temas gölgesi ve yansıma; düğmelerle ızgara açılır, yansıma kapanır; sunumda gerçek gölge var, temas gölgesi yok
+  await page.waitForTimeout(500);
+  const z0 = await page.evaluate(() => window.__app.sunum);
+  expect(!z0.grid && z0.yans && z0.golge, 'düz zemin: ızgara yok, yansıma ve temas gölgesi var: ' + JSON.stringify(z0));
+  await page.locator('#tabbody [data-act="izgara"]').click(); await page.waitForTimeout(300);
+  await page.locator('#tabbody [data-act="yansima"]').click(); await page.waitForTimeout(400);
+  const z1 = await page.evaluate(() => window.__app.sunum);
+  expect(z1.grid && z1.izgara && !z1.yans && z1.golge, 'ızgara açıldı, yansıma kapandı: ' + JSON.stringify(z1));
+  expect(await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('cizim:settings')); return o.izgara === true && o.yansima === false; }), 'zemin ayarları kaydedildi');
+  await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(600);
+  const z2 = await page.evaluate(() => window.__app.sunum);
+  expect(!z2.grid && z2.zemin && !z2.golge, 'sunumda ızgara yok, gerçek gölge var, temas gölgesi yok: ' + JSON.stringify(z2));
+  await page.locator('#tabbody [data-act="sunum"]').click(); await page.waitForTimeout(500);
+  await page.locator('#tabbody [data-act="izgara"]').click(); await page.locator('#tabbody [data-act="yansima"]').click(); await page.waitForTimeout(400);
+  const z3 = await page.evaluate(() => window.__app.sunum);
+  expect(!z3.grid && z3.yans, 'düz zemine dönüş: ' + JSON.stringify(z3));
 });
 
 await T('Makine elemanları: kütüphaneden UCP205 ve IEC 80M B3 motor eklenir; ölçü kartı (H = 36,5, mil Ø19 × 40), alt parçalar ana parçaya sabit bağlı, ağ modeli çizilir, kayıttan geri gelir', 'V-Eleman', async (a) => {
