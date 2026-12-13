@@ -1638,10 +1638,10 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
     return { tek: Math.round(tek), soguk: Math.round(soguk) };
   });
   expect(t.tek < 1500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));
-  // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
+  // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG; CI yazılım GL'de çizim payı: ~11 sn, yerelde ~6 sn); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
   const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
   const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
-  expect(wms < 12000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
+  expect(wms < 15000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
   // Montaj planı: eskiden 13 sn donuyor, 32 sahte "çakışıyor" ve 78 soru çıkıyordu (mil geçiş delikleri, eleman içi parçalar,
   // iç içe kabuklu ağlarda ışın paritesi). Şimdi çakışma yok, elemanlar tek adımda, "Hepsi: kaynak" bütün soruları cevaplar
   await tab(page, 'asm');

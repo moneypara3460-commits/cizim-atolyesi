@@ -83,7 +83,7 @@ import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261213a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261213b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -574,7 +574,7 @@ function sunumGolge(bb) {
 /* ---- Zemin: düz zemin; modelin altında yumuşak temas gölgesi ve hafif yansıma ----
    Izgara varsayılan kapalı (Görünüm → Izgara). Gölge: model zeminden yukarı bakan bir kameradan derinlik olarak bir kez çizilip
    bulanıklaştırılır (yalnız model değişince); yansıma: model zemin düzleminde aynalanıp tabana yakın yerde belirgin, yukarı doğru
-   sönen saydam çizilir (önce yalnız derinlik yazılır: üst üste binen yüzler iki kez karışmaz). İkisi de 1. katmanda: kenar çizgisi
+   sönen saydam çizilir (derinlik yazılır: üst üste binen yüzler çoğunlukla iki kez karışmaz). İkisi de 1. katmanda: kenar çizgisi
    ve ortam gölgesi geçişine girmez, dokunarak seçilmez. */
 const zeminGrp = new THREE.Group(); zeminGrp.visible = false; scene.add(zeminGrp);
 const yansimaGrp = new THREE.Group(); zeminGrp.add(yansimaGrp);
@@ -584,7 +584,7 @@ function yansimaMat(src) {
   const k = src && src.color ? src.color.getHex() : 0x9aa5b1;
   let m = yansimaCache.get(k);
   if (m) return m;
-  m = new THREE.MeshBasicMaterial({ color: k, transparent: true, depthWrite: false });
+  m = new THREE.MeshBasicMaterial({ color: k, transparent: true, depthWrite: true });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, yansimaU);
     sh.vertexShader = 'varying float vRefY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRefY = (modelMatrix * vec4(transformed, 1.0)).y;');
@@ -595,7 +595,6 @@ function yansimaMat(src) {
   yansimaCache.set(k, m);
   return m;
 }
-const yansimaOnMat = new THREE.MeshBasicMaterial({ colorWrite: false });   // yalnız derinlik
 const ZEMIN_N = 512;
 const golgeRT = [0, 1].map(() => new THREE.WebGLRenderTarget(ZEMIN_N, ZEMIN_N, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }));
 const golgeDerinMat = new THREE.ShaderMaterial({
@@ -624,10 +623,9 @@ const golgeZemini = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.P
   new THREE.MeshBasicMaterial({ map: golgeRT[1].texture, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
 golgeZemini.layers.set(1); golgeZemini.renderOrder = -1; golgeZemini.frustumCulled = false; golgeZemini.visible = false;
 zeminGrp.add(golgeZemini);
-let zemin = null, golgeZaman = 0;   // { y, geo, bb, tri }
+let zemin = null;   // { y, geo, bb, tri, R, bekle, t }
 const YANSIMA_ENFAZLA = 400000;   // bu kadar üçgenden ağır modelde yansıma kendiliğinden kapanır (telefon yavaşlamasın)
 function zeminTemizle() {
-  clearTimeout(golgeZaman); golgeZaman = 0;
   yansimaGrp.clear(); golgeSahne.clear(); zemin = null; golgeZemini.visible = false;
 }
 function zeminKur(geo, mats) {
@@ -640,8 +638,8 @@ function zeminKur(geo, mats) {
   zemin = { y, geo, bb, tri, R };
   // yansıma: zemin düzleminde aynalanmış kopya (aynı geometri, ters ölçek: üç.js ters sarımı kendisi düzeltir)
   const arr = Array.isArray(mats) ? mats : [mats];
-  const on = new THREE.Mesh(geo, yansimaOnMat), renk = new THREE.Mesh(geo, Array.isArray(mats) ? arr.map(yansimaMat) : yansimaMat(arr[0]));
-  for (const [m, ro] of [[on, -3], [renk, -2]]) {
+  const renk = new THREE.Mesh(geo, Array.isArray(mats) ? arr.map(yansimaMat) : yansimaMat(arr[0]));
+  for (const [m, ro] of [[renk, -2]]) {
     m.scale.set(1, -1, 1); m.position.y = 2 * y; m.renderOrder = ro; m.layers.set(1); m.frustumCulled = false;
     m.updateMatrix(); m.matrixAutoUpdate = false; yansimaGrp.add(m);
   }
@@ -653,7 +651,7 @@ function zeminKur(geo, mats) {
   golgeCam.near = 0; golgeCam.far = Math.max(size.y, 1e-3) * 1.02;
   golgeCam.up.set(0, 0, -1); golgeCam.position.set(c.x, y, c.z); golgeCam.lookAt(c.x, y + 1, c.z);
   golgeCam.updateProjectionMatrix(); golgeCam.updateMatrixWorld();
-  golgeZaman = setTimeout(() => { golgeZaman = 0; golgeCiz(geo); }, 120);   // sürüklerken her karede değil, durunca
+  zemin.bekle = true; zemin.t = performance.now();   // gölge, model yarım saniye değişmeyince (zeminGuncelle) bir kez çizilir
 }
 function golgeCiz(geo) {
   if (!zemin || zemin.geo !== geo) return;
@@ -680,6 +678,7 @@ function zeminGuncelle() {
   const sun = settings.gorunum === 'sunum';
   zeminGrp.visible = v;
   if (!v) return;
+  if (zemin.bekle && !sun && performance.now() - zemin.t > 500) { zemin.bekle = false; golgeCiz(zemin.geo); }
   yansimaGrp.visible = settings.yansima !== false && zemin.tri < YANSIMA_ENFAZLA && camera.position.y > zemin.y;
   golgeZemini.visible = !sun && golgeHazir;
   golgeZemini.material.opacity = arkaAcik() ? 0.6 : 0.8;
