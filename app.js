@@ -40,7 +40,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261210c';
+import { createAssemblyUI } from './assembly-ui.js?v=20261213c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261120b';
+import * as STD from './stdparca.js?v=20261213c';
 import * as DIS from './dis.js?v=20261120b';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261210b';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261213c';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261206f';
 import { openElemanlar } from './eleman-ui.js?v=20261206f';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261211a';
+import { openKatalog } from './katalog/ui.js?v=20261213c';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261213b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261213c'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -702,6 +702,7 @@ function sunumUygula() {
   selMat.color.set(acik ? 0x2563eb : 0xfacc15); selMat.opacity = on ? 0.07 : acik ? 0.14 : 0.12;
   document.body.classList.toggle('sunum', on);
   matCache.forEach((m) => m.dispose()); matCache.clear();
+  disKabukCache.forEach((m) => m.dispose()); disKabukCache.clear();
 }
 // derinlik aralığı: modelin kamera ekseni boyunca kapladığı kalınlık (16 bit tam bunu paylaşır)
 function setDepthRange() {
@@ -915,6 +916,7 @@ renderer.setAnimationLoop((now) => {
   updateInfinite();
   updateLabelScales();
   zeminGuncelle();
+  if (threadShells) threadShells.visible = !section.on;
   anaCiz();
   sonIslem();
 });
@@ -1523,17 +1525,67 @@ function rebuild0(refit) {
 
 // kozmetik diş: dişli bölge helis çizgisiyle (dış dişte yüzeyin hemen dışında, iç dişte hemen içinde)
 let threadLines = null;
-const threadMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.85 });
+const threadMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.32 });
+/* Kozmetik diş görünüşü: dişli yüzeyin üstüne ince bir kabuk; diş yivleri ışıkla (normal eğilerek) ve dipte gölgeyle verilir, geometri
+   modellenmez (model hafif, hacim ve imalat diş yazısından). Yiv sıklığı ekranda pikselden küçülünce düz yüzeye söner (titreme olmaz).
+   Kabuk iki uçta pah kadar kısalır (pahlı uç görünsün). Kesit açıkken ve teknik resimde gizlenir. */
+let threadShells = null;
+const disKabukCache = new Map();
+function disKabukMat(base, ic) {
+  const key = base.uuid + (ic ? 'i' : 'd');
+  let m = disKabukCache.get(key);
+  if (m) return m;
+  m = base.clone();
+  m.side = ic ? THREE.BackSide : THREE.FrontSide;
+  m.clippingPlanes = [];
+  m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uYon = { value: ic ? -1 : 1 };
+    sh.vertexShader = 'attribute float aPh; varying float vPh; varying vec3 vAxV;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vPh = aPh; vAxV = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));');
+    const ortak = `float dF = fract(vPh); float dW = fwidth(vPh); float dS = 1.0 - smoothstep(0.18, 0.45, dW);
+  float dT = abs(dF - 0.5) * 2.0;`;
+    sh.fragmentShader = 'uniform float uYon; varying float vPh; varying vec3 vAxV;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  { ' + ortak + '\n  diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.45, dT), dS); }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  { ' + ortak + '\n  float dK = smoothstep(0.02, 0.14, dT) * smoothstep(1.0, 0.86, dT);\n  normal = normalize(normal + vAxV * (dF < 0.5 ? 1.0 : -1.0) * uYon * 0.9 * dK * dS); }');
+  };
+  m.customProgramCacheKey = () => 'disKabuk' + (ic ? 'i' : 'd');
+  disKabukCache.set(key, m);
+  return m;
+}
+function disKabuk(p, t) {
+  const c = (t.d - DIS.dKucukDis(t.d, t.P)) / 2, L = t.y1 - t.y0, kis = L > 4 * c ? c : 0;
+  const y0 = t.y0 + kis, y1 = t.y1 - kis, r = t.yan === 'dis' ? t.r * 1.002 + 0.005 : t.r * 0.998 - 0.005;
+  const N = Math.max(24, Math.min(96, Math.round(t.r * 8))), pos = [], ph = [], nor = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * 2 * Math.PI, cx = Math.cos(a), sz = Math.sin(a);
+    for (const y of [y0, y1]) { pos.push(r * cx, y, r * sz); nor.push(cx, 0, sz); ph.push(y / t.P - i / N); }
+  }
+  for (let i = 0; i < N; i++) { const a = 2 * i, b = a + 1, c2 = a + 2, d = a + 3; idx.push(a, b, c2, b, d, c2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1));
+  g.setIndex(idx);
+  let base = matFor(p.color, p); if (Array.isArray(base)) base = base[0];
+  const m = new THREE.Mesh(g, disKabukMat(base, t.yan !== 'dis'));
+  m.quaternion.copy(partQuat(p)); m.position.set(pos0(p.x), pos0(p.y), pos0(p.z));
+  m.renderOrder = 1;
+  return m;
+}
+const pos0 = (v) => pos(v);
 function drawThreadLines(vis) {
-  threadLines = null;
-  const seg = [];
+  threadLines = null; threadShells = null;
+  const seg = [], kab = new THREE.Group();
   for (const p of vis) {
     for (const t of DIS.parcaDisleri(p)) {
+      try { kab.add(disKabuk(p, t)); } catch (e) { /* görünüş kabuğu kurulamazsa yalnız helis çizgisi */ }
       const r = t.r + (t.yan === 'dis' ? 0.04 : -0.04);
       const pts = DIS.helis(r, t.y0, t.y1, t.P).map(([x, y, z]) => toWorld(p, new THREE.Vector3(x, y, z)));
       for (let i = 1; i < pts.length; i++) seg.push(pts[i - 1], pts[i]);
     }
   }
+  if (kab.children.length) { threadShells = kab; modelGroup.add(kab); }
   if (!seg.length) return;
   threadLines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), threadMat);
   threadLines.renderOrder = 3;
@@ -5957,8 +6009,9 @@ function sheetCanvas(cut) {
     g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(hc, box.x * K - pad, box.y * K - pad); g.restore();
     cm.dispose();
   };
-  const thVis = threadLines ? threadLines.visible : false;
-  if (threadLines) threadLines.visible = false;   // resimde dişler ISO 6410 çizgileriyle ayrıca çizilir
+  const thVis = threadLines ? threadLines.visible : false, tsVis = threadShells ? threadShells.visible : false;
+  if (threadLines) threadLines.visible = false;
+  if (threadShells) threadShells.visible = false;   // resimde dişler ISO 6410 çizgileriyle ayrıca çizilir
   try {
     edgeMat.uniforms.uColor.value.set(0x111111);
     const ppm = L.scale * K;
@@ -5975,6 +6028,7 @@ function sheetCanvas(cut) {
     }
   } finally {
     if (threadLines) threadLines.visible = thVis;
+    if (threadShells) threadShells.visible = tsVis;
     if (sec) { section.on = keepSec.on; section.axis = keepSec.axis; section.pos = keepSec.pos; section.flip = keepSec.flip; applySection(); }
     edgeMat.uniforms.uColor.value.copy(saved.color);
     camera.position.copy(saved.pos); camera.up.copy(saved.up); camera.quaternion.copy(saved.quat);
@@ -7594,7 +7648,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => tarifEkle(t), get disKabuk() { return threadShells ? threadShells.children.length : 0; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 

@@ -12,7 +12,7 @@
 //   6200–6204, 6300–6304), igus (6002–6005, 6202–6205, 6302–6305). 6306 doğrulanamadığı için yok.
 
 import { KABA } from './delik.js?v=20261120b';
-import { vidaDisBoyu } from './dis.js?v=20261120b';
+import { vidaDisBoyu, dKucukDis } from './dis.js?v=20261120b';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const tf = (v) => String(r3(v)).replace('.', ',');
@@ -63,8 +63,45 @@ export function daire(d, n = 48) {
   return Array.from({ length: n }, (_, i) => { const a = (i * 2 * Math.PI) / n; return [r3((d / 2) * Math.cos(a)), r3((d / 2) * Math.sin(a))]; });
 }
 
+// --- Görünüş ayrıntıları (ölçü tablosu dışı; standart çizimlerdeki biçim) ---
+// Vida ucu: ISO 4753 pahlı uç — 45° pah, uçta küçük diş çapına (d3) iner. Dönel profilin uç noktaları (v = v0 uç).
+export function ucPah(d, P) { const c = r3((d - dKucukDis(d, P)) / 2); return { c, r: r3(d / 2 - c) }; }
+// Altıgen köşe pahı (ISO 4032 / ISO 4017 biçimi): yüzde Ø 0,95·s dairesinden köşeye 30° koni. Çıkarılan dönel halka:
+// alt ve/veya üst yüzde; tek kapalı profil (r, v). y0 / y1: altıgenin alt / üst yüzü (yerel v).
+export function altigenPah(s, y0, y1, alt = true, ust = true) {
+  const ri = r3(0.475 * s), Rc = r3(s / Math.sqrt(3) + 0.05), hc = r3((Rc - ri) * Math.tan(Math.PI / 6)), Ro = r3(Rc + 1);
+  const pts = [];
+  if (alt) pts.push([ri, y0], [Ro, y0]); else pts.push([Rc, y0], [Ro, y0]);
+  if (ust) pts.push([Ro, y1], [ri, y1], [Rc, r3(y1 - hc)]); else pts.push([Ro, y1], [Rc, y1]);
+  if (alt) pts.push([Rc, r3(y0 + hc)]);
+  return pts;
+}
+// altıgen pahının kestiği hacim (tek yüz): ∫ (altıgen alanı − altıgen ∩ daire(ρ(y))) dy, ρ ri → köşe (Simpson)
+export function altigenPahHacmi(s) {
+  const ri = r3(0.475 * s), Rc = r3(s / Math.sqrt(3) + 0.05), hc = r3((Rc - ri) * Math.tan(Math.PI / 6));
+  const a = s / 2, R = s / Math.sqrt(3), H = (Math.sqrt(3) / 2) * s * s;
+  const kesisim = (q) => q <= a ? Math.PI * q * q : q >= R ? H : Math.PI * q * q - 6 * (q * q * Math.acos(a / q) - a * Math.sqrt(q * q - a * a));
+  const f = (y) => H - kesisim(ri + (Rc - ri) * y / hc);
+  const N = 4000; let t = f(0) + f(hc);
+  for (let i = 1; i < N; i++) t += (i % 2 ? 4 : 2) * f(hc * i / N);
+  return t * hc / (3 * N);
+}
+// dönel profil hacmi (Pappus): ∑ alan · 2π · ağırlık merkezi yarıçapı
+export function donelHacim(pts) {
+  let A = 0, C = 0;
+  for (let i = 0; i < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length], c = x0 * y1 - x1 * y0; A += c; C += (x0 + x1) * c; }
+  return Math.abs((2 * Math.PI * C) / 6);
+}
+// alyan başı üst kenar kırma (görünüş): 0,08·k
+const basKirma = (k) => r3(0.08 * k);
+
 // Parça tarifleri. Yerel eksen: y yüzey normali (dışa), y = 0 yüzey. Her tarif: { tip, op, olculer, taban (y), ad, yardimci }
 // Dönüş: { parcalar, ad, yazi (parça listesi ölçü yazısı), std }
+// ISO 4762 gövde + baş dönel profili (v = 0 vida ucu): pahlı uç, baş üst kenarı kırık
+export function vidaProfil(olcu, l) {
+  const [dk, k] = VIDA_4762[olcu], d = parseFloat(olcu.slice(1)), u = ucPah(d, KABA[olcu]), e = basKirma(k);
+  return [[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l], [dk / 2, l], [dk / 2, r3(l + k - e)], [r3(dk / 2 - e), l + k], [0, l + k]];
+}
 export function tarif(opts) {
   const o = normalize(opts);
   const out = [];
@@ -74,7 +111,7 @@ export function tarif(opts) {
     ad = 'ISO 4762 ' + o.olcu + '×' + l;
     yazi = o.olcu + '×' + l;
     // gövde + baş tek dönel profil (u yarıçap, v yükseklik; v = 0 vida ucu)
-    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [d / 2, 0], [d / 2, l], [dk / 2, l], [dk / 2, l + k], [0, l + k]], taban: -l, ad });
+    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: vidaProfil(o.olcu, l), taban: -l, ad });
     // altıgen lokma (baştan t derinliğinde oyuk)
     out.push({ tip: 'sketch', op: 'sub', mode: 'extrude', plane: 'top', pts: altigen(s), h: t + 0.5, taban: k - t, ad: ad + ' · lokma', yardimci: true });
   } else if (o.tur === 'somun') {
@@ -82,6 +119,7 @@ export function tarif(opts) {
     ad = 'ISO 4032 ' + o.olcu;
     yazi = o.olcu + ' (s ' + tf(s) + ', m ' + tf(m) + ')';
     out.push({ tip: 'sketch', op: 'add', mode: 'extrude', plane: 'top', pts: altigen(s), more: [daire(d)], h: m, taban: 0, ad });
+    out.push({ tip: 'sketch', op: 'sub', mode: 'revolve', pts: altigenPah(s, 0, m), taban: 0, ad: ad + ' · pah', yardimci: true });
   } else if (o.tur === 'pul') {
     const [d1, d2, h] = PUL_7089[o.olcu];
     ad = 'ISO 7089 ' + o.olcu.slice(1);
@@ -100,14 +138,14 @@ export function tarif(opts) {
   return { parcalar: out, ad, yazi, disler, std: { tur: o.tur, olcu: o.olcu, boy: o.tur === 'vida' ? o.boy : null } };
 }
 
-// Kesin hacim (elle): vida = gövde + baş − lokma; somun = altıgen − delik; pul / rulman = halka
+// Kesin hacim (elle): vida = dönel profil − lokma; somun = altıgen − delik − iki yüz pahı; pul / rulman = halka
 export function hacim(opts) {
   const o = normalize(opts);
   if (o.tur === 'vida') {
-    const [dk, k, s, t] = VIDA_4762[o.olcu], d = parseFloat(o.olcu.slice(1));
-    return Math.PI * (d / 2) ** 2 * o.boy + Math.PI * (dk / 2) ** 2 * k - (Math.sqrt(3) / 2) * s * s * t;
+    const [, , s, t] = VIDA_4762[o.olcu];
+    return donelHacim(vidaProfil(o.olcu, o.boy)) - (Math.sqrt(3) / 2) * s * s * t;
   }
-  if (o.tur === 'somun') { const [s, m] = SOMUN_4032[o.olcu], d = parseFloat(o.olcu.slice(1)); return ((Math.sqrt(3) / 2) * s * s - Math.PI * (d / 2) ** 2) * m; }
+  if (o.tur === 'somun') { const [s, m] = SOMUN_4032[o.olcu], d = parseFloat(o.olcu.slice(1)); return ((Math.sqrt(3) / 2) * s * s - Math.PI * (d / 2) ** 2) * m - 2 * altigenPahHacmi(s); }
   if (o.tur === 'pul') { const [d1, d2, h] = PUL_7089[o.olcu]; return (Math.PI / 4) * (d2 * d2 - d1 * d1) * h; }
   const [d, D, B] = RULMAN[o.olcu];
   return (Math.PI / 4) * (D * D - d * d) * B;

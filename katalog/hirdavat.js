@@ -4,7 +4,7 @@
 // yalnız ölçü değerleri (anma ölçüleri ya da en büyük değerler) kullanılır. Marka / logo yoktur.
 // Tarif biçimi stdparca.js ile aynıdır: { parcalar: [{ tip, op, mode, pts, more, h, taban, ad, yardimci }], ad, yazi, disler, std }.
 // Yerel eksen: y yukarı; y = 0 oturma yüzeyi (vida başının altı / somunun ve pulun alt yüzü).
-import * as STD from '../stdparca.js?v=20261120b';
+import * as STD from '../stdparca.js?v=20261213c';
 import { KABA } from '../delik.js?v=20261120b';
 import { vidaDisBoyu } from '../dis.js?v=20261120b';
 
@@ -134,10 +134,13 @@ function bombe(r, k, y0, n = 10) {
   return out;
 }
 
+// dişli çubuk: iki ucu pahlı (ISO 4753 pahlı uç)
+const dinProfil = (d, l, u) => [[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, r3(l - u.c)], [u.r, l], [0, l]];
+
 // Tarif: uygulamaya eklenecek parçalar (stdparca.tarif ile aynı biçim)
 export function tarif(o) {
   const n = normal(o), a = AILE[n.aile], t = a.tablo[n.olcu], d = dOf(n.olcu), l = n.boy, P = KABA[n.olcu];
-  const isim = ad(n), out = [];
+  const isim = ad(n), out = [], u = STD.ucPah(d, P);
   let yazi, disler = [];
   const vidaDis = (boy) => [{ yan: 'dis', olcu: n.olcu, d, P, bas: 0, boy: r3(boy), r: d / 2 }];
   const somunDis = (boy) => [{ yan: 'ic', olcu: n.olcu, d, P, bas: 0, boy: r3(boy), r: d / 2 }];
@@ -147,19 +150,20 @@ export function tarif(o) {
   } else if (a.id === 'iso4017') {
     const [s, k] = t;
     yazi = n.olcu + '×' + l;
-    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [d / 2, 0], [d / 2, l], [0, l]], taban: -l, ad: isim });
+    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l], [0, l]], taban: -l, ad: isim });
     out.push({ tip: 'sketch', op: 'add', mode: 'extrude', plane: 'top', pts: altigen(s), h: k, taban: 0, ad: isim + ' · baş', yardimci: true });
+    out.push({ tip: 'sketch', op: 'sub', mode: 'revolve', pts: STD.altigenPah(s, 0, k, false, true), taban: 0, ad: isim + ' · pah', yardimci: true });
     disler = vidaDis(l);
   } else if (a.id === 'iso10642') {
     const [dk, k, s, tt] = t;
     yazi = n.olcu + '×' + l;
-    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [d / 2, 0], [d / 2, l - k], [dk / 2, l], [0, l]], taban: -l, ad: isim });
+    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l - k], [dk / 2, l], [0, l]], taban: -l, ad: isim });
     out.push({ tip: 'sketch', op: 'sub', mode: 'extrude', plane: 'top', pts: altigen(s), h: tt + 0.5, taban: -tt, ad: isim + ' · lokma', yardimci: true });
     disler = vidaDis(Math.min(l - k, vidaDisBoyu(d, l)));
   } else if (a.id === 'iso7380') {
     const [dk, k, s, tt] = t;
     yazi = n.olcu + '×' + l;
-    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [d / 2, 0], [d / 2, l], [dk / 2, l], ...bombe(dk / 2, k, l), [0, l + k]], taban: -l, ad: isim });
+    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l], [dk / 2, l], ...bombe(dk / 2, k, l), [0, l + k]], taban: -l, ad: isim });
     out.push({ tip: 'sketch', op: 'sub', mode: 'extrude', plane: 'top', pts: altigen(s), h: tt + 0.5, taban: k - tt, ad: isim + ' · lokma', yardimci: true });
     disler = vidaDis(l);
   } else if (a.id === 'iso4026') {
@@ -170,7 +174,7 @@ export function tarif(o) {
     disler = vidaDis(l);
   } else if (a.id === 'din975') {
     yazi = n.olcu + '×' + l;
-    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: [[0, 0], [d / 2, 0], [d / 2, l], [0, l]], taban: 0, ad: isim });
+    out.push({ tip: 'sketch', op: 'add', mode: 'revolve', pts: dinProfil(d, l, u), taban: 0, ad: isim });
     disler = vidaDis(l);
   } else if (a.id === 'iso4032') {
     const s = STD.tarif({ tur: 'somun', olcu: n.olcu });
@@ -179,6 +183,7 @@ export function tarif(o) {
     const [s, m] = t;
     yazi = n.olcu + ' (s ' + tf(s) + ', ' + (a.id === 'iso7040' ? 'h ' : 'm ') + tf(m) + ')';
     out.push({ tip: 'sketch', op: 'add', mode: 'extrude', plane: 'top', pts: altigen(s), more: [daire(d)], h: m, taban: 0, ad: isim });
+    if (a.id === 'iso4035') out.push({ tip: 'sketch', op: 'sub', mode: 'revolve', pts: STD.altigenPah(s, 0, m), taban: 0, ad: isim + ' · pah', yardimci: true });
     disler = somunDis(m);
   } else if (a.id === 'iso7089') {
     const s = STD.tarif({ tur: 'pul', olcu: n.olcu });
@@ -203,9 +208,11 @@ export function tarif(o) {
 export function hacim(o) {
   const n = normal(o), a = AILE[n.aile], t = a.tablo[n.olcu], d = dOf(n.olcu), l = n.boy;
   const hex = (s) => (Math.sqrt(3) / 2) * s * s, cyl = (dd, h) => Math.PI * (dd / 2) ** 2 * h;
-  if (a.id === 'iso4017') return cyl(d, l) + hex(t[0]) * t[1];
-  if (a.id === 'din975') return cyl(d, l);
-  if (a.id === 'iso4035' || a.id === 'iso7040') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1];
+  const u = STD.ucPah(d, KABA[n.olcu]);
+  if (a.id === 'iso4017') return STD.donelHacim([[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l], [0, l]]) + hex(t[0]) * t[1] - STD.altigenPahHacmi(t[0]);
+  if (a.id === 'din975') return STD.donelHacim(dinProfil(d, l, u));
+  if (a.id === 'iso4035') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - 2 * STD.altigenPahHacmi(t[0]);
+  if (a.id === 'iso7040') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1];
   if (a.id === 'iso7093') return (Math.PI / 4) * (t[1] ** 2 - t[0] ** 2) * t[2];
   return null;
 }

@@ -39,7 +39,7 @@ t('ISO 10642 havşa başı 90°: baş yüksekliği k = (dk − d) / 2 (tablo bun
   for (const m of H.olculer('iso10642')) { const [dk, k] = H.ISO10642[m]; assert.ok(Math.abs((dk - d(m)) / 2 - k) < 0.02, m + ': ' + (dk - d(m)) / 2 + ' ≈ ' + k); }
   const tr = H.tarif({ aile: 'iso10642', olcu: 'M8', boy: 25 });
   const pts = tr.parcalar[0].pts;
-  const [, , [r0, y0], [r1, y1]] = pts;
+  const [, , , [r0, y0], [r1, y1]] = pts;   // uç pahından sonra: gövde üstü → baş kenarı
   assert.ok(Math.abs(Math.atan2(r1 - r0, y1 - y0) * 180 / Math.PI - 45) < 0.5, 'yarım açı 45°');
   assert.equal(tr.parcalar[0].taban, -25, 'başın üstü yüzeyde (y = 0)');
   assert.equal(tr.parcalar[1].op, 'sub', 'lokma oyuk');
@@ -47,7 +47,8 @@ t('ISO 10642 havşa başı 90°: baş yüksekliği k = (dk − d) / 2 (tablo bun
 
 t('Tarif: baş, lokma, somun deliği, yarıklı pul ve diş bilgisi; standart yazısı parça listesine gider', () => {
   const c = H.tarif({ aile: 'iso4017', olcu: 'M12', boy: 40 });
-  assert.equal(c.parcalar.length, 2); assert.equal(c.parcalar[1].h, 7.5); assert.equal(c.parcalar[1].pts.length, 6);
+  assert.equal(c.parcalar.length, 3); assert.equal(c.parcalar[1].h, 7.5); assert.equal(c.parcalar[1].pts.length, 6);
+  assert.ok(c.parcalar[2].op === 'sub' && c.parcalar[2].yardimci && /pah/.test(c.parcalar[2].ad), 'baş üstü köşe pahı');
   const R = Math.hypot(...c.parcalar[1].pts[0]); assert.ok(Math.abs(R * Math.sqrt(3) - 18) < 0.01, 'anahtar ağzı 18');
   assert.deepEqual(c.disler.map((x) => [x.yan, x.olcu, x.boy, x.P]), [['dis', 'M12', 40, 1.75]], 'tam dişli');
   assert.equal(c.yazi, 'M12×40'); assert.equal(c.std.aile, 'iso4017'); assert.equal(c.std.standart, 'ISO 4017');
@@ -62,7 +63,7 @@ t('Tarif: baş, lokma, somun deliği, yarıklı pul ve diş bilgisi; standart ya
   const b = H.tarif({ aile: 'iso7380', olcu: 'M6', boy: 16 });
   const top = b.parcalar[0].pts[b.parcalar[0].pts.length - 1];
   assert.ok(Math.abs(top[1] - (16 + 3.3)) < 1e-9, 'bombe tepesi l + k');
-  const ys = b.parcalar[0].pts.slice(4, -1).map((q) => q[1]);
+  const ys = b.parcalar[0].pts.slice(5, -1).map((q) => q[1]);
   assert.ok(ys.every((y, i) => i === 0 || y >= ys[i - 1]), 'bombe kenardan tepeye yükselir');
 });
 
