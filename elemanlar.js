@@ -14,6 +14,7 @@
 // - Ayarlı ayak, tekerlek, sigma profil: tipik katalog ölçüleri (üreticiye göre değişir) — parça kartında belirtilir.
 
 import { ZINCIR, zincirOlcu, zincirCevre } from './disliler.js?v=20261206c';
+import { KABA as KABA_DIS } from './delik.js?v=20261120b';
 
 const PI = Math.PI;
 
@@ -499,7 +500,10 @@ function imbus(olcu, boy, pul) {
   g.ekle(prizma(daire(0, 0, dk / 2 - pah, 40), [alti], y0 + k - ty, y0 + k));            // yuvalı üst kısım
   g.ekle(torna([[dk / 2 - pah, y0 + k - ty], [dk / 2, y0 + k - ty], [dk / 2, y0 + k - pah], [dk / 2 - pah, y0 + k]], 40));   // pah halkası
   g.ekle(torna([[0, y0 - L], [dn / 2 - 0.3, y0 - L], [dn / 2, y0 - L + 0.3], [dn / 2, y0 + 0.01], [0, y0 + 0.01]], 24));   // gövde (uç pahlı)
-  const parcalar = [{ ad: 'ISO 4762 ' + olcu + '×' + L + ' imbus cıvata', rol: 'civata', mat: 'celik', renk: '#4b5563', pos: g.p }];
+  // kozmetik diş: uçtan b = 2d + 12 boyunca (ISO 4762), eksen +Y, uç y0 − L
+  const P = KABA_DIS[olcu], b = Math.min(L, 2 * dn + 12);
+  const disler = P ? [{ yan: 'dis', olcu, d: dn, P, bas: 0, boy: b, r: dn / 2, eks: { o: [0, y0 - L, 0], ax: [0, 1, 0] } }] : [];
+  const parcalar = [{ ad: 'ISO 4762 ' + olcu + '×' + L + ' imbus cıvata', rol: 'civata', mat: 'celik', renk: '#4b5563', pos: g.p, disler }];
   if (pul) parcalar.push({ ad: 'DIN 9021 ' + olcu + ' geniş pul (Ø' + p2 + ')', rol: 'pul', mat: 'celik', renk: '#cbd5e1', pos: torna(halka(p1 / 2, p2 / 2, 0, ph), 40).p, ayri: true });
   return {
     parcalar,

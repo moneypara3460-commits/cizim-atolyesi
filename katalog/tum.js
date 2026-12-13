@@ -1,7 +1,7 @@
 // Ürün Kataloğu: bütün bölümleri tek arayüzde toplar. Her bölüm modülü aynı fonksiyonları verir
 // (GRUPLAR, AILELER, AILE, olculer, normal, boylar, bilgi, ad, tarif, hacim); burada aile kimliğine göre doğru
 // modüle yönlendirilir. Yeni bölüm: modülü yaz, BOLUMLER'e ekle.
-import * as H from './hirdavat.js?v=20261210c';
+import * as H from './hirdavat.js?v=20261213c';
 import * as R from './rulman.js?v=20261210c';
 import * as P from './profil.js?v=20261211a';
 import * as E from './eleman.js?v=20261211a';

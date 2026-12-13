@@ -662,7 +662,7 @@ await T('Teknik resim: kılavuz deliğin diş yazısı, Ø10 H7 geçme, ISO 2768
 });
 
 /* ---------- C-Standart: standart parça kütüphanesi (vida deliğe oturur, somun B-Rep hacmi, parça listesi) ---------- */
-await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır, baş kademede), lokmayla silinir; ISO 4032 somun hacmi kesin; parça listesi', 'C-Standart', async ({ page }) => {
+await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır, baş kademede), lokmayla silinir; ISO 4032 somun hacmi kesin (köşe pahlı); parça listesi', 'C-Standart', async ({ page }) => {
   await tab(page, 'face');
   let [x, y] = await scrOf(page, [20, 40, 10]);
   await page.mouse.click(x, y);
@@ -700,9 +700,9 @@ await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır
   await page.selectOption('#tabbody select[data-spk="tur"]', 'somun'); await page.selectOption('#tabbody select[data-spk="olcu"]', 'M8');
   await act(page, 'face-std'); await page.waitForTimeout(300);
   await tab(page, 'occt'); await act(page, 'oc-model'); await waitText(page, '#tabbody', /Geçerli katı|Sorunlu/, 120000);
-  // 192 000 + ((√3/2)·13² − 24·4²·sin 7,5°)·6,8 = 192 654,4 mm³
+  // 192 000 + ((√3/2)·13² − 24·4²·sin 7,5°)·6,8 − 2 · köşe pahı (30°, Ø 0,95·s'den; 6,164 mm³) = 192 642,1 mm³
   const tx = (await body(page)).replace(/\s/g, '');
-  expect(/Geçerlikatı/.test(tx) && /192[.,]65/.test(tx), 'somunlu hacim 192,65 cm³: ' + tx.slice(0, 300));
+  expect(/Geçerlikatı/.test(tx) && /192[.,]64/.test(tx), 'somunlu hacim 192,64 cm³: ' + tx.slice(0, 300));
   // rulman ve parça listesi
   await tab(page, 'face');
   [x, y] = await scrOf(page, [20, 40, 10]);

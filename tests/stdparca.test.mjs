@@ -57,19 +57,30 @@ t('4) vida tarifi: gövde + baş profilinin hacmi, lokma altıgeni ve yerleri', 
   const tr = S.tarif({ tur: 'vida', olcu: 'M8', boy: 30 });
   const [body, sock] = tr.parcalar;
   assert.equal(tr.ad, 'ISO 4762 M8×30');
-  near(revolveVol(body.pts), PI * 16 * 30 + PI * 6.5 * 6.5 * 8, 1e-6, 'gövde + baş');
+  // pahlı uç (ISO 4753: 45°, uçta d3 = d − 1,226869·P) ve baş üst kenar kırması (0,08·k) dışında gövde + baş
+  const c = Math.round(((1.226869 * 1.25) / 2) * 1000) / 1000, e = 0.64;   // tarif ölçüleri 0,001 mm yuvarlanır
+  const koni = (r0, r1, h) => (PI * h * (r0 * r0 + r0 * r1 + r1 * r1)) / 3;
+  const beklenen = PI * 16 * (30 - c) + koni(4 - c, 4, c) + PI * 6.5 * 6.5 * (8 - e) + koni(6.5, 6.5 - e, e);
+  near(revolveVol(body.pts), beklenen, 1e-3, 'gövde + baş (pahlı)');
+  assert.deepEqual(body.pts[1], [Math.round((4 - c) * 1000) / 1000, 0], 'uç pahı d3 / 2');
   assert.equal(body.taban, -30);
   assert.ok(sock.yardimci && sock.op === 'sub' && sock.taban === 8 - 4, 'lokma başın üstünden 4 mm');
   near(polyArea(sock.pts), (Math.sqrt(3) / 2) * 36, 0.01, 'altıgen alanı s = 6');
   // karşılıklı kenarlar arası = s
   const ys = sock.pts.map((p) => p[1]); near(Math.max(...ys) - Math.min(...ys), 6, 0.002, 'anahtar ağzı');
-  near(S.hacim({ tur: 'vida', olcu: 'M8', boy: 30 }), PI * 16 * 30 + PI * 42.25 * 8 - (Math.sqrt(3) / 2) * 36 * 4, 1e-6);
+  near(S.hacim({ tur: 'vida', olcu: 'M8', boy: 30 }), revolveVol(body.pts) - (Math.sqrt(3) / 2) * 36 * 4, 1e-6);
 });
 
 t('5) somun, pul, rulman tarifleri ve hacimleri', () => {
   const n = S.tarif({ tur: 'somun', olcu: 'M8' }).parcalar[0];
   assert.equal(n.h, 6.8); near(polyArea(n.pts), (Math.sqrt(3) / 2) * 169, 0.05);
   assert.equal(n.more.length, 1);
+  // köşe pahı: 30° koni, iki yüzde; çıkarılan hacim sayısal integralle, kaba üst sınır: halka hacmi
+  const pah = S.tarif({ tur: 'somun', olcu: 'M8' }).parcalar[1];
+  assert.ok(pah.op === 'sub' && pah.yardimci && pah.mode === 'revolve', 'pah oyuğu');
+  const ph = S.altigenPahHacmi(13);
+  assert.ok(ph > 0 && ph < revolveVol(S.altigenPah(13, 0, 6.8, true, false)), 'pah hacmi halkadan küçük: ' + ph);
+  near(S.hacim({ tur: 'somun', olcu: 'M8' }), ((Math.sqrt(3) / 2) * 169 - PI * 16) * 6.8 - 2 * ph, 1e-9);
   const w = S.tarif({ tur: 'pul', olcu: 'M10' }).parcalar[0];
   assert.deepEqual([w.d, w.di, w.h], [20, 10.5, 2]);
   const b = S.tarif({ tur: 'rulman', olcu: '6204' });

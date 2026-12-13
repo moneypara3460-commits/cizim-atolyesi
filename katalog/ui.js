@@ -1,8 +1,8 @@
 // Ürün Kataloğu penceresi: bölüm → grup → ürün → ölçü / boy → "Çizime ekle". Büyük arama (yazı ya da ses),
 // favoriler ve son kullanılanlar bu cihazda saklanır.
 // api: { ekle(tarif) → void, toast(m) }
-import * as H from './tum.js?v=20261211a';
-import { ara } from './ara.js?v=20261211a';
+import * as H from './tum.js?v=20261213c';
+import { ara } from './ara.js?v=20261213c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KAYIT = 'cizim:katalog';
