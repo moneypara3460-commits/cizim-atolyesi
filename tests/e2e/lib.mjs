@@ -101,13 +101,14 @@ export async function waitReady(page, timeout = 60000) {
 // E2E_SHARD=i/n: testler sırayla n parçaya dağıtılır, bu süreç yalnız i. parçayı koşar (CI'da paralel işler).
 // Testler birbirinden bağımsızdır (her biri kendi tarayıcı bağlamını açar); n parçanın toplamı bütün testlerdir.
 const SHARD = (() => { const m = String(process.env.E2E_SHARD || '').match(/^(\d+)\/(\d+)$/); return m && +m[2] > 1 && +m[1] >= 1 && +m[1] <= +m[2] ? { i: +m[1] - 1, n: +m[2] } : null; })();
-export function createRunner(name) {
+// bolunmez: testleri birbirine bağlı dosyalar (ör. ayakkabi.mjs: proje aç → düzenle → kaydet) bölünmez, tamamı 1. parçada koşar.
+export function createRunner(name, { bolunmez = false } = {}) {
   const res = [];
   let sira = 0;
   return {
     res,
     async test(title, fn, meta = {}) {
-      if (SHARD && (sira++ % SHARD.n) !== SHARD.i) return;
+      if (SHARD && (bolunmez ? SHARD.i !== 0 : (sira++ % SHARD.n) !== SHARD.i)) return;
       const t0 = Date.now();
       if (meta.skip) { res.push({ title, status: 'atlandı', why: meta.skip, ms: 0, area: meta.area }); console.log('SKIP ', title, '—', meta.skip); return; }
       try { await fn(); res.push({ title, status: 'geçti', ms: Date.now() - t0, area: meta.area }); console.log('ok   ', title, `(${Date.now() - t0} ms)`); }
