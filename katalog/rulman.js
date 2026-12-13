@@ -46,6 +46,7 @@ export function ad(o) {
 }
 
 // Bilezik kalınlıkları (görsel model): kesit yüksekliğinin (D − d) / 2 yaklaşık %28'i; kapak bileziklerin arasında.
+const ORT_PAY = 0.05;
 function kesit(d, D, B) {
   const h = (D - d) / 2, t = r3(h * 0.28), kap = r3(Math.min(0.6, B * 0.06));
   return { ic: [d, r3(d + 2 * t)], dis: [r3(D - 2 * t), D], kapak: [r3(d + 2 * t), r3(D - 2 * t)], kap, kapGomme: r3(Math.min(0.3, B * 0.03)) };
@@ -66,8 +67,10 @@ export function tarif(o) {
   const parcalar = [
     { tip: 'tube', op: 'add', d: k.dis[1], di: k.dis[0], h: B, taban: 0, ad: isim },
     { tip: 'tube', op: 'add', d: k.ic[1], di: k.ic[0], h: B, taban: 0, ad: isim + ' · iç bilezik', yardimci: true },
-    { tip: 'tube', op: 'add', d: k.kapak[1], di: k.kapak[0], h: k.kap, taban: k.kapGomme, ad: isim + ' · kapak', yardimci: true },
-    { tip: 'tube', op: 'add', d: k.kapak[1], di: k.kapak[0], h: k.kap, taban: r3(B - k.kapGomme - k.kap), ad: isim + ' · kapak', yardimci: true },
+    // kapak bileziklere ÖRT_PAY kadar gömülür: kapağın yan yüzü bileziğin yüzüyle çakışırsa (eş silindir) CSG çatlak / beyaz
+    // boşluk bırakır. Gömülen kısım bileziğin içinde kaldığından görünüş ve hacim değişmez.
+    { tip: 'tube', op: 'add', d: r3(k.kapak[1] + 2 * ORT_PAY), di: r3(k.kapak[0] - 2 * ORT_PAY), h: k.kap, taban: k.kapGomme, ad: isim + ' · kapak', yardimci: true },
+    { tip: 'tube', op: 'add', d: r3(k.kapak[1] + 2 * ORT_PAY), di: r3(k.kapak[0] - 2 * ORT_PAY), h: k.kap, taban: r3(B - k.kapGomme - k.kap), ad: isim + ' · kapak', yardimci: true },
   ];
   return { parcalar, ad: isim, yazi: n.olcu + ' (Ø' + tf(d) + ' / Ø' + tf(D) + ' × ' + tf(B) + ')', disler: [], std: { tur: 'katalog', aile: a.id, olcu: n.olcu, boy: null, standart: a.std } };
 }

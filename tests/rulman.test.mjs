@@ -41,7 +41,8 @@ t('Tarif: dış bilezik ana parça; iç bilezik ve kapaklar yardımcı; ölçül
     assert.ok(!dis.yardimci && ic.yardimci && k1.yardimci && k2.yardimci);
     assert.equal(dis.d, D); assert.equal(ic.di, d); assert.equal(dis.h, B); assert.equal(ic.h, B);
     assert.ok(ic.d < dis.di, 'bilezikler arasında boşluk');
-    assert.equal(k1.di, ic.d); assert.equal(k1.d, dis.di);
+    // kapak bileziklere 0,05 mm gömülür (eş silindir yüzü CSG'de çatlak bırakmasın)
+    assert.ok(Math.abs(k1.di - (ic.d - 0.1)) < 1e-9 && Math.abs(k1.d - (dis.di + 0.1)) < 1e-9, 'kapak bileziklere gömülü: ' + [k1.di, ic.d, k1.d, dis.di]);
     assert.ok(k1.taban > 0 && k2.taban + k2.h < B && k2.taban > k1.taban + k1.h, 'kapaklar içeride');
     for (const p of tr.parcalar) { assert.equal(p.tip, 'tube'); assert.equal(p.op, 'add'); assert.ok(p.d > p.di && p.h > 0); }
     assert.deepEqual(tr.std, { tur: 'katalog', aile: a, olcu: no, boy: null, standart: 'ISO 15' });

@@ -700,7 +700,7 @@ await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır
   await page.selectOption('#tabbody select[data-spk="tur"]', 'somun'); await page.selectOption('#tabbody select[data-spk="olcu"]', 'M8');
   await act(page, 'face-std'); await page.waitForTimeout(300);
   await tab(page, 'occt'); await act(page, 'oc-model'); await waitText(page, '#tabbody', /Geçerli katı|Sorunlu/, 120000);
-  // 192 000 + ((√3/2)·13² − 24·4²·sin 7,5°)·6,8 − 2 · köşe pahı (30°, Ø 0,95·s'den; 6,164 mm³) = 192 642,1 mm³
+  // 192 000 + ((√3/2)·13² − 24·4²·sin 7,5°)·6,8 − köşe pahları (30°, Ø 0,95·s'den; üst 6,164, alt yüzden 0,02 mm içeride 5,646 mm³) = 192 642,6 mm³
   const tx = (await body(page)).replace(/\s/g, '');
   expect(/Geçerlikatı/.test(tx) && /192[.,]64/.test(tx), 'somunlu hacim 192,64 cm³: ' + tx.slice(0, 300));
   // rulman ve parça listesi

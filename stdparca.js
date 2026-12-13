@@ -68,23 +68,27 @@ export function daire(d, n = 48) {
 export function ucPah(d, P) { const c = r3((d - dKucukDis(d, P)) / 2); return { c, r: r3(d / 2 - c) }; }
 // Altıgen köşe pahı (ISO 4032 / ISO 4017 biçimi): yüzde Ø 0,95·s dairesinden köşeye 30° koni. Çıkarılan dönel halka:
 // alt ve/veya üst yüzde; tek kapalı profil (r, v). y0 / y1: altıgenin alt / üst yüzü (yerel v).
+// Oyuğun yüzü altıgenin yüzüyle çakışırsa (eş düzlem) CSG yüzeyde delik / beyaz boşluk bırakır. Bu yüzden üst yüzde oyuk
+// koninin devamında PAH_PAY kadar yukarı taşar (üstte genelde bir şey yoktur; varsa bile oyuk yalnız köşe halkasındadır);
+// alt yüzde ise PAH_PAY kadar içeride başlar (altındaki parçayı, ör. oturduğu sacı, oymasın). Hacim hesabı buna göre.
+const PAH_PAY = 0.02, KOK3 = Math.sqrt(3);
 export function altigenPah(s, y0, y1, alt = true, ust = true) {
   const ri = r3(0.475 * s), Rc = r3(s / Math.sqrt(3) + 0.05), hc = r3((Rc - ri) * Math.tan(Math.PI / 6)), Ro = r3(Rc + 1);
   const pts = [];
-  if (alt) pts.push([ri, y0], [Ro, y0]); else pts.push([Rc, y0], [Ro, y0]);
-  if (ust) pts.push([Ro, y1], [ri, y1], [Rc, r3(y1 - hc)]); else pts.push([Ro, y1], [Rc, y1]);
+  if (alt) pts.push([r3(ri + KOK3 * PAH_PAY), r3(y0 + PAH_PAY)], [Ro, r3(y0 + PAH_PAY)]); else pts.push([Rc, y0], [Ro, y0]);
+  if (ust) pts.push([Ro, r3(y1 + PAH_PAY)], [r3(ri - KOK3 * PAH_PAY), r3(y1 + PAH_PAY)], [Rc, r3(y1 - hc)]); else pts.push([Ro, y1], [Rc, y1]);
   if (alt) pts.push([Rc, r3(y0 + hc)]);
   return pts;
 }
 // altıgen pahının kestiği hacim (tek yüz): ∫ (altıgen alanı − altıgen ∩ daire(ρ(y))) dy, ρ ri → köşe (Simpson)
-export function altigenPahHacmi(s) {
+export function altigenPahHacmi(s, altYuz = false) {   // altYuz: alt yüz pahı (yüzden PAH_PAY içeride başlar)
   const ri = r3(0.475 * s), Rc = r3(s / Math.sqrt(3) + 0.05), hc = r3((Rc - ri) * Math.tan(Math.PI / 6));
   const a = s / 2, R = s / Math.sqrt(3), H = (Math.sqrt(3) / 2) * s * s;
   const kesisim = (q) => q <= a ? Math.PI * q * q : q >= R ? H : Math.PI * q * q - 6 * (q * q * Math.acos(a / q) - a * Math.sqrt(q * q - a * a));
-  const f = (y) => H - kesisim(ri + (Rc - ri) * y / hc);
-  const N = 4000; let t = f(0) + f(hc);
-  for (let i = 1; i < N; i++) t += (i % 2 ? 4 : 2) * f(hc * i / N);
-  return t * hc / (3 * N);
+  const f = (y) => H - kesisim(ri + (Rc - ri) * y / hc), a0 = altYuz ? PAH_PAY : 0, L = hc - a0;
+  const N = 4000; let t = f(a0) + f(hc);
+  for (let i = 1; i < N; i++) t += (i % 2 ? 4 : 2) * f(a0 + L * i / N);
+  return t * L / (3 * N);
 }
 // dönel profil hacmi (Pappus): ∑ alan · 2π · ağırlık merkezi yarıçapı
 export function donelHacim(pts) {
@@ -138,14 +142,14 @@ export function tarif(opts) {
   return { parcalar: out, ad, yazi, disler, std: { tur: o.tur, olcu: o.olcu, boy: o.tur === 'vida' ? o.boy : null } };
 }
 
-// Kesin hacim (elle): vida = dönel profil − lokma; somun = altıgen − delik − iki yüz pahı; pul / rulman = halka
+// Kesin hacim (elle): vida = dönel profil − lokma; somun = altıgen − delik − üst ve alt yüz pahı; pul / rulman = halka
 export function hacim(opts) {
   const o = normalize(opts);
   if (o.tur === 'vida') {
     const [, , s, t] = VIDA_4762[o.olcu];
     return donelHacim(vidaProfil(o.olcu, o.boy)) - (Math.sqrt(3) / 2) * s * s * t;
   }
-  if (o.tur === 'somun') { const [s, m] = SOMUN_4032[o.olcu], d = parseFloat(o.olcu.slice(1)); return ((Math.sqrt(3) / 2) * s * s - Math.PI * (d / 2) ** 2) * m - 2 * altigenPahHacmi(s); }
+  if (o.tur === 'somun') { const [s, m] = SOMUN_4032[o.olcu], d = parseFloat(o.olcu.slice(1)); return ((Math.sqrt(3) / 2) * s * s - Math.PI * (d / 2) ** 2) * m - altigenPahHacmi(s) - altigenPahHacmi(s, true); }
   if (o.tur === 'pul') { const [d1, d2, h] = PUL_7089[o.olcu]; return (Math.PI / 4) * (d2 * d2 - d1 * d1) * h; }
   const [d, D, B] = RULMAN[o.olcu];
   return (Math.PI / 4) * (D * D - d * d) * B;

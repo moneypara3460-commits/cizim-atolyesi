@@ -80,7 +80,8 @@ t('5) somun, pul, rulman tarifleri ve hacimleri', () => {
   assert.ok(pah.op === 'sub' && pah.yardimci && pah.mode === 'revolve', 'pah oyuğu');
   const ph = S.altigenPahHacmi(13);
   assert.ok(ph > 0 && ph < revolveVol(S.altigenPah(13, 0, 6.8, true, false)), 'pah hacmi halkadan küçük: ' + ph);
-  near(S.hacim({ tur: 'somun', olcu: 'M8' }), ((Math.sqrt(3) / 2) * 169 - PI * 16) * 6.8 - 2 * ph, 1e-9);
+  near(S.hacim({ tur: 'somun', olcu: 'M8' }), ((Math.sqrt(3) / 2) * 169 - PI * 16) * 6.8 - ph - S.altigenPahHacmi(13, true), 1e-9);
+  assert.ok(S.altigenPahHacmi(13, true) < ph, 'alt yüz pahı yüzden içeride başlar');
   const w = S.tarif({ tur: 'pul', olcu: 'M10' }).parcalar[0];
   assert.deepEqual([w.d, w.di, w.h], [20, 10.5, 2]);
   const b = S.tarif({ tur: 'rulman', olcu: '6204' });
