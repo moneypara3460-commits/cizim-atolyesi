@@ -18,7 +18,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261211e';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261213c';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -66,15 +66,15 @@ import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import * as STD from './stdparca.js?v=20261213c';
-import * as DIS from './dis.js?v=20261120b';
+import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261213c';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
-import * as ELM from './elemanlar.js?v=20261206f';
-import { openElemanlar } from './eleman-ui.js?v=20261206f';
+import * as ELM from './elemanlar.js?v=20261213c';
+import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261213c';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
@@ -1569,11 +1569,14 @@ function disKabuk(p, t) {
   g.setIndex(idx);
   let base = matFor(p.color, p); if (Array.isArray(base)) base = base[0];
   const m = new THREE.Mesh(g, disKabukMat(base, t.yan !== 'dis'));
-  m.quaternion.copy(partQuat(p)); m.position.set(pos0(p.x), pos0(p.y), pos0(p.z));
+  const eq = disEksQuat(t);
+  m.quaternion.copy(partQuat(p)).multiply(eq);
+  m.position.copy(toWorld(p, t.eks ? new THREE.Vector3(...t.eks.o) : new THREE.Vector3()));
   m.renderOrder = 1;
   return m;
 }
-const pos0 = (v) => pos(v);
+// diş ekseni parçanın ekseni değilse (hazır eleman): +Y'den verilen yöne dönüş
+const disEksQuat = (t) => t.eks ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...t.eks.ax).normalize()) : new THREE.Quaternion();
 function drawThreadLines(vis) {
   threadLines = null; threadShells = null;
   const seg = [], kab = new THREE.Group();
@@ -1581,7 +1584,8 @@ function drawThreadLines(vis) {
     for (const t of DIS.parcaDisleri(p)) {
       try { kab.add(disKabuk(p, t)); } catch (e) { /* görünüş kabuğu kurulamazsa yalnız helis çizgisi */ }
       const r = t.r + (t.yan === 'dis' ? 0.04 : -0.04);
-      const pts = DIS.helis(r, t.y0, t.y1, t.P).map(([x, y, z]) => toWorld(p, new THREE.Vector3(x, y, z)));
+      const eq = disEksQuat(t), eo = t.eks ? new THREE.Vector3(...t.eks.o) : new THREE.Vector3();
+      const pts = DIS.helis(r, t.y0, t.y1, t.P).map(([x, y, z]) => toWorld(p, new THREE.Vector3(x, y, z).applyQuaternion(eq).add(eo)));
       for (let i = 1; i < pts.length; i++) seg.push(pts[i - 1], pts[i]);
     }
   }
@@ -4615,8 +4619,9 @@ DTR.ucgenleyiciVer((d, h) => THREE.ShapeUtils.triangulateShape(d.map(([x, y]) =>
 function elemanEkle(o, yer = null, sessiz = false) {
   let e;
   try { e = ELM.eleman(o); } catch (err) { console.error(err); if (!sessiz) toast('Eleman üretilemedi'); return null; }
+  let yerM = null;
   if (yer) {
-    const M = new THREE.Matrix4().makeRotationZ((+yer.rz || 0) * RAD).multiply(new THREE.Matrix4().makeRotationY((+yer.ry || 0) * RAD)).multiply(new THREE.Matrix4().makeRotationX((+yer.rx || 0) * RAD));
+    const M = yerM = new THREE.Matrix4().makeRotationZ((+yer.rz || 0) * RAD).multiply(new THREE.Matrix4().makeRotationY((+yer.ry || 0) * RAD)).multiply(new THREE.Matrix4().makeRotationX((+yer.rx || 0) * RAD));
     M.premultiply(new THREE.Matrix4().makeTranslation(+yer.x || 0, +yer.y || 0, +yer.z || 0));
     const v = new THREE.Vector3();
     for (const q of e.parcalar) { const P = q.pos; for (let j = 0; j < P.length; j += 3) { v.set(P[j], P[j + 1], P[j + 2]).applyMatrix4(M); P[j] = v.x; P[j + 1] = v.y; P[j + 2] = v.z; } }
@@ -4638,6 +4643,13 @@ function elemanEkle(o, yer = null, sessiz = false) {
     const p = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: c[0] + dx, y: k.min[1] - minY, z: c[2], h: Math.max(k.max[1] - k.min[1], 0.01), mk: key, name: q.ad };
     if (q.renk) p.color = q.renk;
     if (q.mat) p.mat = q.mat;
+    if (Array.isArray(q.disler) && q.disler.length) p.threads = q.disler.map((t) => {
+      // diş ekseni de elemanla aynı yer değiştirmeden geçer; parçanın yerel çerçevesi: kutu merkezi, tabanı y = 0 (place: +h/2)
+      const o = new THREE.Vector3(...t.eks.o), ax = new THREE.Vector3(...t.eks.ax);
+      if (yerM) { o.applyMatrix4(yerM); ax.transformDirection(yerM); }
+      const r6 = (v) => Math.round(v * 1e6) / 1e6;
+      return { ...t, eks: { o: [r6(o.x - c[0]), r6(o.y - c[1] + p.h / 2), r6(o.z - c[2])], ax: [r6(ax.x), r6(ax.y), r6(ax.z)] } };
+    });
     if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ...(o.dis > 0 ? { dis: +o.dis } : {}), ...(o.delik > 0 ? { delik: +o.delik } : {}), ad: e.bilgi.ad }; }
     else if (!q.ayri) Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     // bağlantı takımı (cıvata, somun) elemanın parçası değildir: montajda ayrı adımda takılır, ayrı satın alınır
@@ -6203,7 +6215,7 @@ function drawSheetThreads(g, views, bb, L, K) {
   g.save(); g.strokeStyle = '#111';
   for (const p of parts) {
     if (p.hidden) continue;
-    const ths = DIS.parcaDisleri(p);
+    const ths = DIS.parcaDisleri(p).filter((t) => !t.eks);   // hazır elemanın dişi (eğik eksen) resimde gösterilmez
     if (!ths.length) continue;
     const ax = new THREE.Vector3(0, 1, 0).applyQuaternion(partQuat(p)).normalize();
     const plen = p.type === 'sketch' ? Math.max(...(p.pts || [[0, 0]]).map((q) => q[1])) : clamp(p.h);

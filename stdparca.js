@@ -12,7 +12,7 @@
 //   6200–6204, 6300–6304), igus (6002–6005, 6202–6205, 6302–6305). 6306 doğrulanamadığı için yok.
 
 import { KABA } from './delik.js?v=20261120b';
-import { vidaDisBoyu, dKucukDis } from './dis.js?v=20261120b';
+import { vidaDisBoyu, dKucukDis } from './dis.js?v=20261213c';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const tf = (v) => String(r3(v)).replace('.', ',');

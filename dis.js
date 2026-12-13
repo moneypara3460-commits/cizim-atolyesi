@@ -51,7 +51,10 @@ export function parcaDisleri(p) {
     const t = disSan(raw);
     if (!t) continue;
     const r = raw.r > 0 ? +raw.r : yuzR(t.yan) || (t.yan === 'dis' ? t.d / 2 : dKucukIc(t.d, t.P) / 2);
-    out.push({ yan: t.yan, d: t.d, P: t.P, y0: t.bas, y1: t.bas + t.boy, r, ad: disAdi(t) });
+    // hazır makine elemanlarının dişi: parçanın kendi ekseni yerine verilen eksen (o başlangıç, ax yön; parça yerel çerçevesinde)
+    const v3 = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(+x)) ? a.map(Number) : null;
+    const eks = raw.eks && v3(raw.eks.o) && v3(raw.eks.ax) && Math.hypot(...raw.eks.ax) > 1e-9 ? { o: v3(raw.eks.o), ax: v3(raw.eks.ax) } : null;
+    out.push({ yan: t.yan, d: t.d, P: t.P, y0: t.bas, y1: t.bas + t.boy, r, ad: disAdi(t), ...(eks ? { eks } : {}) });
   }
   const th = p.hole && p.hole.thread;
   if (th && p.type === 'cylinder' && +p.h > 1) {

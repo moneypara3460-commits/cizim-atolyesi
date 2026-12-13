@@ -6,7 +6,7 @@
 // Yerel eksen: y yukarı; y = 0 oturma yüzeyi (vida başının altı / somunun ve pulun alt yüzü).
 import * as STD from '../stdparca.js?v=20261213c';
 import { KABA } from '../delik.js?v=20261120b';
-import { vidaDisBoyu } from '../dis.js?v=20261120b';
+import { vidaDisBoyu } from '../dis.js?v=20261213c';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const tf = (v) => String(r3(v)).replace('.', ',');
@@ -183,6 +183,7 @@ export function tarif(o) {
     const [s, m] = t;
     yazi = n.olcu + ' (s ' + tf(s) + ', ' + (a.id === 'iso7040' ? 'h ' : 'm ') + tf(m) + ')';
     out.push({ tip: 'sketch', op: 'add', mode: 'extrude', plane: 'top', pts: altigen(s), more: [daire(d)], h: m, taban: 0, ad: isim });
+    if (a.id === 'iso7040') out.push({ tip: 'sketch', op: 'sub', mode: 'revolve', pts: STD.altigenPah(s, 0, m, true, false), taban: 0, ad: isim + ' · pah', yardimci: true });   // naylon başlıklı üst yüz pahsız
     if (a.id === 'iso4035') out.push({ tip: 'sketch', op: 'sub', mode: 'revolve', pts: STD.altigenPah(s, 0, m), taban: 0, ad: isim + ' · pah', yardimci: true });
     disler = somunDis(m);
   } else if (a.id === 'iso7089') {
@@ -212,7 +213,7 @@ export function hacim(o) {
   if (a.id === 'iso4017') return STD.donelHacim([[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l], [0, l]]) + hex(t[0]) * t[1] - STD.altigenPahHacmi(t[0]);
   if (a.id === 'din975') return STD.donelHacim(dinProfil(d, l, u));
   if (a.id === 'iso4035') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - 2 * STD.altigenPahHacmi(t[0]);
-  if (a.id === 'iso7040') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1];
+  if (a.id === 'iso7040') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - STD.altigenPahHacmi(t[0]);
   if (a.id === 'iso7093') return (Math.PI / 4) * (t[1] ** 2 - t[0] ** 2) * t[2];
   return null;
 }
