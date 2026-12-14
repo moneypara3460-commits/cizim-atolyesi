@@ -65,10 +65,18 @@ jobs:
             reports-perf.log
           if-no-files-found: warn
 
+  # Uçtan uca testler 4 paralel işe bölünür (E2E_SHARD=i/4, tests/e2e/lib.mjs): her iş testlerin dörtte birini koşar,
+  # dört işin toplamı bütün testlerdir. Biri kırmızıysa CI kırmızıdır.
   e2e:
-    name: Tarayıcı uçtan uca (Chromium, emülasyon)
+    name: Tarayıcı uçtan uca (Chromium, emülasyon) ${{ matrix.parca }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [1, 2, 3, 4]
+    env:
+      E2E_SHARD: ${{ matrix.parca }}/4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -153,7 +161,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-raporlari
+          name: e2e-raporlari-${{ matrix.parca }}
           path: |
             reports/
             reports-e2e.log
@@ -203,10 +211,16 @@ jobs:
 
   # Yayın derlemesi (kod koruma): dist/ = küçültülmüş + karıştırılmış kod. Kaynak değişmez.
   # Derlenmiş kodun kaynakla aynı çalıştığı, aynı birim ve uçtan uca testlerle dist/ üzerinde denetlenir.
+  # Derleme ~20 sn; her paralel iş kendi derler, derlenmiş kodda uçtan uca testlerin dörtte birini koşar.
+  # Birim + OCCT testleri ve dist/ yüklemesi yalnız 1. işte.
   yayin-derlemesi:
-    name: Yayın derlemesi (küçültme + karıştırma) ve derlenmiş kodda testler
+    name: Yayın derlemesi (küçültme + karıştırma) ve derlenmiş kodda testler ${{ matrix.parca }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -220,6 +234,7 @@ jobs:
       - name: Derle (testlerle birlikte)
         run: node tools/build.mjs --obfuscate --with-tests
       - name: Derlenmiş kodda birim + OCCT testleri
+        if: matrix.parca == 1
         working-directory: dist
         run: node tests/run-all.mjs 2>&1 | tee ../reports-dist-unit.log
         shell: bash -o pipefail {0}
@@ -232,9 +247,11 @@ jobs:
       - name: Derlenmiş kodda uçtan uca testler
         working-directory: dist
         env:
+          E2E_SHARD: ${{ matrix.parca }}/4
           E2E_LIBS: ${{ github.workspace }}/.e2e-libs/node_modules
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
         run: |
+          set -e
           node tests/e2e/run.mjs
           E2E_UI=yeni node tests/e2e/run.mjs
           node tests/e2e/hesap.mjs
@@ -245,10 +262,10 @@ jobs:
           node tests/e2e/csp.mjs
         shell: bash -o pipefail {0}
       - name: Derlemeyi yükle (yalnız uygulama dosyaları)
-        if: success()
+        if: success() && matrix.parca == 1
         run: rm -rf dist/tests dist/supabase dist/reports
       - name: dist/ yükle
-        if: success()
+        if: success() && matrix.parca == 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cizim-atolyesi-dist

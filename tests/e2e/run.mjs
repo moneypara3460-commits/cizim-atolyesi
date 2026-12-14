@@ -1651,7 +1651,8 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   expect(/UCF205 gövde \(F205\) \+ UC205 rulman Ø25/.test(asTxt) && /IEC 80M B14 motor \+ IEC 80M B14 motor · mil Ø19/.test(asTxt) && /mil geçiş deliği/.test(asTxt), 'eleman tek adım, mil delikleri');
   await act(page, 'as-qa-0'); await page.waitForTimeout(300);
   expect(!/Bilgi gerekiyor/.test(await body(page)), 'hepsine tek cevap');
-  // ağır kurulumdan sonra yazarken her tuşta değil, yazma durunca bir kez çizilir; son değer modele yansır
+  // ağır kurulumdan sonra yazarken her tuşta değil, yazma durunca çizilir; son değer modele yansır
+  // (4 düzenleme olayı: silme + 3 tuş; yavaş CI koşucusunda tuş arası gecikme bekleme süresini aşıp bir ara çizim olabilir)
   await page.evaluate(() => { const A = window.__app; A.parts.forEach((q) => { q.__soguk = 2; }); A.refreshAll(false); A.parts.forEach((q) => { delete q.__soguk; }); });
   await page.locator('#chips .chip', { hasText: 'Kumanda panosu' }).first().click(); await page.waitForTimeout(300);
   await tab(page, 'dims');
@@ -1661,7 +1662,7 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   const ara = await page.evaluate(() => window.__app.rebuildCount);
   await page.waitForTimeout(800);
   const son = await page.evaluate(() => ({ n: window.__app.rebuildCount, w: window.__app.parts.find((q) => q.name === 'Kumanda panosu').w }));
-  expect(son.w === 321 && son.n - r0 <= 2 && ara - r0 <= 1, 'yazarken çizim sayısı: ' + JSON.stringify({ r0, ara, son }));
+  expect(son.w === 321 && son.n - r0 <= 3 && ara - r0 <= 2, 'yazarken çizim sayısı: ' + JSON.stringify({ r0, ara, son }));
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 

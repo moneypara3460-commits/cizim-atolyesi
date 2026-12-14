@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { startServer, launch, createRunner, expect, ROOT } from './lib.mjs';
 import { parseDXF } from '../../cad2d-geom.js';
 
-const R = createRunner('ayakkabi');
+const R = createRunner('ayakkabi', { bolunmez: true }); // testler sırayla aynı projeyi kullanır
 const OUT = path.join(ROOT, 'reports'); fs.mkdirSync(OUT, { recursive: true });
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ayk-e2e-'));
 const has = (cmd, args = ['--version']) => { try { execFileSync(cmd, args, { stdio: 'ignore' }); return true; } catch (e) { return e.code !== 'ENOENT'; } };
