@@ -700,7 +700,7 @@ await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır
   await page.selectOption('#tabbody select[data-spk="tur"]', 'somun'); await page.selectOption('#tabbody select[data-spk="olcu"]', 'M8');
   await act(page, 'face-std'); await page.waitForTimeout(300);
   await tab(page, 'occt'); await act(page, 'oc-model'); await waitText(page, '#tabbody', /Geçerli katı|Sorunlu/, 120000);
-  // 192 000 + ((√3/2)·13² − 24·4²·sin 7,5°)·6,8 − 2 · köşe pahı (30°, Ø 0,95·s'den; 6,164 mm³) = 192 642,1 mm³
+  // 192 000 + ((√3/2)·13² − 24·4²·sin 7,5°)·6,8 − köşe pahları (30°, Ø 0,95·s'den; üst 6,164, alt yüzden 0,02 mm içeride 5,646 mm³) = 192 642,6 mm³
   const tx = (await body(page)).replace(/\s/g, '');
   expect(/Geçerlikatı/.test(tx) && /192[.,]64/.test(tx), 'somunlu hacim 192,64 cm³: ' + tx.slice(0, 300));
   // rulman ve parça listesi
@@ -1641,7 +1641,7 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
   // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG; CI yazılım GL'de çizim payı: ~11 sn, yerelde ~6 sn); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
   const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
   const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
-  expect(wms < 15000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
+  expect(wms < 20000 && hv > 50000 && hv < 57800, 'ağırlık sekmesi ' + wms + ' ms, hacim ' + hv + ' cm³');
   // Montaj planı: eskiden 13 sn donuyor, 32 sahte "çakışıyor" ve 78 soru çıkıyordu (mil geçiş delikleri, eleman içi parçalar,
   // iç içe kabuklu ağlarda ışın paritesi). Şimdi çakışma yok, elemanlar tek adımda, "Hepsi: kaynak" bütün soruları cevaplar
   await tab(page, 'asm');

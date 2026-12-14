@@ -4,7 +4,7 @@
 // yalnız ölçü değerleri (anma ölçüleri ya da en büyük değerler) kullanılır. Marka / logo yoktur.
 // Tarif biçimi stdparca.js ile aynıdır: { parcalar: [{ tip, op, mode, pts, more, h, taban, ad, yardimci }], ad, yazi, disler, std }.
 // Yerel eksen: y yukarı; y = 0 oturma yüzeyi (vida başının altı / somunun ve pulun alt yüzü).
-import * as STD from '../stdparca.js?v=20261213c';
+import * as STD from '../stdparca.js?v=20261213d';
 import { KABA } from '../delik.js?v=20261120b';
 import { vidaDisBoyu } from '../dis.js?v=20261213c';
 
@@ -212,8 +212,8 @@ export function hacim(o) {
   const u = STD.ucPah(d, KABA[n.olcu]);
   if (a.id === 'iso4017') return STD.donelHacim([[0, 0], [u.r, 0], [d / 2, u.c], [d / 2, l], [0, l]]) + hex(t[0]) * t[1] - STD.altigenPahHacmi(t[0]);
   if (a.id === 'din975') return STD.donelHacim(dinProfil(d, l, u));
-  if (a.id === 'iso4035') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - 2 * STD.altigenPahHacmi(t[0]);
-  if (a.id === 'iso7040') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - STD.altigenPahHacmi(t[0]);
+  if (a.id === 'iso4035') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - STD.altigenPahHacmi(t[0]) - STD.altigenPahHacmi(t[0], true);
+  if (a.id === 'iso7040') return (hex(t[0]) - Math.PI * (d / 2) ** 2) * t[1] - STD.altigenPahHacmi(t[0], true);
   if (a.id === 'iso7093') return (Math.PI / 4) * (t[1] ** 2 - t[0] ** 2) * t[2];
   return null;
 }
