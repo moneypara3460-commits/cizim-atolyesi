@@ -3,8 +3,10 @@
 # Raporlar (JSON, ekran görüntüleri, günlükler) her durumda (başarısız olsa da) yüklenir.
 name: Testler
 
+# push yalnız main'de: PR dalları pull_request ile test edilir (aynı commit iki kez koşup 20 iş sınırında kuyruğa girmesin)
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
