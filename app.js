@@ -40,7 +40,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261216b';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216c';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261216b';
+import * as STD from './stdparca.js?v=20261216c';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216b';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216c';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261216b';
+import { openKatalog } from './katalog/ui.js?v=20261216c';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261216b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216c'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -4604,6 +4604,18 @@ function faceStdPart() {
 }
 // Standart parça tarifini (stdparca / Ürün Kataloğu) seçili yüzeye koyar; delik ağzı yakınsa deliğin eksenine ortalar.
 // basliVida: kademeli delikte başı kademenin tabanına oturt
+// Tarifte yana yatık parça (rz: yerel z ekseni çevresinde derece; x: tabanın yerel yatay kaydırması) yüzeye yerleşirken:
+// yüzün çerçevesi × parçanın yerel dönüşü; taban noktası yüz çerçevesinde (x, taban, 0)
+function tarifYuzYeri(sp) {
+  const qF = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), face.normal);
+  const q = qF.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, (sp.rz || 0) * RAD, 'XYZ')));
+  const p = face.point.clone().add(new THREE.Vector3(sp.x || 0, sp.taban, 0).applyQuaternion(qF));
+  const [rx, ry, rz] = quatToEulerXYZ([q.x, q.y, q.z, q.w]);
+  const r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
+  return { x: r4(p.x), y: r4(p.y), z: r4(p.z), rx, ry, rz };
+}
+// tarif parçasının en alt noktası (yerel y): yana yatık (rz ±90) silindirde eksen yüksekliği − yarıçap
+const tarifAlt = (sp) => (sp.rz && sp.tip !== 'sketch' ? sp.taban - sp.d / 2 : sp.taban);
 function faceTarifEkle(t, basliVida) {
   if (!face) return;
   const snap = holeMouthNear(face.point, face.normal);
@@ -4622,7 +4634,7 @@ function faceTarifEkle(t, basliVida) {
         Object.assign(p, { mode: sp.mode, pts: sp.pts.map((q) => q.slice()) });
         if (sp.mode === 'revolve') { p.plane = 'front'; p.h = 0; } else { p.plane = 'top'; p.h = sp.h; if (sp.more) p.more = sp.more.map((l) => l.map((q) => q.slice())); }
       } else Object.assign(p, { d: sp.d, di: sp.di, h: sp.h });
-      Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad }, faceTransform(0, 0, -sp.taban));
+      Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad }, sp.x || sp.rz ? tarifYuzYeri(sp) : faceTransform(0, 0, -sp.taban));
       if (!main) { main = p; if (t.std) p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
       else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
       parts.push(p);
@@ -4701,7 +4713,7 @@ function hazirCokluEkle(o, yer, yerler) {
 }
 function stdSerbestEkle(o) { tarifEkle(STD.tarif(o)); }
 function tarifEkle(t) {
-  const kay = -Math.min(...t.parcalar.map((sp) => sp.taban));   // en alt nokta zemine
+  const kay = -Math.min(...t.parcalar.map(tarifAlt));   // en alt nokta zemine
   const dx = besideModel(0);
   commit();
   let main = null;
@@ -4711,7 +4723,7 @@ function tarifEkle(t) {
       Object.assign(p, { mode: sp.mode, pts: sp.pts.map((q) => q.slice()) });
       if (sp.mode === 'revolve') { p.plane = 'front'; p.h = 0; } else { p.plane = 'top'; p.h = sp.h; if (sp.more) p.more = sp.more.map((l) => l.map((q) => q.slice())); }
     } else Object.assign(p, { d: sp.d, di: sp.di, h: sp.h });
-    Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad, x: dx, y: sp.taban + kay, z: 0, rx: 0, ry: 0, rz: 0 });
+    Object.assign(p, { r: 0, c: 0, tp: 0, name: sp.ad, x: dx + (sp.x || 0), y: sp.taban + kay, z: 0, rx: 0, ry: 0, rz: sp.rz || 0 });
     if (!main) { main = p; if (t.std) p.std = { ...t.std, yazi: t.yazi }; if (t.disler.length) p.threads = t.disler.map((x) => ({ ...x })); }
     else Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     parts.push(p);
@@ -7529,7 +7541,7 @@ prodCmd('report.weld', 'Kaynak raporu (PDF)', 'Weld report (PDF)', ['kaynak rapo
 prodCmd('report.assembly', 'Montaj raporu (PDF)', 'Assembly report (PDF)', ['montaj raporu', 'montaj sırası'], ['assembly report'], () => pressInTab('asm', ['as-pdf', 'as-go']));
 prodCmd('report.meka', 'Mekatronik raporu (PDF)', 'Mechatronics report (PDF)', ['mekatronik raporu'], ['mechatronics report'], () => pressInTab('meka', ['mk-bompdf', 'mk-pdf'], 'Mekatronik sekmesinde bir hesap kartı doldur'));
 // yeni araçlar: katalog, makine elemanları, telefonla ölçüm, iş emri (tek harfli tuşlar yalnız çizim alanı seçiliyken)
-prodCmd('tool.katalog', 'Ürün Kataloğu', 'Product catalog', ['katalog', 'ürün kataloğu', 'standart parça kataloğu'], ['catalog', 'product catalog'], () => clickAct('katalog'), { tr: 'Cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring, pnömatik silindir (U)', en: 'Standard parts (U)' }, ['U']);
+prodCmd('tool.katalog', 'Ürün Kataloğu', 'Product catalog', ['katalog', 'ürün kataloğu', 'standart parça kataloğu'], ['catalog', 'product catalog'], () => clickAct('katalog'), { tr: 'Cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring, pnömatik silindir, valf ve rakor (U)', en: 'Standard parts (U)' }, ['U']);
 prodCmd('tool.elemanlar', 'Makine elemanları', 'Machine elements', ['makine elemanları', 'hazır makine elemanları'], ['machine elements'], () => clickAct('elemanlar'), { tr: 'Motor, redüktör, yataklı rulman, sigma profil, ayak, teker (E)', en: 'Motor, gearbox, bearing unit (E)' }, ['E']);
 prodCmd('tool.cetvel', 'Telefon cetveli', 'Phone ruler', ['cetvel', 'telefon cetveli', 'su terazisi', 'açı ölçer'], ['ruler', 'level'], () => clickAct('cetvel'), { tr: 'Su terazisi, açı ölçer, ekran cetveli, fotoğraftan ölçü (T)', en: 'Level, protractor, ruler (T)' }, ['T']);
 prodCmd('tool.titresim', 'Titreşim ölçümü', 'Vibration measurement', ['titreşim ölç', 'titreşim ölçümü', 'rezonans', 'rezonans avcısı'], ['vibration', 'resonance'], () => clickAct('cetvel-titresim'), { tr: 'Telefonun ivme sensörüyle doğal frekans ve devir katları (R)', en: 'Natural frequency with the phone sensor (R)' }, ['R']);

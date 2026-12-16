@@ -1,7 +1,8 @@
 // Ürün Kataloğu araması (saf fonksiyon): atölye dilindeki kısa yazıyı anlar — "m8 alyan 30", "havşa m6x20",
 // "fiberli somun 10", "geniş pul m12". Ölçü (M8 / 8) ve boy (30 ya da 8x30) yazıdan ayrılır, aile adı ve
 // eşanlamlılarıyla puanlanır.
-import { AILELER, AILE, olculer, boylar, numaradanAile } from './tum.js?v=20261216b';
+import { AILELER, AILE, olculer, boylar, numaradanAile } from './tum.js?v=20261216c';
+import { tesisatCoz, tesisatOlcuYazili } from './tesisat.js?v=20261216c';
 
 export const katla = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9.×x ]+/g, ' ');
 
@@ -73,6 +74,7 @@ export function ara(q) {
     if (a.grup === 'profil') return profil && a.id === profil.aile ? profil.olcu : olcu;
     if (a.grup === 'eleman') return elemanCoz(a, ham).olcu;
     if (a.grup === 'pnomatik') return mYazili ? null : pnomatikCoz(a, ham).olcu;
+    if (a.grup === 'tesisat') return tesisatCoz(a, q, ham);
     return a.grup !== 'rulman' ? olcu : a.id === rAile ? rulman : mil != null ? olculer(a.id).find((n) => a.tablo[n][0] === mil) || null : null;
   };
   const sonuc = [];
@@ -89,14 +91,16 @@ export function ara(q) {
     if (profil) puan += a.id === profil.aile ? 10 : -10;
     // pnömatik: çap tabloda varsa öne geç ("silindir başlı" vidadan ayırır); diş ölçüsü (M8) yazıldıysa geri çekil
     if (a.grup === 'pnomatik' && puan > 0) puan += mYazili ? -5 : pnomatikCoz(a, ham).olcu ? 4 : 0;
+    if (a.grup === 'tesisat' && puan > 0 && tesisatCoz(a, q, ham)) puan += 4;
     const ao = rOlcu(a);
-    if ((olcu || rulman || mil != null || (profil && profil.olcu)) && !olculer(a.id).includes(ao)) puan -= 5;   // bu ölçü bu ailede yok
+    const yazili = a.grup === 'tesisat' ? tesisatOlcuYazili(q) : olcu || rulman || mil != null || (profil && profil.olcu);
+    if (yazili && !olculer(a.id).includes(ao)) puan -= 5;   // bu ölçü bu ailede yok
     if (puan > 0 || (!sozler.length && !stdNo && ao && olculer(a.id).includes(ao))) sonuc.push({ aile: a.id, puan });
   }
   sonuc.sort((x, y) => y.puan - x.puan || AILELER.indexOf(AILE[x.aile]) - AILELER.indexOf(AILE[y.aile]));
   // boy yalnız o ailede geçerliyse
   const ilk = sonuc[0] && AILE[sonuc[0].aile];
-  const by = ilk && ilk.grup === 'eleman' ? elemanCoz(ilk, ham).boy : ilk && ilk.grup === 'pnomatik' ? pnomatikCoz(ilk, ham).boy : boy;
+  const by = ilk && ilk.grup === 'eleman' ? elemanCoz(ilk, ham).boy : ilk && ilk.grup === 'pnomatik' ? pnomatikCoz(ilk, ham).boy : ilk && ilk.grup === 'tesisat' ? null : boy;
   const gecerliBoy = ilk && by != null && (ilk.serbestBoy ? by >= ilk.serbestBoy[0] && by <= ilk.serbestBoy[1] : boylar(ilk.id, olcu || 'M8').includes(by)) ? by : null;
   return { sonuc, olcu: ilk ? rOlcu(ilk) : olcu, boy: gecerliBoy, ham: { sozler, boy } };
 }

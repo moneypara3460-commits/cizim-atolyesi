@@ -5,7 +5,7 @@ import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
 import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
-import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261216b';
+import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261216c';
 import { aiHata } from '../ai-hata.js?v=20261202a';
 import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
 
