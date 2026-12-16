@@ -164,5 +164,15 @@ t('rapor doğrulayıcı yanlış sözleşme sürümünü ve birimi reddeder', ()
   assert.ok(sapmaRaporuDogrula({ ...r, method: 'tahmin' }).errors.some((e) => e.code === 'BAD_ENUM'));
 });
 
+t('meshResult verilirse rapor aynı sonucu verir (ağ katmanı tekrar koşmaz)', () => {
+  const p = plusX.map((v, i) => (i % 3 === 0 ? v + 0.02 : v));
+  const a = raporJSON(sapmaRaporu(R, p, { coverageRadiusMm: 1.5 }));
+  const pre = sapmaHesapla(R, p);
+  const b = raporJSON(sapmaRaporu(R, p, { coverageRadiusMm: 1.5, meshResult: pre }));
+  assert.deepEqual(a, b);
+  const c = raporJSON(sapmaRaporu(R, p, { coverageRadiusMm: 1.5, meshResult: { d: new Float64Array(2) } }));   // uyumsuz → yok sayılır
+  assert.deepEqual(a, c);
+});
+
 if (fail) { console.log(`\n${fail} test başarısız`); process.exit(1); }
 console.log('\nsapma: hepsi geçti');

@@ -116,13 +116,13 @@ function bvhKur(P, T, nT) {
   return { nodes, order };
 }
 
-const kutuUz2 = (b, x, y, z) => {
+export const kutuUz2 = (b, x, y, z) => {
   const dx = Math.max(b[0] - x, 0, x - b[3]), dy = Math.max(b[1] - y, 0, y - b[4]), dz = Math.max(b[2] - z, 0, z - b[5]);
   return dx * dx + dy * dy + dz * dz;
 };
 
 // Noktaya en yakın üçgen noktası (Ericson, Real-Time Collision Detection 5.1.5). bolge: 0 yüz, 1..3 köşe a/b/c, 4..6 kenar ab/bc/ca
-function enYakinUcgen(P, ia, ib, ic, px, py, pz, out) {
+export function enYakinUcgen(P, ia, ib, ic, px, py, pz, out) {
   const ax = P[ia], ay = P[ia + 1], az = P[ia + 2], bx = P[ib], by = P[ib + 1], bz = P[ib + 2], cx = P[ic], cy = P[ic + 1], cz = P[ic + 2];
   const abx = bx - ax, aby = by - ay, abz = bz - az, acx = cx - ax, acy = cy - ay, acz = cz - az;
   const apx = px - ax, apy = py - ay, apz = pz - az;
@@ -293,8 +293,10 @@ export function kapsamaHesapla(R, points, { radiusMm, spacingMm = null, maxSampl
 //   exactSkipped: OCCT süre bütçesi nedeniyle hesaplanmadı
 // exact: scan/sapma-occt.js kesinUzakliklar() sonucu ({ abs, ambiguous, status }); status yoksa sonlu olmayan değer
 // başarısız sayılır. Uzunluk nokta sayısıyla uyuşmazsa eksik girişler başarısız sayılır.
-export function sapmaRaporu(R, points, { maxDistanceMm = Infinity, coverageRadiusMm = 1, coverageSpacingMm = null, coverageMaxSamples = 200000, exact = null } = {}) {
-  const s = sapmaHesapla(R, points, { maxDistanceMm });
+// meshResult (isteğe bağlı): aynı R, points ve maxDistanceMm ile daha önce alınmış sapmaHesapla sonucu (tekrar hesaplanmaz).
+export function sapmaRaporu(R, points, { maxDistanceMm = Infinity, coverageRadiusMm = 1, coverageSpacingMm = null, coverageMaxSamples = 200000, exact = null, meshResult = null } = {}) {
+  const nP = Math.floor((points?.length || 0) / 3);
+  const s = meshResult && meshResult.d && meshResult.d.length === nP && meshResult.tri && meshResult.face && meshResult.closest ? meshResult : sapmaHesapla(R, points, { maxDistanceMm });
   const N = s.d.length;
   let d = s.d, method = 'mesh', ambiguousSign = 0, ambiguousAbsMaxMm = 0, exactFailed = 0, exactSkipped = 0;
   const amb = new Uint8Array(N);

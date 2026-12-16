@@ -7,6 +7,22 @@
 // Ölçülen hız (bu çalışma ortamı, Node 22, tek iş parçacığı): ~0,13–0,2 ms / nokta (12 yüzlü delikli kutu).
 // Telefonda ayrıca ölçülmeli.
 
+// Tek nokta → şekle (katı, yüz…) kesin uzaklık. Döner { d, q:[x,y,z] } ya da null (başarısız). İstisna fırlatmaz.
+export function occtUzaklik(oc, shape, x, y, z) {
+  let p = null, mv = null, v = null, ex = null, pr = null;
+  try {
+    p = new oc.gp_Pnt(x, y, z); mv = new oc.BRepBuilderAPI_MakeVertex(p); v = mv.Vertex();
+    ex = new oc.BRepExtrema_DistShapeShape(); ex.LoadS1(v); ex.LoadS2(shape);
+    pr = new oc.Message_ProgressRange(); ex.Perform(pr);
+    if (!ex.IsDone() || ex.NbSolution() < 1) return null;
+    const val = ex.Value();
+    if (!Number.isFinite(val) || val < 0) return null;
+    const q = ex.PointOnShape2(1), out = { d: val, q: [q.X(), q.Y(), q.Z()] }; q.delete();
+    return out;
+  } catch (e) { return null; }
+  finally { for (const o of [pr, ex, v, mv, p]) if (o) try { o.delete(); } catch (e) { /* zaten serbest */ } }
+}
+
 export function kesinUzakliklar(K, shape, points, { meshToleranceMm = null, signed = null, budgetMs = Infinity } = {}) {
   const oc = K.oc;
   const n = Math.floor((points?.length || 0) / 3);

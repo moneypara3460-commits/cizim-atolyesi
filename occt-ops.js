@@ -1,6 +1,8 @@
 // OCCT işlemleri: işçi (occt-worker.js) ve testler aynı kodu kullanır.
 // Her işlem düz veri döndürür (Float32Array, metin); OCCT nesneleri işlem sonunda serbest bırakılır.
 
+import { sapmaIsi } from './scan/sapma-is.js?v=20261217a';
+
 const BREP_MAX = 3e6;   // proje içinde saklanacak en büyük B-Rep metni (karakter); üstü yalnız ağ olarak saklanır
 
 function quality(K, s) {
@@ -138,6 +140,8 @@ export async function runOp(K, op, a, ctx = {}) {
       return { target: vA, result: vB, gouge: diff(A, B, vA), residual: diff(B, A, vB), valid: !!(ca.valid && cb.valid), solids: [ca.solids, cb.solids] };
     }
     case 'brep-view': { const s = K.fromBREP(a.brep); return full(K, s); }
+    // Tarama sapma haritası (olcum/1): katıya göre işaretli uzaklık, istatistik, yüz dökümü, kapsama; scan/sapma-is.js
+    case 'deviation': return sapmaIsi(K, a);
     default: throw new Error('Bilinmeyen OCCT işlemi: ' + op);
   }
 }
