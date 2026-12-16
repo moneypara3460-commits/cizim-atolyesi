@@ -64,6 +64,9 @@ export function evaluatePrecisionV1(input) {
       reason('missing','SURFACE_EVIDENCE_REQUIRED','deviation','Yüzey raporu, tolerans ve bütçeli tarama belirsizliği gerekli.');
     else {
       const r=g.deviation;
+      const bound=r.reference.meshDeviation;
+      if(!obj(bound)||bound.boundExceeded!==false||!Number.isSafeInteger(bound.failedSamples)||bound.failedSamples!==0||!Number.isSafeInteger(bound.samples)||bound.samples<=0||!fin(bound.boundMm)||bound.boundMm<0) reason('missing','MESH_BOUND_UNVERIFIED','deviation.reference.meshDeviation','Ağ sapma sınırı veya örnekleme doğrulanmadı.');
+      if(bound?.boundExceeded===true) reason('uncertain','MESH_BOUND_EXCEEDED','deviation.reference.meshDeviation','Gözlenen ağ sapması sınırı aşıldı.');
       if(!obj(cov)||!fraction(cov.ratio)||Math.abs(r.coverage.ratio-cov.ratio)>1e-9) reason('reject','COVERAGE_MISMATCH','coverage','Kapsama raporuyla giriş uyuşmuyor.');
       if(r.method!=='mesh+occt-exact') reason('missing','EXACT_SURFACE_REQUIRED','deviation.method','Kesin CAD uzaklık hesabı gerekli.');
       if(r.uncertaintyContributions.some(c=>!obj(c)||!fin(c.uMm)||c.uMm<0||!str(c.name)||!str(c.basis)||c.basis==='estimate'))
