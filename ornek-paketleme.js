@@ -19,7 +19,7 @@
 import { gearOutline } from './mech.js?v=20261203a';
 import { circlePts } from './logic.js?v=20261204a';
 import { zincirCevre, zincirOlcu } from './disliler.js?v=20261203a';
-import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216g';
+import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216h';
 import { IEC_MOTOR, IEC_B14, NMRV, SERVO, PLANET, KAPLIN } from './elemanlar.js?v=20261213c';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -82,6 +82,17 @@ export function paketlemeMakinesi(P) {
   const plaka = (name, x0, x1, y0, y1, z0, t, delikler, o) => skZ(name, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], delikler, t, z0, o);
   const UCF_JN = { 204: [64, 12], 205: [70, 12], 208: [102, 16] };
   const ucfD = (x, y, olcu, uzun = 0) => { const [J, N] = UCF_JN[olcu], q = []; for (const a of [-1, 1]) for (const b of [-1, 1]) q.push(uzun ? uzunXY(x + a * J / 2, y + b * J / 2, N + uzun, N) : delikXY(x + a * J / 2, y + b * J / 2, N)); return q; };
+  // acil stop (IEC 60947-5-5 tipi mantar başlı, kilitli): sarı etiket halkası Ø60, gövde bileziği, kırmızı mantar Ø40; eksen +Z
+  const acilStop = (x, y, z0, yon = 1) => {
+    const z = (d) => (yon > 0 ? z0 + d : z0 - d);
+    add(P('cylinder', 'add', { name: 'Acil stop etiket halkası (sarı, Ø60)', d: 60, h: 2, x: r3(x), y: r3(y), z: r3(yon > 0 ? z0 : z0 - 2), rx: 90, color: '#facc15' }));
+    add(P('cylinder', 'add', { name: 'Acil stop gövde bileziği Ø28', d: 28, h: 12, x: r3(x), y: r3(y), z: r3(yon > 0 ? z(2) : z(14)), rx: 90, color: '#111827' }));
+    add(P('cone', 'add', { name: 'Acil stop mantar başlığı Ø40 (kırmızı, kilitli)', d: 40, d2: 30, h: 10, x: r3(x), y: r3(y), z: r3(yon > 0 ? z(14) : z(24)), rx: yon > 0 ? 90 : -90, color: '#dc2626' }));
+  };
+  const buton = (ad, x, y, z0, renk) => {   // çerçeveli Ø22 buton, eksen +Z
+    add(P('cylinder', 'add', { name: ad + ' çerçevesi Ø30', d: 30, h: 4, x: r3(x), y: r3(y), z: r3(z0), rx: 90, color: '#d1d5db', mat: 'celik' }));
+    add(P('cylinder', 'add', { name: ad + ' Ø22', d: 22, h: 6, x: r3(x), y: r3(y), z: r3(z0 + 4), rx: 90, color: renk }));
+  };
   // hazır elemanlar (kama, cıvata) burada toplanır, en sonda elemanlara eklenir
   const ekEl = [];
   // DIN 6885-1 paralel kama: [b, h, t1 (mil), t2 (göbek)]
@@ -278,8 +289,8 @@ export function paketlemeMakinesi(P) {
     cZ('Kılavuz ayar mili Ø10', 10, 175, x, 915, s > 0 ? URUN_W / 2 + 5 : -(URUN_W / 2 + 5) - 175, CELIK);
     cZ('Kılavuz ayar topuzu', 40, 18, x, 915, s > 0 ? 200 : -218, SIYAH);
   }
-  B('Acil stop kutusu (besleme)', 60, 40, 60, -2800, 820, 173, { color: '#facc15' });
-  cZ('Acil stop (besleme)', 40, 20, -2800, 850, 193, { color: '#dc2626' });
+  B('Acil stop kutusu (besleme, gri)', 70, 50, 70, -2800, 815, 178, { color: '#9ca3af' });
+  acilStop(-2800, 850, 203);
   B('Ürün sensörü (fotosel)', 30, 30, 30, -880, Y0 + 5, 170, SIYAH);
   B('Fotosel braketi', 30, 17, 5, -880, Y0, 161.5, PAS);
   for (const x of [-2600, -1600]) for (const s of [-1, 1]) B('Besleme ayağı (kutu 40×40)', 40, 40, 740 - 60, x, 60, s * 151.5, PAS);
@@ -367,8 +378,8 @@ export function paketlemeMakinesi(P) {
   // ================= 6) BOYUNA KAYNAK (3 çift makara + dişli kutusu) =================
   // taşıma köprüsü: arka yarı boydan; ön yarı fin yatırma bölgesinde (x 75 … 325) açık
   const xF0 = 75, xF1 = 325;                              // fin yatırma bölgesi (ürün arası boşlukta başlar)
-  B('Taşıma köprüsü (arka yarım)', 710, 77, 3, -65, Y0 - 3, -41.5, PAS);
-  B('Taşıma köprüsü (ön yarım, fin yatırmaya kadar)', xF0 + 420, 77, 3, (xF0 - 420) / 2, Y0 - 3, 41.5, PAS);
+  B('Ürün kayma sacı (arka yarım; film tüpü üstünde kayar, çekiş boyuna kaynak makaralarından)', 710, 77, 3, -65, Y0 - 3, -41.5, PAS);
+  B('Ürün kayma sacı (ön yarım, fin yatırmaya kadar)', xF0 + 420, 77, 3, (xF0 - 420) / 2, Y0 - 3, 41.5, PAS);
   for (const x of [-395, -135, 250]) for (const s of [-1, 1]) if (!(x === 250 && s > 0)) B('Köprü dikmesi', 30, 30, Y0 - 3 - 780, x, 780, s * 60, PAS);
   const rolAd = ['Çekme makarası (tırtıllı, soğuk)', 'Kaynak makarası (ısıtmalı, desenli)', 'Baskı makarası (soğutmalı)'];
   finX.forEach((x, i) => {
@@ -426,7 +437,17 @@ export function paketlemeMakinesi(P) {
       skZ(ad + ' kaynak çenesi (ısıtmalı, ' + (ad === 'Üst' ? 'tırtıklı yüz, ortada bıçak)' : 'tırtıklı yüz, bıçak oluğu)'), k.map(([tt, rr]) => W(tt, rr)), dl, 260, -130, { color: '#9a3412', mat: 'celik' });
     }
   }
-  for (const y of [yJu, yJa]) tZ('Döner kontak (çene ısıtıcısı)', 70, 40, 30, xJ, y, 275, { color: '#475569' });
+  // döner kontak (bilezikli, çene ısıtıcısı ve termokupl): mile sıkmalı dönen göbek, sabit gövde, dönmeyi önleyen kol + pim (yan
+  // plakada / kızakta), gövdeden radyal kablo rakoru ve kablo
+  for (const [y, zP] of [[yJu, 215], [yJa, 170]]) {
+    tZ('Döner kontak sıkma bileziği (dönen)', 56, 40.2, 8, xJ, y, 267, CELIK);
+    tZ('Döner kontak gövdesi (sabit, Ø70)', 70, 40.2, 34, xJ, y, 275, { color: '#475569' });
+    tZ('Döner kontak arka kapağı', 60, 40.2, 4, xJ, y, 309, { color: '#1f2937' });
+    B('Döner kontak dönme önleme kolu', 45, 8, 10, xJ + 35 + 22.5, y - 5, 289, PAS);
+    cZ('Dönme önleme pimi Ø8', 8, 293 - zP, xJ + 72, y, zP, CELIK);
+    cY('Döner kontak kablo rakoru M16', 16, 14, xJ, y + 35, 292, { color: '#111827' });
+    cY('Isıtıcı / termokupl kablosu Ø8', 8, 40, xJ, y + 49, 292, { color: '#111827' });
+  }
   // senkron dişlileri: m4 z40 (eksen arası 160 = 2·Rj)
   const su = { z: 40, ry: 0, eks: 'z' }, sa = { z: 40, ry: 0, eks: 'z' };
   kavrat(sa, su, 90);
@@ -477,10 +498,21 @@ export function paketlemeMakinesi(P) {
     B('En küçük çene aralığı dayaması (M12 ayar vidası, verniye)', 30, 45, 30, 455, 895, s * 192.5, { color: '#fbbf24', mat: 'celik' });
   }
   B('Çene köprüsü 15 mm', 240, 460, 15, xJ, 1260, 0, PAS);
-  B('Hassas basınç regülatörü', 50, 50, 60, xJ, 1275, 0, { color: '#cbd5e1', mat: 'aluminyum' });
-  cZ('Manometre (çene baskısı)', 63, 26, xJ, 1360, 25, { color: '#d4a017' });
   B('Aktarma köprüsü', 68, 300, 3, 504, Y0 - 3, 0, PAS);
-  add(P('frame', 'add', { name: 'Çene koruma kapağı çerçevesi (polikarbonat panel — saydam, çizimde gösterilmez)', fr: 'box', pf: 'k20', fw: 520, fd: 760, fh: 540, x: xJ, y: 780, z: 0, ...PAS }));
+  add(P('frame', 'add', { name: 'Çene koruma kafesi çerçevesi (kutu profil 20×20)', fr: 'box', pf: 'k20', fw: 520, fd: 760, fh: 540, x: xJ, y: 780, z: 0, ...PAS }));
+  // polikarbonat paneller (4 mm, saydam): ön panel menteşeli kapı; yanlarda ürün / film geçiş açıklıkları
+  const PC = { color: '#bfdbfe', saydam: 0.28 };
+  plaka('Polikarbonat kapı 4 mm (ön, menteşeli)', xJ - 239.9, xJ + 239.9, 800.1, 1299.9, 366, 4, [], PC);
+  plaka('Polikarbonat panel 4 mm (arka)', xJ - 239.9, xJ + 239.9, 800.1, 1299.9, -370, 4, [], PC);
+  add(P('box', 'add', { name: 'Polikarbonat panel 4 mm (üst)', w: 479.8, l: 719.8, h: 4, x: xJ, y: 1314, z: 0, ...PC }));
+  skX('Polikarbonat panel 4 mm (giriş yanı, film tüpü açıklıklı)', [[800.1, -359.9], [1299.9, -359.9], [1299.9, 359.9], [800.1, 359.9]], [[[870, -90], [965, -90], [965, 90], [870, 90]]], 4, xJ - 254, PC);
+  skX('Polikarbonat panel 4 mm (çıkış yanı, bant açıklıklı)', [[800.1, -359.9], [1299.9, -359.9], [1299.9, 359.9], [800.1, 359.9]], [[[800.6, -195], [965, -195], [965, 195], [800.5, 195]]], 4, xJ + 250, PC);
+  for (const y of [860, 1240]) { cY('Kafes kapısı menteşe topuzu Ø10', 10, 50, xJ - 250, y - 25, 375, CELIK); B('Menteşe kanadı', 24, 2, 50, xJ - 238, y - 25, 371, CELIK); }
+  cY('Kafes kapısı kolu Ø12', 12, 120, xJ + 215, 990, 395, SIYAH);
+  for (const y of [1000, 1100]) cZ('Kafes kapısı kolu ayağı', 10, 25, xJ + 215, y, 370, SIYAH);
+  B('Kapı sürgüsü gövdesi', 40, 8, 16, xJ + 200, 1270, 374, CELIK);
+  cX('Kapı sürgüsü pimi Ø8', 8, 40, xJ + 190, 1278, 378, CELIK);
+  B('Sürgü karşılığı (çerçevede)', 12, 8, 16, xJ + 248, 1270, 374, CELIK);
   B('Kapak emniyet şalteri', 25, 20, 60, 107.5, 900, 370, { color: '#facc15' });
   // çene köprüsü → yan plakalar: 8 × ISO 4762 M10 × 35 (köprü 15 + plakada 20 diş)
   for (const x of [xJ - 100, xJ - 40, xJ + 40, xJ + 100]) for (const z of [-160, 160]) {
@@ -491,7 +523,7 @@ export function paketlemeMakinesi(P) {
   // ================= 8) ÇIKIŞ BANDI =================
   // yan saclar (3 mm; yatak flanşlarını tam taşır, üstte paket kenar koruması): gergi uzun deliği, tahrik mili Ø26,
   // UCF204 uzun delikleri (gergi yolu 38) ve UCF205 delikleri krokide
-  for (const s of [-1, 1]) plaka('Çıkış bandı yan sacı 3 mm', 505, 2215, 790, 935, s > 0 ? 165 : -168, 3,
+  for (const s of [-1, 1]) plaka('Çıkış bandı yan sacı 3 mm', 505, 2215, 800.5, 935, s > 0 ? 165 : -168, 3,
     [uzunXY(xT0, Y0 - 22, 60, 22), ...ucfD(xT0, Y0 - 22, 204, 38), delikXY(xT1, Y0 - 42, 26), ...ucfD(xT1, Y0 - 42, 205)], PAS);
   const yTk = Y0 - 2 - 20, yTt = Y0 - 2 - 40;   // tambur eksenleri (bant 2 mm)
   cZ('Kuyruk tamburu Ø40', 40, 320, xT0, yTk, -160, CELIK);
@@ -526,8 +558,10 @@ export function paketlemeMakinesi(P) {
     return [[[yb, -zo], [yo, -zo], [yo, zo], [yb, zo]], [[yb + 0.4, -zi], [yi, -zi], [yi, zi], [yb + 0.4, zi]]];
   };
   { const [d, i] = tupKesit(Y0); skX('Film tüpü (içi boş, şekillendirmeden fin yatırmaya)', d, [i], xF0 - xK0, xK0, FILM); }
-  { const [d, i] = tupKesit(Y0 + 0.2); skX('Film tüpü (fin yatık, çeneye kadar)', d, [i], xJ - xF0, xF0, FILM); }
-  for (let n = 1; n <= 7; n++) {
+  const xTupSon = URUN0 + 8 * ADIM + URUN_L;   // çenenin ötesindeki ürünün (henüz kesilmemiş ön paket) arka ucu
+  { const [d, i] = tupKesit(Y0 + 0.2); skX('Film tüpü (fin yatık; çeneden geçer, ön paket henüz kesilmedi)', d, [i], xTupSon - xF0, xF0, FILM); }
+  B('Ön paketin uç kaynağı (önceki çevrimde kesildi, tırtıklı, 2 kat)', 16.2, 2 * (URUN_W / 2 + 1.4), 0.8, xTupSon + 8.1, Y0 + 0.2 + (URUN_H + 1.8) / 2 - 0.4, 0, FILM);
+  for (let n = 1; n <= 8; n++) {
     const x0 = URUN0 + ADIM * n, yb = x0 > xF0 ? Y0 + 0.2 : Y0;
     B('Gofret 120×40×20 (film tüpünde)', URUN_L, URUN_W, URUN_H, x0 + URUN_L / 2, yb + 0.4, 0, URUN);
   }
@@ -540,22 +574,48 @@ export function paketlemeMakinesi(P) {
     add(P('box', 'add', { name: 'Fin yatırma kılavuzu (helis sac, ' + f + '°)', w: r3(fw), l: 2, h: 19, x: r3(x), y: r3(gy - 19 * Math.cos(a)), z: r3(gz + 19 * Math.sin(a)), rx: -f, ...PAS }));
   });
   B('Kılavuz bağlantı lamaı (köprüye kaynaklı)', 290 - (xF1 - fw), 3, 2, (290 + xF1 - fw) / 2, Y0 + 0.1 - 1.4 - 1, -1.5, PAS);
-  B('Fin (yatık)', xJ - xF1, 19, 0.2, (xF1 + xJ) / 2, Y0, 9.5, FILM);
+  B('Fin (yatık)', xTupSon + 16.2 - xF1, 19, 0.2, (xF1 + xTupSon + 16.2) / 2, Y0, 9.5, FILM);
 
   // ================= 10) PANO, HMI, PNÖMATİK =================
   B('Elektrik panosu kolonu', 400, 180, 1700 - 780, 850, 780, -290, PAS);
   B('HMI paneli (dokunmatik)', 320, 50, 230, 850, 1380, -175, { color: '#1f2937' });
   B('HMI ekranı', 280, 3, 180, 850, 1405, -148.5, { color: '#0ea5e9' });
-  cZ('Acil stop halkası', 62, 4, 1000, 1250, -200, { color: '#facc15' });
-  cZ('Acil stop', 40, 22, 1000, 1250, -196, { color: '#dc2626' });
-  for (const [x, c] of [[760, '#16a34a'], [820, '#111827']]) cZ('Buton', 22, 12, x, 1250, -200, { color: c });
-  cX('Ana şalter', 70, 15, 1050, 1300, -290, { color: '#dc2626' });
-  B('Ana şalter kolu', 10, 50, 12, 1072, 1294, -290, { color: '#111827' });
+  acilStop(1000, 1250, -200);
+  buton('Başlat butonu (yeşil)', 760, 1250, -200, '#16a34a'); buton('Durdur butonu (siyah)', 820, 1250, -200, '#111827'); buton('Arıza sıfırla (mavi)', 880, 1250, -200, '#2563eb');
+  // ana şalter (döner tip, kapı kilitli): sarı kare plaka, kırmızı göbek ve tabanca kol; panonun yan yüzünde (eksen +X)
+  B('Ana şalter plakası (sarı 64 × 64)', 3, 64, 64, 1051.5, 1268, -290, { color: '#facc15' });
+  cX('Ana şalter göbeği Ø36', 36, 14, 1053, 1300, -290, { color: '#dc2626' });
+  B('Ana şalter kolu (tabanca)', 18, 14, 58, 1074, 1286, -290, { color: '#dc2626' });
   cY('Işıklı kule tabanı', 40, 40, 1000, 1700, -290, KOYU);
   [['#16a34a', 'yeşil'], ['#f59e0b', 'sarı'], ['#dc2626', 'kırmızı']].forEach(([c, ad], k) => cY('Işıklı kule (' + ad + ')', 60, 50, 1000, 1740 + 50 * k, -290, { color: c }));
-  B('Valf ISO 5599-1 boyut 1 (5/2, yerleşim zarfı)', 51.6, 129, 43, 1127.3, 600, 160, { color: '#334155' });
-  B('Hava şartlandırıcı (filtre-regülatör)', 60, 120, 180, 1131.5, 450, -90, { color: '#cbd5e1', mat: 'aluminyum' });
-  cX('Şartlandırıcı manometresi', 40, 15, 1161.5, 600, -90, { color: '#d4a017' });
+  // 5/2 valf ISO 5599-1 boyut 1 (genişlik 43): alt taban (portlar altta), gövde, iki pilot başı, iki bobin ve DIN 43650 A fişleri
+  {
+    const ALU = { color: '#cbd5e1', mat: 'aluminyum' };
+    B('Valf alt tabanı ISO 5599-1 boyut 1 (P, A, B, R, S portları)', 15, 129, 43, 1109, 600, 160, ALU);
+    B('Valf gövdesi 5/2 (çift bobinli)', 30, 89, 43, 1131.5, 600, 160, { color: '#334155' });
+    for (const sg of [-1, 1]) {
+      B('Valf pilot başı', 30, 20, 43, 1131.5, 600, 160 + sg * 54.5, ALU);
+      B('Valf bobini 22 mm', 28, 30, 30, 1131.5, 606, 160 + sg * 79.5, { color: '#111827' });
+      B('Bobin fişi DIN 43650 A', 27, 27, 30, 1131.5, 636, 160 + sg * 79.5, { color: '#111827' });
+    }
+    [112, 136, 160, 184, 208].forEach((z, i) => cY('Valf portu rakoru (' + 'PABRS'[i] + ')', 14, 12, 1109, 588, z, { color: '#9ca3af', mat: 'celik' }));
+    // şartlandırıcı: filtre-regülatör + yağlayıcı (modüler, giriş / çıkış rakorlu), haznede tahliye
+    for (const [z, ad, sz] of [[-120, 'Filtre-regülatör', 1], [-60, 'Yağlayıcı', 0]]) {
+      B(ad + ' başlığı', 50, 50, 55, 1126.5, 560, z, ALU);
+      cY(ad + ' haznesi Ø44', 44, 85, 1126.5, 475, z, sz ? { color: '#9ca3af', mat: 'aluminyum' } : { color: '#fde68a', saydam: 0.45 });
+      cY(ad + ' hazne bileziği', 50, 10, 1126.5, 545, z, ALU);
+      if (sz) { cY('Filtre-regülatör ayar topuzu Ø40', 40, 25, 1126.5, 615, z, SIYAH); cY('Tahliye vanası', 10, 15, 1126.5, 460, z, { color: '#111827' }); cX('Şartlandırıcı manometresi Ø40', 40, 16, 1151.5, 587, z, { color: '#111827' }); cX('Manometre kadranı', 36, 1, 1167.5, 587, z, { color: '#f8fafc' }); }
+      else cY('Yağ doldurma tapası', 16, 10, 1126.5, 615, z, { color: '#111827' });
+    }
+    B('Modül bağlantı parçası', 40, 10, 40, 1121.5, 567, -90, ALU);
+    cZ('Şartlandırıcı giriş rakoru 1/4', 16, 14, 1126.5, 587, -159, { color: '#9ca3af', mat: 'celik' });
+    cZ('Şartlandırıcı çıkış rakoru 1/4', 16, 14, 1126.5, 587, -35, { color: '#9ca3af', mat: 'celik' });
+    // çene baskısı hassas regülatörü + manometre (eskiden çene köprüsündeydi): pnömatik panoda
+    B('Hassas basınç regülatörü (çene baskısı)', 40, 40, 50, 1121.5, 470, 40, ALU);
+    cY('Hassas regülatör ayar topuzu Ø32', 32, 22, 1121.5, 520, 40, SIYAH);
+    cX('Çene baskısı manometresi Ø40', 40, 16, 1141.5, 495, 40, { color: '#111827' });
+    cX('Manometre kadranı', 36, 1, 1157.5, 495, 40, { color: '#f8fafc' });
+  }
 
   // servo braketleri
   {

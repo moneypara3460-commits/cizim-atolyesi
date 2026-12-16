@@ -95,7 +95,7 @@ t('Zincir, kayış, film: zincir 360 bakla ve dişlilere oturur; kayış 147 di�
   assert.equal(bul(/^Film şeridi 140 mm/).length, 1);
   const tup = bul(/^Film tüpü/);
   assert.equal(tup.length, 2); for (const p of tup) assert.equal(p.more.length, 1, 'içi boş');
-  assert.equal(bul(/^Gofret .*film tüpünde/).length, 7);
+  assert.equal(bul(/^Gofret .*film tüpünde/).length, 8);   // 8.: çenenin ötesinde, henüz kesilmemiş ön pakette
   assert.equal(bul(/^Fin \(yatırılıyor/).length, 5);
 });
 
