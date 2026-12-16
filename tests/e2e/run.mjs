@@ -1744,7 +1744,7 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
     A.parts.forEach((q) => { q.__soguk = 1; }); s = performance.now(); A.refreshAll(false); const soguk = performance.now() - s; A.parts.forEach((q) => { delete q.__soguk; });
     return { tek: Math.round(tek), soguk: Math.round(soguk) };
   });
-  expect(t.tek < 2500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));   // derlenmiş kodlu CI koşucusunda tek parça 1,5–2 sn görüldü (yerelde ~0,4)
+  expect(t.tek < 2500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));   // derlenmiş kodlu CI koşucusunda tek parça 1,6 sn görüldü
   // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG; CI yazılım GL'de çizim payı: ~11 sn, yerelde ~6 sn); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
   const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
   const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
