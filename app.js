@@ -18,7 +18,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216h';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216i';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -40,12 +40,12 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261216h';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216i';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216h';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216i';
 import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
 import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261216h';
+import * as STD from './stdparca.js?v=20261216i';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216h';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216i';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261216h';
+import { openKatalog } from './katalog/ui.js?v=20261216i';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261216h'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216i'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -1287,6 +1287,11 @@ const modelParts = () => parts.filter((p, i) => !p.hidden && (rollTo == null || 
 //   (yalnız yüz yüze değen parçaların ortak yüzü içeride kalır; görünüşü, hacmi ve ağırlığı değiştirmez).
 // - Hazır bileşenler (ağ parçaları: makine elemanları, STEP / tarama, tek parça) montaj gövdesi gibi ayrı kalır, başka parçayla
 //   birleştirilmez (ağır üçgen ağlarını her değişiklikte birleştirmek telefonu kilitliyordu); onları kesen oyma parçaları yine uygulanır.
+// - Montaj kipi (çok parçalı modeller, ör. makine örnekleri): eklemeler hiç birleştirilmez; her parça kendi adasıdır, oyuklar yalnız
+//   kutusu içine giren (önceki) parçaları keser. CAD montajındaki gibi parçalar ayrı gövdedir: görünüş aynı, birleştirmenin
+//   (parça sayısıyla hızla büyüyen) maliyeti yok. Ağırlık / hacim zaten parça parça hesaplanır.
+const MONTAJ_ESIK = 120;   // bu kadar ve daha çok ekleme parçası varsa montaj kipi
+let sonMontajKipi = false;
 const ADA_PAY = 0.01;   // kutular en az bu kadar iç içe girmeli: yalnız değen (yüz yüze oturan) parçalar ayrı ada kalır, kesişen parçalar birleşir
 const kutusu = (geo) => { if (!geo.boundingBox) geo.computeBoundingBox(); return geo.boundingBox.clone(); };
 const degerMi = (a, b) => a.min.x < b.max.x - ADA_PAY && b.min.x < a.max.x - ADA_PAY && a.min.y < b.max.y - ADA_PAY && b.min.y < a.max.y - ADA_PAY && a.min.z < b.max.z - ADA_PAY && b.min.z < a.max.z - ADA_PAY;
@@ -1332,6 +1337,8 @@ function buildResult(useColors) {
     return r;
   };
   const vsay = (b) => b.geometry.attributes.position.count;
+  const montaj = vis.filter((p, i) => !(i > 0 && p.op === 'sub')).length >= MONTAJ_ESIK;
+  sonMontajKipi = montaj;
   let bekleyen = [];   // { b, kutular, a } — henüz adalara katılmamış eklemeler
   // birleştirme bozuk çıkarsa (çakışık / teğet yüzlerde CSG hacmi şişirebiliyor) null: iki gövde ayrı kalır, görünüş aynıdır
   const birlestir = (x, y) => {
@@ -1398,7 +1405,7 @@ function buildResult(useColors) {
       }
       return;
     }
-    if (p.type === 'mesh') { adalar.push({ b, kutular: [box], kap: box, uyeler: [i], bilesen: true, a }); return; }
+    if (p.type === 'mesh' || montaj) { adalar.push({ b, kutular: [box], kap: box, uyeler: [i], bilesen: true, a }); return; }
     // aynı yerde aynı şekil (ör. "+ Silindir"e art arda basılınca üst üste binen kopyalar): birleştirme sonucu değişmez, ama
     // tıpatıp çakışan yüzler CSG'yi hem yavaşlatır hem bozar; sonraki kopya öncekinin yerine geçer (renk de sonrakinin)
     let gk = null;
@@ -1414,7 +1421,10 @@ function buildResult(useColors) {
 }
 // adaları tek geometride yan yana koy (konum + normal; renkli modelde her ada kendi malzeme gruplarıyla)
 function adalarıBirlestir(adalar, useColors) {
-  const mats = [], parcalar = [];
+  // aynı malzeme nesnesi tek yuva (çok adalı montajda yüzlerce kopya yerine); adalar ilk malzemelerine göre sıralanır, ardışık
+  // aynı malzemeli gruplar tek grupta birleşir: çizim çağrısı malzeme sayısı kadar kalır (parça sayısı kadar değil)
+  const mats = [], yuva = new Map(), parcalar = [];
+  const yuvaOf = (m) => { let k = yuva.get(m); if (k == null) { k = mats.length; mats.push(m); yuva.set(m, k); } return k; };
   let toplam = 0;
   for (const { b } of adalar) {
     let g = b.geometry;
@@ -1422,18 +1432,22 @@ function adalarıBirlestir(adalar, useColors) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
     const bm = Array.isArray(b.material) ? b.material : [b.material];
-    const ofs = mats.length; mats.push(...bm);
     // tek malzemeli fırçanın geometri grupları (ör. kutunun 6 yüzü) malzeme sırası değildir: tek grup sayılır
-    const gr = useColors && Array.isArray(b.material) && g.groups && g.groups.length ? g.groups.map((x) => ({ start: x.start, count: Math.min(x.count, n - x.start), mi: ofs + (x.materialIndex || 0) })) : [{ start: 0, count: n, mi: ofs }];
-    parcalar.push({ g, n, gr, own: g !== b.geometry });
+    const gr = useColors && Array.isArray(b.material) && g.groups && g.groups.length ? g.groups.map((x) => ({ start: x.start, count: Math.min(x.count, n - x.start), mi: yuvaOf(bm[x.materialIndex || 0] || bm[0]) })) : [{ start: 0, count: n, mi: yuvaOf(bm[0]) }];
+    parcalar.push({ g, n, gr, own: g !== b.geometry, ilk: gr.length ? gr[0].mi : 0 });
     toplam += n;
   }
+  if (useColors) parcalar.sort((x, y) => x.ilk - y.ilk);
   const P = new Float32Array(toplam * 3), N = new Float32Array(toplam * 3), out = new THREE.BufferGeometry();
-  let o = 0;
+  let o = 0, son = null;
   for (const x of parcalar) {
     P.set(x.g.attributes.position.array.subarray(0, x.n * 3), o * 3);
     N.set(x.g.attributes.normal.array.subarray(0, x.n * 3), o * 3);
-    if (useColors) for (const r of x.gr) if (r.count > 0) out.addGroup(o + r.start, r.count, r.mi);
+    if (useColors) for (const r of x.gr) {
+      if (r.count <= 0) continue;
+      if (son && son.materialIndex === r.mi && son.start + son.count === o + r.start) son.count += r.count;
+      else { out.addGroup(o + r.start, r.count, r.mi); son = out.groups[out.groups.length - 1]; }
+    }
     o += x.n;
     if (x.own) x.g.dispose();
   }
@@ -7711,7 +7725,8 @@ try {
 window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => tarifEkle(t), get disKabuk() { return threadShells ? threadShells.children.length : 0; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
-window.__app.ustaModel = () => ustaModel();   // e2e: usta gözü girdisi (örnek projelerin kritik bulgusu yok mu)
+window.__app.ustaModel = () => ustaModel();
+window.__app.montajKipi = () => sonMontajKipi;   // e2e: çok parçalı model montaj kipinde mi (birleştirmesiz, hızlı)   // e2e: usta gözü girdisi (örnek projelerin kritik bulgusu yok mu)
 
 sunumUygula();   // açılışta arka plan / sunum ayarı uygulanır
 renderPanel();
