@@ -4,7 +4,7 @@
 // Sıkma torku VDI 2230 yaklaşımıyla meka/civata.js'ten (ön gerilme akmanın %90'ı); sınıf ve sürtünme kitapçıkta yazılır.
 // Anahtar ağzı: ISO 4017 cıvata ve ISO 4032 somunun s ölçüsü (iki standartta aynı; stdparca.js tablosu, M3–M24).
 import { dis, onGerilme, tork, SINIF } from './meka/civata.js?v=20261128a';
-import { SOMUN_4032 } from './stdparca.js?v=20261216i';
+import { SOMUN_4032 } from './stdparca.js?v=20261216j';
 
 export const SURT = { 0.1: 'yağlı / MoS₂', 0.14: 'hafif yağlı, galvaniz', 0.2: 'kuru / paslanmaz' };
 const tf = (v, d = 0) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',') : '—');

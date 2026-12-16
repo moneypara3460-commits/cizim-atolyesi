@@ -19,7 +19,7 @@
 import { gearOutline } from './mech.js?v=20261203a';
 import { circlePts } from './logic.js?v=20261204a';
 import { zincirCevre, zincirOlcu } from './disliler.js?v=20261203a';
-import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216i';
+import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216j';
 import { IEC_MOTOR, IEC_B14, NMRV, SERVO, PLANET, KAPLIN } from './elemanlar.js?v=20261213c';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -405,6 +405,18 @@ export function paketlemeMakinesi(P) {
   for (const [a, b] of [[g1, g1b], [g1, i1], [i1, g2], [g2, g2b], [g2, i2], [i2, g3], [g3, g3b], [g3b, pin]]) kavrat(a, b, yon(a, b));
   for (const g of G) disli(g.ad, 2, g.z, g === pin ? 34 : 20, g.bore, g.x, g === pin ? 701 : 715, g.zz, { ry: g.ry, ...(g.z === 40 ? { kama: [6, 2.7], kaci: g.ry * Math.PI / 180 } : g === pin ? { kama: [5, 2.2], kaci: (180 + g.ry) * Math.PI / 180 } : {}) });   // kanal dünyada +X (pinyonda −X)
   for (const x of [(finX[0] + finX[1]) / 2, (finX[1] + finX[2]) / 2]) cY('Ara dişli mili Ø15', 15, 60, x, 700, finZ, CELIK);
+  // boyuna kaynak (ısı) grubu koruma kapağı: makaraların iki yanında 2 mm paslanmaz yan saclar (tabladan kayma sacının altına),
+  // uçlarda fin geçiş yarıklı alın sacları; yanlarda tırtıllı söküm topuzları ve "sıcak yüzey" etiketi
+  {
+    const xa = -375, xb = -20, zK = 80;
+    for (const sg of [-1, 1]) {
+      plaka('Isı grubu kapağı yan sacı 2 mm (sökülebilir)', xa, xb, yTop + 10, Y0 - 3, sg > 0 ? zK : -zK - 2, 2, [], PAS);
+      for (const x of [xa + 60, xb - 60]) cZ('Kapak söküm topuzu (tırtıllı)', 24, 12, x, 840, sg > 0 ? zK + 2 : -zK - 14, SIYAH);
+      plaka('Sıcak yüzey uyarı etiketi', (xa + xb) / 2 - 40, (xa + xb) / 2 + 40, 830, 870, sg > 0 ? zK + 2 : -zK - 2.5, 0.5, [], { color: '#facc15' });
+    }
+    for (const [x0, ad] of [[xa - 2, 'giriş'], [xb, 'çıkış']]) skX('Isı grubu kapağı alın sacı 2 mm (' + ad + ', fin yarıklı)',
+      [[yTop + 10, -zK - 2], [Y0 - 3, -zK - 2], [Y0 - 3, -4], [855, -4], [855, 4], [Y0 - 3, 4], [Y0 - 3, zK + 2], [yTop + 10, zK + 2]], [], 2, x0, PAS);
+  }
   // ara dişliler milde rulmanla döner (kamasız); motor pinyonu motor milinde (motor elemanının kendi kaması)
 
   // ================= 7) ENİNE KAYNAK (döner çeneler) =================
