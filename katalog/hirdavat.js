@@ -4,7 +4,7 @@
 // yalnız ölçü değerleri (anma ölçüleri ya da en büyük değerler) kullanılır. Marka / logo yoktur.
 // Tarif biçimi stdparca.js ile aynıdır: { parcalar: [{ tip, op, mode, pts, more, h, taban, ad, yardimci }], ad, yazi, disler, std }.
 // Yerel eksen: y yukarı; y = 0 oturma yüzeyi (vida başının altı / somunun ve pulun alt yüzü).
-import * as STD from '../stdparca.js?v=20261216d';
+import * as STD from '../stdparca.js?v=20261216e';
 import { KABA } from '../delik.js?v=20261120b';
 import { vidaDisBoyu } from '../dis.js?v=20261213c';
 

@@ -2,6 +2,7 @@
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
 import { newPart } from './logic.js?v=20261204a';
 import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261213c';
+import { paketlemeMakinesi } from './ornek-paketleme.js?v=20261216e';
 
 export const EXAMPLES = [
   { key: 'braket', name: 'L braket', icon: '📐', about: 'Kutu + delikler, pah ve yuvarlama. Teknik resim ve Dayanım için iyi örnek.' },
@@ -12,6 +13,7 @@ export const EXAMPLES = [
   { key: 'masa', name: 'Masa iskeleti', icon: '▦', about: 'Kaynak konstrüksiyon: kesim listesi, ağırlık ve yük testi.' },
   { key: 'dirsek', name: 'Boru dirseği', icon: '⤴', about: 'Süpürme: 90° boru dirseği; malzemeye göre büküm yarıçapı uyarısı.' },
   { key: 'konveyor', name: 'Bantlı konveyör', icon: '🏭', about: 'Gerçek makine elemanlarıyla: IEC 80M B14 motor, NMRV063 redüktör, UCF205 yataklar, sigma ayaklar, ayarlı ayaklar. Sunum görünümünde bak.' },
+  { key: 'paketleme', name: 'Yatay paketleme makinesi', icon: '🍫', about: 'Kendi tasarımımız flow-pack: papuçlu besleme zinciri, film bobini ve dans kolu, şekillendirme kutusu, 3 çift boyuna kaynak makarası ve dişli kutusu, pnömatik baskılı döner çeneler, bombeli tamburlu çıkış bandı, pano ve HMI. Sunum görünümünde bak.' },
   { key: 'ekstruder', name: 'Plastik ekstrüder', icon: '🧵', about: 'Tek vidalı ekstrüder: döküm redüktör, IEC 132M motor, besleme gövdesi ve huni, ısıtıcı muhafazalı kovan, vida, elek değiştirici, kalıp, hidrolik ünite, şase. Sunum görünümünde bak.' },
 ];
 
@@ -205,6 +207,11 @@ export function buildExample(key) {
       elemanlar.push({ o: { tur: 'motor', olcu: '71M', varyant: 'b14' }, yer: { x: xH - 40, y: yH + 196, z: 0, ry: 180 } });
       for (const x of [-860, 200, 1260]) for (const s of [-1, 1]) elemanlar.push({ o: { tur: 'ayak', olcu: 'M16' }, yer: { x, y: 0, z: s * 280 } });
       tip = 'Görünüm sekmesinde "Sunum görünümü"nü aç. Resim sekmesinde kesit: kovanın içinde vida görünür. Motor ve ayaklar standart ölçülü hazır elemandır (🧰 Makine elemanları).';
+      break;
+    }
+    case 'paketleme': {
+      const m = paketlemeMakinesi(P);
+      parts.push(...m.parts); elemanlar = m.elemanlar; tip = m.tip;
       break;
     }
     case 'konveyor': {
