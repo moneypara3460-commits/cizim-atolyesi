@@ -19,7 +19,7 @@
 import { gearOutline } from './mech.js?v=20261203a';
 import { circlePts } from './logic.js?v=20261204a';
 import { zincirCevre, zincirOlcu } from './disliler.js?v=20261203a';
-import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216e';
+import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216f';
 import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261213c';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -55,12 +55,57 @@ export function paketlemeMakinesi(P) {
   const oyY = (name, d, h, x, y, z) => add(P('cylinder', 'sub', { name, d, h: r3(h), x: r3(x), y: r3(y), z: r3(z) }));
   const oyZ = (name, d, h, x, y, z0) => add(P('cylinder', 'sub', { name, d, h: r3(h), x: r3(x), y: r3(y), z: r3(z0), rx: 90 }));
   const oyB = (name, w, l, h, x, y, z, o = {}) => add(P('box', 'sub', { name, w, l, h, x: r3(x), y: r3(y), z: r3(z), ...o }));
+  // XY düzleminde kroki, Z boyunca h (rx 90: kroki (u, v) → dünya (u, −v)); dunya: [[X, Y]] dünya koordinatı, z0 taban
+  const skZ = (name, dunya, delikler, h, z0, o = {}) => add(P('box', 'add', { name, type: 'sketch', mode: 'extrude', plane: 'top', h: r3(h), x: 0, y: 0, z: r3(z0), rx: 90,
+    pts: dunya.map(([X, Y]) => [r3(X), r3(-Y)]), more: delikler.map((l) => l.map(([X, Y]) => [r3(X), r3(-Y)])), ...o }));
+  // YZ düzleminde kroki, X boyunca L (rz −90: kroki (u, v) → dünya (Y = −u, Z = v)); yz: [[Y, Z]], x0 başlangıç
+  const skX = (name, yz, delikler, L, x0, o = {}) => add(P('box', 'add', { name, type: 'sketch', mode: 'extrude', plane: 'top', h: r3(L), x: r3(x0), y: 0, z: 0, rz: -90,
+    pts: yz.map(([Y, Z]) => [r3(-Y), r3(Z)]), more: delikler.map((l) => l.map(([Y, Z]) => [r3(-Y), r3(Z)])), ...o }));
+  // XZ düzleminde kroki, Y boyunca h; xz: [[X, Z]], y0 taban
+  const skY = (name, xz, h, y0, o = {}) => add(P('box', 'add', { name, type: 'sketch', mode: 'extrude', plane: 'top', h: r3(h), x: 0, y: r3(y0), z: 0, pts: xz.map(([X, Z]) => [r3(X), r3(Z)]), more: [], ...o }));
+  const daireXY = (cx, cy, r, n = 24) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(2 * Math.PI * i / n), cy + r * Math.sin(2 * Math.PI * i / n)]);
+  // kamalı delik (2B): yarıçap r, kanal genişliği b, göbek kanal derinliği t2 (delik yüzeyinden), kanal yönü aci (radyan)
+  const kamaliDelik = (cx, cy, r, b, t2, aci, n = 48) => {
+    const al = Math.asin(b / 2 / r), q = [], c = Math.cos(aci), sn = Math.sin(aci), W = (u, v) => [cx + u * c - v * sn, cy + u * sn + v * c];
+    for (let i = 0; i <= n; i++) { const a = al + (2 * Math.PI - 2 * al) * i / n; q.push(W(r * Math.cos(a), r * Math.sin(a))); }
+    q.push(W(r + t2, -b / 2), W(r + t2, b / 2));
+    return q;
+  };
+  // delikli düz plaka / sac (XY düzleminde, Z kalınlığı t, z0 taban): delikler kroki içinde (oyuk işlemi yok)
+  const delikXY = (cx, cy, d) => daireXY(cx, cy, d / 2, d > 30 ? 48 : 20);
+  const uzunXY = (cx, cy, L, W, yatay = true) => {   // L uç uca boy, W genişlik
+    const r = W / 2, a = (L - W) / 2, q = [];
+    for (let i = 0; i <= 12; i++) { const t = -Math.PI / 2 + Math.PI * i / 12; q.push(yatay ? [cx + a + r * Math.cos(t), cy + r * Math.sin(t)] : [cx + r * Math.sin(t), cy + a + r * Math.cos(t)]); }
+    for (let i = 0; i <= 12; i++) { const t = Math.PI / 2 + Math.PI * i / 12; q.push(yatay ? [cx - a + r * Math.cos(t), cy + r * Math.sin(t)] : [cx - r * Math.sin(t), cy - a - r * Math.cos(t)]); }
+    return q;
+  };
+  const plaka = (name, x0, x1, y0, y1, z0, t, delikler, o) => skZ(name, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], delikler, t, z0, o);
+  const UCF_JN = { 204: [64, 12], 205: [70, 12], 208: [102, 16] };
+  const ucfD = (x, y, olcu, uzun = 0) => { const [J, N] = UCF_JN[olcu], q = []; for (const a of [-1, 1]) for (const b of [-1, 1]) q.push(uzun ? uzunXY(x + a * J / 2, y + b * J / 2, N + uzun, N) : delikXY(x + a * J / 2, y + b * J / 2, N)); return q; };
+  // hazır elemanlar (kama, cıvata) burada toplanır, en sonda elemanlara eklenir
+  const ekEl = [];
+  // DIN 6885-1 paralel kama: [b, h, t1 (mil), t2 (göbek)]
+  const KAMA_T = { 20: [6, 6, 3.5, 2.8], 25: [8, 7, 4, 3.3], 40: [12, 8, 5, 3.3] };
+  // Z eksenli mil (xs, ys), Ø d; göbek z0 … z0 + Lg; kama üstte (+Y), boy Lk. Kanal: mil t1 + göbek t2, göbek boyunca (broşlu)
+  // mil kama kanalı: parmak frezeyle (A biçimi, uçlar yuvarlak), boy = kama boyu; göbek kanalı göbeğin krokisinde
+  const kanalAd = (ad, d) => ad + ' mil kama kanalı ' + KAMA_T[d][0] + ' × ' + String(KAMA_T[d][2]).replace('.', ',') + ' (DIN 6885-1)';
+  const kamaZ = (ad, xs, ys, d, z0, Lg, Lk) => {
+    const [b, h, t1] = KAMA_T[d], zc = z0 + Lg / 2;
+    add(P('box', 'sub', { name: kanalAd(ad, d), w: b, l: Lk, h: t1 + 1, x: xs, y: r3(ys + d / 2 - t1), z: r3(zc), rv: b / 2, kanal: { tur: 'kama-mil', label: b + ' × ' + t1 } }));
+    ekEl.push({ o: { tur: 'kama', olcu: b + 'x' + h, boy: Lk }, yer: { x: xs, y: r3(ys + d / 2 - t1), z: r3(zc), ry: 90 } });
+  };
+  // Y eksenli (dik) mil (xs, zs), Ø d; göbek y0 … y0 + Lg; kama +X yanında
+  const kamaY = (ad, xs, zs, d, y0, Lg, Lk) => {   // kanal +X yönünde; kutu: w b, l boy, h derinlik → rz −90, rx −90
+    const [b, h, t1] = KAMA_T[d], yc = y0 + Lg / 2;
+    add(P('box', 'sub', { name: kanalAd(ad, d), w: b, l: Lk, h: t1 + 1, x: r3(xs + d / 2 - t1), y: r3(yc), z: zs, rx: -90, rz: -90, rv: b / 2, kanal: { tur: 'kama-mil', label: b + ' × ' + t1 } }));
+    ekEl.push({ o: { tur: 'kama', olcu: b + 'x' + h, boy: Lk }, yer: { x: r3(xs + d / 2 - t1), y: r3(yc), z: zs, rz: -90 } });
+  };
   // dişli (düz, ISO 53 evolvent profili mech.js) ve zincir dişlisi (ISO 606 B)
   const disli = (name, m, z, b, bore, x, y, zz, o = {}) => add(P('box', 'add', { name, type: 'sketch', mode: 'extrude', plane: 'top', h: b, x: r3(x), y: r3(y), z: r3(zz), gear: true, gm: m, gz: z, gb: bore,
-    pts: gearOutline(m, z).map(([u, v]) => [r3(u), r3(v)]), more: [circlePts(0, 0, bore / 2, 48).map(([u, v]) => [r3(u), r3(v)])], ...CELIK, ...o }));
-  const zincirDisli = (name, z, bore, x, y, z0) => {
+    pts: gearOutline(m, z).map(([u, v]) => [r3(u), r3(v)]), more: [(o.kama ? kamaliDelik(0, 0, bore / 2, o.kama[0], o.kama[1], o.kaci) : circlePts(0, 0, bore / 2, 48)).map(([u, v]) => [r3(u), r3(v)])], ...CELIK, ...o, kama: undefined, kaci: undefined }));
+  const zincirDisli = (name, z, bore, x, y, z0, ry = 0) => {
     const o = zincirOlcu('08B', z);
-    return add(P('box', 'add', { name, type: 'sketch', mode: 'extrude', plane: 'top', h: r3(o.bf), x: r3(x), y: r3(y), z: r3(z0), rx: 90, gear: true, gt: 'zincir', zn: '08B', gm: 2, gz: z, gb: bore,
+    return add(P('box', 'add', { name, type: 'sketch', mode: 'extrude', plane: 'top', h: r3(o.bf), x: r3(x), y: r3(y), z: r3(z0), rx: 90, ry: r3(ry), gear: true, gt: 'zincir', zn: '08B', gm: 2, gz: z, gb: bore,
       pts: zincirCevre('08B', z).map(([u, v]) => [r3(u), r3(v)]), more: [circlePts(0, 0, bore / 2, 48).map(([u, v]) => [r3(u), r3(v)])], ...CELIK }));
   };
 
@@ -68,33 +113,57 @@ export function paketlemeMakinesi(P) {
   const yTop = 770;                                      // gövde üst tablası (alt yüzü); üst yüzü 780
   const URUN_L = 120, URUN_W = 40, URUN_H = 20;          // örnek ürün (gofret)
   const xJ = 380, Ys = Y0 + URUN_H / 2, Rj = 80, yJu = Ys + Rj, yJa = Ys - Rj;   // çene istasyonu: kaynak düzlemi, rotor eksenleri
-  const xS1 = -790, xS0 = -2960, ySp = 831.4;            // besleme zinciri: tahrik ve arka dişli ekseni (08B z19 bölüm Ø77,16)
+  const xS1 = -790, xS0 = xS1 - 341 * 12.7 / 2, ySp = 831.4;   // besleme zinciri: tahrik ve arka dişli ekseni (08B z19 bölüm Ø77,16); C = 170,5 hatve → 360 bakla
   const rSp = zincirOlcu('08B', 19).d / 2, yUstZ = ySp + rSp, yAltZ = ySp - rSp;   // zincir bölüm hattı: üst ve dönüş kolu
   const finX = [-330, -200, -70], finR = 39.9, finZ = 40;   // boyuna kaynak makara çiftleri (Ø79,8: 0,2 film aralığı)
   const xT0 = 560, xT1 = 2160;                           // çıkış bandı: kuyruk (Ø40) ve tahrik (Ø80 bombeli) tamburu
+  const ADIM = 12 * 12.7;                                // ürün aralığı = film kesim boyu 152,4 (12 zincir hatvesi)
 
   // ================= 1) YAPI (önce: delikler bunları keser, sonra gelen mil / makara kesilmez) =================
   // gövde iskeleti: 40×40×2 kutu profil, X −700…1100, Z ±380, y 100…770
   add(P('frame', 'add', { name: 'Gövde iskeleti (kutu profil 40×40×2)', fr: 'table', pf: 'k40', fw: 1800, fd: 760, fh: yTop - 100, fs: 150, x: 200, y: 100, z: 0, ...PAS }));
   const tabla = B('Üst tabla 10 mm', 1800, 760, 10, 200, yTop, 0, PAS);
-  for (const s of [-1, 1]) {
-    B(s > 0 ? 'Ön kapak sacı 1,5 mm' : 'Arka kapak sacı 1,5 mm', 1800, 1.5, yTop - 100, 200, 100, s * 380.75, PAS);
-    B('Dekor şeridi', 1800, 1, 36, 200, 640, s * 382, { color: '#334155' });
-  }
+  B('Arka kapak sacı 1,5 mm', 1800, 1.5, yTop - 100, 200, 100, -380.75, PAS);
+  B('Dekor şeridi', 1800, 1, 36, 200, 640, -382, { color: '#334155' });
+  // ön yüz: 3 kapı (1,5 mm sac, 3 mm aralık), kapı aralarında dikme (kutu 40×40, kuşaklar arasında)
+  const kapilar = [[-697, -101.5], [-98.5, 550.5], [553.5, 1100]];
+  for (const x of [-100, 552]) B('Kapı dikmesi (kutu 40×40)', 40, 40, 730 - 270, x, 270, 360, PAS);
   B('Uç kapak sacı 1,5 mm', 1.5, 760, yTop - 100, 1100.75, 100, 0, PAS);
+  kapilar.forEach(([x0, x1], i) => {
+    B('Dolap kapısı ' + (i + 1) + ' (1,5 mm, kenarları bükümlü)', x1 - x0, 1.5, yTop - 100, (x0 + x1) / 2, 100, 380.75, PAS);
+    B('Dekor şeridi (kapı ' + (i + 1) + ')', x1 - x0, 1, 36, (x0 + x1) / 2, 640, 382, { color: '#334155' });
+    // menteşe (kapı kanadı + topuz + gövde kanadı tek kesit, Y boyunca 60): topuz Ø10 kapının sol kenarında
+    for (const y of [300, 560]) {
+      const q = [[-2.5, 380], [-0.5, 380], [-0.5, 385.5]];
+      for (let k = 0; k <= 10; k++) { const a = (191.54 + (270 - 191.54) * k / 10) * Math.PI / 180; q.push([5 + 5 * Math.cos(a), 386.5 + 5 * Math.sin(a)]); }
+      q.push([25, 381.5], [25, 383.5]);
+      for (let k = 0; k <= 24; k++) { const a = (-36.87 + (168.46 + 36.87) * k / 24) * Math.PI / 180; q.push([5 + 5 * Math.cos(a), 386.5 + 5 * Math.sin(a)]); }
+      q.push([-2.5, 387.5]);
+      skY('Kapı menteşesi (pimli, 60 mm)', q.map(([u, z]) => [x0 + u, z]), 60, y, CELIK);
+    }
+    // kol ve kilit: sağ kenarda
+    for (const y of [390, 500]) cZ('Kapı kolu ayağı', 10, 24, x1 - 35, y, 381.5, SIYAH);
+    cY('Kapı kolu Ø12', 12, 150, x1 - 35, 370, 411.5, SIYAH);
+    cZ('Kapı kilidi (çeyrek tur)', 22, 8, x1 - 35, 300, 381.5, SIYAH);
+  });
+  // dolap içi güç panosu: montaj plakası arka kuşaklara, DIN rayları ve kablo kanalları (cihazlar yerleşim zarfı)
+  B('Pano montaj plakası 3 mm', 340, 3, 520, -470, 240, -338.5, { color: '#f59e0b', mat: 'celik' });
+  for (const y of [640, 470, 300]) B('DIN rayı 35 mm', 230, 7.5, 35, -515, y, -333.25, CELIK);
+  for (const y of [555, 360]) B('Kablo kanalı 40×60', 230, 60, 40, -515, y, -307, { color: '#9ca3af', mat: 'naylon' });
+  B('PLC (yerleşim zarfı)', 100, 70, 100, -580, 607.5, -294.5, { color: '#e5e7eb' });
+  B('24 V güç kaynağı (yerleşim zarfı)', 60, 110, 95, -490, 610, -274.5, { color: '#cbd5e1' });
+  for (const x of [-605, -558, -511]) B('Kontaktör (yerleşim zarfı)', 45, 80, 80, x, 447.5, -289.5, { color: '#e5e7eb' });
+  for (const x of [-470, -452, -434]) B('Motor koruma şalteri (yerleşim zarfı)', 18, 70, 85, x, 445, -294.5, { color: '#f8fafc' });
+  B('Klemens sırası', 220, 50, 55, -515, 290, -304.5, { color: '#64748b' });
+  B('Servo sürücü (yerleşim zarfı)', 70, 160, 260, -355, 300, -257, { color: '#1f2937' });
   B('Motor taşıyıcı sacı', 300, 760, 10, xJ, 270, 0, PAS);
   // dişli kutusu (boyuna kaynak), tablanın altına asılı: taban 10 mm, duvarlar 8 mm
   B('Dişli kutusu tabanı', 400, 280, 10, -200, 690, 0, PAS);
   for (const s of [-1, 1]) B('Dişli kutusu yan duvarı', 400, 8, 70, -200, 700, s * 136, PAS);
   for (const x of [-396, -4]) B('Dişli kutusu alın duvarı', 8, 264, 70, x, 700, 0, PAS);
   // besleme kanalı: iki yan sac (3 mm), y 740…900
-  for (const s of [-1, 1]) B('Besleme yan sacı', 2298, 3, 160, -1851, 740, s * 151.5, PAS);
-  // çene istasyonu yan plakaları (20 mm, işlenmiş) ve üst rotor kızakları (30 mm)
-  for (const s of [-1, 1]) B('Çene yan plakası 20 mm', 240, 20, 1260 - 600, xJ, 600, s * 160, PAS);
+    // çene istasyonu yan plakaları (20 mm, işlenmiş) ve üst rotor kızakları (30 mm)
   for (const x of [250, 510]) B('Çene istasyonu traversi (gövdede)', 20, 680, 40, x, 730, 0, PAS);
-  for (const s of [-1, 1]) B('Üst rotor kızağı (yatak taşıyıcı)', 190, 30, 155, xJ, 925, s * 200, PAS);
-  // çıkış bandı yan sacları
-  for (const s of [-1, 1]) B('Çıkış bandı yan sacı', 1695, 3, 85, 505 + 1695 / 2, 820, s * 166.5, PAS);
   // film duvarı (bobin ve makaralar buna bağlı), 15 mm
   B('Film duvarı 15 mm', 500, 15, 940, -400, 780, -337.5, PAS);
   // bağlantı braketleri (besleme kılavuz ayarı)
@@ -106,35 +175,49 @@ export function paketlemeMakinesi(P) {
   for (const x of finX) for (const s of [-1, 1]) oyY('Makara mili geçişi Ø22', 22, 12, x, yTop - 1, s * finZ);
   oyY('Motor mili geçişi Ø21', 21, 12, -70, 689, -100);
   for (const s of [-1, 1]) {
-    for (const [x, y] of [[xS1, ySp], [xS0, ySp]]) oyZ('Zincir mili geçişi Ø26', 26, 5, x, y, s > 0 ? 149 : -154);
-    oyZ('Alt rotor mili geçişi Ø41', 41, 22, xJ, yJa, s > 0 ? 149 : -171);
-    oyB('Üst rotor mili uzun deliği 42 × 90 (kızak boşluğu)', 42, 90, 22, xJ, yJu, s > 0 ? 149 : -171, { rx: 90, rv: 21 });
-    oyZ('Üst rotor mili geçişi Ø41', 41, 32, xJ, yJu, s > 0 ? 184 : -216);
-    oyB('Gergi uzun deliği 60 × 22 (kuyruk tamburu mili)', 60, 22, 5, xT0, Y0 - 22, s > 0 ? 164 : -169, { rx: 90, rv: 11 });
-    oyZ('Tahrik tamburu mili geçişi Ø26', 26, 5, xT1, Y0 - 42, s > 0 ? 164 : -169);
     for (const x of kilX) oyZ('Kılavuz mili deliği Ø10,5', 10.5, 42, x, 915, s > 0 ? 132 : -174);
   }
   oyZ('Bobin mili geçişi Ø78', 78, 17, -400, 1500, -346);
-
   // ================= 3) BESLEME (papuçlu zincir) =================
+  // yan saclar (3 mm): zincir mili geçişleri Ø26 ve UCF205 cıvata delikleri krokide (oyuklardan sonra: tabla oyukları kesmez)
+  for (const s of [-1, 1]) plaka('Besleme yan sacı 3 mm', -3010, -702, 740, 900, s > 0 ? 150 : -153, 3, [xS1, xS0].flatMap((x) => [delikXY(x, ySp, 26), ...ucfD(x, ySp, 205)]), PAS);
   for (const s of [-1, 1]) B('Ürün kayma tablası 2 mm', 2305, 143, 2, -1847.5, Y0 - 2, s * 78.5, PAS);
   for (const x of [-2700, -2100, -1500, -900]) B('Kanal traversi', 30, 300, 20, x, 824, 0, PAS);
   B('Zincir kılavuzu (UHMW-PE)', 2030, 30, 20, -1865, 844, 0, UHMW);
-  B('Zincir üst kolu (08B)', 2080, 17, 12, (xS0 + 45 + xS1 - 45) / 2, yUstZ - 6, 0, KOYU);
-  B('Zincir dönüş kolu (08B)', 2080, 17, 12, (xS0 + 45 + xS1 - 45) / 2, yAltZ - 6, 0, KOYU);
+  // zincir 08B (ISO 606): iki dişliye sarılı, 360 bakla (2C/p + z = 341 + 19). Tahrik dişlisinin tepesinde yuva, arkadakinin
+  // tepesinde diş: makaralar düz kollarda 12,7 aralıklı, dişlilerde yuva merkezlerinde (bölüm dairesinde) oturur
+  {
+    const o = zincirOlcu('08B', 19), p = o.p, r = rSp, yb = 5.9, adim = 360 / 19;   // lama yüksekliği 11,8
+    const pist = (R, n) => {
+      const q = [];
+      for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + Math.PI * i / n; q.push([xS1 + R * Math.cos(a), ySp + R * Math.sin(a)]); }
+      for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + Math.PI * i / n; q.push([xS0 + R * Math.cos(a), ySp + R * Math.sin(a)]); }
+      return q;
+    };
+    for (const s of [-1, 1]) skZ('Zincir lamaları 08B (iç + dış, ' + (s > 0 ? 'ön' : 'arka') + ' sıra)', pist(r + yb, 36), [pist(r - yb, 36)], 3.2, s > 0 ? 3.9 : -7.1, KOYU);
+    const mk = [];
+    for (let k = 0; k <= 170; k++) mk.push([xS1 - k * p, ySp + r]);
+    for (let j = 0; j <= 9; j++) { const a = (90 + adim / 2 + j * adim) * Math.PI / 180; mk.push([xS0 + r * Math.cos(a), ySp + r * Math.sin(a)]); }
+    for (let k = 1; k <= 170; k++) mk.push([xS0 + k * p, ySp - r]);
+    for (let j = 0; j <= 8; j++) { const a = (270 + adim / 2 + j * adim) * Math.PI / 180; mk.push([xS1 + r * Math.cos(a), ySp + r * Math.sin(a)]); }
+    const dl = mk.map(([x, y]) => daireXY(x, y, o.d1 / 2, 8));
+    skZ('Zincir makaraları 08B Ø' + String(o.d1).replace('.', ',') + ' (' + mk.length + ' adet)', dl[0], dl.slice(1), o.b1, -o.b1 / 2, KOYU);
+  }
   B('Gergi pabucu (UHMW-PE)', 300, 30, 10, -1000, yAltZ - 16, 0, UHMW);
   B('Gergi pabucu taşıyıcısı', 20, 300, 20, -1000, 740, 0, PAS);
   cY('Gergi yayı Ø16', 16, yAltZ - 16 - 760, -1000, 760, 0, { mat: 'celik', color: '#64748b' });
-  for (const x of [xS1, xS0]) {
-    zincirDisli(x === xS1 ? 'Tahrik zincir dişlisi 08B z19' : 'Arka (gergi) zincir dişlisi 08B z19', 19, 25.2, x, ySp, -3.6);
-  }
   cZ('Tahrik mili Ø25', 25, 545, xS1, ySp, -200, CELIK);
   cZ('Arka zincir mili Ø25', 25, 400, xS0, ySp, -200, CELIK);
-  // papuçlar ve ürünler: 16 hatve (203,2 mm) aralık
+  for (const x of [xS1, xS0]) kamaZ(x === xS1 ? 'Tahrik zincir dişlisi' : 'Arka zincir dişlisi', x, ySp, 25, -28.6, 25, 22);   // kanal milde, göbekten önce
+  for (const x of [xS1, xS0]) {
+    zincirDisli(x === xS1 ? 'Tahrik zincir dişlisi 08B z19' : 'Arka (gergi) zincir dişlisi 08B z19', 19, 25.2, x, ySp, -3.6, x === xS1 ? 90 : 90 - 180 / 19);
+    skZ('Zincir dişlisi göbeği Ø45 (kaynaklı, kamalı)', daireXY(x, ySp, 22.5, 48), [kamaliDelik(x, ySp, 12.6, 8, 3.3 - 0.1, Math.PI / 2)], 25, -28.6, CELIK);
+  }
+  // papuçlar ve ürünler: 12 hatve (152,4 mm) aralık = film kesim boyu; ürün arası boşluğun ortası çene ekseninde (x = 380)
   const papucX = [];
-  for (let x = -2880; x <= -900; x += 203.2) papucX.push(r3(x));
+  for (let n = 21; n >= 9; n--) papucX.push(r3(xJ + 12.2 - ADIM * n));
   for (const x of papucX) {
-    B('Papuç gövdesi', 8, 8, Y0 + 2 - (yUstZ + 6), x, yUstZ + 6, 0, KOYU);
+    B('Papuç gövdesi', 8, 8, Y0 + 2 - (yUstZ + 5.9), x, yUstZ + 5.9, 0, KOYU);
     B('Papuç itici', 8, 30, 28, x, Y0 + 2, 0, KOYU);
     B('Gofret 120×40×20', URUN_L, URUN_W, URUN_H, x + 4 + URUN_L / 2, Y0, 0, URUN);
   }
@@ -164,22 +247,7 @@ export function paketlemeMakinesi(P) {
   B('Dans kolu (mafsalı duvarda, x −260)', 100, 15, 24, -220, 1668, -322.5, PAS);
   cY('Dans kolu yayı', 14, 1705 - 1692, -235, 1692, -322.5, { color: '#64748b', mat: 'celik' });
   B('Yay askısı', 30, 15, 15, -235, 1705, -322.5, PAS);
-  // film ağı: makara yüzeylerine teğet (0,6 mm boşluk), Ø300 bobinden
-  const ag = (ad, [x1, y1, r1], [x2, y2, r2], yon) => {   // yon: +1 sol, −1 sağ teğet (dış teğet)
-    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = (-dy / L) * yon, ny = (dx / L) * yon;
-    const a = [x1 + nx * r1, y1 + ny * r1], b = [x2 + nx * r2, y2 + ny * r2], M = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    add(P('box', 'add', { name: ad, w: r3(M), l: 140, h: 0.4, x: r3((a[0] + b[0]) / 2), y: r3((a[1] + b[1]) / 2 - 0.2), z: 0, rz: r3(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI), ...FILM }));
-  };
-  const R = (i) => [mak[i][0], mak[i][1], 25.6];
-  ag('Film (bobin → makara)', [-400, 1500, 150.6], R(0), 1);
-  ag('Film (makara → dans)', R(0), R(1), -1);
-  ag('Film (dans → makara)', R(1), R(2), -1);
-  ag('Film (makara → fotosel makarası)', R(2), R(3), -1);
-  ag('Film (fotosel → giriş makarası)', R(3), R(4), 1);
-  {
-    const ox = -690 + 250 * Math.cos(15 * Math.PI / 180), oy = Y0 + 32 + 250 * Math.sin(15 * Math.PI / 180) + 3.6;
-    ag('Film (giriş makarası → omuz)', R(4), [ox, oy, 0], 1);
-  }
+  // film ağı: şekillendirme kutusu tanımından sonra (omuz ucuna kadar) çizilir
   B('Baskı işareti fotoseli', 30, 30, 30, -520, 1185, -100, SIYAH);
   B('Fotosel kolu', 20, 215, 15, -520, 1200, -222.5, PAS);
   B('Tarih kodlayıcı (sıcak baskı)', 70, 60, 60, -300, 1150, -300, { color: '#475569' });
@@ -195,17 +263,55 @@ export function paketlemeMakinesi(P) {
   for (const s of [-1, 1]) B('Kutu taşıyıcı plaka', KL, 65, 3, (xK0 + xK1) / 2, Y0 - 7, s * 37.5, PAS);
   for (const s of [-1, 1]) B('Kutu taşıyıcı dikmesi', 40, 40, Y0 - 7 - 780, -555, 780, s * 50, PAS);
   cZ('Yükseklik ayar volanı', 80, 12, -555, 840, 70, SIYAH);
+  // film yolu: bobinden çıkar, her makarayı s yönünde sarar (+1 saat yönü tersi, −1 saat yönü), omuzun üst ucundan omuz
+  // yüzeyi boyunca aşağı iner. Yol makara yüzeyinden 0,6 mm dışta, film 0,4 mm (yolun iki yanına 0,2)
+  {
+    const C = [{ x: -400, y: 1500, r: 150.2, s: -1 }, ...mak.map(([x, y], i) => ({ x, y, r: 25.6, s: [-1, -1, -1, 1, 1][i] }))];
+    const oa = omuzA * Math.PI / 180, oc = Math.cos(oa), os = Math.sin(oa), xc = xK0 + (omuzL / 2) * oc, yc = Y0 + 32 + (omuzL / 2) * os;
+    const omuzUst = (u) => [xc + u * oc - 3.6 * os, yc + u * os + 3.6 * oc];      // omuz üst yüzü + 0,6
+    const E = omuzUst(omuzL / 2), L = omuzUst(-omuzL / 2);
+    const tegA = (A, Bc) => { const Dx = Bc.x - A.x, Dy = Bc.y - A.y, k = (Bc.s || 0) * (Bc.r || 0) - A.s * A.r; return Math.atan2(Dy, Dx) - Math.asin(k / Math.hypot(Dx, Dy)); };
+    const temasA = (Cc, t) => Math.atan2(-Cc.s * Math.cos(t), Cc.s * Math.sin(t));   // temas noktasının merkezden açısı
+    const yol = [];
+    const nokta = (Cc, a) => yol.push([Cc.x + Cc.r * Math.cos(a), Cc.y + Cc.r * Math.sin(a)]);
+    let t = tegA(C[0], C[1]);
+    nokta(C[0], temasA(C[0], t));
+    for (let i = 1; i < C.length; i++) {
+      const Cc = C[i], tIn = t, tOut = i + 1 < C.length ? tegA(Cc, C[i + 1]) : tegA(Cc, { x: E[0], y: E[1], r: 0, s: 0 });
+      let a0 = temasA(Cc, tIn), a1 = temasA(Cc, tOut);
+      if (Cc.s > 0) { while (a1 < a0) a1 += 2 * Math.PI; } else { while (a1 > a0) a1 -= 2 * Math.PI; }
+      const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (6 * Math.PI / 180)));
+      for (let k = 0; k <= n; k++) nokta(Cc, a0 + (a1 - a0) * k / n);
+      t = tOut;
+    }
+    yol.push(E, L);
+    // yolun iki yanına 0,2: köşelerde gönye (açıortay) ofseti
+    const sol = [], sag = [];
+    for (let i = 0; i < yol.length; i++) {
+      const d = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [-dy / l, dx / l]; };
+      const n1 = i > 0 ? d(yol[i - 1], yol[i]) : null, n2 = i + 1 < yol.length ? d(yol[i], yol[i + 1]) : null;
+      let n = n1 && n2 ? [n1[0] + n2[0], n1[1] + n2[1]] : (n1 || n2);
+      const l = Math.hypot(n[0], n[1]); n = [n[0] / l, n[1] / l];
+      const k = n1 && n2 ? 0.2 / Math.max(0.3, n[0] * n1[0] + n[1] * n1[1]) : 0.2;
+      sol.push([yol[i][0] + n[0] * k, yol[i][1] + n[1] * k]); sag.push([yol[i][0] - n[0] * k, yol[i][1] - n[1] * k]);
+    }
+    skZ('Film şeridi 140 mm (bobin → makaralar → omuz)', [...sol, ...sag.reverse()], [], 140, -70, FILM);
+  }
   B('Volan kolu', 12, 12, 30, -530, 840, 88, SIYAH);
 
   // ================= 6) BOYUNA KAYNAK (3 çift makara + dişli kutusu) =================
-  for (const s of [-1, 1]) B('Taşıma köprüsü (yarım)', 710, 77, 3, -65, Y0 - 3, s * 41.5, PAS);
-  for (const x of [-395, -135, 250]) for (const s of [-1, 1]) B('Köprü dikmesi', 30, 30, Y0 - 3 - 780, x, 780, s * 60, PAS);
-  B('Kenar yatırma kılavuzu (son düzenleme)', 250, 6, 10, 115, Y0 - 13, 0, PAS);
+  // taşıma köprüsü: arka yarı boydan; ön yarı fin yatırma bölgesinde (x 75 … 325) açık
+  const xF0 = 75, xF1 = 325;                              // fin yatırma bölgesi (ürün arası boşlukta başlar)
+  B('Taşıma köprüsü (arka yarım)', 710, 77, 3, -65, Y0 - 3, -41.5, PAS);
+  B('Taşıma köprüsü (ön yarım, fin yatırmaya kadar)', xF0 + 420, 77, 3, (xF0 - 420) / 2, Y0 - 3, 41.5, PAS);
+  for (const x of [-395, -135, 250]) for (const s of [-1, 1]) if (!(x === 250 && s > 0)) B('Köprü dikmesi', 30, 30, Y0 - 3 - 780, x, 780, s * 60, PAS);
   const rolAd = ['Çekme makarası (tırtıllı, soğuk)', 'Kaynak makarası (ısıtmalı, desenli)', 'Baskı makarası (soğutmalı)'];
   finX.forEach((x, i) => {
     for (const s of [-1, 1]) {
       cY('Makara mili Ø20', 20, 870 - 700, x, 700, s * finZ, CELIK);
-      cY(rolAd[i] + ' Ø' + String(2 * finR).replace('.', ','), 2 * finR, 25, x, 870, s * finZ, i === 0 ? CELIK : { color: '#b87333', mat: 'celik' });
+      kamaY('Makara', x, s * finZ, 20, 870, 25, 20); kamaY('Dişli', x, s * finZ, 20, 715, 20, 16);   // kanallar milde, göbeklerden önce
+      skY(rolAd[i] + ' Ø' + String(2 * finR).replace('.', ','), daireXY(x, s * finZ, finR, 96), 25, 870, i === 0 ? CELIK : { color: '#b87333', mat: 'celik' });
+      parts[parts.length - 1].more = [kamaliDelik(x, s * finZ, 10.1, 6, 2.8 - 0.1, 0).map(([u, v]) => [r3(u), r3(v)])];
     }
     tY('Eksantrik ayar burcu (skala, kilitli)', 50, 20.4, 10, x, 780, -finZ, { color: '#fbbf24', mat: 'celik' });
     B('Eksantrik kilit kolu', 40, 8, 8, x + 45, 781, -finZ, SIYAH);
@@ -221,26 +327,77 @@ export function paketlemeMakinesi(P) {
   const pin = gDef('Motor pinyonu m2 z20', 20, finX[2], -100, 19.2);
   const yon = (a, b) => Math.atan2(b.zz - a.zz, b.x - a.x) * 180 / Math.PI;
   for (const [a, b] of [[g1, g1b], [g1, i1], [i1, g2], [g2, g2b], [g2, i2], [i2, g3], [g3, g3b], [g3b, pin]]) kavrat(a, b, yon(a, b));
-  for (const g of G) disli(g.ad, 2, g.z, 20, g.bore, g.x, 715, g.zz, { ry: g.ry });
+  for (const g of G) disli(g.ad, 2, g.z, 20, g.bore, g.x, 715, g.zz, { ry: g.ry, ...(g.z === 40 ? { kama: [6, 2.7], kaci: g.ry * Math.PI / 180 } : {}) });   // kanal dünyada +X
   for (const x of [(finX[0] + finX[1]) / 2, (finX[1] + finX[2]) / 2]) cY('Ara dişli mili Ø15', 15, 60, x, 700, finZ, CELIK);
+  // ara dişliler milde rulmanla döner (kamasız); motor pinyonu motor milinde (motor elemanının kendi kaması)
 
   // ================= 7) ENİNE KAYNAK (döner çeneler) =================
-  for (const [ad, y] of [['Üst', yJu], ['Alt', yJa]]) {
-    tZ(ad + ' çene rotoru Ø100 (mile kamalı)', 100, 40, 280, xJ, y, -140, CELIK);
-    for (const a of [0, 180]) {
-      const r = a * Math.PI / 180;
-      add(P('box', 'add', { name: ad + ' kaynak çenesi (ısıtmalı' + (ad === 'Üst' ? ', tırtıklı bıçaklı)' : ', bıçak oluklu)'), w: 30, l: 260, h: 30, x: r3(xJ + 50 * Math.cos(r)), y: r3(y + 50 * Math.sin(r)), z: 0, rz: a - 90, color: '#9a3412', mat: 'celik' }));
-    }
+  // yan plakalar (20 mm, tabla açıklığından geçer) ve üst rotor kızakları (30 mm): mil geçişleri, kızak boşluğu, UCF208 delikleri krokide
+  for (const s of [-1, 1]) {
+    plaka('Çene yan plakası 20 mm', xJ - 120, xJ + 120, 600, 1260, s > 0 ? 150 : -170, 20, [delikXY(xJ, yJa, 41), uzunXY(xJ, yJu, 90, 42, false), ...ucfD(xJ, yJa, 208)], PAS);
+    plaka('Üst rotor kızağı (yatak taşıyıcı) 30 mm', xJ - 95, xJ + 95, 925, 1080, s > 0 ? 185 : -215, 30, [delikXY(xJ, yJu, 41), ...ucfD(xJ, yJu, 208)], PAS);
   }
   cZ('Üst rotor mili Ø40', 40, 610, xJ, yJu, -300, CELIK);
   cZ('Alt rotor mili Ø40', 40, 650, xJ, yJa, -340, CELIK);
+  // kamalar (DIN 6885-1): rotorlar, senkron dişlileri, rotor kasnağı — mil kanalları göbeklerden önce
+  kamaZ('Üst rotor', xJ, yJu, 40, -140, 280, 140); kamaZ('Alt rotor', xJ, yJa, 40, -140, 280, 140);
+  kamaZ('Üst senkron dişlisi', xJ, yJu, 40, -300, 30, 28); kamaZ('Alt senkron dişlisi', xJ, yJa, 40, -300, 30, 28);
+  kamaZ('Rotor kasnağı', xJ, yJa, 40, -336, 32, 28);
+  for (const [ad, y] of [['Üst', yJu], ['Alt', yJa]]) {
+    skZ(ad + ' çene rotoru Ø100 (mile kamalı)', daireXY(xJ, y, 50, 96), [kamaliDelik(xJ, y, 20.1, 12, 3.3 - 0.1, Math.PI / 2)], 280, -140, CELIK);
+    // çene kesiti (rotor merkezine göre t teğet, r yarıçap): taban r 50, yüz r 80; yüzde 2 mm hatveli 0,8 derin tırtık;
+    // üst çenede yüzün ortasında 2 mm bıçak (3 mm çıkık), alt çenede 5 × 5 bıçak oluğu; iki Ø10 ısıtıcı kartuş deliği
+    for (const a of [0, 180]) {
+      const ar = a * Math.PI / 180, W = (tt, rr) => [xJ + rr * Math.cos(ar) - tt * Math.sin(ar), y + rr * Math.sin(ar) + tt * Math.cos(ar)];
+      const k = [[-15, 50], [15, 50], [15, 79.2]];
+      for (let j = 0; j <= 30; j++) {
+        const tt = 15 - j, rr = j % 2 ? 79.2 : 80;
+        if (ad === 'Üst' && Math.abs(tt) <= 1) { if (tt === 1) k.push([1, 80], [1, 83], [-1, 83], [-1, 80]); continue; }
+        if (ad === 'Alt' && Math.abs(tt) <= 2.5) { if (tt === 2) k.push([2.5, 79.6], [2.5, 75], [-2.5, 75], [-2.5, 79.6]); continue; }
+        k.push([tt, rr]);
+      }
+      k.push([-15, 79.2]);
+      const dl = [-8, 8].map((tt) => Array.from({ length: 20 }, (_, i) => { const q = 2 * Math.PI * i / 20; return W(tt + 5 * Math.cos(q), 63 + 5 * Math.sin(q)); }));
+      skZ(ad + ' kaynak çenesi (ısıtmalı, ' + (ad === 'Üst' ? 'tırtıklı yüz, ortada bıçak)' : 'tırtıklı yüz, bıçak oluğu)'), k.map(([tt, rr]) => W(tt, rr)), dl, 260, -130, { color: '#9a3412', mat: 'celik' });
+    }
+  }
   for (const y of [yJu, yJa]) tZ('Döner kontak (çene ısıtıcısı)', 70, 40, 30, xJ, y, 275, { color: '#475569' });
   // senkron dişlileri: m4 z40 (eksen arası 160 = 2·Rj)
   const su = { z: 40, ry: 0, eks: 'z' }, sa = { z: 40, ry: 0, eks: 'z' };
   kavrat(sa, su, 90);
-  disli('Rotor senkron dişlisi m4 z40 (alt)', 4, 40, 20, 40.4, xJ, yJa, -300, { rx: 90, ry: sa.ry });
-  disli('Rotor senkron dişlisi m4 z40 (üst)', 4, 40, 20, 40.4, xJ, yJu, -300, { rx: 90, ry: su.ry });
-  tZ('Triger kasnağı HTD 8M (rotor)', 80, 40.4, 30, xJ, yJa, -335);
+  disli('Rotor senkron dişlisi m4 z40 (alt)', 4, 40, 30, 40.4, xJ, yJa, -300, { rx: 90, ry: sa.ry, kama: [12, 3.1], kaci: (sa.ry - 90) * Math.PI / 180 });   // kanal dünyada +Y
+  disli('Rotor senkron dişlisi m4 z40 (üst)', 4, 40, 30, 40.4, xJ, yJu, -300, { rx: 90, ry: su.ry, kama: [12, 3.1], kaci: (su.ry - 90) * Math.PI / 180 });
+  // triger kasnakları HTD 8M z32 (bölüm Ø81,49, dış Ø80,12) ve kayış (147 diş = 1176 mm; eksen arası 460 = 57,5 hatve)
+  const yMot = 280 + IEC_MOTOR['90L'][0];
+  {
+    const zk = 32, pH = 8, rp = zk * pH / Math.PI / 2, ro = rp - 0.686, Cb = yJa - yMot, adA = 2 * Math.PI / zk;
+    const yuvaDer = (f, w, h) => (Math.abs(f) < w ? h * Math.sqrt(1 - (f / w) ** 2) : 0);   // diş / yuva kesiti (elips yaklaşımı)
+    const kasnak = (ad, cy, faz, bore) => {
+      const q = [];
+      for (let i = 0; i < zk * 16; i++) {
+        const a = 2 * Math.PI * i / (zk * 16); let f = ((a - faz) % adA + adA) % adA; if (f > adA / 2) f -= adA;
+        const rr = ro - yuvaDer(f * ro, 2.8, 3.6); q.push([xJ + rr * Math.cos(a), cy + rr * Math.sin(a)]);
+      }
+      skZ(ad, q, [bore > 30 ? kamaliDelik(xJ, cy, bore / 2, 12, 3.1, Math.PI / 2) : daireXY(xJ, cy, bore / 2, 48)], 32, -336, CELIK);
+    };
+    kasnak('Triger kasnağı HTD 8M z32 (rotor)', yJa, 0, 40.4);
+    kasnak('Triger kasnağı HTD 8M z32 (motor)', yMot, adA / 2, 24.2);
+    // kayış: bölüm çizgisi boyunca s (0 = üst kasnakta açı 0); dişler s ≡ 0 (mod 8); iç yüz bölüm − 0,686 − diş, sırt + 1,514
+    const Ltop = Math.PI * rp, Ltoplam = 2 * Ltop + 2 * Cb;
+    const yer = (sv) => {
+      if (sv < Ltop) { const a = sv / rp; return [[xJ + rp * Math.cos(a), yJa + rp * Math.sin(a)], [Math.cos(a), Math.sin(a)]]; }
+      if (sv < Ltop + Cb) return [[xJ - rp, yJa - (sv - Ltop)], [-1, 0]];
+      if (sv < 2 * Ltop + Cb) { const a = Math.PI + (sv - Ltop - Cb) / rp; return [[xJ + rp * Math.cos(a), yMot + rp * Math.sin(a)], [Math.cos(a), Math.sin(a)]]; }
+      return [[xJ + rp, yMot + (sv - 2 * Ltop - Cb)], [1, 0]];
+    };
+    const ic = [], dis = [];
+    for (let sv = 0; sv < Ltoplam - 1e-9; sv += 0.5) {
+      const [[px, py], [nx, ny]] = yer(sv); let f = sv % pH; if (f > pH / 2) f -= pH;
+      const dr = 0.686 + yuvaDer(f, 2.6, 3.4); ic.push([px - nx * dr, py - ny * dr]);
+      if (Math.abs((sv * 4) % 8) < 1e-6) dis.push([px + nx * 1.514, py + ny * 1.514]);
+    }
+    skZ('Triger kayışı HTD 8M-1176-30 (147 diş)', dis, [ic], 30, -335, SIYAH);
+  }
   // çene baskısı: 2 × ISO 6432 Ø25 × 25 (ters, rot aşağı kızağa basar)
   const yRot = 925 + 155;   // kızak üst yüzü
   const cg = pnoGeo({ aile: 'iso6432', olcu: '25', boy: 25 }), Yp = yRot + cg.rot[1];   // pim merkezi
@@ -260,12 +417,17 @@ export function paketlemeMakinesi(P) {
   B('Aktarma köprüsü', 68, 300, 3, 504, Y0 - 3, 0, PAS);
   add(P('frame', 'add', { name: 'Çene koruma kapağı çerçevesi (polikarbonat panel — saydam, çizimde gösterilmez)', fr: 'box', pf: 'k20', fw: 520, fd: 760, fh: 540, x: xJ, y: 780, z: 0, ...PAS }));
   B('Kapak emniyet şalteri', 25, 20, 60, 107.5, 900, 370, { color: '#facc15' });
-  // kayış: motor kasnağı (y 370) ↔ rotor kasnağı
-  const yMot = 280 + IEC_MOTOR['90L'][0];
-  tZ('Triger kasnağı HTD 8M (motor)', 80, 24.2, 30, xJ, yMot, -335);
-  for (const k of [-1, 1]) B('Triger kayışı HTD 8M 30 mm', 2, 30, yJa - yMot, xJ + k * 41, yMot, -320, SIYAH);
+  // çene köprüsü → yan plakalar: 8 × ISO 4762 M10 × 35 (köprü 15 + plakada 20 diş)
+  for (const x of [xJ - 100, xJ - 40, xJ + 40, xJ + 100]) for (const z of [-160, 160]) {
+    oyY('Köprü cıvata deliği M10', 10, 37, x, 1239, z);
+    ekEl.push({ o: { tur: 'imbus', olcu: 'M10', boy: 35 }, yer: { x, y: 1275, z } });
+  }
 
   // ================= 8) ÇIKIŞ BANDI =================
+  // yan saclar (3 mm; yatak flanşlarını tam taşır, üstte paket kenar koruması): gergi uzun deliği, tahrik mili Ø26,
+  // UCF204 uzun delikleri (gergi yolu 38) ve UCF205 delikleri krokide
+  for (const s of [-1, 1]) plaka('Çıkış bandı yan sacı 3 mm', 505, 2215, 790, 935, s > 0 ? 165 : -168, 3,
+    [uzunXY(xT0, Y0 - 22, 60, 22), ...ucfD(xT0, Y0 - 22, 204, 38), delikXY(xT1, Y0 - 42, 26), ...ucfD(xT1, Y0 - 42, 205)], PAS);
   const yTk = Y0 - 2 - 20, yTt = Y0 - 2 - 40;   // tambur eksenleri (bant 2 mm)
   cZ('Kuyruk tamburu Ø40', 40, 320, xT0, yTk, -160, CELIK);
   for (const [z0, h] of [[-210, 50], [160, 50]]) cZ('Kuyruk tamburu göbek mili Ø20', 20, h, xT0, yTk, z0, CELIK);
@@ -282,12 +444,38 @@ export function paketlemeMakinesi(P) {
     B('Gergi bloğu', 20, 30, 30, 625, Y0 - 48, s * 183, PAS);
     cX('Gergi cıvatası M10', 10, 615 - (xT0 + 43), xT0 + 43, Y0 - 33, s * 183, CELIK);
   }
-  for (const x of [600, 1100, 1700]) B('Paket 130×44×24', 130, 44, 24, x, Y0, 0, FILM);
+  // paketler: 152,4 boy (ürün 120 + iki uçta 16,2 kaynak), fin altta yatık
+  for (const x of [700, 1150, 1650]) {
+    B('Paket gövdesi (ürün içinde)', URUN_L + 2, 2 * (URUN_W / 2 + 1.4), URUN_H + 1.8, x, Y0 + 0.2, 0, FILM);
+    for (const k of [-1, 1]) B('Paket uç kaynağı (tırtıklı, 2 kat)', 15.2, 2 * (URUN_W / 2 + 1.4), 0.8, x + k * (URUN_L / 2 + 1 + 7.6), Y0 + 0.2 + (URUN_H + 1.8) / 2 - 0.4, 0, FILM);
+    B('Paket fini (yatık)', ADIM - 0.2, 19, 0.2, x, Y0, 9.5, FILM);
+  }
   for (const s of [-1, 1]) B('Çıkış ayağı (kutu 40×40, yan saca cıvatalı)', 40, 40, 860 - 60, 1900, 60, s * 188, PAS);
   B('Çıkış ayağı bağlantısı', 40, 336, 40, 1900, 300, 0, PAS);
 
-  // ================= 9) FİLM TÜPÜ (kutudan çeneye) =================
-  B('Film tüpü (ürünler içinde)', xJ - xK0, 2 * kZ, URUN_H + 4, (xK0 + xJ) / 2, Y0, 0, FILM);
+  // ================= 9) FİLM TÜPÜ (kutudan çeneye): içi boş, ürünler içinde, altta fin =================
+  // kesit: alt kat yb … yb + 0,4; ürün üstünde ve yanlarında 1 mm boşluk; duvar 0,4. Fin (iki kat, 0,2) x xF0'a kadar dik,
+  // xF0 … xF1 arasında 5 adımda yatırılır (yatırma kılavuzu), sonra tüpün altında yatık; tüp o bölgede 0,2 yukarıda
+  const tupKesit = (yb) => {
+    const zo = URUN_W / 2 + 1.4, zi = URUN_W / 2 + 1, yo = yb + 0.4 + URUN_H + 1.4, yi = yb + 0.4 + URUN_H + 1;
+    return [[[yb, -zo], [yo, -zo], [yo, zo], [yb, zo]], [[yb + 0.4, -zi], [yi, -zi], [yi, zi], [yb + 0.4, zi]]];
+  };
+  { const [d, i] = tupKesit(Y0); skX('Film tüpü (içi boş, şekillendirmeden fin yatırmaya)', d, [i], xF0 - xK0, xK0, FILM); }
+  { const [d, i] = tupKesit(Y0 + 0.2); skX('Film tüpü (fin yatık, çeneye kadar)', d, [i], xJ - xF0, xF0, FILM); }
+  for (let n = 7; n >= 1; n--) {
+    const x0 = xJ + 16.2 - ADIM * n, yb = x0 > xF0 ? Y0 + 0.2 : Y0;
+    B('Gofret 120×40×20 (film tüpünde)', URUN_L, URUN_W, URUN_H, x0 + URUN_L / 2, yb + 0.4, 0, URUN);
+  }
+  B('Fin (boyuna kaynak, iki kat film, dik)', xF0 - xK0, 0.2, 19, (xK0 + xF0) / 2, Y0 - 19, 0, FILM);
+  const finA = [18, 36, 54, 72, 90], fw = (xF1 - xF0) / finA.length;
+  finA.forEach((f, i) => {
+    const a = f * Math.PI / 180, x = xF0 + fw * (i + 0.5), yr = Y0 + 0.1, ofs = 1.4;
+    add(P('box', 'add', { name: 'Fin (yatırılıyor, ' + f + '°)', w: r3(fw), l: 0.2, h: 19, x: r3(x), y: r3(yr - 19 * Math.cos(a)), z: r3(19 * Math.sin(a)), rx: -f, ...FILM }));
+    const gy = yr - ofs * Math.sin(a), gz = -ofs * Math.cos(a);
+    add(P('box', 'add', { name: 'Fin yatırma kılavuzu (helis sac, ' + f + '°)', w: r3(fw), l: 2, h: 19, x: r3(x), y: r3(gy - 19 * Math.cos(a)), z: r3(gz + 19 * Math.sin(a)), rx: -f, ...PAS }));
+  });
+  B('Kılavuz bağlantı lamaı (köprüye kaynaklı)', 290 - (xF1 - fw), 3, 2, (290 + xF1 - fw) / 2, Y0 + 0.1 - 1.4 - 1, -1.5, PAS);
+  B('Fin (yatık)', xJ - xF1, 19, 0.2, (xF1 + xJ) / 2, Y0, 9.5, FILM);
 
   // ================= 10) PANO, HMI, PNÖMATİK =================
   B('Elektrik panosu kolonu', 400, 180, 1700 - 780, 850, 780, -290, PAS);
@@ -333,7 +521,8 @@ export function paketlemeMakinesi(P) {
     el.push({ o: { tur: 'ucf', olcu: 205, sac: 3 }, yer: { x: xT1, y: yTt, z: s * 168, rx: s * 90 } });
   }
   nm(xT1, yTt, 300, '71M');
+  el.push(...ekEl);
 
-  const tip = 'Kendi tasarımımız yatay paketleme makinesi (flow-pack). Görünüm sekmesinde "Sunum görünümü"nü aç. Besleme zinciri → film açma → şekillendirme kutusu → 3 çift boyuna kaynak makarası → döner çeneler → çıkış bandı. Motorlar, redüktörler ve yataklar standart ölçülüdür (🧰 Makine elemanları). Çene baskısı pnömatik (sabit kuvvet), makara baskısı eksantrik burçla ayarlanır.';
+  const tip = 'Kendi tasarımımız yatay paketleme makinesi (flow-pack). Görünüm sekmesinde "Sunum görünümü"nü aç. Besleme zinciri → film açma → şekillendirme kutusu → 3 çift boyuna kaynak makarası → döner çeneler → çıkış bandı. Motorlar, redüktörler ve yataklar standart ölçülüdür (🧰 Makine elemanları). Çene baskısı pnömatik (sabit kuvvet), makara baskısı eksantrik burçla ayarlanır. Zincir ve triger kayışı sarılı, film makaraları sarar; tüp içi boş, fin yatırılır. Pano cihazları yerleşim zarfıdır; polikarbonat koruma panelleri çizilmez.';
   return { parts, elemanlar: el, tip, disliler: G };
 }
