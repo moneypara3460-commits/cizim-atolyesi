@@ -7,7 +7,7 @@ import Module from '../vendor/occt/replicad_single.js';
 import { initOCCT } from '../occt.js';
 import { referansHazirla, sapmaHesapla, sapmaRaporu, raporJSON } from '../scan/sapma.js';
 import { kesinUzakliklar } from '../scan/sapma-occt.js';
-import { sapmaRaporuDogrula } from '../scan/olcum-sozlesmesi.js';
+import { sapmaRaporuDogrula, yuzeyKarari } from '../scan/olcum-sozlesmesi.js';
 
 const K = await initOCCT(Module, { print: () => {}, printErr: () => {} });
 let fail = 0;
@@ -100,6 +100,29 @@ t('enjekte edilen 0,1 mm yüz kayması yüz bazında bulunur, diğer yüzler etk
   assert.ok(Math.abs(mx.signed.mean) < 0.002 && Math.abs(pz.signed.mean) < 0.002, `${mx.signed.mean} ${pz.signed.mean}`);
   assert.ok(Math.abs(mx.signed.std - 0.01) < 0.002, `−X std ${mx.signed.std}`);
   assert.ok(r.coverage.ratio > 0.3 && r.coverage.ratio < 0.5, `kapsama ${r.coverage.ratio}`);   // 3 yüz / 7: alanca ≈ %40
+});
+
+// Başarısız noktaların güvenli yönetimi (ChatGPT denetimi ek isteği)
+t('geçersiz nokta (NaN) → status 1, sayılır; diğerleri hesaplanır', () => {
+  const r = kesinUzakliklar(K, shape, [45, 20, 0, NaN, 1, 1, 30, 20, 0]);
+  assert.deepEqual(Array.from(r.status), [0, 1, 0]); assert.equal(r.failed, 1); assert.ok(Number.isNaN(r.abs[1]));
+  assert.ok(Math.abs(r.abs[0] - 5) < 1e-9 && Math.abs(r.abs[2] - 10) < 1e-9);
+});
+t('geçersiz şekil → bütün noktalar başarısız, istisna yok', () => {
+  for (const sh of [null, undefined, {}, new K.oc.TopoDS_Shape()]) {
+    const r = kesinUzakliklar(K, sh, [45, 20, 0, 1, 1, 1]);
+    assert.equal(r.failed, 2); assert.deepEqual(Array.from(r.status), [1, 1]);
+  }
+});
+t('başarısız / atlanan noktalar raporda ayrı sayılır, istatistiğe girmez, kabul engellenir', () => {
+  const pts = [45, 20, 0, NaN, 1, 1, 30, 20, 0, 40.01, 10, 10];
+  const ex2 = kesinUzakliklar(K, shape, pts, { meshToleranceMm: TOL });
+  ex2.status[3] = 2; ex2.abs[3] = NaN;   // son nokta bütçe nedeniyle atlanmış gibi
+  const r = raporJSON(sapmaRaporu(R, pts, { exact: ex2, coverageRadiusMm: 2 }));
+  assert.deepEqual([r.points, r.n, r.unmatched, r.exactFailed, r.exactSkipped], [4, 2, 1, 0, 1]);
+  assert.deepEqual(sapmaRaporuDogrula(r).errors, []);
+  const k = yuzeyKarari({ report: r, tolerance: { lowerMm: -20, upperMm: 20 }, scanUncertainty: { expandedMm: 0.004, k: 2, components: [{ name: 'tarayıcı', uMm: 0.002, type: 'B', basis: 'calibration' }] } });
+  assert.equal(k.decision, 'indeterminate'); assert.ok(k.reasons.some((x) => x.code === 'POINTS_NOT_EVALUATED'));
 });
 
 K.free();

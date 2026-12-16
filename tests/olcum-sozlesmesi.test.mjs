@@ -8,7 +8,9 @@ const t = (name, fn) => { try { fn(); console.log('ok   ', name); } catch (e) { 
 const tol = (a, b) => ({ lowerMm: a, upperMm: b });
 const karar = (e, U, T) => S.toleransKarari({ errorMm: e, expandedMm: U, tolerance: T }).decision;
 const iz = { instrument: 'dijital mikrometre 0–25 mm', certificate: 'KAL-0001' };
-const kontrol = (o = {}) => ({ id: 'c1', quantity: 'diameter', measuredMm: 10, modelMm: 10.01, unit: 'mm', tolerance: tol(-0.05, 0.05), uncertainty: { expandedMm: 0.004, k: 2 }, independent: true, source: 'reference', traceability: iz, ...o });
+// bütçeli belirsizlik: tek bileşen, U = k·u (olcum/1: bütçesiz belirsizlik ölçüm kanıtı sayılmaz)
+const B = (uMm, basis = 'certificate', k = 2) => ({ expandedMm: k * uMm, k, components: [{ name: 'alet', uMm, type: 'B', basis }] });
+const kontrol = (o = {}) => ({ id: 'c1', quantity: 'diameter', measuredMm: 10, modelMm: 10.01, unit: 'mm', tolerance: tol(-0.05, 0.05), uncertainty: B(0.002), independent: true, source: 'reference', traceability: iz, ...o });
 
 // ---- karar kuralı ----
 t('tam sınır: 0,03 + U 0,02 = 0,05 → kabul (kayan nokta hatası yok)', () => {
@@ -31,7 +33,7 @@ t('nm dönüşümü: güvenli tamsayı dışı → null', () => { assert.equal(S
 
 // ---- belirsizlik ----
 t('bileşenler kareler toplamının kökü, U = k·u', () => {
-  const r = S.belirsizlikBirlestir([{ name: 'alet', uMm: 0.003, type: 'B' }, { name: 'tekrar', uMm: 0.004, type: 'A' }], 2);
+  const r = S.belirsizlikBirlestir([{ name: 'alet', uMm: 0.003, type: 'B', basis: 'certificate' }, { name: 'tekrar', uMm: 0.004, type: 'A', basis: 'repeatability' }], 2);
   assert.ok(r.ok); assert.ok(Math.abs(r.standardMm - 0.005) < 1e-15); assert.ok(Math.abs(r.expandedMm - 0.01) < 1e-15); assert.equal(r.assumption, 'uncorrelated');
 });
 t('dikdörtgen a/√3, çözünürlük r/√12, tekrar s/√n', () => {
@@ -43,15 +45,23 @@ t('dikdörtgen a/√3, çözünürlük r/√12, tekrar s/√n', () => {
 });
 t('hatalı bileşen listesi reddedilir', () => {
   assert.equal(S.belirsizlikBirlestir([]).ok, false);
-  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: -1, type: 'B' }]).ok, false);
-  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: 0.1, type: 'C' }]).ok, false);
-  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: 0.1, type: 'A' }], 0).ok, false);
+  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: -1, type: 'B', basis: 'certificate' }]).ok, false);
+  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: 0.1, type: 'C', basis: 'certificate' }]).ok, false);
+  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: 0.1, type: 'A', basis: 'repeatability' }], 0).ok, false);
+  assert.equal(S.belirsizlikBirlestir([{ name: 'a', uMm: 0.1, type: 'A' }]).ok, false);   // dayanak yok
   assert.equal(S.belirsizlikBirlestir(null).ok, false);
 });
 
+// geçerli, elle kurulmuş örnek sapma raporu (2 nokta: +0,05 ve −0,03)
+const ist = (a) => { const v = a.slice(), b = v.map(Math.abs).sort((p, q) => p - q), g = v.slice().sort((p, q) => p - q);
+  return { n: v.length, signed: { min: g[0], max: g[g.length - 1], mean: v.reduce((x, y) => x + y, 0) / v.length, std: 0, p1: g[0], p99: g[g.length - 1] }, abs: { mean: b.reduce((x, y) => x + y, 0) / b.length, rms: Math.sqrt(b.reduce((x, y) => x + y * y, 0) / b.length), p50: b[0], p95: b[b.length - 1], p99: b[b.length - 1], max: b[b.length - 1] } }; };
+const RAPOR = (d = [0.05, -0.03], o = {}) => ({ contract: 'olcum/1', unit: 'mm', method: 'mesh', points: d.length, n: d.length, unmatched: 0, exactFailed: 0, exactSkipped: 0, ambiguousSign: 0, ambiguousAbsMaxMm: 0,
+  reference: { kind: 'brep-tessellation', meshToleranceMm: 0, quality: { signReliable: true } }, stats: ist(d), perFace: [{ face: 0, ...ist(d) }], coverage: { ratio: 0.9 },
+  uncertaintyContributions: [{ name: 'referans ağ kiriş sapması', uMm: 0, type: 'B', basis: 'mesh' }], ...o });
+
 // ---- ölçülen / tahmin ----
 t('referans ölçü: izlenebilirlik + belirsizlik varsa ölçülen, yoksa tahmini', () => {
-  const u = { expandedMm: 0.004, k: 2 };
+  const u = B(0.002);
   assert.equal(S.degerDurumu({ source: 'reference', uncertainty: u, traceability: iz }), 'measured');
   assert.equal(S.degerDurumu({ source: 'reference', uncertainty: u }), 'estimated');
   assert.equal(S.degerDurumu({ source: 'reference', traceability: iz }), 'estimated');
@@ -59,7 +69,7 @@ t('referans ölçü: izlenebilirlik + belirsizlik varsa ölçülen, yoksa tahmin
 });
 t('verilen status alanı yok sayılır (beyanla ölçülen olunmaz)', () => assert.equal(S.degerDurumu({ source: 'estimate', status: 'measured' }), 'estimated'));
 t('yapay zekâ / beyan / bilinmeyen kaynak → tahmini, tasarım → nominal', () => {
-  assert.equal(S.degerDurumu({ source: 'estimate', uncertainty: { expandedMm: 0.1, k: 2 } }), 'estimated');
+  assert.equal(S.degerDurumu({ source: 'estimate', uncertainty: B(0.05) }), 'estimated');
   assert.equal(S.degerDurumu({ source: 'declared' }), 'estimated');
   assert.equal(S.degerDurumu({ source: 'magic' }), 'estimated');
   assert.equal(S.degerDurumu(null), 'estimated');
@@ -74,20 +84,21 @@ t('türetilmiş değer en zayıf girdisi kadar güçlü', () => {
   assert.equal(S.enZayifDurum([]), 'estimated');
   assert.equal(S.enZayifDurum(['measured', 'bogus']), 'estimated');
 });
+const tarama = { id: 'scan-1', source: 'scan', uncertainty: B(0.01, 'calibration') };
 t('uydurma parametresi tarama kaynağı belirtilmezse tahmini', () => {
-  const u = { expandedMm: 0.02, k: 2 };
+  const u = B(0.01, 'algorithm');
   assert.equal(S.ogeDurumu({ id: 'f', type: 'cylinder', params: { d: { value: 10, unit: 'mm', source: 'fit', uncertainty: u } } }).status, 'estimated');
-  assert.equal(S.ogeDurumu({ id: 'f', type: 'cylinder', derivedFrom: ['scan-1'], params: { d: { value: 10, unit: 'mm', source: 'fit', uncertainty: u } } }).status, 'derived');
+  assert.equal(S.ogeDurumu({ id: 'f', type: 'cylinder', derivedFrom: ['scan-1'], params: { d: { value: 10, unit: 'mm', source: 'fit', uncertainty: u } } }, { sources: [tarama] }).status, 'derived');
 });
 t('öğe durumu parametrelerin en zayıfı; ayır() alan alan listeler', () => {
-  const u = { expandedMm: 0.02, k: 2 };
+  const u = B(0.01, 'algorithm');
   const f = [
-    { id: 'delik1', type: 'cylinder', derivedFrom: ['s1'], params: { d: { value: 10, source: 'fit', uncertainty: u }, derinlik: { value: 20, source: 'estimate' } } },
+    { id: 'delik1', type: 'cylinder', derivedFrom: ['scan-1'], params: { d: { value: 10, source: 'fit', uncertainty: u }, derinlik: { value: 20, source: 'estimate' } } },
     { id: 'blok', type: 'box', params: { w: { value: 80, source: 'reference', uncertainty: u, traceability: iz }, h: { value: 40, source: 'design' } } },
   ];
-  assert.equal(S.ogeDurumu(f[0]).status, 'estimated');
+  assert.equal(S.ogeDurumu(f[0], { sources: [tarama] }).status, 'estimated');
   assert.equal(S.ogeDurumu(f[1]).status, 'measured');
-  assert.deepEqual(S.ayir(f), { measured: ['blok.w'], derived: ['delik1.d'], estimated: ['delik1.derinlik'], nominal: ['blok.h'] });
+  assert.deepEqual(S.ayir(f, { sources: [tarama] }), { measured: ['blok.w'], derived: ['delik1.d'], estimated: ['delik1.derinlik'], nominal: ['blok.h'] });
   assert.deepEqual(S.ayir(null), { measured: [], derived: [], estimated: [], nominal: [] });
 });
 
@@ -109,7 +120,7 @@ t('bağımsız değil / referans değil / izlenebilirlik yok → her biri ayrı 
 });
 t('boş / metin olmayan kimlik reddedilir', () => { for (const id of ['', '  ', 7, undefined]) assert.ok(S.kontrolDogrula(kontrol({ id })).errors.some((e) => e.path === 'check.id')); });
 t('sıfır belirsizlik ve ters tolerans reddedilir', () => {
-  assert.ok(S.kontrolDogrula(kontrol({ uncertainty: { expandedMm: 0, k: 2 } })).errors.some((e) => e.code === 'NOT_POSITIVE'));
+  assert.ok(S.kontrolDogrula(kontrol({ uncertainty: { ...B(0.002), expandedMm: 0 } })).errors.some((e) => e.code === 'NOT_POSITIVE'));
   assert.ok(S.kontrolDogrula(kontrol({ tolerance: tol(0.05, -0.05) })).errors.some((e) => e.code === 'TOLERANCE_ORDER'));
   assert.ok(S.kontrolDogrula(kontrol({ tolerance: tol(0.05, 0.05) })).errors.some((e) => e.code === 'TOLERANCE_ORDER'));
 });
@@ -124,14 +135,14 @@ t('tekrar eden kontrol kimliği reddedilir', () => {
   assert.ok(S.kapiGirdisiDogrula(g).errors.some((e) => e.code === 'DUPLICATE_ID'));
 });
 t('sapma raporu: sürüm, birim, yöntem, kapsama aralığı denetlenir', () => {
-  const r = { contract: 'olcum/1', unit: 'mm', n: 2, method: 'mesh', stats: { signed: {}, abs: { max: 0.1, p95: 0.1, p99: 0.1, rms: 0.05 } }, coverage: { ratio: 0.9 } };
+  const r = RAPOR();
   assert.deepEqual(S.sapmaRaporuDogrula(r).errors, []);
   const kod = (o) => S.sapmaRaporuDogrula({ ...r, ...o }).errors.map((e) => e.code);
   assert.ok(kod({ contract: 'olcum/0' }).includes('BAD_CONTRACT'));
   assert.ok(kod({ unit: 'cm' }).includes('BAD_UNIT'));
   assert.ok(kod({ method: 'ai' }).includes('BAD_ENUM'));
   assert.ok(kod({ coverage: { ratio: 1.2 } }).includes('NOT_FINITE'));
-  assert.ok(kod({ stats: { signed: {}, abs: { max: NaN, p95: 0, p99: 0, rms: 0 } } }).includes('NOT_FINITE'));
+  assert.ok(kod({ stats: { ...RAPOR().stats, abs: { ...RAPOR().stats.abs, max: NaN } } }).includes('NOT_FINITE'));
 });
 t('sözleşme sürümü yanlışsa reddedilir', () => assert.ok(S.kapiGirdisiDogrula({ contract: 'olcum/0', unit: 'mm', checks: [], scale: { source: 'x' }, topology: { source: 'y' } }).errors.some((e) => e.code === 'BAD_CONTRACT')));
 
@@ -141,6 +152,7 @@ t('V0 dönüştürücü: simetrik tek tolerans aktarılır', () => {
   const r = S.v0Girdisi(v1([kontrol(), kontrol({ id: 'c2' }), kontrol({ id: 'c3' })]));
   assert.ok(r.input); assert.equal(r.input.toleranceMm, 0.05); assert.equal(r.input.coverageComplete, true); assert.equal(r.input.inferredCriticalGeometry, false);
   assert.equal(r.input.checks[0].expandedUncertaintyMm, 0.004);
+  assert.equal(r.input.toleranceMm, 0.05);
 });
 t('V0 dönüştürücü: asimetrik ya da farklı tolerans aktarılmaz (null + neden)', () => {
   assert.equal(S.v0Girdisi(v1([kontrol({ tolerance: tol(0, 0.1) })])).input, null);

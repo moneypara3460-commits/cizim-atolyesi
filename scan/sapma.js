@@ -38,7 +38,8 @@ export function referansHazirla({ positions, index, groups = null, meshTolerance
   for (let i = 0; i < nT * 3; i++) T[i] = remap[index[i]];
   // 2) yüz normalleri, alanlar, sözde normaller
   const FN = new Float64Array(nT * 3), A = new Float64Array(nT);
-  const VN = new Float64Array(nV * 3), edgeN = new Map();
+  const VN = new Float64Array(nV * 3), edgeN = new Map(), yonlu = new Map();
+  let hacim6 = 0;
   const ek = (a, b) => (a < b ? a * nV + b : b * nV + a);
   let degenerate = 0;
   for (let t = 0; t < nT; t++) {
@@ -48,6 +49,8 @@ export function referansHazirla({ positions, index, groups = null, meshTolerance
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz);
     A[t] = l / 2;
+    // işaretli hacim (ıraksama teoremi): a · (b × c), toplam / 6
+    hacim6 += P[a * 3] * (P[b * 3 + 1] * P[c * 3 + 2] - P[b * 3 + 2] * P[c * 3 + 1]) - P[a * 3 + 1] * (P[b * 3] * P[c * 3 + 2] - P[b * 3 + 2] * P[c * 3]) + P[a * 3 + 2] * (P[b * 3] * P[c * 3 + 1] - P[b * 3 + 1] * P[c * 3]);
     if (l < 1e-18) { degenerate++; continue; }
     nx /= l; ny /= l; nz /= l;
     FN[t * 3] = nx; FN[t * 3 + 1] = ny; FN[t * 3 + 2] = nz;
@@ -62,19 +65,28 @@ export function referansHazirla({ positions, index, groups = null, meshTolerance
       const e = edgeN.get(key) || [0, 0, 0, 0];
       e[0] += nx; e[1] += ny; e[2] += nz; e[3]++;
       edgeN.set(key, e);
+      const dk = p * nV + p1; yonlu.set(dk, (yonlu.get(dk) || 0) + 1);   // yönlü kenar: tutarlı ağda her yön bir kez
     }
   }
-  let openEdges = 0, nonManifold = 0;
+  let openEdges = 0, nonManifold = 0, inconsistentEdges = 0;
   for (const e of edgeN.values()) { if (e[3] === 1) openEdges++; else if (e[3] > 2) nonManifold++; }
+  for (const c of yonlu.values()) if (c > 1) inconsistentEdges++;
+  const closed = openEdges === 0 && nonManifold === 0;
+  const volume = hacim6 / 6;
+  // Yön: kapalı + tutarlı ağda işaretli hacim > 0 → dışa dönük; < 0 → içe dönük (işaret ters çevrilerek düzeltilir).
+  // Açık ya da tutarsız ağda içi / dışı tanımsızdır → signReliable = false (işaret raporlanır ama karar için kullanılmaz).
+  const orientation = !closed ? 'open' : inconsistentEdges ? 'inconsistent' : volume > 0 ? 'outward' : volume < 0 ? 'inward' : 'degenerate';
+  const signFactor = orientation === 'inward' ? -1 : 1;
+  const signReliable = orientation === 'outward' || orientation === 'inward';
   // 3) üçgen → B-Rep yüz numarası
   const face = new Int32Array(nT).fill(-1);
   if (Array.isArray(groups)) for (const g of groups) for (let i = g.start / 3; i < (g.start + g.count) / 3 && i < nT; i++) face[i] = g.face;
   // 4) sınırlayıcı kutu ağacı (BVH)
   const bvh = bvhKur(P, T, nT);
   return {
-    P, T, nT, nV, FN, A, VN, edgeN, ek, face, bvh, meshToleranceMm: Number.isFinite(meshToleranceMm) ? meshToleranceMm : null,
+    P, T, nT, nV, FN, A, VN, edgeN, ek, face, bvh, signFactor, meshToleranceMm: Number.isFinite(meshToleranceMm) && meshToleranceMm >= 0 ? meshToleranceMm : null,
     area: A.reduce((s, a) => s + a, 0),
-    quality: { closed: openEdges === 0 && nonManifold === 0, openEdges, nonManifold, degenerate },
+    quality: { closed, openEdges, nonManifold, degenerate, inconsistentEdges, orientation, signedVolumeMm3: volume, signReliable, corrected: signFactor < 0 },
   };
 }
 
@@ -183,7 +195,7 @@ export function sapmaHesapla(R, points, { maxDistanceMm = Infinity } = {}) {
     const nrm = sozdeNormal(R, r.t, r.region);
     const s = (x - r.q[0]) * nrm[0] + (y - r.q[1]) * nrm[1] + (z - r.q[2]) * nrm[2];
     const dist = Math.sqrt(r.d2);
-    d[i] = s < 0 ? -dist : dist;
+    d[i] = (s < 0 ? -dist : dist) * R.signFactor;
     tri[i] = r.t; face[i] = R.face[r.t];
     closest[i * 3] = r.q[0]; closest[i * 3 + 1] = r.q[1]; closest[i * 3 + 2] = r.q[2];
   }
@@ -200,102 +212,133 @@ export function yuzdelik(sorted, p) {
 export function istatistik(d) {
   const v = []; for (const x of d) if (Number.isFinite(x)) v.push(x);
   const n = v.length;
-  if (!n) return { n: 0, signed: { min: NaN, max: NaN, mean: NaN, std: NaN }, abs: { mean: NaN, rms: NaN, p50: NaN, p95: NaN, p99: NaN, max: NaN } };
+  if (!n) return { n: 0, signed: { min: NaN, max: NaN, mean: NaN, std: NaN, p1: NaN, p99: NaN }, abs: { mean: NaN, rms: NaN, p50: NaN, p95: NaN, p99: NaN, max: NaN } };
   let s = 0, s2 = 0, sa = 0, mn = Infinity, mx = -Infinity;
   for (const x of v) { s += x; s2 += x * x; sa += Math.abs(x); mn = Math.min(mn, x); mx = Math.max(mx, x); }
   const mean = s / n;
   const std = n > 1 ? Math.sqrt(Math.max(0, v.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1))) : 0;
-  const a = v.map(Math.abs).sort((p, q) => p - q);
-  return { n, signed: { min: mn, max: mx, mean, std }, abs: { mean: sa / n, rms: Math.sqrt(s2 / n), p50: yuzdelik(a, 50), p95: yuzdelik(a, 95), p99: yuzdelik(a, 99), max: a[n - 1] } };
+  const a = v.map(Math.abs).sort((p, q) => p - q), g = v.slice().sort((p, q) => p - q);
+  // ortalama ve rms, kayan nokta toplamı yüzünden min/max'ı çok az aşabilir: sınırlar içine kıstırılır
+  const absMean = Math.min(sa / n, a[n - 1]), rms = Math.min(Math.max(Math.sqrt(s2 / n), absMean), a[n - 1]);
+  return { n, signed: { min: mn, max: mx, mean: Math.min(Math.max(mean, mn), mx), std, p1: yuzdelik(g, 1), p99: yuzdelik(g, 99) }, abs: { mean: absMean, rms, p50: yuzdelik(a, 50), p95: yuzdelik(a, 95), p99: yuzdelik(a, 99), max: a[n - 1] } };
 }
 
 // ---------- kapsama ----------
-// Referans yüzey belirlenimci (rastgelesiz) örneklenir; her örnek noktasının radiusMm içinde en az bir tarama noktası
-// varsa "kapsanmış" sayılır. Her örnek temsil ettiği alanla ağırlıklanır: oran ≈ kapsanan alan / toplam alan.
-// Örnek aralığı spacingMm (varsayılan radiusMm); toplam örnek maxSamples ile sınırlanır, aşılırsa aralık büyütülür ve
-// raporlanır.
-export function kapsamaHesapla(R, points, { radiusMm, spacingMm = null, maxSamples = 200000 } = {}) {
+// Referans yüzey ALAN ORANTILI, belirlenimci (rastgelesiz) örneklenir: toplam örnek sayısı
+// S = min(maxSamples, ceil(alan / aralık²)) ve hiçbir koşulda maxSamples'ı aşmaz (denetim bulgusu #8). Örnekler birikimli
+// alan üzerinde eşit aralıklıdır; üçgen içindeki konum R2 düşük tutarsızlık dizisiyle seçilir. Her örnek eşit alan temsil eder.
+// Bir örnek, şu iki koşulu birlikte sağlayan bir tarama noktası varsa kapsanmış sayılır (denetim: yakın komşu yüzeyler):
+//   1) nokta örneğe radiusMm'den yakın;
+//   2) noktanın en yakın referans üçgeninin normali ile örneğin üçgen normali arasındaki açı ≤ normalAngleDeg (vars. 60°).
+// Böylece ince bir duvarın arka yüzü ya da dik komşu yüz, öndeki noktalarla "kapsanmış" sayılmaz.
+// points: tarama noktaları; tri (isteğe bağlı): her noktanın en yakın üçgeni (sapmaHesapla çıktısı; yoksa hesaplanır).
+export function kapsamaHesapla(R, points, { radiusMm, spacingMm = null, maxSamples = 200000, normalAngleDeg = 60, tri = null } = {}) {
   if (!(radiusMm > 0)) throw new Error('kapsama: radiusMm > 0 gerekli');
-  let h = spacingMm > 0 ? spacingMm : radiusMm;
-  if (R.area / (h * h) > maxSamples) h = Math.sqrt(R.area / maxSamples);
-  // tarama noktaları için ızgara
-  const cell = radiusMm, grid = new Map(), n = Math.floor((points?.length || 0) / 3);
+  if (!(Number.isInteger(maxSamples) && maxSamples >= 1)) throw new Error('kapsama: maxSamples ≥ 1 tamsayı olmalı');
+  const h0 = spacingMm > 0 ? spacingMm : radiusMm;
+  const S = R.area > 0 ? Math.min(maxSamples, Math.max(1, Math.ceil(R.area / (h0 * h0)))) : 0;
+  const cosMin = Math.cos((normalAngleDeg * Math.PI) / 180);
+  const n = Math.floor((points?.length || 0) / 3);
+  // her tarama noktasının en yakın üçgeni (normal uyumu için)
+  let tr = tri;
+  if (!tr || tr.length !== n) tr = sapmaHesapla(R, points).tri;
+  const cell = radiusMm, grid = new Map();
   const key = (i, j, k) => i + ',' + j + ',' + k;
   for (let p = 0; p < n; p++) {
     const x = points[p * 3], y = points[p * 3 + 1], z = points[p * 3 + 2];
-    if (!Number.isFinite(x + y + z)) continue;
+    if (!Number.isFinite(x + y + z) || tr[p] < 0) continue;
     const kk = key(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell));
-    let a = grid.get(kk); if (!a) grid.set(kk, (a = [])); a.push(x, y, z);
+    let a = grid.get(kk); if (!a) grid.set(kk, (a = [])); a.push(p);
   }
-  const r2 = radiusMm * radiusMm;
-  const covered = (x, y, z) => {
+  const r2 = radiusMm * radiusMm, FN = R.FN;
+  const covered = (x, y, z, t) => {
     const i0 = Math.floor(x / cell), j0 = Math.floor(y / cell), k0 = Math.floor(z / cell);
     for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (let k = k0 - 1; k <= k0 + 1; k++) {
       const a = grid.get(key(i, j, k)); if (!a) continue;
-      for (let m = 0; m < a.length; m += 3) if ((a[m] - x) ** 2 + (a[m + 1] - y) ** 2 + (a[m + 2] - z) ** 2 <= r2) return true;
+      for (const p of a) {
+        if ((points[p * 3] - x) ** 2 + (points[p * 3 + 1] - y) ** 2 + (points[p * 3 + 2] - z) ** 2 > r2) continue;
+        const q = tr[p];
+        if (FN[q * 3] * FN[t * 3] + FN[q * 3 + 1] * FN[t * 3 + 1] + FN[q * 3 + 2] * FN[t * 3 + 2] >= cosMin) return true;
+      }
     }
     return false;
   };
+  // birikimli alan
+  const cum = new Float64Array(R.nT + 1);
+  for (let t = 0; t < R.nT; t++) cum[t + 1] = cum[t] + (R.A[t] > 0 ? R.A[t] : 0);
   const perFace = new Map();
-  let tot = 0, cov = 0, nS = 0;
-  for (let t = 0; t < R.nT; t++) {
-    if (!(R.A[t] > 0)) continue;
-    const m = Math.max(1, Math.ceil(Math.sqrt(R.A[t] / (h * h) * 2)));   // kenar başına bölme → ~m²/2 örnek
-    const a = R.T[t * 3] * 3, b = R.T[t * 3 + 1] * 3, c = R.T[t * 3 + 2] * 3, P = R.P;
-    const f = R.face[t], pf = perFace.get(f) || { samples: 0, covered: 0, w: 0, wc: 0 };
-    const wt = R.A[t] / (m * (m + 1) / 2);   // örnek ağırlığı = alan payı (küçük üçgenler fazla sayılmasın)
-    for (let i = 0; i < m; i++) for (let j = 0; j < m - i; j++) {
-      const u = (i + 1 / 3) / m, v = (j + 1 / 3) / m, w = 1 - u - v;   // alt üçgen ağırlık merkezi
-      const x = w * P[a] + u * P[b] + v * P[c], y = w * P[a + 1] + u * P[b + 1] + v * P[c + 1], z = w * P[a + 2] + u * P[b + 2] + v * P[c + 2];
-      const ok = covered(x, y, z);
-      // m² alt üçgenden m(m+1)/2 "yukarı bakan" olanlar örneklenir; her örnek üçgen alanının eşit payını temsil eder
-      tot += wt; pf.w += wt; pf.samples++; nS++; if (ok) { cov += wt; pf.wc += wt; }
-    }
+  let cov = 0, t = 0;
+  for (let k = 0; k < S; k++) {
+    const hedef = ((k + 0.5) / S) * cum[R.nT];
+    while (t < R.nT - 1 && cum[t + 1] < hedef) t++;
+    let u = (k * 0.7548776662466927) % 1, v = (k * 0.5698402909980532) % 1;   // R2 dizisi (Roberts)
+    if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const a = R.T[t * 3] * 3, b = R.T[t * 3 + 1] * 3, c = R.T[t * 3 + 2] * 3, P = R.P, w = 1 - u - v;
+    const ok = covered(w * P[a] + u * P[b] + v * P[c], w * P[a + 1] + u * P[b + 1] + v * P[c + 1], w * P[a + 2] + u * P[b + 2] + v * P[c + 2], t);
+    const f = R.face[t], pf = perFace.get(f) || { samples: 0, covered: 0 };
+    pf.samples++; if (ok) { pf.covered++; cov++; }
     perFace.set(f, pf);
   }
   return {
-    ratio: tot ? cov / tot : 0, samples: nS, radiusMm, spacingMm: h,
-    perFace: [...perFace.entries()].sort((p, q) => p[0] - q[0]).map(([f, v]) => ({ face: f, ratio: v.w ? v.wc / v.w : 0, samples: v.samples })),
+    ratio: S ? cov / S : 0, samples: S, radiusMm, spacingMm: S ? Math.sqrt(R.area / S) : null, normalAngleDeg,
+    perFace: [...perFace.entries()].sort((p, q) => p[0] - q[0]).map(([f, x]) => ({ face: f, ratio: x.covered / x.samples, samples: x.samples })),
   };
 }
 
 // ---------- rapor ----------
-// Tek çağrı: sapma + istatistik + yüz bazında döküm + kapsama → sözleşmeye uygun sapma raporu (JSON'a dönüşebilir;
-// nokta başı diziler 'perPoint' altında ayrı tutulur, JSON'a yazılmaz).
-export function sapmaRaporu(R, points, { maxDistanceMm = Infinity, coverageRadiusMm = 1, coverageSpacingMm = null, exact = null } = {}) {
+// Tek çağrı: sapma + istatistik + yüz bazında döküm + kapsama → sözleşmeye uygun sapma raporu.
+// Sayım (denetim bulgusu #7): points = n + unmatched + exactFailed + exactSkipped ; n = stats.n = Σ perFace.n.
+//   unmatched   : sonlu olmayan nokta ya da maxDistanceMm dışında kalan (ağ katmanında eşleşmedi)
+//   exactFailed : ağda eşleşti ama OCCT kesin hesabı başarısız (ya da kesin sonuç eksik / bozuk)
+//   exactSkipped: OCCT süre bütçesi nedeniyle hesaplanmadı
+// exact: scan/sapma-occt.js kesinUzakliklar() sonucu ({ abs, ambiguous, status }); status yoksa sonlu olmayan değer
+// başarısız sayılır. Uzunluk nokta sayısıyla uyuşmazsa eksik girişler başarısız sayılır.
+export function sapmaRaporu(R, points, { maxDistanceMm = Infinity, coverageRadiusMm = 1, coverageSpacingMm = null, coverageMaxSamples = 200000, exact = null } = {}) {
   const s = sapmaHesapla(R, points, { maxDistanceMm });
-  let d = s.d, method = 'mesh', ambiguousSign = 0;
-  if (exact) {   // scan/sapma-occt.js sonucu: { abs: Float64Array, ambiguous: Uint8Array }
-    d = new Float64Array(s.d.length);
-    for (let i = 0; i < d.length; i++) {
-      if (!Number.isFinite(s.d[i]) || !Number.isFinite(exact.abs[i])) { d[i] = NaN; continue; }
-      d[i] = Math.sign(s.d[i] || 1) * exact.abs[i];
-      if (exact.ambiguous[i]) ambiguousSign++;
-    }
+  const N = s.d.length;
+  let d = s.d, method = 'mesh', ambiguousSign = 0, ambiguousAbsMaxMm = 0, exactFailed = 0, exactSkipped = 0;
+  const amb = new Uint8Array(N);
+  if (exact) {
     method = 'mesh+occt-exact';
+    d = new Float64Array(N);
+    const abs = exact.abs || [], st = exact.status || null, am = exact.ambiguous || [];
+    for (let i = 0; i < N; i++) {
+      if (!Number.isFinite(s.d[i])) { d[i] = NaN; continue; }                    // zaten eşleşmeyen
+      const v = abs[i];
+      if (st && st[i] === 2) { d[i] = NaN; exactSkipped++; continue; }
+      if ((st && st[i] !== 0) || !(typeof v === 'number' && Number.isFinite(v) && v >= 0)) { d[i] = NaN; exactFailed++; continue; }
+      d[i] = (s.d[i] < 0 ? -1 : 1) * v;
+      if (am[i]) { amb[i] = 1; ambiguousSign++; ambiguousAbsMaxMm = Math.max(ambiguousAbsMaxMm, v); }
+    }
   }
+  // Ağ katmanında işaret ayrıca "belirsiz" sayılmaz: işaretli uzaklık süreklidir, ağın gerçek yüzeyden en çok
+  // meshToleranceMm sapması işaretli değerde ±meshToleranceMm hata demektir ve belirsizlik katkısı olarak eklenir.
+  // Kesin katmanda büyüklük OCCT'den, işaret ağdan gelir ve ağ katkısı eklenmez; orada |d| ≤ tolerans noktalar
+  // ambiguous işaretlenir ve karar her iki yönü de hesaba katar (ambiguousAbsMaxMm).
   const faces = new Map();
-  for (let i = 0; i < d.length; i++) if (Number.isFinite(d[i])) { const f = s.face[i]; let a = faces.get(f); if (!a) faces.set(f, (a = [])); a.push(d[i]); }
-  const cov = kapsamaHesapla(R, points, { radiusMm: coverageRadiusMm, spacingMm: coverageSpacingMm });
+  for (let i = 0; i < N; i++) if (Number.isFinite(d[i])) { const f = s.face[i]; let a = faces.get(f); if (!a) faces.set(f, (a = [])); a.push(d[i]); }
+  const cov = kapsamaHesapla(R, points, { radiusMm: coverageRadiusMm, spacingMm: coverageSpacingMm, maxSamples: coverageMaxSamples, tri: s.tri });
   const covF = new Map(cov.perFace.map((x) => [x.face, x]));
   const unc = [];
   if (method === 'mesh') {
-    if (R.meshToleranceMm === null) unc.push({ name: 'referans ağ kiriş sapması', uMm: null, type: 'B', note: 'bilinmiyor: ağı üreten tolerans verilmedi' });
-    else unc.push({ name: 'referans ağ kiriş sapması', uMm: dikdortgenU(R.meshToleranceMm), type: 'B', note: `en çok ±${R.meshToleranceMm} mm (düzlem yüzlerde 0)` });
+    if (R.meshToleranceMm === null) unc.push({ name: 'referans ağ kiriş sapması', uMm: null, type: 'B', basis: 'mesh', note: 'bilinmiyor: ağı üreten tolerans verilmedi' });
+    else unc.push({ name: 'referans ağ kiriş sapması', uMm: dikdortgenU(R.meshToleranceMm), type: 'B', basis: 'mesh', note: `en çok ±${R.meshToleranceMm} mm (düzlem yüzlerde 0)` });
   }
+  const stats = istatistik(d);
   return {
     contract: CONTRACT, unit: UNIT.LENGTH,
     signConvention: '+ = point outside the model (excess material)',
-    method, n: d.length - s.unmatched, unmatched: s.unmatched, maxDistanceMm: Number.isFinite(maxDistanceMm) ? maxDistanceMm : null,
-    ambiguousSign,
+    method, points: N, n: stats.n, unmatched: s.unmatched, exactFailed, exactSkipped,
+    maxDistanceMm: Number.isFinite(maxDistanceMm) ? maxDistanceMm : null,
+    ambiguousSign, ambiguousAbsMaxMm,
     reference: { kind: 'brep-tessellation', meshToleranceMm: R.meshToleranceMm, triangles: R.nT, areaMm2: R.area, quality: R.quality },
-    stats: istatistik(d),
+    stats,
     perFace: [...faces.entries()].sort((p, q) => p[0] - q[0]).map(([f, a]) => ({ face: f, ...istatistik(a), coverage: covF.get(f)?.ratio ?? 0 })),
-    coverage: { ratio: cov.ratio, radiusMm: cov.radiusMm, spacingMm: cov.spacingMm, samples: cov.samples },
+    coverage: { ratio: cov.ratio, radiusMm: cov.radiusMm, spacingMm: cov.spacingMm, samples: cov.samples, normalAngleDeg: cov.normalAngleDeg },
     uncertaintyContributions: unc,
-    perPoint: { d, face: s.face, closest: s.closest },
+    perPoint: { d, face: s.face, closest: s.closest, ambiguous: amb },
   };
 }
 
-// JSON'a yazılacak biçim (nokta başı diziler hariç)
+// JSON'a yazılacak biçim (nokta başı diziler hariç; sonlu olmayan sayılar null)
 export function raporJSON(r) { const { perPoint, ...rest } = r; return JSON.parse(JSON.stringify(rest, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? null : v))); }

@@ -31,7 +31,7 @@ function kutu(x0, x1, y0, y1, z0, z1, bol = 1) {
 const R = referansHazirla({ ...kutu(-40, 40, 0, 40, -30, 30), meshToleranceMm: 0 });
 const tek = (p) => sapmaHesapla(R, p).d[0];
 
-t('kutu ağı kapalı ve yönlü (OCCT gibi ayrı köşeler kaynaştırıldı)', () => { assert.deepEqual(R.quality, { closed: true, openEdges: 0, nonManifold: 0, degenerate: 0 }); assert.equal(R.nV, 8); yakin(R.area, 2 * (80 * 40 + 80 * 60 + 40 * 60), 1e-6); });
+t('kutu ağı kapalı ve yönlü (OCCT gibi ayrı köşeler kaynaştırıldı)', () => { assert.deepEqual(R.quality, { closed: true, openEdges: 0, nonManifold: 0, degenerate: 0, inconsistentEdges: 0, orientation: 'outward', signedVolumeMm3: R.quality.signedVolumeMm3, signReliable: true, corrected: false }); yakin(R.quality.signedVolumeMm3, 80 * 40 * 60, 1e-6); assert.equal(R.nV, 8); yakin(R.area, 2 * (80 * 40 + 80 * 60 + 40 * 60), 1e-6); });
 t('yüz önünde dışarıda + / içeride − (bilinen değerler)', () => {
   yakin(tek([45, 20, 0]), 5); yakin(tek([30, 20, 0]), -10); yakin(tek([0, 41.5, 3]), 1.5); yakin(tek([0, 38, 3]), -2);
   yakin(tek([0, 20, -30.25]), 0.25); yakin(tek([0, 20, -29.75]), -0.25);
@@ -83,12 +83,13 @@ t('istatistik: işaretli ve mutlak ayrı, NaN atlanır', () => {
 // kapsama
 const yuzNoktalari = (fn, n, a, b) => { const p = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) p.push(...fn(a[0] + (a[1] - a[0]) * i / n, b[0] + (b[1] - b[0]) * j / n)); return p; };
 const plusX = yuzNoktalari((y, z) => [40, y, z], 40, [0, 40], [-30, 30]);   // +X yüzü tam kapsar (1 mm aralık)
-t('tek yüz taranmışsa kapsama = o yüzün alan payı', () => {
-  const c = kapsamaHesapla(R, plusX, { radiusMm: 1.5 });
-  // +X yüzü (2400 mm²) + çevresindeki 4 komşu yüzde radius genişliğinde şerit (çevre 200 mm × 1,5 mm)
-  yakin(c.ratio, (2400 + 200 * 1.5) / R.area, 0.005);
+t('tek yüz taranmışsa kapsama = o yüzün alan payı (komşu yüz şeridi sayılmaz)', () => {
+  // noktalar kenardan 0,5 mm içeride (tam kenardaki nokta iki yüze eşit uzaklıktadır)
+  const ic = yuzNoktalari((y, z) => [40, y, z], 39, [0.5, 39.5], [-29.5, 29.5]);
+  const c = kapsamaHesapla(R, ic, { radiusMm: 1.5 });
+  yakin(c.ratio, 2400 / R.area, 0.003);
   yakin(c.perFace.find((f) => f.face === 0).ratio, 1, 1e-9);
-  assert.ok(c.perFace.filter((f) => f.face !== 0).every((f) => f.ratio < 0.06));   // komşu yüzlerin yalnız kenar şeridi
+  assert.ok(c.perFace.filter((f) => f.face !== 0).every((f) => f.ratio === 0));   // normal uyumu: dik komşu yüz kapsanmaz
 });
 t('yarım taranmış yüz ≈ %50', () => {
   const half = yuzNoktalari((y, z) => [40, y, z], 40, [0, 40], [-30, 0]);
