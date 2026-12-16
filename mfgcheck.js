@@ -496,8 +496,10 @@ export async function analyzeModel(model, opts = {}) {
   const isMetal = (q) => q.material && q.material.kind === 'metal';
   // hazır makine elemanı (motor, redüktör, ayarlı ayak…): alt parçaları üreticide birlikte gelir, iç içe çizilmeleri çakışma değildir;
   // ayarlı ayağın vidası profilin ucundaki dişli deliğe girer (montaj analizi de böyle sayar)
-  const anaEl = (q) => (q.p.eleman ? q.p : q.p.parent != null ? (all.find((o) => o.id === q.p.parent) || {}).p : null);
-  const elemanIci = (a, b) => { const x = anaEl(a), y = anaEl(b); return !!(x && y && x === y && x.eleman); };
+  const katalogAna = (p) => !!(p && p.std && p.std.tur === 'katalog');
+  // aynı makine elemanının ya da Ürün Kataloğu parçasının (silindir gövdesi + rot, rakor kolları) kendi alt parçaları birbiriyle çakışmaz
+  const anaEl = (q) => (q.p.eleman || katalogAna(q.p) ? q.p : q.p.parent != null ? (all.find((o) => o.id === q.p.parent) || {}).p : null);
+  const elemanIci = (a, b) => { const x = anaEl(a), y = anaEl(b); return !!(x && y && x === y && (x.eleman || katalogAna(x))); };
   const elTur = (q) => { const e = anaEl(q); return e && e.eleman ? e.eleman.tur : ''; };
   // bağlantı elemanları (cıvata, somun, pul): deliğin kendisi değil, deliğe takılan parçadır — delik kontrolünde gövde de engel de
   // sayılmaz; başı ile sıktığı parça arasındaki pul kalınlığı kadar aralık da tasarım gereğidir
@@ -601,6 +603,7 @@ export async function analyzeModel(model, opts = {}) {
   await tick();
   let holeN = 0;
   for (const c of cutters) {
+    if (anaEl(c) && katalogAna(anaEl(c))) continue;   // katalog parçasının kendi iç oyuğu (rakor ağzı): delik kontrolü üreticinin işidir
     const C = M(c);
     const hepsi = solids.filter((q) => boxGap(M(q).box, C.box) === 0 && C.vertices(400).concat(sampleInside(C, 300)).some((v) => M(q).contains(v)));
     const hosts = hepsi.filter((q) => !baglantiEl(q));

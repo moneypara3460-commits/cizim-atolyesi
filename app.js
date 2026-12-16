@@ -40,12 +40,12 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261216c';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216d';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261205c';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216d';
 import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
 import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261216c';
+import * as STD from './stdparca.js?v=20261216d';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216c';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216d';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261216c';
+import { openKatalog } from './katalog/ui.js?v=20261216d';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261216c'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216d'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -2602,7 +2602,10 @@ function ustaModel() {
   const out = { govdeler: [], kesiciler: [], tol: drawCfg.tol || '' };
   const dik = (p) => [p.rx, p.ry, p.rz].every((a) => { const v = ((pos(a) % 90) + 90) % 90; return v < 1e-6 || 90 - v < 1e-6; });
   const yEks = (p) => { const v = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(pos(p.rx) * RAD, pos(p.ry) * RAD, pos(p.rz) * RAD, 'XYZ')); const a = [v.x, v.y, v.z].map(Math.abs), i = a.indexOf(Math.max(...a)); return a[i] > 0.999 ? i : -1; };
+  // Ürün Kataloğu parçası (silindir, rakor, rulman…) satın alınır: gövdesi de iç oyukları (rakor ağız yuvası) da talaşlı imalat kontrolüne girmez
+  const katalogUye = (p) => { const a = p.std ? p : p.parent != null ? parts.find((x) => x.id === p.parent) : null; return !!(a && a.std && a.std.tur === 'katalog'); };
   for (const { p, geo } of lastBrushes) {
+    if (katalogUye(p)) continue;
     if (!geo.boundingBox) geo.computeBoundingBox();
     const b = geo.boundingBox, aabb = { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] }, i = parts.indexOf(p), ad = partName(p, i);
     if (i > 0 && p.op === 'sub') out.kesiciler.push({ id: p.id, sira: i, ad, tip: p.type, aabb, dik: dik(p), r: pos(p.r), rv: pos(p.rv), d: pos(p.d), yEksen: yEks(p), fit: p.fit || '', klavuz: !!(p.hole && p.hole.tur === 'klavuz'), kanal: p.kanal ? p.kanal.tur : '' });
@@ -4714,7 +4717,9 @@ function hazirCokluEkle(o, yer, yerler) {
 function stdSerbestEkle(o) { tarifEkle(STD.tarif(o)); }
 function tarifEkle(t) {
   const kay = -Math.min(...t.parcalar.map(tarifAlt));   // en alt nokta zemine
-  const dx = besideModel(0);
+  // modelin yanına: tarifin en sol noktası (ortalanmış kroki, yarıçap, yatık kolun başı) modelin 20 mm sağında kalsın
+  const solX = Math.min(...t.parcalar.map((sp) => (sp.tip === 'sketch' ? Math.min(...sp.pts.map((q) => q[0])) : sp.rz ? sp.x || 0 : (sp.x || 0) - sp.d / 2)));
+  const dx = besideModel(Number.isFinite(solX) ? solX : 0);
   commit();
   let main = null;
   for (const sp of t.parcalar) {

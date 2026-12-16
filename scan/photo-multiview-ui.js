@@ -2,7 +2,7 @@ import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToD
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
-import { kimlikKarti, kutuphaneKarsiligi } from './parca-kimlik.js?v=20261216c';
+import { kimlikKarti, kutuphaneKarsiligi } from './parca-kimlik.js?v=20261216d';
 import { olcuyeOturt, olcuDenetle, kesinlikOzeti } from './olcu-oturt.js?v=20261203b';
 import { onarimKarti, oturtmaHtml } from './onarim-kart.js?v=20261203a';
 
