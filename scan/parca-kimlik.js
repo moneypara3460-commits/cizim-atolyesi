@@ -1,7 +1,7 @@
 // Fotoğraftan parça tanıma kartı: sunucunun "identity" yanıtını katalog bilgisiyle birleştirip gösterir (saf HTML üretimi).
 // Standart parça (vida, somun, pul, rulman) için uygulamanın kütüphanesindeki ölçü bulunursa "kütüphaneden ekle" önerisi verir.
 import { aileBul, KATEGORILER } from '../parca-katalog.js?v=20261202j';
-import { VIDA_4762, SOMUN_4032, PUL_7089, RULMAN, BOYLAR } from '../stdparca.js?v=20261216d';
+import { VIDA_4762, SOMUN_4032, PUL_7089, RULMAN, BOYLAR } from '../stdparca.js?v=20261216e';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const GUVEN = { high: 'yüksek', medium: 'orta', low: 'düşük' };

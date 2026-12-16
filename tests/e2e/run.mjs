@@ -1695,6 +1695,25 @@ await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kov
   await act(page, 'sunum'); await page.waitForTimeout(500);
 });
 
+await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redüktörler, UCF yataklar ve ayaklar yerinde; dişliler ve makaralar var; usta gözünde kritik yok', 'V-Paketleme', async (a) => {
+  const { page } = a;
+  await act(page, 'guide'); await page.waitForTimeout(300);
+  expect(await page.locator('[data-ex="paketleme"]').count() === 1, 'örnek listede');
+  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click());
+  await page.waitForFunction(() => window.__app.parts.length > 300 && window.__app.lastClean, null, { timeout: 240000 });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => {
+    const P = window.__app.parts, el = P.filter((q) => q.eleman).map((q) => q.eleman.ad);
+    return { el: [...new Set(el)], ucf: el.filter((x) => /UCF/.test(x)).length, ayak: el.filter((x) => /Ayarlı ayak/.test(x)).length, disli: P.filter((q) => q.gear).length, makara: P.filter((q) => /makarası .*Ø79,8/.test(q.name || '')).length, cene: P.filter((q) => /kaynak çenesi/.test(q.name || '')).length, n: window.__app.lastClean.attributes.position.count };
+  });
+  expect(r.el.some((x) => /IEC 90L/.test(x)) && r.el.some((x) => /IEC 80M/.test(x)) && r.el.some((x) => /NMRV/.test(x)) && r.ucf === 12 && r.ayak === 10, 'elemanlar: ' + JSON.stringify(r));
+  expect(r.disli === 13 && r.makara === 6 && r.cene === 4 && r.n > 50000, 'parçalar: ' + JSON.stringify(r));
+  await page.waitForTimeout(2500);
+  const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
+  expect(!/kritik/.test(usta), 'usta gözü: ' + usta);
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);
@@ -1725,7 +1744,7 @@ await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV so
     A.parts.forEach((q) => { q.__soguk = 1; }); s = performance.now(); A.refreshAll(false); const soguk = performance.now() - s; A.parts.forEach((q) => { delete q.__soguk; });
     return { tek: Math.round(tek), soguk: Math.round(soguk) };
   });
-  expect(t.tek < 1500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));
+  expect(t.tek < 2500 && t.soguk < 8000, 'süreler ' + JSON.stringify(t));   // derlenmiş kodlu CI koşucusunda tek parça 1,6 sn görüldü
   // Ağırlık sekmesi: eskiden 5 sn donuyordu (sacdan geçen millerde CSG; CI yazılım GL'de çizim payı: ~11 sn, yerelde ~6 sn); hacim parçaların toplamını aşamaz (eskiden 66,6 dm³)
   const tw = Date.now(); await tab(page, 'wgt'); const wms = Date.now() - tw;
   const hv = await page.evaluate(() => { const m = document.querySelector('#tabbody').innerText.match(/Malzeme hacmi\s*([\d.]+),?(\d*) cm³/); return m ? Number(m[1].replace(/\./g, '') + '.' + (m[2] || '0')) : null; });
