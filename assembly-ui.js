@@ -3,7 +3,7 @@
 //        apply(stateMap, selId), focus(ids), render(), toast(m), name(), snapshot()?, videoBaslat()? → MediaRecorder | null, pokayoke()?, kadraj()? → { resim(), geri() } }
 import { analyzeAssembly, explodeOffsets, animState } from './assembly.js?v=20261205c';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
-import { kitapcik } from './kitapcik.js?v=20261216b';
+import { kitapcik } from './kitapcik.js?v=20261216d';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f0 = (v) => Math.round(v).toLocaleString('tr-TR');

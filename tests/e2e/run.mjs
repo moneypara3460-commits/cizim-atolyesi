@@ -1168,6 +1168,48 @@ await T('Ürün Kataloğu — Pnömatik silindirler: "silindir 50x100" araması,
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu — Valf ve rakor: "dirsek 1/2" araması, EN 10242 A1 kartı (a 28, Rp 1/2, kavrama 13), çizime ekle (yatay kol +x, dik kol, ağız yuvaları oyuk), ISO 5599-1 valf boyut 2 (adım 56), kayıttan geri gelir', 'V-Tesisat', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  expect(/Valf ve rakor/.test(await page.locator('#ktl-ic').innerText()), 'bölüm listede');
+  await page.fill('#ktl-q', 'dirsek 1/2');
+  await page.waitForFunction(() => /EN 10242 A1/.test(document.querySelector('#ktl-ic .urun')?.innerText || ''));
+  await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === '1/2', '1/2 seçili');
+  const tbl = await page.locator('#ktl table').innerText();
+  expect(/Merkez → ağız a\s*28 mm/.test(tbl) && /Rp 1\/2 \(ISO 7-1\), 14 diş\/inç/.test(tbl) && /kavrama boyu\s*13 mm/.test(tbl) && /DN15/.test(tbl), 'A1 kartı: ' + tbl);
+  expect(!(await page.locator('#ktl-boy').count()), 'rakorda boy yok');
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  await act(page, 'katalog'); await page.waitForSelector('#ktl');
+  await page.fill('#ktl-q', 'valf boyut 2'); await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  const vt = await page.locator('#ktl table').innerText();
+  expect(/ISO 5599-1/.test(vt) && /manifold adımı\s*56 mm/.test(vt) && /Bağlantı vidası\s*M6/.test(vt), 'valf kartı: ' + vt);
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, op: q.op, aux: !!q.aux, std: q.std, d: q.d, h: q.h, x: q.x, y: q.y, rz: q.rz, name: q.name })), n0);
+  const ana = y.filter((q) => !q.aux);
+  expect(ana.length === 2 && y.length === 7, 'dirsek 6 parça + valf 1: ' + JSON.stringify(y));
+  const d = ana[0], dik = y.find((q) => /dik kol$/.test(q.name));
+  expect(d.std.aile === 'a1' && d.std.yazi === '1/2"' && d.type === 'cylinder' && d.rz === -90, 'dirsek ana kolu yatay: ' + JSON.stringify(d));
+  // yatay kol ekseni zeminden R yukarıda; sağ ağız x0 + a; dik kolun üst ağzı eksenden a yukarıda
+  expect(dik && Math.abs(d.x + d.h - (dik.x + 28)) < 1e-6 && Math.abs(dik.y + dik.h - (d.y + 28)) < 1e-6 && Math.abs(d.y - d.d / 2) < 1e-6, 'ağızlar merkezden 28 mm: ' + JSON.stringify([d, dik]));
+  expect(y.filter((q) => q.op === 'sub').length === 4, 'ağız yuvaları ve geçişler oyuk');
+  expect(ana[1].std.aile === 'iso5599' && ana[1].type === 'sketch', 'valf: ' + JSON.stringify(ana[1]));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 500), 'model çizildi');
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => !q.aux).map((q) => q.std && q.std.aile + ' ' + q.std.olcu + ' ' + q.rz), n0);
+  expect(JSON.stringify(g) === '["a1 1/2 -90","iso5599 2 0"]', 'kayıttan geri geldi: ' + JSON.stringify(g));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Ürün Kataloğu — Demir profiller: "ipe 200 3000" araması, EN 10365 kartı ve ağırlık hesabı, boy değiştir, çizime ekle (köşe yarıçaplı kesit, boy kadar çekme), kayıttan geri gelir', 'V-Profil', async (a) => {
   const { page } = a;
   const n0 = await page.evaluate(() => window.__app.parts.length);
