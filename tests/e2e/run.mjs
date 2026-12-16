@@ -1708,6 +1708,7 @@ await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redü
   });
   expect(r.el.some((x) => /servo/i.test(x)) && r.el.some((x) => /Planet/i.test(x)) && r.el.some((x) => /kaplin/i.test(x)) && r.el.some((x) => /NMRV/.test(x)) && r.ucf === 12 && r.ayak === 10, 'elemanlar: ' + JSON.stringify(r));
   expect(r.disli === 13 && r.makara === 6 && r.cene === 4 && r.n > 50000, 'parçalar: ' + JSON.stringify(r));
+  expect(await page.evaluate(() => window.__app.montajKipi()), 'çok parçalı örnek montaj kipinde (parçalar birleştirilmez)');
   await page.waitForTimeout(2500);
   const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
   expect(!/kritik/.test(usta), 'usta gözü: ' + usta);

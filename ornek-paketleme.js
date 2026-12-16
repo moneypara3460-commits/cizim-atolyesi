@@ -19,7 +19,7 @@
 import { gearOutline } from './mech.js?v=20261203a';
 import { circlePts } from './logic.js?v=20261204a';
 import { zincirCevre, zincirOlcu } from './disliler.js?v=20261203a';
-import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216h';
+import { ISO6432, geometri as pnoGeo } from './katalog/pnomatik.js?v=20261216i';
 import { IEC_MOTOR, IEC_B14, NMRV, SERVO, PLANET, KAPLIN } from './elemanlar.js?v=20261213c';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
