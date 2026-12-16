@@ -2,7 +2,7 @@
 // buildExample(key) -> { parts, nextId, sel, name, tip, anim? }
 import { newPart } from './logic.js?v=20261204a';
 import { IEC_MOTOR, IEC_B14, NMRV } from './elemanlar.js?v=20261213c';
-import { paketlemeMakinesi } from './ornek-paketleme.js?v=20261216f';
+import { paketlemeMakinesi } from './ornek-paketleme.js?v=20261216g';
 
 export const EXAMPLES = [
   { key: 'braket', name: 'L braket', icon: '📐', about: 'Kutu + delikler, pah ve yuvarlama. Teknik resim ve Dayanım için iyi örnek.' },

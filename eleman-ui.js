@@ -3,7 +3,7 @@
 import * as E from './elemanlar.js?v=20261213c';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SIMGE = { motor: '⚙️', ucp: '🛞', ucf: '🔲', nmrv: '🧱', ayak: '🦶', teker: '🛒', sigma: '📏', imbus: '🔩', kama: '▬' };
+const SIMGE = { motor: '⚙️', ucp: '🛞', ucf: '🔲', nmrv: '🧱', ayak: '🦶', teker: '🛒', sigma: '📏', imbus: '🔩', kama: '▬', zincir: '⛓️', servo: '🤖', planet: '🪐', kaplin: '🔗' };
 // üreticilerin ücretsiz CAD indirme yerleri (tür başına) — yalnız yönlendirme metni
 const KAYNAK = {
   motor: 'Motor üreticilerinin sitelerinde (ör. WEG, Siemens, ABB, Gamak) ürün sayfasında "CAD / 3D" bölümünde STEP vardır.',
@@ -14,6 +14,9 @@ const KAYNAK = {
   teker: 'Tekerlek üreticileri (Blickle, Tente, Kaiser) ürün sayfalarında STEP verir.',
   sigma: 'Profil üreticileri (Bosch Rexroth, item, Misumi) profil modellerini STEP olarak verir.',
   imbus: 'Bağlantı elemanı üreticileri (Würth, Fabory, Misumi) ve TraceParts / 3Dfindit kataloglarında STEP vardır.',
+  servo: 'Servo üreticileri (Siemens, Delta, Omron, Beckhoff) ürün sayfalarında motor modellerini STEP olarak verir.',
+  planet: 'Redüktör üreticileri (Neugart, Wittenstein, Apex) ürün seçicilerinde motor adaptörlü STEP indirilebilir.',
+  kaplin: 'Kaplin üreticileri (KTR, Giflex, Misumi) ürün sayfalarında STEP verir.',
   kama: 'Makine elemanı katalogları (Misumi, Norelem, TraceParts) kama modellerini STEP olarak verir.',
 };
 let son = { tur: 'motor', olcu: '80M', varyant: 'b3', boy: 500, sac: 0 };
