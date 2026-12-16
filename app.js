@@ -18,7 +18,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216i';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216j';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -40,12 +40,12 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261216i';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216j';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216i';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216j';
 import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
 import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261216i';
+import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216i';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216j';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261216i';
+import { openKatalog } from './katalog/ui.js?v=20261216j';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261216i'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216j'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
