@@ -40,7 +40,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261216a';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216b';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261216a';
+import * as STD from './stdparca.js?v=20261216b';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216a';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261216a';
+import { openKatalog } from './katalog/ui.js?v=20261216b';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261216a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216b'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -4416,7 +4416,7 @@ function faceKanal() {
   X.normalize().applyAxisAngle(N, (Number(cp.knAci) || 0) * RAD);
   const Z = new THREE.Vector3().crossVectors(X, N).normalize();
   const offs = faceOffsets(); if (offs.length > 64) { toast('Desen en fazla 64 kanal olabilir'); return; }
-  const H = k.boydan ? hwThrough() : k.H;
+  const H = k.boydan ? boydanDerinlik(offs.flatMap(([ox, oz]) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => face.point.clone().addScaledVector(X, ox + a * (k.L - k.B) / 2).addScaledVector(Z, oz + b * k.B / 2)))), N) : k.H;
   commit();
   let last = null;
   offs.forEach(([ox, oz], i) => {
@@ -4437,6 +4437,27 @@ function hwSync() {
   cp.hwTur = o.tur; cp.hwOlcu = o.olcu; cp.hwAdim = o.adim; cp.hwSeri = o.seri; cp.hwStd = o.havsaStd;
 }
 const hwThrough = () => (lastClean && lastClean.boundingBox ? lastClean.boundingBox.getSize(new THREE.Vector3()).length() : 1000) + 2;
+// Boydan boya: oyuk modelin bu doğrultudaki en uzak çıkış yüzeyinden 1 mm öteye kadar uzar (eskiden modelin köşegeni kadar
+// uzayıp karşı taraftan çok dışarı taşıyordu). Yüzdeki her noktadan (kesitin kenarları dahil) içeri ışın; en uzak kesişim.
+const _boydanMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+function boydanDerinlik(noktalar, N) {
+  if (!modelMesh || !modelMesh.geometry) return hwThrough();
+  const m = new THREE.Mesh(modelMesh.geometry, _boydanMat);
+  modelMesh.updateMatrixWorld(); m.matrixAutoUpdate = false; m.matrixWorld.copy(modelMesh.matrixWorld);
+  const ic = N.clone().normalize().negate(), rc = new THREE.Raycaster();
+  let en = 0;
+  for (const P of noktalar) {
+    rc.set(P.clone().addScaledVector(ic, -0.5), ic);
+    for (const h of rc.intersectObject(m, false)) en = Math.max(en, h.distance - 0.5);
+  }
+  return en > 0.01 ? en + 1 : hwThrough();
+}
+// yüz üstünde (ox, oz) yerel kaydırmalı nokta (faceTransform ile aynı eksenler)
+function yuzNoktasi(ox, oz) {
+  const qUp = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), face.normal);
+  return face.point.clone().add(new THREE.Vector3(ox, 0, oz).applyQuaternion(qUp));
+}
+const halka = (ox, oz, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => yuzNoktasi(ox + a, oz + b));
 const nfmm = (v) => String(Math.round(v * 1000) / 1000).replace('.', ',');
 function holeWizardHtml() {
   hwSync();
@@ -4472,10 +4493,13 @@ const HW_ROL = { kademe: 'kademe', havsa: 'havşa', uc: 'matkap ucu' };
 function faceHoleWizard() {
   if (!face) return;
   hwSync();
-  const k = DLK.delikKesiti(hwOpts(), hwThrough());
-  if (k.hata) { toast(k.hata); return; }
   const offs = faceOffsets();
   if (offs.length > 64) { toast('Desen en fazla 64 delik olabilir'); return; }
+  const k0 = DLK.delikKesiti(hwOpts(), hwThrough());
+  if (k0.hata) { toast(k0.hata); return; }
+  const rMax = Math.max(k0.d || 0, ...k0.segs.map((sg) => Math.max(sg.d || 0, sg.dTop || 0, sg.dBottom || 0))) / 2;
+  const k = hwOpts().boydan ? DLK.delikKesiti(hwOpts(), boydanDerinlik(offs.flatMap(([ox, oz]) => halka(ox, oz, rMax)), face.normal)) : k0;
+  if (k.hata) { toast(k.hata); return; }
   commit();
   let last = null;
   offs.forEach(([ox, oz], i) => {

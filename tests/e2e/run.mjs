@@ -340,7 +340,8 @@ await T('Kanal / slot: üst yüze kör kanal (yuvarlak uç), uzun delik (M8, ISO
   expect(/Uzun delik M8 · 9 × 29/.test(await body(page)), 'uzun delik özeti');
   await act(page, 'kn-yon-z'); await act(page, 'face-kanal'); await page.waitForTimeout(500);
   q = await son();
-  expect(q.w === 29 && q.l === 9 && q.rv === 4.5 && q.h > 60 && q.kanal === 'uzun', 'uzun delik: ' + JSON.stringify(q));
+  // boydan boya: 40 mm kalınlık + karşı yüzden 1 mm öte + yüzün 1 mm üstü = 42 (eskiden modelin köşegeni kadar taşıyordu)
+  expect(q.w === 29 && q.l === 9 && q.rv === 4.5 && Math.abs(q.h - 42) < 1e-6 && q.kanal === 'uzun', 'uzun delik: ' + JSON.stringify(q));
   // mile kama kanalı: üste Ø30 × 20 silindir (y 40 – 60), yan yüzüne dokun
   await act(page, 'add-cylinder'); await page.waitForTimeout(500);
   await tab(page, 'face');
@@ -605,6 +606,8 @@ await T('Delik sihirbazı: M8 kılavuz kör delik (Ø6,8, 118° uç, diş bilgis
   await act(page, 'face-hw'); await page.waitForTimeout(400);
   const st2 = await page.evaluate(() => window.__app.parts.map((q) => ({ type: q.type, d: q.d, aux: !!q.aux })));
   expect(st2.length === 3 && st2[1].d === 6.6 && st2[2].d === 11.25 && st2[2].aux, 'kademeli: ' + JSON.stringify(st2));
+  const hBoy = await page.evaluate(() => window.__app.parts[1].h);
+  expect(hBoy > 40 && hBoy < 44, 'boydan boya delik kalınlık kadar (40 mm + 1 mm pay), modelin dışına taşmaz: ' + hBoy);
   await tab(page, 'occt'); await act(page, 'oc-model'); await waitText(page, '#tabbody', /Geçerli katı|Sorunlu/, 120000);
   // 192 000 − π·3,3²·40 − π·(5,625² − 3,3²)·6 = 190 240,4 mm³
   const tx2 = (await body(page)).replace(/\s/g, '');
