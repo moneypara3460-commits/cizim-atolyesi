@@ -18,7 +18,7 @@ import {
 import { openSketch } from './sketch.js?v=20261204a';
 import { KENARLAR, KENAR_ADI } from './sac.js?v=20261120c';
 import { to3MF, toSTEP } from './export3d.js?v=20261112u';
-import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216f';
+import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216g';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
@@ -40,12 +40,12 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261216f';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216g';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
-import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216f';
+import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216g';
 import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
 import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261216f';
+import * as STD from './stdparca.js?v=20261216g';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216f';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216g';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261216f';
+import { openKatalog } from './katalog/ui.js?v=20261216g';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261216f'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216g'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -763,19 +763,23 @@ function sonIslem() {
 const DEFAULT_COLOR = '#38bdf8';
 const matCache = new Map();
 const malzemeYuvasi = new WeakMap();   // malzeme → yuva anahtarı
+function saydamlik(p) { const v = p && Number(p.saydam); return v > 0 && v < 1 ? Math.max(0.1, Math.round(v * 100) / 100) : 1; }
 function matFor(color, p) {
   const sunum = settings.gorunum === 'sunum';
   const mid = p && p.mat || settings.mat || '';
   // renksiz parçada malzeme türü normal görünüşte de ayrı nesne (görünüşü aynı): malzeme ↔ yuva bire bir kalsın
-  const key = sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR + '|' + mid;
+  // saydamlık (polikarbonat koruma, cam vb.): p.saydam = görünürlük 0,1 … 1 (1 / yok = opak)
+  const op = saydamlik(p), ok = op < 1 ? '|o' + op : '';
+  const key = (sunum ? 's|' + (color || '') + '|' + (color ? '' : mid) : color || DEFAULT_COLOR + '|' + mid) + ok;
   let m = matCache.get(key);
   if (!m) {
     m = sunum ? sunumMalzeme(color, mid) : new THREE.MeshStandardMaterial({ color: new THREE.Color(color || DEFAULT_COLOR), roughness: 0.5, metalness: 0.1 });
+    if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; m.side = THREE.DoubleSide; }
     matCache.set(key, m);
     applySectionTo(m);
   }
   // yuva: görünüş kipinden bağımsız malzeme kimliği (renk; renksizse malzeme türü). Saklı CSG sonuçları kip değişince yuvadan yeni malzemeye bağlanır
-  malzemeYuvasi.set(m, (color || '') + '|' + (color ? '' : mid));
+  malzemeYuvasi.set(m, (color || '') + '|' + (color ? '' : mid) + ok);
   return m;
 }
 /* ---- Kesit yüzeyi (kapak): şablon (stencil) tamponuyla ----
@@ -2064,6 +2068,8 @@ function renderPanel() {
       `<div class="row" style="flex:1 0 100%;padding:0;flex-wrap:wrap">` +
       COLORS.map((c) => `<button class="sw${(p.color || DEFAULT_COLOR) === c ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('') +
       `<button class="sw${!p.color ? ' on' : ''}" data-color="" style="flex:1 0 60px">Varsayılan</button></div>` +
+      `<div class="lbl" style="flex:1 0 100%">Saydamlık (polikarbonat koruma, cam, kapak): arkası görünür</div><div class="row" style="flex:1 0 100%;padding:0;flex-wrap:wrap">` +
+      [[1, 'Opak'], [0.7, '%30 saydam'], [0.4, '%60 saydam'], [0.2, '%80 saydam']].map(([v, ad]) => `<button class="chip${saydamlik(p) === v ? ' on' : ''}" data-saydam="${v}">${ad}</button>`).join('') + '</div>' +
       btn(p.hidden ? '👁 Göster' : '⊘ Gizle', 'hide') + btn('↑ Yukarı', 'up') + btn('↓ Aşağı', 'down') +
       btn('🧩 Tek parça yap', 'bake') + '<div class="lbl" style="flex:1 0 100%">Tüm görünür parçaları (birleştirme ve oyuklar uygulanmış halde) tek parçaya çevirir. Gizli parçalar atılır, tek renk kalır. Geri al ile döner.</div>' +
       tirasHtml(p);
@@ -4689,7 +4695,7 @@ function elemanEkle(o, yer = null, sessiz = false) {
       const r6 = (v) => Math.round(v * 1e6) / 1e6;
       return { ...t, eks: { o: [r6(o.x - c[0]), r6(o.y - c[1] + p.h / 2), r6(o.z - c[2])], ax: [r6(ax.x), r6(ax.y), r6(ax.z)] } };
     });
-    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ...(o.dis > 0 ? { dis: +o.dis } : {}), ...(o.delik > 0 ? { delik: +o.delik } : {}), ad: e.bilgi.ad }; }
+    if (!main) { main = p; p.eleman = { tur: o.tur, olcu: String(o.olcu), varyant: o.varyant || '', boy: o.boy || 0, ...(o.sac > 0 ? { sac: +o.sac } : {}), ...(o.dis > 0 ? { dis: +o.dis } : {}), ...(o.delik > 0 ? { delik: +o.delik } : {}), ...(o.d1 > 0 ? { d1: +o.d1 } : {}), ...(o.d2 > 0 ? { d2: +o.d2 } : {}), ...(o.motor > 0 ? { motor: +o.motor } : {}), ad: e.bilgi.ad }; }
     else if (!q.ayri) Object.assign(p, { aux: true, parent: main.id, joint: { type: 'fixed', axis: 'y', pv: [0, 0, 0], val: 0 } });
     // bağlantı takımı (cıvata, somun) elemanın parçası değildir: montajda ayrı adımda takılır, ayrı satın alınır
     parts.push(p);
@@ -6487,6 +6493,7 @@ document.addEventListener('click', (e) => {
 
   if (t.dataset.sel) { selOff = null; sel = Number(t.dataset.sel); renderPanel(); refreshOverlays(); return; }
   if (t.dataset.color !== undefined) { commit(); cur().color = t.dataset.color || undefined; refreshAll(); return; }
+  if (t.dataset.saydam !== undefined) { commit(); const v = Number(t.dataset.saydam); cur().saydam = v < 1 ? v : undefined; refreshAll(); return; }
   if (t.dataset.open) {
     const all = loadProjects(), pr = all[t.dataset.open];
     if (pr) { commit(); mekaReset(); restore(pr.data); projName = t.dataset.open; closeDialog(); refreshAll(true); toast('Açıldı: ' + projName); }

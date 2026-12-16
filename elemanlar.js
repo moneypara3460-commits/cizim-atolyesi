@@ -65,6 +65,15 @@ export const TEKER = { 75: [75, 25, 100, 70, 60, 54, 44], 100: [100, 32, 128, 92
 export const SIGMA = { '30x30': [30, 8, 16, 9, 2.2, 6.8], '40x40': [40, 8, 18, 12, 4.3, 8.5], '45x45': [45, 10, 20, 13, 4.5, 10] };
 
 // ISO 4762 imbus (silindirik başlı, altıgen yuvalı) cıvata: [baş Ø dk, baş yük. k, anahtar s, yuva derinliği t]
+// AC servo motor, kare flanş (eksen X, flanş yüzü x = 0, mil +X): [flanş □ LC, merkezleme Ø LB, merkezleme derinliği, bağlantı çemberi
+// Ø LA, delik Ø LZ, flanş kalınlığı, mil Ø S, mil boyu LR, kama b × h, örnek gövde boyu (güce göre değişir)]
+// 60: Delta ECMA-C2 06 (LC 60, LB 50, LA 70, LZ 5,5, S 14) ve Moons SM060 (□60, Ø50 h7 × 3, 4 × Ø5,5 / Ø70, Ø14 h6 × 30, flanş 8)
+// 80: Delta ECMA-C2 08 (LC 80, LB 70, LA 90, LZ 6,6, S 19) ve Omron R88M-K 750 W (□80, mil 19 × 35, flanş 8, merkezleme 3)
+export const SERVO = { 60: [60, 50, 3, 70, 5.5, 8, 14, 30, [5, 5], 130], 80: [80, 70, 3, 90, 6.6, 8, 19, 35, [6, 6], 140] };
+// planet redüktör (Neugart PLE ölçüleri, 1 kademe): [gövde Ø D6, çıkış merkezleme Ø D5, çıkış mili Ø D3, mil boyu L3, toplam boy L1, kama b × h]
+export const PLANET = { 60: [60, 40, 14, 35, 106, [5, 5]], 80: [80, 60, 20, 40, 133.5, [6, 6]], 120: [115, 80, 25, 55, 176.5, [8, 7]] };
+// çeneli elastik kaplin, alüminyum döküm (KTR ROTEX Al-D; Anaheim KTR-BA… aynı ölçüler): [L, l1 = l2, E, s, DH, dH, D (göbek), N, d max]
+export const KAPLIN = { 19: [66, 25, 16, 2, 41, 18, 32, 20, 24], 24: [78, 30, 18, 2, 56, 27, 40, 24, 28], 28: [90, 35, 20, 2.5, 66, 30, 48, 28, 38] };
 export const IMBUS = { M4: [7, 4, 3, 2], M5: [8.5, 5, 4, 2.5], M6: [10, 6, 5, 3], M8: [13, 8, 6, 4], M10: [16, 10, 8, 5], M12: [18, 12, 10, 6], M16: [24, 16, 14, 8] };
 // DIN 9021 geniş pul: [iç Ø, dış Ø, kalınlık]
 export const PUL_9021 = { M4: [4.3, 12, 1], M5: [5.3, 15, 1.2], M6: [6.4, 18, 1.6], M8: [8.4, 24, 2], M10: [10.5, 30, 2.5], M12: [13, 37, 3], M16: [17, 50, 3] };
@@ -82,10 +91,14 @@ export const TURLER = {
   imbus: 'İmbus cıvata (ISO 4762)',
   kama: 'Paralel kama (DIN 6885-1 A)',
   zincir: 'Zincir dişlisi (ISO 606 B serisi)',
+  servo: 'AC servo motor (kare flanş)',
+  planet: 'Planet redüktör (PLE tipi)',
+  kaplin: 'Çeneli elastik kaplin (ROTEX tipi)',
 };
 export const OLCULER = {
   motor: Object.keys(IEC_MOTOR), ucp: Object.keys(UCP), ucf: Object.keys(UCF), nmrv: Object.keys(NMRV), zincir: Object.keys(ZINCIR),
   ayak: Object.keys(AYAK), teker: Object.keys(TEKER), sigma: Object.keys(SIGMA), imbus: Object.keys(IMBUS), kama: Object.keys(KAMA),
+  servo: Object.keys(SERVO), planet: Object.keys(PLANET), kaplin: Object.keys(KAPLIN),
 };
 export const VARYANT = {
   motor: [['b3', 'B3 ayaklı'], ['b5', 'B5 flanşlı'], ['b14', 'B14 alın flanşlı (redüktöre)'], ['b35', 'B35 ayaklı + flanşlı']],
@@ -93,7 +106,7 @@ export const VARYANT = {
   imbus: [['pul', 'DIN 9021 geniş pullu'], ['yok', 'Pulsuz']],
 };
 // boy (mm): tür başına varsayılan ve sınır (arayüz ve üretici aynı kuralı kullanır)
-export const BOY = { sigma: [500, 10, 6000], imbus: [20, 8, 200], kama: [40, 8, 400] };
+export const BOY = { sigma: [500, 10, 6000], imbus: [20, 8, 200], kama: [40, 8, 400], servo: [130, 80, 400] };
 export function boyOku(tur, v) {
   const [vs, lo, hi] = BOY[tur] || [500, 10, 6000], n0 = +v;
   if (!Number.isFinite(n0) || !(n0 > 0)) return vs;
@@ -523,6 +536,81 @@ function zincir(olcu, disSayisi = 18, delik = 20) {
     bilgi: { ad: 'Zincir dişlisi ' + olcu, olcu: [['Zincir standardı', olcu + ' (ISO 606 B serisi)'], ['Diş sayısı', z], ['Hatve', o.p], ['Makara Ø', o.d1], ['Bölüm dairesi Ø', r3(o.d)], ['Dış çap Ø', r3(o.da)], ['Diş genişliği', r3(kal)], ['Mil deliği Ø', d || 'deliksiz']], kaynak: 'ISO 606 / DIN 8187 B serisi; diş profili zincir makarası geometrisinden hesaplanır', not: 'Bu geometri standart zincir dişlisi çevresine göre oluşturulmuş 3B ön modeldir. Kama, göbek ve üreticiye özgü gövde/bağlantı ölçüleri ayrıca tanımlanmalıdır.' },
   };
 }
+// mil + DIN 6885 kama (X ekseninde, x0 → x0 + L, yE ekseninde); kama üstte
+function milKamali(d, L, [b, h], x0, yE) {
+  const m = new Ag(), c = Math.min(1, d * 0.06);
+  xEkseni([[0, x0], [d / 2, x0], [d / 2, x0 + L - c], [d / 2 - c, x0 + L], [0, x0 + L]], 32, 0, yE, 0)(m);
+  const kL = Math.max(b * 2, L - 6), t1 = h * 0.6;
+  const k = new Ag().ekle(prizma(yuvDik(x0 + 3 + kL / 2, 0, kL, b, b / 2, 6), [], d / 2 - t1, d / 2 - t1 + h), T(0, yE, 0));
+  return { m, k };
+}
+// AC servo motor: kare flanş (köşeleri pahlı, köşegenlerde 4 delik), merkezleme bileziği, kare gövde, arka enkoder kapağı, üstte güç ve
+// enkoder soketleri; mil kamalı. Eksen X, flanş ön yüzü x = 0, mil +X; eksen yüksekliği LC / 2 (gövde tabanı y = 0)
+function servo(olcu, boy) {
+  const [LC, LB, tb, LA, LZ, tf, S, LR, kama, Lv] = SERVO[olcu] || SERVO[60];
+  const Lg = Math.max(80, Math.min(400, Number(boy) || Lv)), yE = LC / 2, g = new Ag();
+  const XZ = (v) => [v[1], v[0] + yE, v[2]];   // prizma (x: yükseklik, z | y: eksen) → eksen X
+  const pah = LC * 0.12, kare = (a, p) => [[-a / 2 + p, -a / 2], [a / 2 - p, -a / 2], [a / 2, -a / 2 + p], [a / 2, a / 2 - p], [a / 2 - p, a / 2], [-a / 2 + p, a / 2], [-a / 2, a / 2 - p], [-a / 2, -a / 2 + p]];
+  const del = [0, 1, 2, 3].map((i) => daire(Math.cos(PI / 4 + i * PI / 2) * LA / 2, Math.sin(PI / 4 + i * PI / 2) * LA / 2, LZ / 2, 16));
+  g.ekle(prizma(kare(LC, pah), del, -tf, 0), XZ);
+  xEkseni(halka(0, LB / 2, 0, tb), 48, 0, yE, 0)(g);
+  // gövde: flanştan biraz küçük kare (köşe yuvarlak), arkada enkoder kapağı
+  const Le = Math.min(30, Lg * 0.22);
+  g.ekle(prizma(yuvDik(0, 0, LC - 4, LC - 4, LC * 0.1, 4), [], -(Lg - Le), -tf), XZ);
+  g.ekle(prizma(yuvDik(0, 0, LC - 8, LC - 8, LC * 0.14, 4), [], -Lg, -(Lg - Le)), XZ);
+  const govde = g.p;
+  // soketler (üstte, arka bölümde): güç (büyük) ve enkoder; dik silindir + açılı fiş gövdesi
+  const s = new Ag();
+  const soket = (x, r) => { s.ekle(torna(halka(0, r, 0, r * 1.2), 24), T(x, LC - 2, 0)); s.ekle(kutu(x, LC - 2 + r * 1.2 + r * 0.75, 0, r * 2.2, r * 1.5, r * 1.9)); };
+  soket(-(Lg - Le) + LC * 0.28, LC * 0.13); soket(-(Lg - Le) + LC * 0.62, LC * 0.11);
+  const { m, k } = milKamali(S, LR, kama, 0, yE);
+  return {
+    parcalar: [{ ad: 'Servo motor □' + LC + ' gövde', rol: 'govde', renk: '#1f2937', pos: govde }, { ad: 'Servo motor soketleri', rol: 'soket', renk: '#6b7280', pos: s.p },
+      { ad: 'Servo motor mili Ø' + S, rol: 'mil', mat: 'celik', pos: m.p }, { ad: 'Kama ' + kama[0] + '×' + kama[1], rol: 'kama', mat: 'celik', renk: '#94a3b8', pos: k.p, ayri: true }],
+    bilgi: { ad: 'AC servo motor, kare flanş ' + LC, olcu: [['Flanş □ LC', LC], ['Merkezleme Ø LB × derinlik', LB + ' × ' + tb], ['Bağlantı çemberi Ø LA', LA + ' (4 × Ø' + LZ + ')'], ['Mil Ø × boy', S + ' × ' + LR], ['Gövde boyu (örnek)', Lg]],
+      kaynak: 'Delta ECMA-C2 ve Moons SM060 / Omron R88M-K katalog ölçüleri (flanş, merkezleme, delik, mil)', not: 'Gövde boyu güce ve frene göre değişir; kullanılan motorun kataloğundan girilmeli. Eksen X, flanş yüzü x = 0.' },
+  };
+}
+// planet redüktör (PLE tipi, 1 kademe): giriş tarafında motor flanşına uygun kare adaptör (x 0 …), yuvarlak gövde, çıkış merkezleme
+// bileziği, kamalı çıkış mili +X. Eksen yüksekliği: motor flanşının yarısı (aynı boy motorla aynı eksen)
+function planet(olcu, motorLC) {
+  const [D6, D5, D3, L3, L1, kama] = PLANET[olcu] || PLANET[60];
+  const LC = Number(motorLC) > 0 ? Number(motorLC) : D6, yE = Math.max(LC, D6) / 2, g = new Ag(), Lg = L1 - L3, La = Math.round(Lg * 0.34);
+  const XZ = (v) => [v[1], v[0] + yE, v[2]];
+  g.ekle(prizma(yuvDik(0, 0, LC, LC, LC * 0.08, 4), [], 0, La), XZ);                    // kare motor adaptörü
+  xEkseni([[0, La], [D6 / 2, La], [D6 / 2, Lg - 4], [D6 / 2 - 2, Lg - 2], [0, Lg - 2]], 48, 0, yE, 0)(g);   // gövde
+  xEkseni([[0, Lg - 2], [D5 / 2, Lg - 2], [D5 / 2, Lg], [0, Lg]], 40, 0, yE, 0)(g);  // çıkış merkezleme bileziği
+  const { m, k } = milKamali(D3, L3, kama, Lg, yE);
+  return {
+    parcalar: [{ ad: 'Planet redüktör gövdesi (PLE ' + olcu + ')', rol: 'govde', renk: '#9ca3af', mat: 'aluminyum', pos: g.p }, { ad: 'Redüktör çıkış mili Ø' + D3, rol: 'mil', mat: 'celik', pos: m.p },
+      { ad: 'Kama ' + kama[0] + '×' + kama[1], rol: 'kama', mat: 'celik', renk: '#94a3b8', pos: k.p, ayri: true }],
+    bilgi: { ad: 'Planet redüktör ' + olcu + ' (1 kademe)', olcu: [['Gövde Ø D6', D6], ['Çıkış merkezleme Ø D5', D5], ['Çıkış mili Ø D3 × L3', D3 + ' × ' + L3], ['Toplam boy L1', L1], ['Motor flanşı □', LC]],
+      kaynak: 'Neugart PLE ürün sayfası ve kataloğu (D3, D5, D6, L1, L3)', not: 'Giriş adaptörü motor flanşına göre üretilir; adaptör / gövde bölüm boyları ve çıkış yüzü delikleri yaklaşık, montaj ölçüsü için üretici çizimine bak.' },
+  };
+}
+// çeneli elastik kaplin: iki göbek (bore d1, d2), aralarında kırmızı yıldız (spider); eksen X, x 0 … L
+function kaplin(olcu, d1, d2) {
+  const [L, l1, E, s, DH, dH, D, N, dmax] = KAPLIN[olcu] || KAPLIN[19], yE = DH / 2;
+  const b = (v) => Math.max(0, Math.min(dmax, Number(v) || 0));
+  const g1 = new Ag(), g2 = new Ag(), y = new Ag();
+  const gobek = (g, x0, yon, d) => {   // yon +1: x0'dan +X'e, −1: −X'e
+    const X = (a) => x0 + yon * a, P = [[d / 2, X(0)], [D / 2, X(0)], [D / 2, X(N)], [DH / 2, X(N)], [DH / 2, X(l1)], [d / 2, X(l1)]];
+    xEkseni(yon > 0 ? P : [...P].reverse(), 48, 0, yE, 0)(g);
+    // 3 tırnak (her biri 40°), yıldıza doğru E − s boyunca
+    for (let i = 0; i < 3; i++) {
+      const a0 = (yon > 0 ? 0 : PI / 3) + i * 2 * PI / 3;
+      g.ekle(torna(yon > 0 ? halka(dH / 2 + 0.5, DH / 2, l1, l1 + E - s) : halka(dH / 2 + 0.5, DH / 2, -(l1 + E - s), -l1), 6, a0 - PI / 9, a0 + PI / 9), ZN(RZ(-PI / 2), T(x0, yE, 0)));
+    }
+  };
+  gobek(g1, 0, 1, b(d1)); gobek(g2, L, -1, b(d2));
+  y.ekle(torna(halka(dH / 2, DH / 2 - 0.5, l1 + s, l1 + E - s), 48), ZN(RZ(-PI / 2), T(0, yE, 0)));
+  return {
+    parcalar: [{ ad: 'Kaplin göbeği 1 (Ø' + b(d1) + ')', rol: 'gobek1', mat: 'aluminyum', renk: '#cbd5e1', pos: g1.p }, { ad: 'Kaplin göbeği 2 (Ø' + b(d2) + ')', rol: 'gobek2', mat: 'aluminyum', renk: '#cbd5e1', pos: g2.p },
+      { ad: 'Kaplin yıldızı (elastomer)', rol: 'yildiz', renk: '#dc2626', pos: y.p }],
+    bilgi: { ad: 'Çeneli kaplin boy ' + olcu, olcu: [['Toplam boy L', L], ['Göbek boyu l1', l1], ['Dış Ø DH', DH], ['Göbek Ø D', D], ['Delikler', b(d1) + ' / ' + b(d2) + ' (en çok ' + dmax + ')']],
+      kaynak: 'KTR ROTEX alüminyum döküm (Al-D) tablosu; Anaheim Automation KTR ROTEX 19 / 24 sayfaları', not: 'Eksen X, x 0 … L. Delikler kamalı ya da sıkma vidalı yapılır; yıldız sertliği torka göre seçilir.' },
+  };
+}
 function kama(olcu, boy) {
   const [b, h] = KAMA[olcu], L = Math.max(b, boyOku('kama', boy));
   const g = new Ag().ekle(prizma(yuvDik(0, 0, L, b, b / 2, 10), [], 0, h));
@@ -543,6 +631,9 @@ export function eleman(o = {}) {
   if (tur === 'imbus') return imbus(ol, o.boy, o.varyant !== 'yok');
   if (tur === 'kama') return kama(ol, o.boy);
   if (tur === 'zincir') return zincir(ol, o.dis, o.delik);
+  if (tur === 'servo') return servo(ol, o.boy);
+  if (tur === 'planet') return planet(ol, o.motor);
+  if (tur === 'kaplin') return kaplin(ol, o.d1 ?? 14, o.d2 ?? 20);
   return sigma(ol, boyOku('sigma', o.boy));
 }
 

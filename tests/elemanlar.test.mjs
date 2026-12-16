@@ -120,6 +120,21 @@ t('imbus cıvata (ISO 4762) ve kama (DIN 6885-1 A): ölçüler, standart boy, pu
   assert.equal(E.boyOku('imbus', 13), 12); assert.equal(E.boyOku('kama', 'x'), 40); assert.equal(E.boyOku('sigma', 9e9), 6000);
 });
 
+t('servo motor (□60 / □80), planet redüktör (PLE), çeneli kaplin (ROTEX): katalog ölçüleri ağda', () => {
+  for (const [ol, LC, S, LR] of [['60', 60, 14, 30], ['80', 80, 19, 35]]) {
+    const e = E.eleman({ tur: 'servo', olcu: ol }), g = kutu(parca(e, 'govde').pos), m = kutu(parca(e, 'mil').pos);
+    yakin(g.max[1] - g.min[1], LC, 0.01, 'flanş □'); yakin(g.max[0], 3, 0.01, 'merkezleme bileziği'); yakin(m.max[0], LR, 0.01, 'mil boyu'); yakin(m.max[2] - m.min[2], S, 0.05, 'mil Ø');
+  }
+  for (const [ol, D6, D3, L3, L1] of [['60', 60, 14, 35, 106], ['80', 80, 20, 40, 133.5], ['120', 115, 25, 55, 176.5]]) {
+    const e = E.eleman({ tur: 'planet', olcu: ol }), m = kutu(parca(e, 'mil').pos), g = kutu(parca(e, 'govde').pos);
+    yakin(m.max[0], L1, 0.01, 'toplam boy'); yakin(m.max[0] - m.min[0], L3, 0.01, 'mil boyu'); yakin(m.max[2] - m.min[2], D3, 0.05, 'mil Ø'); yakin(g.max[2] - g.min[2], D6, 0.2, 'gövde Ø');
+  }
+  for (const [ol, L, DH] of [['19', 66, 41], ['24', 78, 56], ['28', 90, 66]]) {
+    const e = E.eleman({ tur: 'kaplin', olcu: ol, d1: 14, d2: 20 }), a = kutu(parca(e, 'gobek1').pos), b = kutu(parca(e, 'gobek2').pos);
+    yakin(b.max[0] - a.min[0], L, 0.01, 'kaplin boyu'); yakin(a.max[2] - a.min[2], DH, 0.1, 'dış Ø');
+  }
+});
+
 let fail = 0;
 for (const [name, fn] of tests) {
   try { await fn(); console.log('ok   ', name); } catch (e) { fail++; console.log('FAIL ', name, '\n', e); }

@@ -78,6 +78,10 @@ t('Döner çeneler: uçları kaynak düzleminde buluşur (rotor eksenleri ±80, 
 t('Zincir, kayış, film: zincir 360 bakla ve dişlilere oturur; kayış 147 diş; film şeridi makaraları sarar; tüp içi boş', () => {
   const mk = bul(/^Zincir makaraları 08B/)[0];
   assert.equal(1 + mk.more.length, 360);
+  // baklalar: iç 180 + dış 180 (her yanda), asker sayısı 14 (12 hatvede bir, K1 kulaklı)
+  for (const p of bul(/^Zincir dış lamaları/)) assert.equal(1 + p.more.length, 180);
+  for (const p of bul(/^Zincir iç lamaları/)) assert.equal(p.more.length, 1, 'iç lama sırası: dış ve iç kenar');
+  assert.equal(bul(/^Asker itici plakası/).length, 14);
   // tahrik dişlisi (x −790): üst teğet noktasında makara var (dişlinin tepesinde yuva)
   const merk = [mk.pts, ...mk.more].map((l) => [l.reduce((a, q) => a + q[0], 0) / l.length, -l.reduce((a, q) => a + q[1], 0) / l.length]);
   const rp = 12.7 / Math.sin(Math.PI / 19) / 2;
@@ -99,12 +103,14 @@ t('Kapılar, menteşe, pano; kamalar ve köprü cıvataları eleman olarak', () 
   assert.equal(bul(/^Dolap kapısı/).length, 3); assert.equal(bul(/^Kapı menteşesi/).length, 6); assert.equal(bul(/^Kapı kolu Ø12/).length, 3);
   assert.equal(bul(/^Pano montaj plakası/).length, 1); assert.equal(bul(/^DIN rayı/).length, 3);
   const tur = (x) => m.elemanlar.filter((e) => e.o.tur === x).length;
-  assert.equal(tur('kama'), 19); assert.equal(tur('imbus'), 8);
+  assert.equal(tur('kama'), 19); assert.equal(tur('imbus'), 8 + 2 * 14);   // köprü + asker (K1) cıvataları
 });
 
 t('Hazır elemanlar ve örnek kaydı: motorlar, redüktörler, UCF yataklar, ayaklar; örnek listede', () => {
   const tur = (x) => m.elemanlar.filter((e) => e.o.tur === x).length;
-  assert.equal(tur('motor'), 4); assert.equal(tur('nmrv'), 2); assert.equal(tur('ucf'), 12); assert.equal(tur('ayak'), 10);
+  // senkron eksenler servo + planet redüktör (çene, boyuna kaynak, besleme); çıkış bandı asenkron + NMRV
+  assert.equal(tur('servo'), 3); assert.equal(tur('planet'), 3); assert.equal(tur('kaplin'), 1);
+  assert.equal(tur('motor'), 1); assert.equal(tur('nmrv'), 1); assert.equal(tur('ucf'), 12); assert.equal(tur('ayak'), 10);
   const ex = buildExample('paketleme');
   assert.ok(ex && ex.parts.length > 250 && ex.elemanlar.length === m.elemanlar.length && /flow-pack/.test(ex.tip));
   assert.ok(!JSON.stringify(ex.parts).match(/desapak|DP-250/i), 'marka yok');

@@ -1706,7 +1706,7 @@ await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redü
     const P = window.__app.parts, el = P.filter((q) => q.eleman).map((q) => q.eleman.ad);
     return { el: [...new Set(el)], ucf: el.filter((x) => /UCF/.test(x)).length, ayak: el.filter((x) => /Ayarlı ayak/.test(x)).length, disli: P.filter((q) => q.gear).length, makara: P.filter((q) => /makarası .*Ø79,8/.test(q.name || '')).length, cene: P.filter((q) => /kaynak çenesi/.test(q.name || '')).length, n: window.__app.lastClean.attributes.position.count };
   });
-  expect(r.el.some((x) => /IEC 90L/.test(x)) && r.el.some((x) => /IEC 80M/.test(x)) && r.el.some((x) => /NMRV/.test(x)) && r.ucf === 12 && r.ayak === 10, 'elemanlar: ' + JSON.stringify(r));
+  expect(r.el.some((x) => /servo/i.test(x)) && r.el.some((x) => /Planet/i.test(x)) && r.el.some((x) => /kaplin/i.test(x)) && r.el.some((x) => /NMRV/.test(x)) && r.ucf === 12 && r.ayak === 10, 'elemanlar: ' + JSON.stringify(r));
   expect(r.disli === 13 && r.makara === 6 && r.cene === 4 && r.n > 50000, 'parçalar: ' + JSON.stringify(r));
   await page.waitForTimeout(2500);
   const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
