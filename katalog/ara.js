@@ -1,7 +1,7 @@
 // Ürün Kataloğu araması (saf fonksiyon): atölye dilindeki kısa yazıyı anlar — "m8 alyan 30", "havşa m6x20",
 // "fiberli somun 10", "geniş pul m12". Ölçü (M8 / 8) ve boy (30 ya da 8x30) yazıdan ayrılır, aile adı ve
 // eşanlamlılarıyla puanlanır.
-import { AILELER, AILE, olculer, boylar, numaradanAile } from './tum.js?v=20261213d';
+import { AILELER, AILE, olculer, boylar, numaradanAile } from './tum.js?v=20261216a';
 
 export const katla = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9.×x ]+/g, ' ');
 
@@ -58,13 +58,21 @@ export function elemanCoz(a, ham) {
   return { olcu: ham[0] && T[ham[0]] ? ham[0] : null, boy: null };
 }
 
+// Pnömatik silindir: ilk ham sayı piston çapı, ikincisi strok ("silindir 50x100", "mini silindir 16 50", "iso 15552 63 x 200")
+export function pnomatikCoz(a, ham) {
+  const k = ham[0] && a.tablo[ham[0]] ? ham[0] : null;
+  return { olcu: k, boy: k && ham[1] != null ? +ham[1] : null };
+}
+
 export function ara(q) {
   const { sozler, olcu, boy, stdNo, rulman, mil, profil, ham } = cozumle(q);
+  const mYazili = /\bm\s?\d/.test(katla(q));   // "m8x30" gibi diş ölçüsü yazıldıysa pnömatik silindir değildir
   const rAile = rulman && numaradanAile(rulman).aile;
   // rulmanda ölçü rulman numarasıdır; "rulman 20" gibi yazılırsa mil çapı (d) 20 olan satır alınır
   const rOlcu = (a) => {
     if (a.grup === 'profil') return profil && a.id === profil.aile ? profil.olcu : olcu;
     if (a.grup === 'eleman') return elemanCoz(a, ham).olcu;
+    if (a.grup === 'pnomatik') return mYazili ? null : pnomatikCoz(a, ham).olcu;
     return a.grup !== 'rulman' ? olcu : a.id === rAile ? rulman : mil != null ? olculer(a.id).find((n) => a.tablo[n][0] === mil) || null : null;
   };
   const sonuc = [];
@@ -79,6 +87,8 @@ export function ara(q) {
     else if (stdNo) puan -= 3;
     if (rAile) puan += a.id === rAile ? 10 : -10;
     if (profil) puan += a.id === profil.aile ? 10 : -10;
+    // pnömatik: çap tabloda varsa öne geç ("silindir başlı" vidadan ayırır); diş ölçüsü (M8) yazıldıysa geri çekil
+    if (a.grup === 'pnomatik' && puan > 0) puan += mYazili ? -5 : pnomatikCoz(a, ham).olcu ? 4 : 0;
     const ao = rOlcu(a);
     if ((olcu || rulman || mil != null || (profil && profil.olcu)) && !olculer(a.id).includes(ao)) puan -= 5;   // bu ölçü bu ailede yok
     if (puan > 0 || (!sozler.length && !stdNo && ao && olculer(a.id).includes(ao))) sonuc.push({ aile: a.id, puan });
@@ -86,7 +96,7 @@ export function ara(q) {
   sonuc.sort((x, y) => y.puan - x.puan || AILELER.indexOf(AILE[x.aile]) - AILELER.indexOf(AILE[y.aile]));
   // boy yalnız o ailede geçerliyse
   const ilk = sonuc[0] && AILE[sonuc[0].aile];
-  const by = ilk && ilk.grup === 'eleman' ? elemanCoz(ilk, ham).boy : boy;
+  const by = ilk && ilk.grup === 'eleman' ? elemanCoz(ilk, ham).boy : ilk && ilk.grup === 'pnomatik' ? pnomatikCoz(ilk, ham).boy : boy;
   const gecerliBoy = ilk && by != null && (ilk.serbestBoy ? by >= ilk.serbestBoy[0] && by <= ilk.serbestBoy[1] : boylar(ilk.id, olcu || 'M8').includes(by)) ? by : null;
   return { sonuc, olcu: ilk ? rOlcu(ilk) : olcu, boy: gecerliBoy, ham: { sozler, boy } };
 }

@@ -40,7 +40,7 @@ import { analyzeAssembly } from './assembly.js?v=20261205c';
 import { planReport as weldReport } from './welds.js?v=20261205c';
 import { altCons as weldAltCons } from './weld-ui.js?v=20261205c';
 import { groupKey } from './cutopt.js?v=20261112u';
-import { createAssemblyUI } from './assembly-ui.js?v=20261213d';
+import { createAssemblyUI } from './assembly-ui.js?v=20261216a';
 import { createSimUI } from './sim-ui.js?v=20261204a';
 import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
@@ -65,25 +65,25 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import * as STD from './stdparca.js?v=20261213d';
+import * as STD from './stdparca.js?v=20261216a';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261213d';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216a';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
-import { openKatalog } from './katalog/ui.js?v=20261213d';
+import { openKatalog } from './katalog/ui.js?v=20261216a';
 import { openCetvel } from './cetvel/ui.js?v=20261211e';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
 threeYama(THREE);   // dejenere üçgende CSG ışın hatası (three-yama.js)
 
-const APP_VER = '20261213d'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
+const APP_VER = '20261216a'; // index.html, app.js ve içe aktarmalardaki ?v= ile aynı olmalı (önbelleği aşmak için)
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
 const clamp = (v) => (isFinite(v) && v > 0 ? Math.min(v, 100000) : 1); // en fazla 100 m
@@ -7505,7 +7505,7 @@ prodCmd('report.weld', 'Kaynak raporu (PDF)', 'Weld report (PDF)', ['kaynak rapo
 prodCmd('report.assembly', 'Montaj raporu (PDF)', 'Assembly report (PDF)', ['montaj raporu', 'montaj sırası'], ['assembly report'], () => pressInTab('asm', ['as-pdf', 'as-go']));
 prodCmd('report.meka', 'Mekatronik raporu (PDF)', 'Mechatronics report (PDF)', ['mekatronik raporu'], ['mechatronics report'], () => pressInTab('meka', ['mk-bompdf', 'mk-pdf'], 'Mekatronik sekmesinde bir hesap kartı doldur'));
 // yeni araçlar: katalog, makine elemanları, telefonla ölçüm, iş emri (tek harfli tuşlar yalnız çizim alanı seçiliyken)
-prodCmd('tool.katalog', 'Ürün Kataloğu', 'Product catalog', ['katalog', 'ürün kataloğu', 'standart parça kataloğu'], ['catalog', 'product catalog'], () => clickAct('katalog'), { tr: 'Cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring (U)', en: 'Standard parts (U)' }, ['U']);
+prodCmd('tool.katalog', 'Ürün Kataloğu', 'Product catalog', ['katalog', 'ürün kataloğu', 'standart parça kataloğu'], ['catalog', 'product catalog'], () => clickAct('katalog'), { tr: 'Cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring, pnömatik silindir (U)', en: 'Standard parts (U)' }, ['U']);
 prodCmd('tool.elemanlar', 'Makine elemanları', 'Machine elements', ['makine elemanları', 'hazır makine elemanları'], ['machine elements'], () => clickAct('elemanlar'), { tr: 'Motor, redüktör, yataklı rulman, sigma profil, ayak, teker (E)', en: 'Motor, gearbox, bearing unit (E)' }, ['E']);
 prodCmd('tool.cetvel', 'Telefon cetveli', 'Phone ruler', ['cetvel', 'telefon cetveli', 'su terazisi', 'açı ölçer'], ['ruler', 'level'], () => clickAct('cetvel'), { tr: 'Su terazisi, açı ölçer, ekran cetveli, fotoğraftan ölçü (T)', en: 'Level, protractor, ruler (T)' }, ['T']);
 prodCmd('tool.titresim', 'Titreşim ölçümü', 'Vibration measurement', ['titreşim ölç', 'titreşim ölçümü', 'rezonans', 'rezonans avcısı'], ['vibration', 'resonance'], () => clickAct('cetvel-titresim'), { tr: 'Telefonun ivme sensörüyle doğal frekans ve devir katları (R)', en: 'Natural frequency with the phone sensor (R)' }, ['R']);

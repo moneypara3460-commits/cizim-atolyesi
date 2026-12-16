@@ -1,14 +1,14 @@
 // Ürün Kataloğu penceresi: bölüm → grup → ürün → ölçü / boy → "Çizime ekle". Büyük arama (yazı ya da ses),
 // favoriler ve son kullanılanlar bu cihazda saklanır.
 // api: { ekle(tarif) → void, toast(m) }
-import * as H from './tum.js?v=20261213d';
-import { ara } from './ara.js?v=20261213d';
+import * as H from './tum.js?v=20261216a';
+import { ara } from './ara.js?v=20261216a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KAYIT = 'cizim:katalog';
 const oku = () => { try { const j = JSON.parse(localStorage.getItem(KAYIT) || '{}'); return { fav: Array.isArray(j.fav) ? j.fav.filter((x) => H.AILE[x]) : [], son: Array.isArray(j.son) ? j.son.filter((x) => x && H.AILE[x.aile]).slice(0, 12) : [] }; } catch (e) { return { fav: [], son: [] }; } };
 const yaz = (k) => { try { localStorage.setItem(KAYIT, JSON.stringify(k)); } catch (e) { /* */ } };
-const SIMGE = { civata: '🔩', somun: '⬡', pul: '◯', cubuk: '📏', rulman: '⚙️', profil: '🏗️' };
+const SIMGE = { civata: '🔩', somun: '⬡', pul: '◯', cubuk: '📏', rulman: '⚙️', profil: '🏗️', pnomatik: '💨' };
 // Bölümler (katalog/tum.js): yalnız içi dolu olanlar gösterilir (bitmemiş bölüm "var" gibi gösterilmez)
 const BOLUMLER = H.BOLUMLER.map(([k, ad, M]) => [k, ad, M.GRUPLAR]);
 
@@ -72,7 +72,7 @@ export function openKatalog(api) {
           h += `<div class="muted" style="margin-top:8px">${SIMGE[g]} ${esc(gad)}</div>` + H.AILELER.filter((a) => a.grup === g).map((a) => urunSatir(a.id)).join('');
         }
       }
-      h += '<div class="muted" style="margin-top:14px">Bütün ölçüler ISO / DIN standart çizelgelerinden alınır ve en az iki kaynakla karşılaştırılır; standardı her ürünün yanında yazar. Sıradaki bölümler: sac, diğer makine elemanları, tesisat, elektrik, hazır ürünler.</div>';
+      h += '<div class="muted" style="margin-top:14px">Bütün ölçüler ISO / DIN standart çizelgelerinden alınır ve en az iki kaynakla karşılaştırılır; standardı her ürünün yanında yazar. Sıradaki bölümler: valf ve rakor, güç aktarma, doğrusal hareket, sac, elektrik, hazır ürünler.</div>';
     }
     ic.innerHTML = h;
   }
@@ -89,7 +89,7 @@ ${a.boy ? (a.serbestBoy ? `<div class="r"><span class="muted">Boy</span><input i
 <table>${b.satirlar.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 <div class="muted">Kaynak: ${esc(b.kaynak)}${b.not ? '<br>' + esc(b.not) : ''}</div>
 <div class="r" style="margin-top:12px"><button class="ok" data-a="ekle">＋ ${esc(b.ad)} — Çizime ekle</button></div>
-<div class="muted" style="margin-top:8px">Bir yüzey seçiliyse parça o yüzeye (delik varsa deliğin eksenine) konur; seçili değilse modelin yanına. ${a.grup === 'rulman' ? 'Bilyalar çizilmez; iç çap, dış çap ve genişlik standarttaki gibidir.' : a.grup === 'profil' ? 'Profil dik durur (boy yukarı doğru); kesit köşe yarıçaplarıyla çizilir.' : 'Dişler kozmetiktir (teknik resimde gösterilir).'}</div></div>`;
+<div class="muted" style="margin-top:8px">Bir yüzey seçiliyse parça o yüzeye (delik varsa deliğin eksenine) konur; seçili değilse modelin yanına. ${a.grup === 'rulman' ? 'Bilyalar çizilmez; iç çap, dış çap ve genişlik standarttaki gibidir.' : a.grup === 'profil' ? 'Profil dik durur (boy yukarı doğru); kesit köşe yarıçaplarıyla çizilir.' : a.grup === 'pnomatik' ? 'Silindir dik durur, rot yukarı ve geri çekilmiş (strok 0) çizilir; Boy = strok. Bağlantı ölçüleri standarttaki gibidir.' : 'Dişler kozmetiktir (teknik resimde gösterilir).'}</div></div>`;
   }
 
   const ekle = () => {

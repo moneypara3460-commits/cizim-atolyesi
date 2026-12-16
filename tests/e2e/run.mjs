@@ -1122,6 +1122,49 @@ await T('Ürün Kataloğu — Rulmanlar: bölüm listede, "6204 2rs" ve "rulman 
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Ürün Kataloğu — Pnömatik silindirler: "silindir 50x100" araması, ISO 15552 kartı (kaynak, hesap etiketli kuvvet), strok değiştir, çizime ekle (kare gövde L8 + strok, rot WH), mini silindir, kayıttan geri gelir', 'V-Pnomatik', async (a) => {
+  const { page } = a;
+  const n0 = await page.evaluate(() => window.__app.parts.length);
+  await act(page, 'katalog');
+  await page.waitForSelector('#ktl');
+  expect(/Pnömatik silindir/.test(await page.locator('#ktl-ic').innerText()), 'pnömatik bölümü listede');
+  await page.fill('#ktl-q', 'silindir 50x100');
+  await page.waitForFunction(() => /ISO 15552/.test(document.querySelector('#ktl-ic .urun')?.innerText || ''));
+  await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  expect((await page.locator('#ktl .olc button.on').innerText()) === '50' && (await page.inputValue('#ktl-boy')) === '100', 'Ø50 ve strok 100 seçili');
+  let tbl = await page.locator('#ktl table').innerText();
+  expect(/Rot çapı\s*20 mm/.test(tbl) && /M16×1,5 × 32/.test(tbl) && /Toplam boy[^\n]*\s*243 mm/.test(tbl) && /itme kuvveti, 6 bar \(hesap\)\s*1178 N/.test(tbl), 'Ø50 kartı: ' + tbl);
+  const kart = await page.locator('#ktl .kart').innerText();
+  expect(/Kaynak:/.test(kart) && /karşılaştırıldı/.test(kart) && /Boy = strok/.test(kart) && !/Dişler kozmetik/.test(kart), 'kaynak ve not: ' + kart);
+  await page.fill('#ktl-boy', '200'); await page.dispatchEvent('#ktl-boy', 'change');
+  await page.waitForFunction(() => /Toplam boy[^\n]*\s*343 mm/.test(document.querySelector('#ktl table')?.innerText || ''));
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  await act(page, 'katalog'); await page.waitForSelector('#ktl');
+  await page.fill('#ktl-q', 'mini silindir 25x50'); await page.press('#ktl-q', 'Enter');
+  await page.waitForSelector('#ktl [data-a="ekle"]');
+  tbl = await page.locator('#ktl table').innerText();
+  expect(/ISO 6432/.test(tbl) && /Burun dişi BE\s*M22×1,5/.test(tbl) && /XC \+ strok\s*154 mm/.test(tbl), 'mini Ø25 kartı: ' + tbl);
+  await page.locator('#ktl [data-a="ekle"]').click();
+  await page.waitForTimeout(600);
+  if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
+  const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, aux: !!q.aux, std: q.std, d: q.d, h: q.h, y: q.y, name: q.name })), n0);
+  const ana = y.filter((q) => !q.aux);
+  expect(ana.length === 2 && y.length === 8, 'iki silindir (4 + 4 parça; mini silindirde rot ile dişi aynı çapta, tek parça): ' + JSON.stringify(y));
+  expect(ana[0].std.aile === 'iso15552' && ana[0].std.olcu === '50' && ana[0].std.boy === 200 && ana[0].type === 'sketch' && ana[0].h === 306, 'ISO 15552 gövde L8 + strok: ' + JSON.stringify(ana[0]));
+  const rot = y.find((q) => /Ø50 × 200 · rot$/.test(q.name));
+  expect(rot && rot.d === 20 && Math.abs(rot.y + rot.h - ana[0].y - 343) < 1e-6, 'rot omzu gövde tabanından 343 mm: ' + JSON.stringify(rot));
+  expect(ana[1].std.aile === 'iso6432' && ana[1].std.yazi === 'Ø25 × 50' && ana[1].type === 'cylinder', 'mini silindir: ' + JSON.stringify(ana[1]));
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 1000), 'model çizildi');
+  await page.waitForTimeout(1500);
+  await page.reload(); await waitReady(page);
+  const g = await page.evaluate((n) => window.__app.parts.slice(n).filter((q) => !q.aux).map((q) => q.std && q.std.aile + ' ' + q.std.olcu + '×' + q.std.boy), n0);
+  expect(JSON.stringify(g) === '["iso15552 50×200","iso6432 25×50"]', 'kayıttan geri geldi: ' + JSON.stringify(g));
+  expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
 await T('Ürün Kataloğu — Demir profiller: "ipe 200 3000" araması, EN 10365 kartı ve ağırlık hesabı, boy değiştir, çizime ekle (köşe yarıçaplı kesit, boy kadar çekme), kayıttan geri gelir', 'V-Profil', async (a) => {
   const { page } = a;
   const n0 = await page.evaluate(() => window.__app.parts.length);
