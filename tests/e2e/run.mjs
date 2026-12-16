@@ -1152,7 +1152,7 @@ await T('Ürün Kataloğu — Pnömatik silindirler: "silindir 50x100" araması,
   if (await page.locator('#ktl').count()) await page.locator('#ktl [data-a="kapat"]').click();
   const y = await page.evaluate((n) => window.__app.parts.slice(n).map((q) => ({ type: q.type, aux: !!q.aux, std: q.std, d: q.d, h: q.h, y: q.y, name: q.name })), n0);
   const ana = y.filter((q) => !q.aux);
-  expect(ana.length === 2 && y.length === 9, 'iki silindir (4 + 5 parça): ' + JSON.stringify(y));
+  expect(ana.length === 2 && y.length === 8, 'iki silindir (4 + 4 parça; mini silindirde rot ile dişi aynı çapta, tek parça): ' + JSON.stringify(y));
   expect(ana[0].std.aile === 'iso15552' && ana[0].std.olcu === '50' && ana[0].std.boy === 200 && ana[0].type === 'sketch' && ana[0].h === 306, 'ISO 15552 gövde L8 + strok: ' + JSON.stringify(ana[0]));
   const rot = y.find((q) => /Ø50 × 200 · rot$/.test(q.name));
   expect(rot && rot.d === 20 && Math.abs(rot.y + rot.h - ana[0].y - 343) < 1e-6, 'rot omzu gövde tabanından 343 mm: ' + JSON.stringify(rot));
