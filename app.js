@@ -69,7 +69,7 @@ import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261217b';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261217c';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
@@ -1776,6 +1776,10 @@ function kaynakSatiri(p) {
   const satir = (renk, html) => `<div class="lbl" data-kaynak style="flex:1 0 100%;font-size:12.5px;color:${renk}">${html}</div>`;
   if (p.kaynak === 'tahmin') return satir('#fbbf24', '🔮 <b>Tahmini geometri</b> (fotoğraftan, yapay zekâ): ölçüler doğrulanmadı, kumpasla kontrol et.');
   if (p.kaynak !== 'tarama') return '';
+  if (p.serbest) {
+    const z = p.serbest, sp = z.sapma || {};
+    return satir(sp.maxMm <= z.tolMm ? '#86efac' : '#fbbf24', `🧩 Taramadan serbest yüzey (NURBS ${z.kontrol?.[0]}×${z.kontrol?.[1]}, ${z.kirpildi ? 'kırpılmış' : 'kırpılmamış'}, kalınlık ${fmtNum(z.kalinlikMm, 2).replace('.', ',')} mm) · tarama → yüzey en çok ${fmtNum(sp.maxMm, 3).replace('.', ',')} mm (tolerans ${fmtNum(z.tolMm, 3).replace('.', ',')}) · fiziksel doğruluk kanıtı değildir`);
+  }
   const o = p.olcum;
   if (!o) return satir('#fbbf24', '📡 Taramadan uyduruldu · ölçüm kontrolü yapılmadı: ölçüler tahmini sayılır.');
   const deg = o.degerler && Object.keys(o.degerler).some((k) => Math.abs((+p[k] || 0) - o.degerler[k]) > 1e-9);
@@ -2323,6 +2327,18 @@ function scanAddParts(list, name, ext = {}) {
     if (!first) first = p;
   }
   selOff = null; sel = first.id;
+  refreshAll(true);
+}
+// OCCT katısı (serbest yüzeyden kalınlık): ağ parçası + B-Rep metni (STEP / OCCT işlemleri gerçek katıyı kullanır)
+function scanAddSolid(r, name, ek = {}) {
+  commit();
+  const key = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  meshStore.set(key, packMesh(r.tris.pos, r.tris.nor));
+  let mnx = Infinity; for (let i = 0; i < r.tris.pos.length; i += 3) if (r.tris.pos[i] < mnx) mnx = r.tris.pos[i];
+  const dx = besideModel(r.x + (Number.isFinite(mnx) ? mnx : 0));
+  const m = { id: nextId++, type: 'mesh', op: 'add', ...DEFAULTS, x: r.x + dx, y: r.y, z: r.z, h: r.h, mk: key, name, ...ek };
+  if (r.brep) { const bk = 'b' + key.slice(1); meshStore.set(bk, r.brep); m.bk = bk; }
+  parts.push(m); selOff = null; sel = m.id;
   refreshAll(true);
 }
 function scanAddMesh(r, name) {
@@ -6735,7 +6751,7 @@ document.addEventListener('click', (e) => {
   if (act === 'stl') { exportSTL(); return; }
   if (act === 'scan-import') {
     openScanImport({
-      addParts: scanAddParts, addMesh: scanAddMesh, toast, saveBlob,
+      addParts: scanAddParts, addMesh: scanAddMesh, addSolid: scanAddSolid, toast, saveBlob,
       // Ölçüm kontrolü: uydurulan (henüz projeye eklenmemiş) parçalar OCCT tanımına çevrilir, aynı OCCT işçisinde sapma hesabı
       descs: (list) => list.map((q, i) => occtDesc({ ...DEFAULTS, ...q }, i, 'Tarama ' + (i + 1))),
       occt: (op, a) => occtUI.call(op, a),

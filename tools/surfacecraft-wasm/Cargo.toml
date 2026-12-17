@@ -1,0 +1,53 @@
+# Çizim Atölyesi ← SurfaceCraft (MIT OR Apache-2.0) yalnız geom / fit / align crate'leri.
+# Kaynak: https://github.com/d0pawlus/SurfaceCraft (ZIP, sürüm 0.4.0); kopyalanan crate'ler değiştirilmedi
+# (tools/surfacecraft-wasm/surfacecraft/). B-rep çekirdeği (solidcore), arayüz, MCP, yapay zekâ alınmadı.
+[workspace]
+resolver = "3"
+members = [".", "surfacecraft/crates/geom", "surfacecraft/crates/fit", "surfacecraft/crates/align"]
+
+[workspace.package]
+version = "0.4.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+authors = ["SurfaceCraft contributors"]
+repository = "https://github.com/d0pawlus/surfacecraft"
+publish = false
+
+[workspace.dependencies]
+surfacecraft-geom = { path = "surfacecraft/crates/geom" }
+surfacecraft-fit = { path = "surfacecraft/crates/fit" }
+surfacecraft-align = { path = "surfacecraft/crates/align" }
+thiserror = "2"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+schemars = "1.2"
+nalgebra = { version = "0.35", features = ["serde-serialize"] }
+rayon = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[package]
+name = "cizim-surfacecraft"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+surfacecraft-geom.workspace = true
+surfacecraft-fit.workspace = true
+surfacecraft-align.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
