@@ -1,4 +1,13 @@
-"""Offline ChArUco camera calibration prototype. Not a physical accuracy certificate."""
+"""Offline ChArUco camera calibration prototype. Not a physical accuracy certificate.
+
+Claude denetimi (17 Aralık 2026) değişiklikleri:
+- calibrateCamera → calibrateCameraExtended: parametre standart sapmaları (intrinsicsStd) çıktıya yazılır ve elemeye girer.
+  Gerekçe: "en büyük eğim açısı ≥ 15°" kuralı 11 eğimsiz + 1 eğik görüntüden oluşan seti geçiriyordu; o sette
+  fx %10, cx/cy 22–25 px yanlıştı ama rms 0,38 px ve screeningPassed True idi. σfx/fx o sette %5,4, iyi sette %0,9.
+  calibrateCameraExtended opencv.js beyaz listesinde de vardır (WASM geçişi aynı fonksiyonla yapılır).
+- Çıktıya tahta tanımı (board) eklendi: sonuç hangi fiziksel hedefle alındığını taşımazsa doğrulanamaz.
+- Eleme gerekçeleri (screeningReasons) çıktıya yazılır.
+"""
 import cv2 as cv
 import numpy as np
 import math
@@ -28,7 +37,8 @@ def calibrate_observations(board, observations, size, device, lens, focus):
     # Reject repeated poses and poorly distributed observations. These are screening checks, not metrology proof.
     centers=np.array([x.reshape(-1,2).mean(axis=0) for x in img]); spread=np.ptp(centers,axis=0)/np.array(size)
     if min(spread)<.12: raise ValueError('Insufficient image coverage / pose diversity')
-    rms,K,D,rv,tv=cv.calibrateCamera(obj,img,tuple(size),None,None)
+    rms,K,D,rv,tv,std_int,_std_ext,per_view=cv.calibrateCameraExtended(obj,img,tuple(size),None,None)
+    std_int=std_int.ravel()
     if not np.isfinite(K).all() or not np.isfinite(D).all() or not math.isfinite(rms) or min(K[0,0],K[1,1])<=0:
         raise ValueError('Invalid calibration result')
     normals=np.array([cv.Rodrigues(r)[0][:,2] for r in rv]); angles=np.arccos(np.clip(normals@normals.T,-1,1))
@@ -37,7 +47,20 @@ def calibrate_observations(board, observations, size, device, lens, focus):
     for o,i,r,t in zip(obj,img,rv,tv):
         projected,_=cv.projectPoints(o,r,t,K,D)
         errors.append(float(np.sqrt(np.mean(np.sum((projected.reshape(-1,2)-i.reshape(-1,2))**2,axis=1)))))
-    return {'schema':'camera-calibration/0','device':device,'lens':lens,'focus':focus,'imageSize':list(size),'cameraMatrix':K.tolist(),'distortion':D.ravel().tolist(),'rmsPx':float(rms),'perViewRmsPx':errors,'views':len(obj),'screeningPassed':bool(rms<=.5 and max(errors)<=1.0),'scaleVerified':False,'physicalAccuracyVerified':False}
+    names=['fx','fy','cx','cy','k1','k2','p1','p2','k3']
+    std={n:float(v) for n,v in zip(names,std_int[:len(names)])}
+    if not all(math.isfinite(v) and v>=0 for v in std.values()): raise ValueError('Invalid parameter uncertainty')
+    reasons=[]
+    if rms>.5: reasons.append('RMS_ABOVE_0_5_PX')
+    if max(errors)>1.0: reasons.append('VIEW_RMS_ABOVE_1_PX')
+    # Parametre belirsizliği eşikleri (deneysel, eleme amaçlı; fiziksel doğruluk kanıtı değil)
+    if std['fx']/K[0,0]>.02 or std['fy']/K[1,1]>.02: reasons.append('FOCAL_UNCERTAINTY_ABOVE_2_PERCENT')
+    if std['cx']>.015*size[0] or std['cy']>.015*size[1]: reasons.append('PRINCIPAL_POINT_UNCERTAINTY_ABOVE_1_5_PERCENT')
+    sq=board.getChessboardSize()
+    return {'schema':'camera-calibration/0','device':device,'lens':lens,'focus':focus,'imageSize':list(size),
+            'board':{'type':'charuco','squaresX':int(sq[0]),'squaresY':int(sq[1]),'squareMm':float(board.getSquareLength()),'markerMm':float(board.getMarkerLength()),'dictionary':'DICT_4X4_50'},
+            'cameraMatrix':K.tolist(),'distortion':D.ravel().tolist(),'intrinsicsStd':std,'rmsPx':float(rms),'perViewRmsPx':errors,'views':len(obj),
+            'screeningPassed':not reasons,'screeningReasons':reasons,'scaleVerified':False,'physicalAccuracyVerified':False}
 
 
 def detect(board, images):
