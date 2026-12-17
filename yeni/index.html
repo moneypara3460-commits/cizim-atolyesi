@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1120">
 <title>Çizim⁠ Atölyesi</title>
-<link rel="stylesheet" href="./ui.css?v=20261217a">
+<link rel="stylesheet" href="./ui.css?v=20261218a">
 <script type="importmap">
 { "imports": {
   "three": "../vendor/three@0.160.0/build/three.module.js",
@@ -167,6 +167,7 @@
       <button id="b-move" class="ui ib" data-act="move" aria-label="Taşı" title="Parçayı sürükleyerek taşı"><svg><use href="#i-move"/></svg></button>
       <button class="ui ib p-only" data-ui="props" aria-label="Özellikler paneli" title="Özellikler"><svg><use href="#i-sliders"/></svg></button>
     </div>
+    <div id="ctxbar" class="p-only" role="toolbar" aria-label="Seçili parçanın araçları" hidden></div>
     <div id="dock" class="p-only">
       <button class="ui" data-act="add-box"><svg><use href="#i-cube"/></svg><span>Kutu</span></button>
       <button class="ui" data-act="add-cylinder"><svg><use href="#i-cyl"/></svg><span>Silindir</span></button>
@@ -252,7 +253,7 @@
 </div>
 
 <script type="module" src="../hesap/guard.js?b=makine&v=20261210b"></script>
-<script type="module" src="./shell.js?v=20261217a"></script>
+<script type="module" src="./shell.js?v=20261218a"></script>
 <script type="module" src="../app.js?v=20261217a"></script>
 <script type="module" src="../hand/ui.js?v=20261204a"></script>
 <script type="module" src="../yedek/oto.js?v=20261210b"></script>

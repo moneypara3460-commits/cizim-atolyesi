@@ -87,7 +87,9 @@ function onTabs() {
     const k = b.dataset.act.slice(4);
     b.dataset.m = TAB_MODE[k] || 'tasarim';
     const ord = MODES[b.dataset.m].indexOf(k); if (ord >= 0 && b.style.order !== String(ord)) b.style.order = String(ord);
-    if (TAB_LABEL[k] && b.textContent !== TAB_LABEL[k]) b.textContent = TAB_LABEL[k];
+    // sade ad; kilitli sekmenin 🔒 işareti korunur (uygulama işareti sekme adının sonuna koyar)
+    const lbl = TAB_LABEL[k] && TAB_LABEL[k] + (b.textContent.includes('🔒') ? ' 🔒' : '');
+    if (lbl && b.textContent !== lbl) b.textContent = lbl;
   }
   const k = currentTab(), m = TAB_MODE[k];
   if (k !== lastTab) { lastTab = k; if (TAB_GROUP[k]) grp = TAB_GROUP[k]; }
@@ -117,9 +119,50 @@ new MutationObserver(onChips).observe(chipsEl, { childList: true });
 $('view').addEventListener('pointerup', () => { lastTap = Date.now(); }, true);
 chipsEl.addEventListener('click', () => { lastTap = Date.now(); }, true);
 
+/* ---------- bağlamsal araç şeridi ----------
+   Parça seçiliyken (panel kapalı) alttaki sabit çubuğun hemen üstünde, parçanın türüne uygun 4–6 araç.
+   Alttaki çubuk hiç değişmez; şerit yalnız seçim varken görünür. a: uygulama düğmesi (data-act), t: sekme. */
+const CTX = {
+  box: [['Ölçü', 't', 'dims', 'ruler'], ['Delik', 'a', 'hole-round', 'hole'], ['Kabuk', 't', 'shell', 'shell'], ['Pah / radyüs', 't', 'edge', 'edge'], ['Yüze işlem', 't', 'face', 'sqhole']],
+  cylinder: [['Ölçü ve diş', 't', 'dims', 'ruler'], ['Delik', 'a', 'hole-round', 'hole'], ['Pah / radyüs', 't', 'edge', 'edge'], ['Kanal', 't', 'face', 'sqhole'], ['Dairesel dizi', 't', 'copy', 'copy']],
+  tube: [['Ölçü', 't', 'dims', 'ruler'], ['Delik', 'a', 'hole-round', 'hole'], ['Pah / radyüs', 't', 'edge', 'edge'], ['Çoğalt', 't', 'copy', 'copy']],
+  cone: [['Ölçü', 't', 'dims', 'ruler'], ['Delik', 'a', 'hole-round', 'hole'], ['Kabuk', 't', 'shell', 'shell'], ['Çoğalt', 't', 'copy', 'copy']],
+  sphere: [['Ölçü', 't', 'dims', 'ruler'], ['Delik', 'a', 'hole-round', 'hole'], ['Kabuk', 't', 'shell', 'shell'], ['Çoğalt', 't', 'copy', 'copy']],
+  sheet: [['Ölçü', 't', 'dims', 'ruler'], ['Büküm ve kenarlar', 't', 'type', 'sheet'], ['Açınımı göster', 'a', 'sh-flat', 'eye'], ['Açınım DXF', 'a', 'sh-dxf', 'download']],
+  frame: [['Profil ve iskelet', 't', 'type', 'frame'], ['Ölçü', 't', 'dims', 'ruler'], ['Kesim listesi', 'a', 'fr-csv', 'doc'], ['Ağırlık', 't', 'wgt', 'weight']],
+  gear: [['Ölçü', 't', 'dims', 'ruler'], ['Dişli türü', 't', 'type', 'gear'], ['Hareket', 't', 'anim', 'play'], ['Çoğalt', 't', 'copy', 'copy']],
+  sketch: [['Krokiyi düzenle', 'a', 'sketch-edit', 'pen'], ['Ölçü', 't', 'dims', 'ruler'], ['Delik', 'a', 'hole-round', 'hole'], ['Pah / radyüs', 't', 'edge', 'edge']],
+  sweep: [['Profil ve yol', 't', 'type', 'sweep'], ['Ölçü', 't', 'dims', 'ruler'], ['Çoğalt', 't', 'copy', 'copy']],
+  loft: [['Kesitler', 't', 'type', 'loft'], ['Ölçü', 't', 'dims', 'ruler'], ['Kabuk', 't', 'shell', 'shell']],
+};
+const CTX_GENEL = [['Ölçü', 't', 'dims', 'ruler'], ['Konum', 't', 'pos', 'move'], ['Döndür', 't', 'rot', 'rotate'], ['Çoğalt', 't', 'copy', 'copy']];
+const ctxEl = $('ctxbar');
+let ctxKey = '';
+function selPart() {
+  const a = window.__app; if (!a || !a.hasSel) return null;
+  try { return (a.parts || []).find((p) => p.id === a.sel) || null; } catch (e) { return null; }
+}
+function renderCtx() {
+  if (!ctxEl) return;
+  const p = mode === 'tasarim' ? selPart() : null;
+  const n = chipsEl.querySelectorAll('.chip').length;
+  const tip = p ? (p.gear ? 'gear' : p.type) : '';   // dişli, kroki türünde bir parçadır (p.gear)
+  const list = p ? (CTX[tip] || CTX_GENEL).slice() : [];
+  if (p && n > 1) list.push(['Montaj', 't', 'mate', 'link']);
+  const key = p ? p.id + ':' + tip + ':' + list.length : '';
+  if (key === ctxKey) return;
+  ctxKey = key;
+  ctxEl.hidden = !p;
+  ctxEl.innerHTML = p ? list.map(([l, k, v, ic]) => `<button class="ui" type="button" ${k === 'a' ? `data-act="${v}"` : `data-ctab="${v}"`}><svg><use href="#i-${ic}"/></svg>${l}</button>`).join('') : '';
+}
+if (ctxEl) ctxEl.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ctab]'); if (!b) return;
+  e.stopPropagation(); showTab(b.dataset.ctab);
+});
+
 /* ---------- başlıklar ---------- */
 function projectName() {
-  try { const a = JSON.parse(localStorage.getItem('cizim:auto') || 'null'); if (a && a.projName) return a.projName; } catch (e) { /* */ }
+  try { const a = JSON.parse(localStorage.getItem('cizim:auto') || 'null'); if (a && a.projName && a.projName !== 'model') return a.projName; /* 'model' varsayılan ad: başlıkta hep 'Model' */ } catch (e) { /* */ }
   return 'Model';
 }
 function updateTitles() {
@@ -138,9 +181,11 @@ function updateTitles() {
     $('sh-sub').textContent = TAB_LABEL[k] || '';
   }
   $('sh-del').hidden = !(mode === 'tasarim' && s);
+  renderCtx();
   document.title = name === 'Model' ? 'Çizim Atölyesi' : name + ' · Çizim Atölyesi';
 }
 setInterval(updateTitles, 2500);
+setInterval(renderCtx, 700);   // tür değişince (Tür sekmesi) şerit de değişsin
 
 /* ---------- menü, araçlar, panel ---------- */
 function closeAll() { appEl.classList.remove('tools-open', 'menu-open'); }
@@ -381,6 +426,46 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && (appEl.classList.contains('menu-open') || appEl.classList.contains('tools-open'))) closeAll();
 }, true);
 
+/* ---------- akıllı rehber: "Yerini ekranda göster" ----------
+   Yardım konusunun hedefini (sekme ya da düğme) yapmadan işaretler; kullanıcı yerini görüp kendisi dokunur. */
+function isaretle(el, msg) {
+  if (!el) return false;
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* */ }
+  el.classList.remove('isaret'); void el.offsetWidth; el.classList.add('isaret');
+  setTimeout(() => el.classList.remove('isaret'), 6000);
+  if (msg && window.__commandSystem && window.__commandSystem.toast) window.__commandSystem.toast(msg);
+  return true;
+}
+function goster(g) {
+  if (!g) return;
+  closeAll(); closePalette();
+  const acts = g.act || [];
+  if (g.tab && TAB_MODE[g.tab]) {
+    const m = TAB_MODE[g.tab];
+    reveal(g.tab);
+    setTimeout(() => {
+      if (m !== 'tasarim') isaretle(document.querySelector(`#nav [data-mode="${m}"]`));
+      else if (!isDesk() && groupsEl && TAB_GROUP[g.tab]) isaretle(groupsEl.querySelector(`[data-grp="${TAB_GROUP[g.tab]}"]`));
+      isaretle(tabsEl.querySelector(`[data-act="tab-${g.tab}"]`), `İşaretli yer: ${MODE_NAME[m]} → ${TAB_LABEL[g.tab] || g.tab}. Dokununca açılır.`);
+    }, 320);
+    return;
+  }
+  const a = acts[0];
+  const all = a ? [...document.querySelectorAll(`[data-act="${a}"]`)] : [];
+  const gorunur = all.find((x) => x.offsetParent && !x.closest('#tools, #menu, #panel, #ctxbar'));
+  if (gorunur) { isaretle(gorunur, 'İşaretli düğmeye dokun.'); return; }
+  const liste = all.find((x) => x.closest('#tools'));
+  if (liste) {
+    if (!isDesk()) { UI.tools(); }
+    const d = liste.closest('details'); if (d) d.open = true;
+    setTimeout(() => isaretle(liste, 'Tümü listesinde işaretli satıra dokun.'), 300);
+    return;
+  }
+  const menude = all.find((x) => x.closest('#menu'));
+  if (menude) { appEl.classList.add('menu-open'); setTimeout(() => isaretle(menude, '☰ menüde işaretli satıra dokun.'), 280); return; }
+  isaretle(document.querySelector('#top [data-ui="search"]'), 'Üstteki büyütece dokun, işin adını yaz.');
+}
+
 // testler ve ileride başka modüller için küçük bir kapı
-window.__shell = { setMode, showTab, reveal, groupOf: (k) => TAB_GROUP[k] || null, setSheet, openPalette, closePalette, modeOf: (k) => TAB_MODE[k] || 'tasarim', isDesk, get mode() { return mode; }, get sheet() { return sheet(); } };
+window.__shell = { setMode, showTab, reveal, goster, groupOf: (k) => TAB_GROUP[k] || null, setSheet, openPalette, closePalette, modeOf: (k) => TAB_MODE[k] || 'tasarim', isDesk, get mode() { return mode; }, get sheet() { return sheet(); } };
 paintMode();
