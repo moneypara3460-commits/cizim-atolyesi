@@ -2,6 +2,7 @@
 // Her işlem düz veri döndürür (Float32Array, metin); OCCT nesneleri işlem sonunda serbest bırakılır.
 
 import { sapmaIsi } from './scan/sapma-is.js?v=20261217a';
+import { serbestYuzey } from './scan/serbest-occt.js?v=20261217c';
 
 const BREP_MAX = 3e6;   // proje içinde saklanacak en büyük B-Rep metni (karakter); üstü yalnız ağ olarak saklanır
 
@@ -142,6 +143,8 @@ export async function runOp(K, op, a, ctx = {}) {
     case 'brep-view': { const s = K.fromBREP(a.brep); return full(K, s); }
     // Tarama sapma haritası (olcum/1): katıya göre işaretli uzaklık, istatistik, yüz dökümü, kapsama; scan/sapma-is.js
     case 'deviation': return sapmaIsi(K, a);
+    // Serbest yüzey (SurfaceCraft ızgarası → OCCT B-spline yüz, kırpma, sapma, kalınlık, STEP); scan/serbest-occt.js
+    case 'serbest': return serbestYuzey(K, a, { parca: asPart });
     default: throw new Error('Bilinmeyen OCCT işlemi: ' + op);
   }
 }

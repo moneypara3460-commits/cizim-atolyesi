@@ -38,3 +38,12 @@
 - sha256: opencv.js `d8352d01e9ee8c0b210d59c42ac9d06c407028d1d88df6071de7b74962a6bbff`, opencv_js.wasm `9e639207133d2ee3289f9a6dea34a2071e945deba66bc0c3182ec6695e102a02`
 - Lisans: Apache 2.0 (`vendor/opencv/LICENSE`, OpenCV 4.14.0 deposundan). Emscripten çalışma zamanı: MIT / University of Illinois NCSA.
 - Yalnız "Kamera kalibrasyonu" penceresi açılınca `scan/kalibrasyon-worker.js` işçisinde yüklenir (fotoğraflar cihazda işlenir). Ayrıntı: `tools/opencv-wasm/README.md`.
+
+## vendor/surfacecraft — SurfaceCraft geom / fit / align (WebAssembly)
+- Dosyalar: `surfacecraft.js` (wasm-bindgen 0.2.130 yapıştırıcısı), `surfacecraft_bg.wasm`
+- Kaynak: https://github.com/d0pawlus/SurfaceCraft sürüm 0.4.0; yalnız `crates/geom`, `crates/fit`, `crates/align` (değiştirilmeden
+  `tools/surfacecraft-wasm/surfacecraft/` altında) + sarmalayıcı `tools/surfacecraft-wasm/src/lib.rs`. B-rep çekirdeği (solidcore),
+  arayüz, MCP, yapay zekâ alınmadı; NURBS yüzey / katı / STEP uygulamanın OCCT çekirdeğinde yapılır.
+- Derleme: Rust 1.99.1, `cargo build --release --target wasm32-unknown-unknown` + `wasm-bindgen --target web` (bkz. tools/surfacecraft-wasm/README.md)
+- Lisans: MIT OR Apache-2.0 (`tools/surfacecraft-wasm/surfacecraft/LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`); bağımlılıklar (nalgebra, rayon,
+  serde, schemars, thiserror, wasm-bindgen ve alt bağımlılıkları) MIT / Apache-2.0 / BSD / Zlib türü serbest lisanslar.

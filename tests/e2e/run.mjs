@@ -902,6 +902,56 @@ await T('Kamera kalibrasyonu: 16 tahta fotoğrafı OpenCV işçisinde bulunur, k
   expect(/Lens bozulması düzeltilmedi/.test(await olc(kucuk)), 'farklı boyut: düzeltme yok');
 });
 
+// SurfaceCraft (WASM işçisi) + OCCT: serbest yüzey bölgeleme → NURBS → kalınlık → parça; ikinci taramanın hizalanıp birleşmesi
+const sfG = (x, z, cx, cz, s2, a) => a * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / s2);
+const sfYuzey = (x, z) => 20 + 0.002 * x * x + 0.001 * z * z + 3 * Math.sin(x / 15) + sfG(x, z, 12, 8, 60, 6) + sfG(x, z, -2, -12, 30, 4) + sfG(x, z, 5, 15, 15, -3) + (0.03 * x * z) / 10;
+function sfYaprak(nx, nz, x0, x1, z0, z1, hareket = null) {
+  const P = (i, j) => { const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz, q = [x, sfYuzey(x, z), z]; return hareket ? hareket(q) : q; };
+  const o = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) o.push(...P(i, j), ...P(i, j + 1), ...P(i + 1, j), ...P(i + 1, j), ...P(i, j + 1), ...P(i + 1, j + 1));
+  return o;
+}
+await T('Serbest yüzey (SurfaceCraft + OCCT): tarama bölgelere ayrılır, bölgelere NURBS uydurulur, kırpılır, 2 mm kalınlıkla geçerli katı parça eklenir; STEP iner', 'C-Serbest', async ({ page }) => {
+  await choose(page, () => act(page, 'scan-import'), tmp('serbest.stl', stlText(sfYaprak(80, 50, -50, 50, -30, 30))));
+  await waitText(page, '#sc-info', /Boyut/, 30000);
+  await page.locator('#sc [data-a="serbest"]').click();
+  await page.locator('#sc [data-sf="bolgele"]').click();
+  await page.waitForSelector('#sf-liste', { timeout: 180000 });
+  const n = await page.locator('#sf-liste input[type="checkbox"]').count();
+  expect(n >= 1, 'bölge yok');
+  for (let i = 0; i < n; i++) await page.locator('#sf-liste input[type="checkbox"]').nth(i).check();
+  await page.locator('#sc [data-sfk="tol"]').fill('0.1');
+  await page.locator('#sc [data-sfk="kal"]').fill('2');
+  await page.locator('#sc [data-sf="uydur"]').click();
+  await waitText(page, '#sf-sonuc', /Yüzey tolerans|uydurulamadı/, 240000);
+  const r = await page.locator('#sf-sonuc').innerText();
+  expect(/Yüzey tolerans içinde/.test(r), 'sonuç: ' + r.slice(0, 400));
+  expect(/bölge sınırına kırpıldı/.test(r) && /geçerli katı/.test(r), 'kırpma / katı: ' + r.slice(0, 400));
+  const d = await download(page, () => page.locator('#sc [data-sf="step"]').click());
+  expect(/serbest-yuzey\.step$/.test(d.name) && /ISO-10303-21/.test(d.text) && /B_SPLINE_SURFACE/.test(d.text), 'STEP: ' + d.name);
+  const c0 = await chips(page);
+  await page.locator('#sc [data-sf="ekle"]').click();
+  await page.waitForFunction((k) => document.querySelectorAll('#chips .chip').length > k, c0, { timeout: 30000 });
+  const p = await page.evaluate(() => window.__app.parts[window.__app.parts.length - 1]);
+  expect(p.type === 'mesh' && p.bk && p.kaynak === 'tarama' && p.serbest && p.serbest.kalinlikMm === 2 && p.serbest.sapma.maxMm <= 0.1, 'parça: ' + JSON.stringify({ type: p.type, bk: !!p.bk, serbest: p.serbest }));
+});
+
+await T('Çoklu tarama: örtüşen ikinci tarama (döndürülmüş + kaydırılmış) SurfaceCraft ile "tek ve güvenilir konum"a oturur, birleştirilir', 'C-Serbest', async ({ page }) => {
+  await choose(page, () => act(page, 'scan-import'), tmp('tarama-a.stl', stlText(sfYaprak(60, 50, -40, 20, -25, 25))));
+  await waitText(page, '#sc-info', /Boyut/, 30000);
+  const ucgen0 = Number((/([\d.]+) üçgen/.exec(await page.locator('#sc-info').innerText()) || [])[1]?.replace(/\./g, ''));
+  const a = 0.12, c = Math.cos(a), s2 = Math.sin(a);
+  const B = tmp('tarama-b.stl', stlText(sfYaprak(60, 50, -10, 40, -25, 25, ([x, y, z]) => [c * x - s2 * y + 6, s2 * x + c * y - 4, z + 3])));
+  await page.locator('#sc [data-a2="ekle"]').setInputFiles(B);
+  await waitText(page, '#sc-coklu', /Hizalama:|eklenemedi/, 180000);
+  const h = await page.locator('#sc-coklu').innerText();
+  expect(/Tek ve güvenilir konum bulundu/.test(h), 'hizalama: ' + h.slice(0, 300));
+  await page.locator('#sc [data-a="birlestir"]').click();
+  await waitText(page, '#sc-info', /hizalanıp birleştirildi/, 60000);
+  const ucgen1 = Number((/([\d.]+) üçgen/.exec(await page.locator('#sc-info').innerText()) || [])[1]?.replace(/\./g, ''));
+  expect(ucgen1 > ucgen0 * 1.8, 'birleşik üçgen ' + ucgen0 + ' → ' + ucgen1);
+});
+
 await T('Tarama içe aktarma: STL borudan düzenlenebilir CAD (Boru Ø50/Ø40), eğik takoz kesit krokisi, serbest şekil ağ olarak, bozuk dosya açık hata', 'C-Tarama', async ({ page }) => {
   const c0 = await chips(page);
   await choose(page, () => act(page, 'scan-import'), tmp('boru.stl', stlText(tubeTris(50, 40, 100))));

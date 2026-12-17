@@ -9,6 +9,7 @@ import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261216j';
 import { aiHata } from '../ai-hata.js?v=20261202a';
 import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
 import { olcumKontrolu } from './olcum-kontrol-ui.js?v=20261217b';
+import { serbestYuzeyPaneli, taramaHizala, HIZA_KARAR } from './serbest-ui.js?v=20261217c';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)
@@ -64,6 +65,12 @@ async function open(file, api) {
       <button data-a="fit" class="on grow">🧱 CAD'e çevir</button>
       <button data-a="mesh" class="grow">△ Ağ olarak ekle</button>
     </div>
+    <div class="r" id="sc-btns2" style="display:none">
+      <button data-a="serbest" class="grow">🧩 Serbest yüzey (NURBS)</button>
+      <label class="grow" style="justify-content:center;background:#1e293b;border-radius:8px;padding:10px 8px;font-weight:600;cursor:pointer">＋ Tarama ekle (hizala)<input type="file" data-a2="ekle" accept="${ACCEPT}" hidden></label>
+    </div>
+    <div id="sc-coklu"></div>
+    <div id="sc-serbest"></div>
     <div class="card res" id="sc-res" style="display:none"></div>
     <div class="r" id="sc-add" style="display:none;padding-bottom:12px"><button data-a="olcum" class="grow">📏 Ölçüm kontrolü</button><button data-a="addcad" class="ok grow">✓ Düzenlenebilir parça olarak ekle</button></div>
     <div id="sc-olcum"></div>
@@ -103,13 +110,14 @@ async function open(file, api) {
     raw = { tris: r.tris, baseNotes: r.dropped ? [r.dropped + ' bozuk üçgen atıldı'] : [], notes: [] };
     if (r.format === 'glb') { root.querySelector('[data-s="unit"]').value = '1'; }
     await rebuild();
-    $('sc-set').style.display = ''; $('sc-btns').style.display = '';
+    $('sc-set').style.display = ''; $('sc-btns').style.display = ''; $('sc-btns2').style.display = '';
   } catch (e) {
     $('sc-info').innerHTML = '<span class="err">' + esc(e.user ? e.message : 'Dosya okunamadı: ' + (e.message || e)) + '</span>';
     return;
   }
 
   root.addEventListener('change', async (ev) => {
+    if (ev.target.dataset.a2 === 'ekle') { const f2 = ev.target.files?.[0]; ev.target.value = ''; if (f2) taramaEkle(f2); return; }
     const k = ev.target.dataset.s;
     if (k === 'unit') { S.unit = Number(ev.target.value); await rebuild(); }
     else if (k === 'align') { S.align = ev.target.checked; await rebuild(); }
@@ -128,6 +136,15 @@ async function open(file, api) {
       return;
     }
     if (a === 'fit') { await runFit(); return; }
+    if (a === 'serbest') {
+      if (!api.occt) { api.toast('Serbest yüzey bu ekranda kullanılamıyor'); return; }
+      const kok = $('sc-serbest');
+      if (!kok.innerHTML) serbestYuzeyPaneli(kok, { mesh, api, dosyaAdi: partName(file.name) });
+      kok.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (a === 'birlestir') { await birlestir(); return; }
+    if (a === 'birlesme-iptal') { bekleyenBirlesim = null; $('sc-coklu').innerHTML = ''; return; }
     if (a === 'olcum' && fitR?.ok) {
       if (!api.occt || !api.descs) { api.toast('Ölçüm kontrolü bu ekranda kullanılamıyor'); return; }
       if (!olcumK) {
@@ -160,7 +177,45 @@ async function open(file, api) {
     }
   });
 
-  function olcumSifirla() { olcumK = null; const k = $('sc-olcum'); if (k) k.innerHTML = ''; }
+  function olcumSifirla() { olcumK = null; const k = $('sc-olcum'); if (k) k.innerHTML = ''; const f = $('sc-serbest'); if (f) f.innerHTML = ''; }
+
+  // ＋ Tarama ekle: ikinci tarama SurfaceCraft ile birinciye hizalanır; güvenilir konumda birleştirilir
+  let bekleyenBirlesim = null;
+  async function taramaEkle(f2) {
+    const out = $('sc-coklu');
+    out.innerHTML = '<div class="card">İkinci tarama okunuyor: ' + esc(f2.name) + '…</div>';
+    try {
+      if (f2.size > MAX_BYTES) throw Object.assign(new Error('Dosya çok büyük (en çok 150 MB)'), { user: true });
+      const r2 = parseMesh(new Uint8Array(await f2.arrayBuffer()), f2.name);
+      const m2 = prepare(r2.tris, { unit: S.unit, maxTris: FIT_MAX }).mesh;
+      out.innerHTML = '<div class="card">SurfaceCraft hizalıyor (konum arama + ICP)… telefonda 1 dakikaya kadar</div>';
+      const t0 = performance.now();
+      const h = await taramaHizala(mesh, m2);
+      const sn = Math.round((performance.now() - t0) / 100) / 10;
+      bekleyenBirlesim = { mesh: h.mesh, ad: f2.name, h };
+      out.innerHTML = `<div class="card"><b>Hizalama: ${esc(f2.name)}</b>
+        <div class="${h.karar === 'tek' ? 'yes' : 'warn'}" style="font-weight:700;margin-top:4px">${esc(HIZA_KARAR[h.karar] || h.karar)}</div>
+        <div>Güven ${nf(h.guven * 100, 0)} % · örtüşme: yeni taramanın %${nf(h.ortusme_hareketli * 100, 0)}'i, mevcut taramanın %${nf(h.ortusme_sabit * 100, 0)}'i · tolerans ${nf(h.tolerans, 3)} mm · çelişki %${nf(Math.max(h.celiski_hareketli, h.celiski_sabit) * 100, 1)} · ${sn} sn</div>
+        <div class="muted">Hizalama SurfaceCraft'ın konum arama + ICP algoritmasıdır; sonuç örtüşen yüzeylerin birbirine uyumudur, tarayıcının ölçü doğruluğu değildir.</div>
+        <div class="r" style="padding:6px 0 0">${h.karar === 'eslesme_yok' ? '' : `<button data-a="birlestir" class="${h.karar === 'tek' ? 'ok' : ''} grow">${h.karar === 'tek' ? '✓ Birleştir' : 'Yine de birleştir'}</button>`}<button data-a="birlesme-iptal" class="grow">Vazgeç</button></div></div>`;
+    } catch (e) {
+      bekleyenBirlesim = null;
+      out.innerHTML = '<div class="card err">' + esc(e.user ? e.message : 'İkinci tarama eklenemedi: ' + (e.message || e)) + '</div>';
+    }
+  }
+  async function birlestir() {
+    if (!bekleyenBirlesim) return;
+    const b = bekleyenBirlesim; bekleyenBirlesim = null;
+    const nV = mesh.V.length / 3, V = new Float64Array(mesh.V.length + b.mesh.V.length), F = new Uint32Array(mesh.F.length + b.mesh.F.length);
+    V.set(mesh.V); V.set(b.mesh.V, mesh.V.length); F.set(mesh.F);
+    for (let i = 0; i < b.mesh.F.length; i++) F[mesh.F.length + i] = b.mesh.F[i] + nV;
+    const tris = toTris({ V, F });
+    if (S.unit !== 1) for (let i = 0; i < tris.length; i++) tris[i] /= S.unit;   // raw dosya birimindedir; rebuild yeniden ölçekler
+    raw.tris = tris;
+    raw.baseNotes.push(b.ad + ' hizalanıp birleştirildi (' + (b.h.karar === 'tek' ? 'güvenilir konum' : 'belirsiz konum, kullanıcı onayıyla') + ')');
+    $('sc-coklu').innerHTML = '';
+    await rebuild();
+  }
   async function runFit() {
     olcumSifirla();
     $('sc-res').style.display = ''; $('sc-res').textContent = 'Yüzeyler inceleniyor…'; $('sc-add').style.display = 'none';
