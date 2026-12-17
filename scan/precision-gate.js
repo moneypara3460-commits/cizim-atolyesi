@@ -65,8 +65,11 @@ export function evaluatePrecisionV1(input) {
     else {
       const r=g.deviation;
       const bound=r.reference.meshDeviation;
-      if(!obj(bound)||bound.boundExceeded!==false||!Number.isSafeInteger(bound.failedSamples)||bound.failedSamples!==0||!Number.isSafeInteger(bound.samples)||bound.samples<=0||!fin(bound.boundMm)||bound.boundMm<0) reason('missing','MESH_BOUND_UNVERIFIED','deviation.reference.meshDeviation','Ağ sapma sınırı veya örnekleme doğrulanmadı.');
-      if(bound?.boundExceeded===true) reason('uncertain','MESH_BOUND_EXCEEDED','deviation.reference.meshDeviation','Gözlenen ağ sapması sınırı aşıldı.');
+      // scan/sapma-is.js boundExceeded'i SAYI olarak yazar (sınırı aşan nokta adedi). Eski boolean biçim de okunur:
+      // false = 0, true = aşım var. Sayı dışı / eksi / kesirli değer doğrulanmamış sayılır (kapalı tarafta kalınır).
+      const exceeded=bound?.boundExceeded===false?0:bound?.boundExceeded===true?1:bound?.boundExceeded;
+      if(!obj(bound)||!Number.isSafeInteger(exceeded)||exceeded!==0||!Number.isSafeInteger(bound.failedSamples)||bound.failedSamples!==0||!Number.isSafeInteger(bound.samples)||bound.samples<=0||!fin(bound.boundMm)||bound.boundMm<0) reason('missing','MESH_BOUND_UNVERIFIED','deviation.reference.meshDeviation','Ağ sapma sınırı veya örnekleme doğrulanmadı.');
+      if(Number.isSafeInteger(exceeded)&&exceeded>0) reason('uncertain','MESH_BOUND_EXCEEDED','deviation.reference.meshDeviation','Gözlenen ağ sapması sınırı aşıldı.');
       if(!obj(cov)||!fraction(cov.ratio)||Math.abs(r.coverage.ratio-cov.ratio)>1e-9) reason('reject','COVERAGE_MISMATCH','coverage','Kapsama raporuyla giriş uyuşmuyor.');
       if(r.method!=='mesh+occt-exact') reason('missing','EXACT_SURFACE_REQUIRED','deviation.method','Kesin CAD uzaklık hesabı gerekli.');
       if(r.uncertaintyContributions.some(c=>!obj(c)||!fin(c.uMm)||c.uMm<0||!str(c.name)||!str(c.basis)||c.basis==='estimate'))
