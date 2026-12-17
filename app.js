@@ -69,7 +69,7 @@ import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261216j';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261217b';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
@@ -77,7 +77,8 @@ import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
 import { openKatalog } from './katalog/ui.js?v=20261216j';
-import { openCetvel } from './cetvel/ui.js?v=20261211e';
+import { openCetvel } from './cetvel/ui.js?v=20261217b';
+import { openKalibrasyon } from './scan/kalibrasyon-ui.js?v=20261217b';
 import { isEmriVerisi, isEmriSayfalari } from './isemri.js?v=20261210b';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { CommandRegistry, CommandDispatcher, ShortcutResolver, parseCommandLine } from './command-system/core.mjs?v=20261122b';
@@ -1769,6 +1770,19 @@ const COLORS = ['#38bdf8', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6'
 const SNAPS = [0, 1, 5, 10, 50];
 const TABS = [['dims', 'Ölçü'], ['param', 'ƒx Değişken'], ['type', 'Tür'], ['pos', 'Konum'], ['rot', 'Döndür'], ['copy', 'Çoğalt'], ['face', 'Yüz'], ['edge', 'Kenar'], ['shell', 'Kabuk'], ['mate', 'Montaj'], ['link', 'Bağ'], ['part', 'Parça'], ['view', 'Görünüm'], ['sheet', 'Resim'], ['anim', 'Hareket'], ['str', 'Dayanım'], ['calc', 'Hesap'], ['wgt', 'Ağırlık'], ['cost', 'Maliyet'], ['mfg', 'Üretim'], ['weld', 'Kaynak'], ['kalip', 'Kalıp'], ['asm', 'Montaj planı'], ['sim', '🔮 Gelecek'], ['fem', '📐 Analiz'], ['cam', '⚙ CNC'], ['occt', '🧱 B-Rep'], ['meka', '⚡ Mekatronik']];
 
+// Geometrinin kaynağı (tarama / yapay zekâ tahmini) ve ölçüm kontrolü özeti: ölçülen ile tahmin edilen ayrı görünsün
+const OLCUM_DURUM = { EVIDENCE_PASS: 'kanıt yeterli', REJECTED: 'reddedildi', INDETERMINATE: 'belirsiz', NOT_MEASURED: 'ölçülmüş sayılmaz' };
+function kaynakSatiri(p) {
+  const satir = (renk, html) => `<div class="lbl" data-kaynak style="flex:1 0 100%;font-size:12.5px;color:${renk}">${html}</div>`;
+  if (p.kaynak === 'tahmin') return satir('#fbbf24', '🔮 <b>Tahmini geometri</b> (fotoğraftan, yapay zekâ): ölçüler doğrulanmadı, kumpasla kontrol et.');
+  if (p.kaynak !== 'tarama') return '';
+  const o = p.olcum;
+  if (!o) return satir('#fbbf24', '📡 Taramadan uyduruldu · ölçüm kontrolü yapılmadı: ölçüler tahmini sayılır.');
+  const deg = o.degerler && Object.keys(o.degerler).some((k) => Math.abs((+p[k] || 0) - o.degerler[k]) > 1e-9);
+  const sap = o.sapma ? ` · sapma RMS ${fmtNum(o.sapma.rmsMm, 3).replace('.', ',')} / en çok ${fmtNum(o.sapma.maxMm, 3).replace('.', ',')} mm · kapsama %${fmtNum(o.kapsama * 100, 1).replace('.', ',')}` : '';
+  const dur = o.durum ? ' · kanıt: <b>' + esc(OLCUM_DURUM[o.durum] || o.durum) + '</b>' : ' · kanıt değerlendirilmedi';
+  return satir(o.durum === 'EVIDENCE_PASS' && !deg ? '#86efac' : '#cbd5e1', '📡 Taramadan uyduruldu' + sap + dur + (deg ? ' · <span style="color:#fbbf24">ölçüler sonradan değiştirildi: kontrol bu değerler için geçerli değil</span>' : ''));
+}
 function fieldsFor(p) {
   switch (p.type) {
     case 'box': return [['Genişlik', 'w'], ['Derinlik', 'l'], ['Yükseklik', 'h'], ['Yuvarlama', 'r'], ['Köşe yarıçapı (dik kenarlar)', 'rv'], ['Pah', 'c'], ['Eğim °', 'tp', 'deg']];
@@ -2116,7 +2130,7 @@ function renderPanel() {
     hint = 'Ölçüm aracı açıkken modelde iki noktaya dokun, aradaki mesafe yazılır (köşelere yapışır). Perspektif: kapalıyken (ortografik) uzaktaki şeyler küçülmez, ölçü almak için iyidir. Sürüm: ' + APP_VER;
   } else {
     const fl = fieldsFor(p);
-    body = fl.map(([l, k, kd]) => field(l, k, p, kd)).join('') + (p.type === 'sketch' && !p.gear ? btn('✎ Krokiyi düzenle', 'sketch-edit') : '') + (p.gear ? gearInfo(p) : '');
+    body = kaynakSatiri(p) + fl.map(([l, k, kd]) => field(l, k, p, kd)).join('') + (p.type === 'sketch' && !p.gear ? btn('✎ Krokiyi düzenle', 'sketch-edit') : '') + (p.gear ? gearInfo(p) : '');
     if (p.hole && p.hole.label) body = '<div class="lbl" style="flex:1 0 100%">🔩 <b>' + esc(p.hole.label) + '</b>' + (p.hole.thread ? ' · diş ' + esc(DLK.disYazisi(p.hole.thread)) : '') + '</div>' + body;
     if (idx > 0 && p.op === 'sub' && p.type === 'cylinder' && !(p.hole && p.hole.tur === 'klavuz')) {
       const sp = p.fit ? TK.hSapma(p.fit, +p.d) : null;
@@ -3741,9 +3755,10 @@ function occtDraw(v) {
 }
 const OCCT_PRIM = { box: ['w', 'h', 'l', 'r', 'rv', 'c', 'tp'], cylinder: ['d', 'h', 'r', 'c', 'tp'], sphere: ['d'], cone: ['d', 'd2', 'h', 'r', 'c'], tube: ['d', 'di', 'h', 'r', 'c'] };
 // parça -> OCCT tanımı: temel katılar tam, OCCT'den gelenler B-Rep metniyle, diğerleri dünya koordinatında üçgen listesi
-function occtDesc(p) {
+// ix / ad: projede olmayan (geçici) parçalar için sıra ve ad (tarama ölçüm kontrolü: uydurulan model OCCT'ye verilir)
+function occtDesc(p, ix = parts.indexOf(p), ad = null) {
   const place0 = { x: pos(p.x), y: pos(p.y), z: pos(p.z), rx: pos(p.rx), ry: pos(p.ry), rz: pos(p.rz) };
-  const base = { name: partName(p, parts.indexOf(p)), op: parts.indexOf(p) > 0 && p.op === 'sub' ? 'sub' : 'add' };
+  const base = { name: ad ?? partName(p, ix), op: ix > 0 && p.op === 'sub' ? 'sub' : 'add' };
   if (p.bk && meshStore.has(p.bk)) return { ...base, ...place0, type: 'brep', brep: meshStore.get(p.bk) };
   const f = OCCT_PRIM[p.type];
   if (f) { const d = { ...base, ...place0, type: p.type }; for (const k of f) d[k] = ['r', 'rv', 'c', 'tp', 'di', 'd2'].includes(k) ? pos(p[k]) : clamp(p[k]); return d; }
@@ -6718,7 +6733,15 @@ document.addEventListener('click', (e) => {
   if (act === 'undo') { doUndo(); return; }
   if (act === 'redo') { doRedo(); return; }
   if (act === 'stl') { exportSTL(); return; }
-  if (act === 'scan-import') { openScanImport({ addParts: scanAddParts, addMesh: scanAddMesh, toast }); return; }
+  if (act === 'scan-import') {
+    openScanImport({
+      addParts: scanAddParts, addMesh: scanAddMesh, toast, saveBlob,
+      // Ölçüm kontrolü: uydurulan (henüz projeye eklenmemiş) parçalar OCCT tanımına çevrilir, aynı OCCT işçisinde sapma hesabı
+      descs: (list) => list.map((q, i) => occtDesc({ ...DEFAULTS, ...q }, i, 'Tarama ' + (i + 1))),
+      occt: (op, a) => occtUI.call(op, a),
+    });
+    return;
+  }
   if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
   if (act === 'katalog') {
     openKatalog({
@@ -6729,9 +6752,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'is-emri') { isEmriAc(); return; }
+  if (act === 'kamera-kalibrasyon') { openKalibrasyon({ toast, saveBlob }); return; }
   if (act === 'cetvel' || act.startsWith('cetvel-')) {
     openCetvel({
       toast,
+      kalibrasyon: () => openKalibrasyon({ toast, saveBlob }),
       sekme: act.slice(7) || undefined,   // cetvel-titresim / cetvel-tirlama: o sekmede açılır
       // seçili parçanın uzunluk alanları (açı alanları hariç); ölçü mm olarak yazılır, birim ayarı yalnız gösterimdir
       alanlar: () => {
@@ -6753,7 +6778,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'elemanlar') { openElemanlar({ ekle: elemanEkle, toast, stepAl: () => { document.getElementById('elm')?.remove(); occtUI.act('oc-step-yanina'); } }); return; }
-  if (act === 'photo-model') { openPhotoModel({ addParts: scanAddParts, addStd: stdSerbestEkle, toast }); return; }
+  if (act === 'photo-model') { openPhotoModel({ addParts: (l, n, e) => scanAddParts(l.map((q) => ({ ...q, kaynak: 'tahmin' })), n, e), addStd: stdSerbestEkle, toast }); return; }
   if (act === 'mic') { toggleMic(); return; }
   if (act === 'projects') { openDialog(); return; }
   if (act === 'guide') { openGuide(); return; }
@@ -6999,6 +7024,7 @@ document.addEventListener('input', (e) => {
   if (cur().gear && DISLI_ANAHTAR.includes(k)) { const once = cur().h; regenGear(cur()); if (cur().h !== once) syncInputs(); }
   rebuildCanli();
   if (cur().sm === 'tava') tavaInfoUpdate(cur());
+  if (cur().kaynak) { const ks = document.querySelector('#tabbody [data-kaynak]'); if (ks) ks.outerHTML = kaynakSatiri(cur()); }
   scheduleSave();
 });
 
@@ -7570,6 +7596,7 @@ prodCmd('report.meka', 'Mekatronik raporu (PDF)', 'Mechatronics report (PDF)', [
 prodCmd('tool.katalog', 'Ürün Kataloğu', 'Product catalog', ['katalog', 'ürün kataloğu', 'standart parça kataloğu'], ['catalog', 'product catalog'], () => clickAct('katalog'), { tr: 'Cıvata, somun, pul, rulman, demir profil, pim, segman, kama, O-ring, pnömatik silindir, valf ve rakor (U)', en: 'Standard parts (U)' }, ['U']);
 prodCmd('tool.elemanlar', 'Makine elemanları', 'Machine elements', ['makine elemanları', 'hazır makine elemanları'], ['machine elements'], () => clickAct('elemanlar'), { tr: 'Motor, redüktör, yataklı rulman, sigma profil, ayak, teker (E)', en: 'Motor, gearbox, bearing unit (E)' }, ['E']);
 prodCmd('tool.cetvel', 'Telefon cetveli', 'Phone ruler', ['cetvel', 'telefon cetveli', 'su terazisi', 'açı ölçer'], ['ruler', 'level'], () => clickAct('cetvel'), { tr: 'Su terazisi, açı ölçer, ekran cetveli, fotoğraftan ölçü (T)', en: 'Level, protractor, ruler (T)' }, ['T']);
+prodCmd('tool.kalibrasyon', 'Kamera kalibrasyonu', 'Camera calibration', ['kamera kalibrasyonu', 'kalibrasyon', 'lens düzeltme', 'charuco'], ['camera calibration', 'lens calibration'], () => clickAct('kamera-kalibrasyon'), { tr: 'ChArUco tahtasıyla lens profili; fotoğraftan ölçüde bozulma düzeltmesi', en: 'Lens profile with a ChArUco board' });
 prodCmd('tool.titresim', 'Titreşim ölçümü', 'Vibration measurement', ['titreşim ölç', 'titreşim ölçümü', 'rezonans', 'rezonans avcısı'], ['vibration', 'resonance'], () => clickAct('cetvel-titresim'), { tr: 'Telefonun ivme sensörüyle doğal frekans ve devir katları (R)', en: 'Natural frequency with the phone sensor (R)' }, ['R']);
 prodCmd('tool.tirlama', 'Tırlama dinleyici', 'Chatter listener', ['tırlama', 'tırlama dinle', 'kesimi dinle'], ['chatter'], () => clickAct('cetvel-tirlama'), { tr: 'Kesim sesinden tırlama ve kararlı devirler (D)', en: 'Chatter from cutting sound (D)' }, ['D']);
 prodCmd('report.isemri', 'İş emri (PDF)', 'Work order (PDF)', ['iş emri', 'is emri'], ['work order'], () => clickAct('is-emri'), { tr: 'Parça listesi, işlem sırası, kesim listesi, satın alma, kontrol ve imza (I)', en: 'Work order PDF (I)' }, ['I']);

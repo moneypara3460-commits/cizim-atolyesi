@@ -8,6 +8,7 @@ import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
 import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261216j';
 import { aiHata } from '../ai-hata.js?v=20261202a';
 import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
+import { olcumKontrolu } from './olcum-kontrol-ui.js?v=20261217b';
 
 const FIT_MAX = 200000;    // tanıma için en çok üçgen (üstü sadeleştirilir)
 const MESH_MAX = 60000;    // projeye ağ olarak kaydedilecek en çok üçgen (kayıt alanı sınırlı)
@@ -64,12 +65,13 @@ async function open(file, api) {
       <button data-a="mesh" class="grow">△ Ağ olarak ekle</button>
     </div>
     <div class="card res" id="sc-res" style="display:none"></div>
-    <div class="r" id="sc-add" style="display:none;padding-bottom:12px"><button data-a="addcad" class="ok grow">✓ Düzenlenebilir parça olarak ekle</button></div>
+    <div class="r" id="sc-add" style="display:none;padding-bottom:12px"><button data-a="olcum" class="grow">📏 Ölçüm kontrolü</button><button data-a="addcad" class="ok grow">✓ Düzenlenebilir parça olarak ekle</button></div>
+    <div id="sc-olcum"></div>
     <div class="card muted">Desteklenen: STL, OBJ, PLY, GLB. Telefonla taramak için ücretsiz tarama uygulamalarından (ör. Polycam, KIRI Engine, RealityScan) ağı STL / OBJ / GLB olarak dışa aktar. Parlak metal parçalar iyi taranmaz: üzerine ince mat sprey (tarama spreyi) sık. Dosya telefonda işlenir, hiçbir yere gönderilmez.</div>`;
   document.body.appendChild(root);
   const $ = (id) => root.querySelector('#' + id);
   const S = { unit: 1, align: true, snap: 0.1 };
-  let raw = null, mesh = null, fitR = null, fmt = '';
+  let raw = null, mesh = null, fitR = null, fitMesh = null, olcumK = null, fmt = '';
 
   const close = () => root.remove();
   const tick = () => new Promise((r) => setTimeout(r, 30));
@@ -84,7 +86,7 @@ async function open(file, api) {
       (raw.notes.length ? `<br><span class="muted">${raw.notes.map(esc).join(' · ')}</span>` : '');
   }
   async function rebuild() {
-    $('sc-res').style.display = 'none'; $('sc-add').style.display = 'none'; fitR = null;
+    $('sc-res').style.display = 'none'; $('sc-add').style.display = 'none'; fitR = null; olcumSifirla();
     $('sc-info').textContent = 'Hazırlanıyor…'; await tick();
     const p = prepare(raw.tris, { unit: S.unit, maxTris: FIT_MAX });
     raw.notes = [...raw.baseNotes, ...p.notes];
@@ -122,12 +124,26 @@ async function open(file, api) {
       if (!(v > 0)) { api.toast('Bilinen ölçüyü mm olarak yaz'); return; }
       const r = scaleToKnown(mesh, Number(root.querySelector('[data-s="kax"]').value), v);
       mesh = r.mesh; raw.notes.push('bilinen ölçüye göre ×' + nf(r.factor, 4) + ' ölçeklendi');
-      info(); $('sc-res').style.display = 'none'; $('sc-add').style.display = 'none'; fitR = null;
+      info(); $('sc-res').style.display = 'none'; $('sc-add').style.display = 'none'; fitR = null; olcumSifirla();
       return;
     }
     if (a === 'fit') { await runFit(); return; }
+    if (a === 'olcum' && fitR?.ok) {
+      if (!api.occt || !api.descs) { api.toast('Ölçüm kontrolü bu ekranda kullanılamıyor'); return; }
+      if (!olcumK) {
+        const kok = $('sc-olcum'); kok.innerHTML = '';
+        olcumK = olcumKontrolu(kok, { parts: fitR.parts, mesh: fitMesh, olcu: measure(fitMesh), api, dosyaAdi: partName(file.name) });
+      }
+      $('sc-olcum').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     if (a === 'addcad' && fitR?.ok) {
-      api.addParts(fitR.parts, partName(file.name), { minX: measure(mesh).min[0] });
+      // kaynak etiketi: taramadan uydurulan geometri; ölçüm kontrolü yapıldıysa kısa özeti ilk parçaya yazılır
+      const ozet = olcumK ? olcumK.durum() : null;
+      const p0 = fitR.parts[0], degerler = {};
+      for (const k of ['w', 'h', 'l', 'd', 'di', 'd2', 'r', 'c']) if (Number.isFinite(p0[k])) degerler[k] = p0[k];
+      const list = fitR.parts.map((p, i) => ({ ...p, kaynak: 'tarama', ...(i === 0 && ozet && (ozet.sapma || ozet.durum) ? { olcum: { ...ozet, degerler } } : {}) }));
+      api.addParts(list, partName(file.name), { minX: measure(mesh).min[0] });
       api.toast('✓ ' + describe(fitR));
       close();
       return;
@@ -144,11 +160,14 @@ async function open(file, api) {
     }
   });
 
+  function olcumSifirla() { olcumK = null; const k = $('sc-olcum'); if (k) k.innerHTML = ''; }
   async function runFit() {
+    olcumSifirla();
     $('sc-res').style.display = ''; $('sc-res').textContent = 'Yüzeyler inceleniyor…'; $('sc-add').style.display = 'none';
     await tick();
     try {
       const m = S.align ? mesh : alignToAxes(mesh).mesh;
+      fitMesh = m;
       fitR = fitCAD(m, { snap: S.snap });
     } catch (e) { fitR = { ok: false, reason: 'Tanıma başarısız: ' + (e.message || e) }; }
     const q = fitR.quality;

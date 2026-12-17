@@ -29,3 +29,12 @@
 - Kaynak: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task (değiştirilmedi)
 - sha256: `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` (CI her çalışmada yeniden indirip karşılaştırır)
 - Lisans: Apache 2.0 (model kartı: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker)
+
+## vendor/opencv — OpenCV.js (WebAssembly), kamera kalibrasyonu için daraltılmış özel derleme
+- Dosyalar: `opencv.js`, `opencv_js.wasm` (derleme çıktısı, değiştirilmedi)
+- Kaynak: https://github.com/opencv/opencv etiket 4.14.0 + `tools/opencv-wasm/opencv-4.14.0-emscripten7.patch` (yalnız `#include <iterator>`)
+- Derleme: Emscripten 7.0.5, `tools/opencv-wasm/derle.sh` (beyaz liste `tools/opencv-wasm/opencv_js.kalibrasyon.config.py`;
+  modüller core, imgproc, calib3d, features2d/flann (bağımlılık), objdetect-aruco; SIMD kapalı; `-sDYNAMIC_EXECUTION=0`)
+- sha256: opencv.js `d8352d01e9ee8c0b210d59c42ac9d06c407028d1d88df6071de7b74962a6bbff`, opencv_js.wasm `9e639207133d2ee3289f9a6dea34a2071e945deba66bc0c3182ec6695e102a02`
+- Lisans: Apache 2.0 (`vendor/opencv/LICENSE`, OpenCV 4.14.0 deposundan). Emscripten çalışma zamanı: MIT / University of Illinois NCSA.
+- Yalnız "Kamera kalibrasyonu" penceresi açılınca `scan/kalibrasyon-worker.js` işçisinde yüklenir (fotoğraflar cihazda işlenir). Ayrıntı: `tools/opencv-wasm/README.md`.

@@ -120,6 +120,14 @@ jobs:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
         run: node tests/e2e/csp.mjs 2>&1 | tee reports-e2e-csp.log
         shell: bash -o pipefail {0}
+      # Kamera kalibrasyonu (OpenCV WASM, vendor/opencv): işçiye politika HTTP başlığıyla verilir (işçi sayfanın <meta>
+      # politikasını devralmaz); yükleme, Python ile aynı sonuç, 'wasm-unsafe-eval' karşı denemesi, 12 MP bellek ölçümü
+      - name: E2E — kalibrasyon işçisi CSP altında (OpenCV WASM)
+        if: always()
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
+        run: node tests/e2e/kalibrasyon-csp.mjs 2>&1 | tee reports-e2e-kalibrasyon-csp.log
+        shell: bash -o pipefail {0}
       # Ayakkabı Modelhanesi: indirilen PDF / SVG / DXF dışarıda ölçülür (poppler, rsvg, PIL)
       - name: E2E senaryoları — Ayakkabı Modelhanesi (çıktı ölçüleri dahil)
         if: always()
@@ -170,6 +178,7 @@ jobs:
             reports-e2e-yeni.log
             reports-e2e-hand.log
             reports-e2e-csp.log
+            reports-e2e-kalibrasyon-csp.log
             reports-e2e-ayakkabi.log
             reports-e2e-tanitim.log
             reports-e2e-hesap.log

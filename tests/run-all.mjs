@@ -12,7 +12,7 @@ const OUT = path.join(ROOT, 'reports');
 const args = process.argv.slice(2);
 const cov = args.includes('--coverage'), noWasm = args.includes('--no-wasm'), onlyWasm = args.includes('--only-wasm');
 const filt = args.filter((a) => !a.startsWith('--'));
-const WASM = new Set(['occt.test.mjs', 'scan-occt.test.mjs', 'meka-step.test.mjs', 'occt-kenar.test.mjs', 'occt-delik.test.mjs']);
+const WASM = new Set(['occt.test.mjs', 'scan-occt.test.mjs', 'meka-step.test.mjs', 'occt-kenar.test.mjs', 'occt-delik.test.mjs', 'sapma-occt.test.mjs', 'sapma-occt-entegrasyon.test.mjs', 'olcum-uctan-uca.test.mjs', 'kalibrasyon.test.mjs', 'olcum-kontrol.test.mjs']);
 let files = fs.readdirSync(path.join(ROOT, 'tests')).filter((f) => f.endsWith('.test.mjs')).sort();
 if (noWasm) files = files.filter((f) => !WASM.has(f));
 if (onlyWasm) files = files.filter((f) => WASM.has(f));
@@ -29,7 +29,7 @@ for (const f of files) {
   const ok = (out.match(/^ok\b/gm) || []).length, fail = (out.match(/^FAIL\b/gm) || []).length;
   const crashed = r.status !== 0 && !fail;
   const status = r.status === 0 && !fail ? 'geçti' : 'başarısız';
-  rows.push({ file: f, kind: WASM.has(f) ? 'entegrasyon (gerçek OCCT WASM)' : 'birim / entegrasyon (Node)', status, ok, fail: fail + (crashed ? 1 : 0), ms: Date.now() - t0, exit: r.status, signal: r.signal, fails: out.split('\n').filter((l, i, a) => /^FAIL\b/.test(l) || /^FAIL\b/.test(a[i - 1] || '')).slice(0, 20), tail: status === 'geçti' ? undefined : out.split('\n').slice(-25).join('\n') });
+  rows.push({ file: f, kind: WASM.has(f) ? (f.startsWith('kalibrasyon') ? 'entegrasyon (gerçek OpenCV WASM)' : 'entegrasyon (gerçek OCCT WASM)') : 'birim / entegrasyon (Node)', status, ok, fail: fail + (crashed ? 1 : 0), ms: Date.now() - t0, exit: r.status, signal: r.signal, fails: out.split('\n').filter((l, i, a) => /^FAIL\b/.test(l) || /^FAIL\b/.test(a[i - 1] || '')).slice(0, 20), tail: status === 'geçti' ? undefined : out.split('\n').slice(-25).join('\n') });
   const row = rows[rows.length - 1];
   console.log(`${status === 'geçti' ? 'ok  ' : 'FAIL'}  ${f.padEnd(24)} ${String(ok).padStart(3)} geçti ${String(row.fail).padStart(2)} başarısız  ${(row.ms / 1000).toFixed(1)} sn${crashed ? '  (süreç çöktü: çıkış ' + r.status + (r.signal ? ' ' + r.signal : '') + ')' : ''}`);
   if (status !== 'geçti') console.log(row.fails.join('\n') || row.tail);

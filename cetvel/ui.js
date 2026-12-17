@@ -4,6 +4,7 @@
 // api: { toast(m), alanlar() → { ad, liste: [{ ad, key, deger }] } | null, aktar(key, mm) → bool, aciAktar(eksen, deg) → bool, modelFrekanslari()? → [Hz] }
 import * as C from './hesap.js?v=20261210b';
 import { createOlcumUI } from './olcum-ui.js?v=20261211e';
+import { eslesenProfil, noktaDuzelt } from '../scan/kamera-profil.js?v=20261217b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',').replace('-0,0', '0,0');
@@ -227,6 +228,7 @@ export function openCetvel(api) {
     return `<div class="kart"><div class="r"><b>Referans:</b>${refBtn('kart', '💳 Kart')}${refBtn('a4', '📄 A4')}${refBtn('uzunluk', '📏 Bilinen uzunluk')}</div>
 ${durum.ref === 'uzunluk' ? `<div class="r">Referansın boyu <input type="number" id="ctv-refmm" min="1" step="0.1" value="${durum.refMm}"> mm</div>` : ''}
 <div class="muted">Ölçülecek şey ile referans (${durum.ref === 'kart' ? 'kart' : durum.ref === 'a4' ? 'A4 kâğıt' : 'cetvel, bilinen parça'}) aynı düzlemde, yan yana olsun. ${durum.ref === 'uzunluk' ? 'Fotoğrafı tam karşıdan çek; eğik fotoğrafta bu yöntem düzeltme yapamaz.' : 'Fotoğraf eğik çekilse de 4 köşe düzeltir.'} Sonuç yaklaşıktır.</div>
+${api.kalibrasyon ? '<div class="r"><button data-a="kalib" class="yil">🎯 Kamera kalibrasyonu (lens düzeltmesi)</button></div>' : ''}
 <div class="r"><label class="ok" style="background:#16a34a;color:#fff;border-radius:9px;padding:9px 12px;font-weight:600;cursor:pointer">📷 Fotoğraf çek / seç<input type="file" accept="image/*" id="ctv-dosya" hidden></label>${durum.foto ? '<button data-a="foto-temizle">Noktaları sil</button>' : ''}</div></div>
 ${durum.foto ? `<div class="muted" id="ctv-adim">${adimMetni()}</div><canvas id="ctv-foto"></canvas><div class="sonuc" id="ctv-foto-o"></div><div id="ctv-akt"></div>` : ''}`;
   }
@@ -236,8 +238,15 @@ ${durum.foto ? `<div class="muted" id="ctv-adim">${adimMetni()}</div><canvas id=
     if (n < rs + 2) return `Ölçülecek iki noktaya dokun (${n - rs}/2).`;
     return 'Noktaları sürükleyerek düzelt; büyüteç parmağının altını gösterir.';
   }
+  // Lens düzeltmesi: fotoğrafın ORİJİNAL boyutuna uyan kalibrasyon profili varsa noktalar bükülmesiz konuma taşınır
+  // (ekrandaki işaretler dokunulan yerde kalır; hesap düzeltilmiş noktalarla yapılır)
+  function duzNoktalar() {
+    const pr = durum.profil, k = durum.fotoK || 1;
+    if (!pr) return durum.noktalar;
+    return durum.noktalar.map((p) => { const [u, v] = noktaDuzelt(pr.profil, [p[0] / k, p[1] / k]); return [u * k, v * k]; });
+  }
   function donusum() {
-    const n = durum.noktalar, rs = refSayi();
+    const n = duzNoktalar(), rs = refSayi();
     if (n.length < rs) return null;
     if (durum.ref === 'uzunluk') return C.olcekDonusum(n[0], n[1], +durum.refMm);
     const d = C.referansDonusum(n.slice(0, 4), C.REFERANS[durum.ref]);
@@ -283,9 +292,12 @@ ${durum.foto ? `<div class="muted" id="ctv-adim">${adimMetni()}</div><canvas id=
     if (d && d.hata) { o.innerHTML = `<span style="font-size:15px;color:#fca5a5">${esc(d.hata)}</span>`; if (akt) akt.innerHTML = ''; return; }
     if (d && n.length >= rs + 2) {
       // dokunma hatası: ekranda ~3 px → görüntü pikseline çevrilir
-      const r = C.olc(d.donustur, n[rs], n[rs + 1], 3 / s);
+      const nd = duzNoktalar(), r = C.olc(d.donustur, nd[rs], nd[rs + 1], 3 / s);
       durum.son = { mod: 'mm', mm: r.mm, pay: r.pay };
       o.textContent = C.olcuYazi(r.mm, r.pay);
+      const ln = document.createElement('div'); ln.className = 'muted'; ln.style.fontSize = '12px';
+      ln.textContent = durum.profil ? '🎯 Lens bozulması düzeltildi: ' + durum.profil.ad : 'Lens bozulması düzeltilmedi (bu fotoğraf boyutu için kamera kalibrasyonu profili yok).';
+      o.appendChild(ln);
       if (akt && surukle < 0) akt.innerHTML = aktarKarti('mm', Math.round(r.mm * 10) / 10);
     } else { o.textContent = ''; if (akt) akt.innerHTML = ''; }
   }
@@ -310,12 +322,14 @@ ${durum.foto ? `<div class="muted" id="ctv-adim">${adimMetni()}</div><canvas id=
     if (!dosya || !/^image\//.test(dosya.type)) { api.toast('Bir fotoğraf seç'); return; }
     try {
       const bm = await createImageBitmap(dosya, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(dosya));
+      const bw = bm.width, bh = bm.height;
       // bellek: uzun kenar en çok 2400 px
       const k = Math.min(1, 2400 / Math.max(bm.width, bm.height));
       const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
       cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
       bm.close && bm.close();
-      durum.foto = cv; durum.noktalar = []; durum.son = null;
+      durum.foto = cv; durum.fotoK = cv.width / bw; durum.noktalar = []; durum.son = null;
+      durum.profil = eslesenProfil(bw, bh);
       ciz();
     } catch (e) { api.toast('Fotoğraf açılamadı'); }
   }
@@ -379,6 +393,7 @@ ${durum.foto ? `<div class="muted" id="ctv-adim">${adimMetni()}</div><canvas id=
     if (a === 'cet-vazgec') { cet.kalib = false; ciz(); return; }
     if (a === 'cet-ayar') { cet.kalib = true; cet.gen = null; ciz(); return; }
     if (a === 'ref') { durum.ref = v; durum.noktalar = []; durum.son = null; ciz(); return; }
+    if (a === 'kalib' && api.kalibrasyon) { api.kalibrasyon(); return; }
     if (a === 'foto-temizle') { durum.noktalar = []; durum.son = null; ciz(); return; }
   });
 

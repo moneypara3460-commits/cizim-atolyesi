@@ -3,6 +3,8 @@
 // Çıktı: reports/e2e.json, başarısızlıkta reports/shots/*.png. Ayrıntı: TESTLER.md
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { startServer, launch, openApp, waitReady, createRunner, expect, ROOT } from './lib.mjs';
 
 const OUT = path.join(ROOT, 'reports'), SHOTS = path.join(OUT, 'shots');
@@ -788,6 +790,118 @@ function wedgeTris() {
   const o = []; for (const [a, b, c, d] of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]]) for (const i of [a, b, c, a, c, d]) o.push(...P[i]);
   return o;
 }
+// Ölçüm kontrolü: taramadan çıkan CAD → gerçek OCCT işçisinde sapma haritası + kapsama → bağımsız ölçülerle Precision Gate V1
+await T('Tarama ölçüm kontrolü: boru taraması → OCCT sapma haritası ve kapsama → kanıtsız tarayıcıda "ölçülmüş sayılmaz", kalibrasyon belgeli 3 ölçüde "kanıt yeterli", toleranssız ölçüde "reddedildi"; eklenen parça kaynağını ve kararı taşır', 'C-Tarama-olcum', async ({ page }) => {
+  await choose(page, () => act(page, 'scan-import'), tmp('boru-olcum.stl', stlText(tubeTris(50, 40, 100, 256))));
+  await waitText(page, '#sc-info', /Boyut/, 30000);
+  await page.locator('#sc [data-a="fit"]').click();
+  await waitText(page, '#sc-res', /Tanındı: Boru Ø50 \/ Ø40 × 100 mm/, 30000);
+  await page.locator('#sc [data-a="olcum"]').click();
+  await page.locator('#sc [data-ok="sapma"]').click();
+  await waitText(page, '#ok-sapma', /Sapma \(mutlak\)|hesaplanamadı/, 180000);
+  const sap = await page.locator('#ok-sapma').innerText();
+  expect(/kesin OCCT/.test(sap), 'kesin OCCT hesabı: ' + sap.slice(0, 300));
+  const enCok = Number((/en çok ([\d,]+) mm/.exec(sap) || [])[1]?.replace(',', '.'));
+  expect(enCok >= 0 && enCok < 0.01, '256 kenarlı boru taraması uydurulan silindire 0,01 mm içinde: ' + enCok);
+  const kap = Number((/Kapsama: %([\d,]+)/.exec(sap) || [])[1]?.replace(',', '.'));
+  expect(kap > 95, 'kapsama %95 üstü: ' + kap);
+  expect(await page.locator('#ok-isi').count() === 1, 'ısı haritası çizildi');
+  // tarayıcı doğruluğu yalnız üretici beyanı: uydurulan ölçüler TAHMİNİ
+  expect(/Tahmini[\s\S]*Gövde · dış çap/.test(await page.locator('#ok-ayrim').innerText()), 'belgesiz tarayıcıda ölçüler tahmini');
+  const k = (n) => page.locator(`#sc [data-k="${n}"]`);
+  const olcu = async (id, deger, tol = '0.05') => {
+    await k('kpar').selectOption(id); await k('kolc').fill(String(deger)); await k('ktol').fill(tol);
+    await k('kalet').fill('Mitutoyo dijital kumpas'); await k('ku').fill('0.02'); await k('kbelge').fill('KAL-2026-118');
+    if (!(await k('kbag').isChecked())) await k('kbag').check();
+    await page.locator('#sc [data-ok="ekle"]').click();
+  };
+  await olcu('p0.d', 50.01); await olcu('p0.di', 39.99); await olcu('p0.h', 100.0);
+  await k('tdog').fill('0.01'); await k('ytol').fill('0.1');
+  await page.locator('#sc [data-ok="degerlendir"]').click();
+  let kr = await page.locator('#ok-karar').innerText();
+  expect(/Ölçülmüş sayılmaz/.test(kr) && /tahmini durumda/.test(kr), 'kanıtsız tarayıcı: ' + kr.slice(0, 300));
+  // tarayıcı doğruluğu kalibrasyon belgeli → türetilmiş; 3 ölçü kabul → kanıt yeterli
+  await k('tday').selectOption('calibration'); await k('tbelge').fill('TR-3D-0042');
+  await page.locator('#sc [data-ok="degerlendir"]').click();
+  kr = await page.locator('#ok-karar').innerText();
+  expect(/Kanıt yeterli/.test(kr), 'belgeli tarayıcı + 3 bağımsız ölçü: ' + kr.slice(0, 400));
+  expect(/Üretim onayı: yok/.test(kr), 'üretim onayı verilmez');
+  expect((await page.locator('#ok-tbl').innerText()).match(/kabul/g)?.length === 3, '3 kontrol kabul');
+  expect(/Ölçülen \/ türetilen[\s\S]*Gövde · dış çap/.test(await page.locator('#ok-ayrim').innerText()), 'ölçüler türetilmiş listesinde');
+  // rapor indirilir
+  const d = await download(page, () => page.locator('#sc [data-ok="indir"]').click());
+  const j = JSON.parse(d.text);
+  expect(/olcum-raporu\.json$/.test(d.name) && j.karar.status === 'EVIDENCE_PASS' && j.karar.productionAuthorized === false && j.girdi.deviation.method === 'mesh+occt-exact', 'rapor: ' + d.name);
+  // toleransın dışında bir ölçü → reddedildi
+  await olcu('p0.d', 50.3); 
+  await page.locator('#sc [data-ok="degerlendir"]').click();
+  kr = await page.locator('#ok-karar').innerText();
+  expect(/Reddedildi/.test(kr), 'tolerans dışı ölçü: ' + kr.slice(0, 300));
+  await page.locator('#sc [data-ok="sil"]').last().click();
+  await page.locator('#sc [data-ok="degerlendir"]').click();
+  expect(/Kanıt yeterli/.test(await page.locator('#ok-karar').innerText()), 'hatalı ölçü silinince yine yeterli');
+  // projeye ekle: parça kaynağı ve özet kayıtta; Ölçü sekmesinde görünür
+  const c0 = await chips(page);
+  await page.locator('#sc [data-a="addcad"]').click();
+  await page.waitForFunction((n) => document.querySelectorAll('#chips .chip').length > n, c0, { timeout: 30000 });
+  const p = await page.evaluate(() => window.__app.parts[window.__app.parts.length - 1]);
+  expect(p.type === 'tube' && p.kaynak === 'tarama' && p.olcum && p.olcum.durum === 'EVIDENCE_PASS' && p.olcum.uretimIzni === false && p.olcum.sapma.maxMm < 0.01, 'parça özeti: ' + JSON.stringify(p.olcum));
+  await tab(page, 'dims');
+  expect(/Taramadan uyduruldu[\s\S]*kanıt: kanıt yeterli/.test(await body(page)), 'Ölçü sekmesinde kaynak satırı');
+  await setK(page, 'd', 52);
+  await page.waitForTimeout(400);
+  expect(/ölçüler sonradan değiştirildi/.test(await body(page)), 'ölçü değişince kontrol geçersiz uyarısı: ' + JSON.stringify(await page.evaluate(() => window.__app.parts[window.__app.parts.length - 1].d)) + ' ' + (await body(page)).slice(0, 300));
+});
+
+// Kamera kalibrasyonu (OpenCV WASM işçisi) → profil → Telefon cetveli fotoğraftan ölçüde lens düzeltmesi
+function pngGri(w, h, data) {
+  const zlib = require('node:zlib');
+  const satir = Buffer.alloc((w + 1) * h); for (let y = 0; y < h; y++) { satir[y * (w + 1)] = 0; data.copy(satir, y * (w + 1) + 1, y * w, (y + 1) * w); }
+  const parca = (tur, veri) => { const b = Buffer.alloc(12 + veri.length); b.writeUInt32BE(veri.length, 0); b.write(tur, 4, 'latin1'); veri.copy(b, 8); b.writeUInt32BE(zlib.crc32(Buffer.concat([Buffer.from(tur, 'latin1'), veri])) >>> 0, 8 + veri.length); return b; };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 0;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), parca('IHDR', ihdr), parca('IDAT', zlib.deflateSync(satir)), parca('IEND', Buffer.alloc(0))]);
+}
+await T('Kamera kalibrasyonu: 16 tahta fotoğrafı OpenCV işçisinde bulunur, kalibrasyon Python sonucuyla aynı fx, profil kaydedilir; aynı boyuttaki fotoğrafta "fotoğraftan ölçü" lens düzeltmesi kullanır', 'C-Kalibrasyon', async ({ page }) => {
+  const zlib = require('node:zlib');
+  const A = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/kalibrasyon-altin.json'), 'utf8'));
+  const [W, H] = A.imageSize;
+  const dosyalar = A.render.imagesZlibB64.map((b, i) => tmp(`kal-${String(i).padStart(2, '0')}.png`, pngGri(W, H, zlib.inflateSync(Buffer.from(b, 'base64')))));
+  await page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'kamera-kalibrasyon'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+  await page.waitForSelector('#kal');
+  await page.locator('#kal [data-k="kare"]').fill('20');
+  await page.locator('#kal [data-k="foto"]').setInputFiles(dosyalar);
+  await waitText(page, '#kal-durum', /tahta bulunan: 16/, 180000);
+  expect((await page.locator('#kal-liste').innerText()).match(/24 köşe/g)?.length === 16, 'her fotoğrafta 24 köşe');
+  await page.locator('#kal [data-a="kalibre"]').click();
+  await waitText(page, '#kal-sonuc', /elemeden|yapılamadı/, 120000);
+  const sonuc = await page.locator('#kal-sonuc').innerText();
+  expect(/✓ Kalibrasyon elemeden geçti/.test(sonuc), 'kalibrasyon: ' + sonuc.slice(0, 300));
+  const fx = Number((/fx \/ fy\s+([\d.,]+)/.exec(sonuc) || [])[1]?.replace(/\./g, '').replace(',', '.'));
+  expect(Math.abs(fx - A.render.python.cameraMatrix[0][0]) < 0.5, 'fx Python ile aynı: ' + fx + ' / ' + A.render.python.cameraMatrix[0][0]);
+  await page.locator('#kal [data-k="ad"]').fill('Deneme kamerası');
+  await page.locator('#kal [data-a="kaydet"]').click();
+  expect(/Deneme kamerası[\s\S]*1280 × 960 px[\s\S]*kullanılıyor/.test(await page.locator('#kal-profiller').innerText()), 'profil listede');
+  const kay = await page.evaluate(() => JSON.parse(localStorage.getItem('cizim:kamera-profilleri')));
+  expect(kay.length === 1 && kay[0].profil.screeningPassed && kay[0].profil.imageSize.join() === '1280,960', 'profil cihazda saklandı');
+  await page.locator('#kal [data-a="kapat"]').click();
+  // fotoğraftan ölçü: aynı boyutta fotoğraf → lens düzeltmesi; farklı boyut → düzeltme yok (açıkça yazılır)
+  await page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'cetvel'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+  await page.waitForSelector('#ctv');
+  await page.locator('#ctv [data-v="foto"]').first().click();
+  await page.locator('#ctv [data-v="uzunluk"]').click();
+  expect(await page.locator('#ctv [data-a="kalib"]').count() === 1, 'cetvelde kalibrasyon düğmesi');
+  const olc = async (dosya) => {
+    await page.locator('#ctv-dosya').setInputFiles(dosya);
+    await page.waitForSelector('#ctv-foto');
+    const bb = await page.locator('#ctv-foto').boundingBox();
+    for (const [fx2, fy2] of [[0.2, 0.5], [0.8, 0.5], [0.3, 0.3], [0.7, 0.7]]) { await page.mouse.click(bb.x + bb.width * fx2, bb.y + bb.height * fy2); await page.waitForTimeout(80); }
+    return page.locator('#ctv-foto-o').innerText();
+  };
+  expect(/Lens bozulması düzeltildi: Deneme kamerası/.test(await olc(dosyalar[0])), 'aynı boyut: lens düzeltmesi');
+  const kucuk = tmp('kal-kucuk.png', pngGri(640, 480, Buffer.alloc(640 * 480, 200)));
+  expect(/Lens bozulması düzeltilmedi/.test(await olc(kucuk)), 'farklı boyut: düzeltme yok');
+});
+
 await T('Tarama içe aktarma: STL borudan düzenlenebilir CAD (Boru Ø50/Ø40), eğik takoz kesit krokisi, serbest şekil ağ olarak, bozuk dosya açık hata', 'C-Tarama', async ({ page }) => {
   const c0 = await chips(page);
   await choose(page, () => act(page, 'scan-import'), tmp('boru.stl', stlText(tubeTris(50, 40, 100))));

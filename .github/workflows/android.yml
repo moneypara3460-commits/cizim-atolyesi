@@ -18,6 +18,11 @@ on:
       - "hesap/**"
       - "tools/build.mjs"
   workflow_dispatch:
+    inputs:
+      play_dahili:
+        description: "Geliştirme dalı derlemesini de Google Play dahili test kanalına yükle (yalnız açıkça seçilirse)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -106,14 +111,16 @@ jobs:
           name: cizim-atolyesi-apk
           path: cikti/*.apk
           retention-days: 30
+      # Ana dal her zaman; geliştirme dalı yalnız elle tetiklenip "play_dahili" seçilirse (telefonda denemek için)
       - name: Google Play'e yükle (dahili test)
-        if: env.KS_B64 != '' && github.event_name != 'pull_request'
+        if: env.KS_B64 != '' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || inputs.play_dahili == true)
         env:
           PLAY_SERVICE_JSON: ${{ secrets.PLAY_SERVICE_JSON }}
           COMMIT_MESAJI: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$PLAY_SERVICE_JSON" ]; then echo "PLAY_SERVICE_JSON yok: Play yüklemesi atlandı"; exit 0; fi
           SURUM_NOTU="$(printf '%s' "$COMMIT_MESAJI" | head -1 | sed -E 's/ \(#[0-9]+\)$//')"
+          if [ -z "$SURUM_NOTU" ]; then SURUM_NOTU="Deneme: tarama ölçüm kontrolü ve kamera kalibrasyonu"; fi
           export SURUM_NOTU
           # Commit mesajında [zorunlu] varsa kullanıcılar güncellemeden uygulamayı kullanamaz (öncelik 5); yoksa öneri (2)
           case "$COMMIT_MESAJI" in *"[zorunlu]"*) GUNCELLEME_ONCELIK=5 ;; *) GUNCELLEME_ONCELIK=2 ;; esac
