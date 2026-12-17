@@ -954,6 +954,7 @@ await T('Çoklu tarama: örtüşen ikinci tarama (döndürülmüş + kaydırılm
 
 await T('Canlı 3B tarama: web sitesinde "yalnız Android uygulaması" açıklaması + dosyadan içe aktarma; Android eklentisinin döndürdüğü ARCore füzyon ağı (Java çekirdeği, sentetik küre) tarama penceresinde DOĞRULANMADI notuyla açılır', 'C-CanliTarama', async ({ page }) => {
   const tikla = () => page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'canli-tarama'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+  expect(await page.locator('[data-act="canli-tarama"]').count() >= 1, 'menüde "Canlı 3B tarama" düğmesi var');
   await tikla();
   await page.waitForSelector('#ct');
   expect(/yalnız Çizim Atölyesi Android uygulamasında/.test(await page.locator('#ct').innerText()), 'web açıklaması');

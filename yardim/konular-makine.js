@@ -177,7 +177,7 @@ export const KONULAR_MAKINE = [
     sor: ['canlı tarama', 'telefonla 3b tarama', 'kamerayla tarama', 'nesneyi tara', 'arcore tarama', 'eksik taranan yer'],
     anahtar: ['canlı', 'tarama', 'arcore', 'derinlik', 'kamera', '3b', 'nokta', 'kırmızı'],
     ozet: '📡 Android uygulamasında kamera açılır; ARCore ham derinliği gerçek zamanlı kaynaşır, yüzey noktaları ekranda oluşur. Kırmızı = az taranmış, yeşil = yeterli. Bitince ağ tarama penceresinde açılır.',
-    adimlar: ['➕ menüsünden "Canlı 3B tarama" → "Kamerayı aç".', 'Nesnenin üstüne dokun: tarama kutusu konur (kutu boyunu alttan seç).', 'Telefonu yavaşça nesnenin çevresinde gezdir; kırmızı yerler yeşile dönene kadar o tarafa bak, üstten de tara. Üstteki yön şeridi hangi yönlerden tarandığını gösterir.', '"Bitir": ağ, tarama penceresinde açılır; bilinen bir ölçüyle ölçekle, "CAD\'e çevir", "Ölçüm kontrolü" ya da "Serbest yüzey".'],
+    adimlar: ['Alttaki "Tümü" (Araçlar) menüsünde "📡 Canlı 3B tarama" → "Kamerayı aç".', 'Nesnenin üstüne dokun: tarama kutusu konur (kutu boyunu alttan seç).', 'Telefonu yavaşça nesnenin çevresinde gezdir; kırmızı yerler yeşile dönene kadar o tarafa bak, üstten de tara. Üstteki yön şeridi hangi yönlerden tarandığını gösterir.', '"Bitir": ağ, tarama penceresinde açılır; bilinen bir ölçüyle ölçekle, "CAD\'e çevir", "Ölçüm kontrolü" ya da "Serbest yüzey".'],
     ipucu: ['Ölçü hassasiyeti doğrulanmamıştır: telefon derinliği cm düzeyinde gürültülü olabilir.', 'Parlak, saydam, koyu ve desensiz yüzeyler zor taranır; iyi ışık kullan.', 'Yalnız ARCore derinliğini destekleyen Android telefonlarda çalışır.'],
     git: { act: ['canli-tarama'] } },
   { id: 'm-kamera-kalibrasyon', bolum: M, baslik: 'Kamera kalibrasyonu: lens bükülmesini ölç, fotoğraftan ölçüde düzelt',
