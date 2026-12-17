@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
-const kok = new URL('../', import.meta.url);
+// yayın derlemesi testinde testler dist/ içinden koşar ve kod küçültülmüştür: kaynak metni depo kökünden okunur
+const ust = new URL('../', import.meta.url), dist = /\/dist\/$/.test(ust.pathname);
+const kok = dist && fs.existsSync(new URL('../yeni/shell.js', ust)) ? new URL('../', ust) : ust;
 const oku = (f) => fs.readFileSync(new URL(f, kok), 'utf8');
 const kabuk = oku('yeni/shell.js'), app = oku('app.js'), sayfa = oku('yeni/index.html');
 
