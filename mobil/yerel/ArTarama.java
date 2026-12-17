@@ -57,6 +57,12 @@ public class ArTarama extends Plugin {
         startActivityForResult(call, i, "fotoSonuc");
     }
 
+    // LUMEN SCAN v0: flaşlı / flaşsız ölçüm üçlülerini tek kesintisiz akışta toplayan deneysel ekran
+    @PluginMethod
+    public void lumenTara(PluginCall call) {
+        startActivityForResult(call, new Intent(getContext(), LumenTaramaActivity.class), "fotoSonuc");
+    }
+
     @ActivityCallback
     private void fotoSonuc(PluginCall call, ActivityResult r) {
         if (call == null) return;
@@ -73,6 +79,7 @@ public class ArTarama extends Plugin {
         o.put("ad", z.getName());
         o.put("adet", d.getIntExtra("adet", 0));
         o.put("boyut", d.getLongExtra("boyut", 0));
+        if (d.getStringExtra("ozet") != null) o.put("ozet", d.getStringExtra("ozet"));
         call.resolve(o);
     }
 

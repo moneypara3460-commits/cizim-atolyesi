@@ -20,7 +20,8 @@ if (jv.status !== 0) { console.log('atlandı: javac yok'); process.exit(0); }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tarama-'));
 const kaynak = fs.readdirSync(path.join(kok, 'mobil/yerel/tarama')).filter((f) => f.endsWith('.java')).map((f) => path.join(kok, 'mobil/yerel/tarama', f));
-const c = spawnSync('javac', ['-encoding', 'UTF-8', '-d', tmp, ...kaynak, path.join(kok, 'tests/java/TaramaCekirdekTest.java')], { encoding: 'utf8' });
+const testler = fs.readdirSync(path.join(kok, 'tests/java')).filter((f) => f.endsWith('.java')).map((f) => path.join(kok, 'tests/java', f));
+const c = spawnSync('javac', ['-encoding', 'UTF-8', '-d', tmp, ...kaynak, ...testler], { encoding: 'utf8' });
 let fail = 0;
 if (c.status !== 0) { console.log('FAIL  javac\n' + c.stderr); process.exit(1); }
 console.log('ok    saf Java çekirdeği derlendi (' + kaynak.length + ' dosya, Android bağımlılığı yok)');
@@ -28,6 +29,10 @@ const ply = path.join(tmp, 'kure.ply');
 const r = spawnSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', tmp, 'com.cizimatolyesi.app.TaramaCekirdekTest', ply], { encoding: 'utf8', timeout: 240000 });
 process.stdout.write(r.stdout.split('\n').filter((l) => !/^\s*$|tümü geçti/.test(l)).map((l) => l + '\n').join(''));
 if (r.status !== 0) { fail++; console.log('FAIL  JVM testleri\n' + r.stderr); }
+
+const r2 = spawnSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', tmp, 'com.cizimatolyesi.app.IsikMotoruTest'], { encoding: 'utf8', timeout: 120000 });
+process.stdout.write(r2.stdout.split('\n').filter((l) => !/^\s*$|tümü geçti/.test(l)).map((l) => l + '\n').join(''));
+if (r2.status !== 0) { fail++; console.log('FAIL  LUMEN ışık motoru testleri\n' + r2.stderr); }
 
 const t = (ad, fn) => { try { fn(); console.log('ok    ' + ad); } catch (e) { fail++; console.log('FAIL  ' + ad + '\n      ' + e.message); } };
 t('PLY uygulamanın tarama hattında okunur: birim mm, küre R 100 ± 1 mm, hacim ± %2', () => {
