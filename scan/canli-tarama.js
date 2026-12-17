@@ -28,7 +28,7 @@ export function raporNotu(r) {
   return p + '. Doğruluk DOĞRULANMADI: telefon derinliği cm düzeyinde gürültülü olabilir; bilinen bir ölçüyle ölçekleyip ölçüm kontrolü yap.';
 }
 
-function pencere(baslik, html, dugmeler) {
+export function pencere(baslik, html, dugmeler) {
   const eski = document.getElementById('ct'); if (eski) eski.remove();
   const d = document.createElement('div');
   d.id = 'ct';

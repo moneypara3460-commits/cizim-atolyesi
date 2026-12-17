@@ -443,6 +443,13 @@ public class FotoTaramaActivity extends AppCompatActivity implements SensorEvent
                 b.put("android", Build.VERSION.SDK_INT);
                 b.put("adet", sayi);
                 b.put("bulanik_red", bulanikRed);
+                float kare = getIntent().getFloatExtra("kareMm", 0f);
+                if (kare > 0) {
+                    JSONObject t = new JSONObject();
+                    t.put("tur", "charuco"); t.put("kareX", 7); t.put("kareY", 5); t.put("sozluk", "DICT_4X4_50");
+                    t.put("kare_mm", kare); t.put("isaret_mm", kare * 0.7);
+                    b.put("olcek_tahtasi", t);
+                }
                 b.put("sure_sn", (System.currentTimeMillis() - basZaman) / 1000.0);
                 b.put("maske_boyut", mg + "x" + my);
                 b.put("maske_yontem", "ML Kit Subject Segmentation (telefonda), dokunulan parça; maske %2 genişletilmiş, dik görüntü yönünde");

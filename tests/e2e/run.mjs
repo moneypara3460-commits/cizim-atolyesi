@@ -952,6 +952,44 @@ await T('Çoklu tarama: örtüşen ikinci tarama (döndürülmüş + kaydırılm
   expect(ucgen1 > ucgen0 * 1.8, 'birleşik üçgen ' + ucgen0 + ' → ' + ucgen1);
 });
 
+await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; eklenti benzetimiyle çekim sonucu paylaşılır; mıknatıs + yoğunluk → çelik / alüminyum', 'C-CanliTarama', async ({ page }) => {
+  const tikla = (a) => page.evaluate((a) => { const b = document.createElement('button'); b.dataset.act = a; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, a);
+  expect(await page.locator('[data-act="parca-tarama"]').count() >= 1 && await page.locator('[data-act="malzeme-analizi"]').count() >= 1, 'menü düğmeleri');
+  await tikla('parca-tarama');
+  await page.waitForSelector('#ct');
+  expect(/yalnız Çizim Atölyesi Android uygulamasında/.test(await page.locator('#ct').innerText()), 'web açıklaması');
+  await page.locator('#ct button', { hasText: 'Kapat' }).click();
+  await page.evaluate(() => {
+    window.__paylasilan = null;
+    window.__mobil = {
+      arTarama: {
+        fotoTara: async (o) => ({ zip: 'file:///cache/parca-tarama-x.zip', ad: 'parca-tarama-x.zip', adet: 57, boyut: 83886080, kare: o.kareMm }),
+        manyetik: async (o) => (o.taban == null ? { buyukluk: 44.2, sapma: 0.4, ornek: 90 } : { buyukluk: 70, sapma: 3, enBuyukFark: 61.5, ornek: 240 }),
+      },
+      dosyaPaylas: async (u, a) => { window.__paylasilan = [u, a]; },
+    };
+  });
+  await tikla('parca-tarama');
+  await page.waitForSelector('#ct [data-k="kare"]');
+  await page.locator('#ct [data-k="kare"]').fill('20.05');
+  await page.locator('#ct button', { hasText: 'Kamerayı aç' }).click();
+  await waitText(page, '#ct', /57.*fotoğraf/, 10000);
+  expect(/80 MB/.test(await page.locator('#ct').innerText()), 'boyut');
+  await page.locator('#ct button', { hasText: 'Paylaş' }).click();
+  expect(JSON.stringify(await page.evaluate(() => window.__paylasilan)) === JSON.stringify(['file:///cache/parca-tarama-x.zip', 'parca-tarama-x.zip']), 'paket paylaşıldı');
+  await tikla('malzeme-analizi');
+  await page.waitForSelector('#ct [data-a="taban"]');
+  await page.locator('#ct [data-a="taban"]').click();
+  await waitText(page, '#ct [data-k="mk"]', /Taban: 44,2|Taban: 44\.2/, 10000);
+  await page.locator('#ct [data-a="parca"]').click();
+  await waitText(page, '#ct [data-k="mk"]', /Belirgin manyetik/, 10000);
+  await page.locator('#ct [data-k="g"]').fill('78.5');
+  await page.locator('#ct [data-k="v"]').fill('10');
+  await waitText(page, '#ct [data-k="sonuc"]', /1\. Çelik/, 10000);
+  await page.locator('#ct button', { hasText: 'Kapat' }).click();
+  await page.evaluate(() => { delete window.__mobil; });
+});
+
 await T('Canlı 3B tarama: web sitesinde "yalnız Android uygulaması" açıklaması + dosyadan içe aktarma; Android eklentisinin döndürdüğü ARCore füzyon ağı (Java çekirdeği, sentetik küre) tarama penceresinde DOĞRULANMADI notuyla açılır', 'C-CanliTarama', async ({ page }) => {
   const tikla = () => page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'canli-tarama'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
   expect(await page.locator('[data-act="canli-tarama"]').count() >= 1, 'menüde "Canlı 3B tarama" düğmesi var');

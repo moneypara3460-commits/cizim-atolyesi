@@ -51,7 +51,10 @@ public class ArTarama extends Plugin {
     // Parça tarama (fotoğraf, fotogrametri çekimi): FotoTaramaActivity
     @PluginMethod
     public void fotoTara(PluginCall call) {
-        startActivityForResult(call, new Intent(getContext(), FotoTaramaActivity.class), "fotoSonuc");
+        Intent i = new Intent(getContext(), FotoTaramaActivity.class);
+        Double kare = call.getDouble("kareMm");
+        if (kare != null && kare > 0) i.putExtra("kareMm", kare.floatValue());
+        startActivityForResult(call, i, "fotoSonuc");
     }
 
     @ActivityCallback
@@ -81,11 +84,13 @@ public class ArTarama extends Plugin {
         final android.hardware.Sensor s = sm == null ? null : sm.getDefaultSensor(android.hardware.Sensor.TYPE_MAGNETIC_FIELD);
         if (s == null) { call.reject("Bu telefonda manyetometre (pusula sensörü) yok", "SENSOR_YOK"); return; }
         final int sure = Math.max(300, Math.min(5000, call.getInt("sureMs", 1500)));
-        final double[] t = new double[7];   // n, Σx, Σy, Σz, Σ|B|, Σ|B|², en çok |B|
+        final double[] t = new double[8];   // n, Σx, Σy, Σz, Σ|B|, Σ|B|², en çok |B|, tabandan en büyük fark
+        final Double taban = call.getDouble("taban");
         final android.hardware.SensorEventListener l = new android.hardware.SensorEventListener() {
             @Override public void onSensorChanged(android.hardware.SensorEvent e) {
                 double x = e.values[0], y = e.values[1], z = e.values[2], b = Math.sqrt(x * x + y * y + z * z);
                 t[0]++; t[1] += x; t[2] += y; t[3] += z; t[4] += b; t[5] += b * b; t[6] = Math.max(t[6], b);
+                if (taban != null) t[7] = Math.max(t[7], Math.abs(b - taban));
             }
             @Override public void onAccuracyChanged(android.hardware.Sensor x, int a) { }
         };
@@ -100,6 +105,7 @@ public class ArTarama extends Plugin {
             o.put("buyukluk", ort);
             o.put("sapma", Math.sqrt(Math.max(0, t[5] / n - ort * ort)));
             o.put("enCok", t[6]);
+            if (taban != null) o.put("enBuyukFark", t[7]);
             call.resolve(o);
         }, sure);
     }
