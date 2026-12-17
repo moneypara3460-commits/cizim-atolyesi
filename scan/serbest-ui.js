@@ -99,7 +99,7 @@ export function serbestYuzeyPaneli(kok, { mesh, api, dosyaAdi = 'tarama' }) {
   async function bolgele() {
     if (S.mesgul) return; S.mesgul = true;
     const b = $('[data-sf="bolgele"]'); b.disabled = true;
-    const out = $('#sf-bolge'); out.innerHTML = `<div class="muted" style="margin-top:6px">SurfaceCraft bölgeliyor: ${nT.toLocaleString('tr-TR')} üçgen… (telefonda 1 dakikaya kadar sürebilir)</div>`;
+    const out = $('#sf-bolge'); out.innerHTML = `<div class="muted" style="margin-top:6px">SurfaceCraft bölgeliyor: ${nT.toLocaleString('tr-TR')} üçgen… (serbest yüzeyli taramada telefonda 1–2 dakika sürebilir)</div>`;
     const t0 = performance.now();
     try {
       const r = await scCagir('bolgele', { V: Float64Array.from(M.V), F: Uint32Array.from(M.F) });
