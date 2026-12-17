@@ -1,0 +1,12 @@
+test_bad_board (test_calibrate.CalibrationTest.test_bad_board) ... ok
+test_bad_corner (test_calibrate.CalibrationTest.test_bad_corner) ... ok
+test_detection (test_calibrate.CalibrationTest.test_detection) ... ok
+test_mixed_resolution (test_calibrate.CalibrationTest.test_mixed_resolution) ... ok
+test_recovery (test_calibrate.CalibrationTest.test_recovery) ... ok
+test_repeated_pose (test_calibrate.CalibrationTest.test_repeated_pose) ... ok
+test_too_few (test_calibrate.CalibrationTest.test_too_few) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.652s
+
+OK
