@@ -70,7 +70,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer {
-    private static final float MIN_GUVEN = 0.3f, EN_COK_DERINLIK = 1.5f;
+    private static final float MIN_GUVEN = 0.15f, EN_COK_DERINLIK = 1.5f;
     private static final int EN_COK_PIKSEL = 40000, EN_COK_ANA_KARE = 150;
     private static final float[] KENARLAR = {0.2f, 0.3f, 0.5f, 0.8f};
 
@@ -562,8 +562,11 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         } else {
             TsdfHacim hh = hacim;
             long pt = Math.max(1, hh.pikselToplam);
-            s.append(String.format(Locale.ROOT, "Kare %d · kaynaşan %d · yüzey noktası %d · ana kare %d · voksel %.0f mm · derinlik %%%d",
-                kareToplam, kareKaynasan, sonNoktaSayisi, anaKareSayi, hh.voksel * 1000, Math.round(100.0 * hh.pikselKullanilan / pt)));
+            s.append(String.format(Locale.ROOT, "Kare %d · kaynaşan %d · yüzey noktası %d · ana kare %d · voksel %.0f mm",
+                kareToplam, kareKaynasan, sonNoktaSayisi, anaKareSayi, hh.voksel * 1000));
+            long gec = Math.round(100.0 * hh.pikselGecerli / pt), kul = Math.round(100.0 * hh.pikselKullanilan / pt);
+            s.append(String.format(Locale.ROOT, "\nDerinlik: piksellerin %%%d'inde veri var, %%%d'i kullanılıyor", gec, kul));
+            if (kareKaynasan > 20 && gec < 15) s.append(" ⚠ çok az: yüzey parlak/saydam/desensiz ya da ışık yetersiz");
             s.append(Float.isNaN(masaY) ? "\n⚠ Masa algılanmadı: masa yüzeyi de taranır." : "\nMasa yüzeyi taramaya alınmıyor.");
             s.append("\nKırmızı: az taranmış · sarı: orta · yeşil: yeterli. Nesnenin çevresinde yavaşça dolaş, üstten de bak.");
             KapsamaHalkasi k = kapsama;

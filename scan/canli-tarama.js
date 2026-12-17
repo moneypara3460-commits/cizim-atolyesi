@@ -21,7 +21,7 @@ export function raporNotu(r) {
     `Canlı tarama (${r.cihaz}): ${r.kare_kaynasan} derinlik karesi kaynaştı, voksel ${nf(r.voksel_mm)} mm, ${nf(r.sure_sn, 0)} sn`,
     r.kapsama_toplam ? `${r.kapsama_yon}/${r.kapsama_toplam} yönden tarandı` : '',
     r.takip_kaybi ? `${r.takip_kaybi} kez konum takibi koptu` : '',
-    r.piksel_toplam ? `derinlik piksellerinin %${Math.round(100 * r.piksel_kullanilan / r.piksel_toplam)}'i kullanılabildi (${r.derinlik_cozunurluk})` : '',
+    r.piksel_toplam ? `derinlik: piksellerin %${Math.round(100 * (r.piksel_derinlikli ?? r.piksel_kullanilan) / r.piksel_toplam)}'inde veri, %${Math.round(100 * r.piksel_kullanilan / r.piksel_toplam)}'i kullanıldı (${r.derinlik_cozunurluk})` : '',
     r.masa_suzgeci === true ? 'masa yüzeyi çıkarıldı' : r.masa_suzgeci === false ? 'masa algılanmadı, masa yüzeyi de ağda' : '',
     r.ana_kare ? `${r.ana_kare} ana kare telefonda saklandı` : '',
   ].filter(Boolean).join(' · ');
