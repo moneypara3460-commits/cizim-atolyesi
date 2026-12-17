@@ -77,7 +77,7 @@ def sfm(cal, resim, maske, adlar, maske_kullan, bos_maske_dizini, kamera_modu='t
     eo = pycolmap.FeatureExtractionOptions()
     eo.sift.max_num_features = 8000
     pycolmap.extract_features(db, resim, image_names=adlar, camera_mode=pycolmap.CameraMode.SINGLE if kamera_modu == 'tek' else pycolmap.CameraMode.AUTO, reader_options=ro, extraction_options=eo, device=pycolmap.Device.cpu)
-    mo = pycolmap.FeatureMatchingOptions(); mo.guided_matching = True
+    mo = pycolmap.FeatureMatchingOptions(); mo.guided_matching = gevsek; mo.num_threads = 2
     pycolmap.match_exhaustive(db, matching_options=mo, device=pycolmap.Device.cpu)
     out = os.path.join(cal, 'sfm'); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
     po = pycolmap.IncrementalPipelineOptions()
