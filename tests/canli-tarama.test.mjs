@@ -1,0 +1,25 @@
+// Çalıştır: node tests/canli-tarama.test.mjs
+// Canlı tarama web tarafı: ARCore raporu → bilgi satırı (doğruluk iddiası yok), base64 → bayt, Android dışında açıklama.
+import assert from 'node:assert/strict';
+import { raporNotu, base64Bayt } from '../scan/canli-tarama.js';
+
+let fail = 0;
+const t = (ad, fn) => { try { fn(); console.log('ok   ', ad); } catch (e) { fail++; console.log('FAIL ', ad, '\n     ', e.message); } };
+
+const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Xiaomi POCO X7 Pro', voksel_mm: 3.0, sure_sn: 74.2, kare_kaynasan: 812, kapsama_yon: 21, kapsama_toplam: 36, takip_kaybi: 2, ana_kare: 64, dogruluk: 'DOĞRULANMADI' };
+t('rapor notu: kare, voksel, kapsama, takip kaybı, ana kare ve DOĞRULANMADI uyarısı', () => {
+  const n = raporNotu(rapor);
+  for (const p of ['812 derinlik karesi', 'voksel 3 mm', '21/36 yönden', '2 kez konum takibi koptu', '64 ana kare', 'DOĞRULANMADI']) assert.ok(n.includes(p), p + ' yok: ' + n);
+  assert.ok(!/hassasiyet(i)? \d|± ?\d/.test(n), 'sayısal hassasiyet iddiası olmamalı');
+});
+t('takip kopmadıysa o parça yazılmaz', () => assert.ok(!raporNotu({ ...rapor, takip_kaybi: 0 }).includes('takibi koptu')));
+t('bilinmeyen / bozuk rapor: yine doğrulanmadı der, çökmez', () => {
+  assert.match(raporNotu(null), /Doğruluk doğrulanmadı/);
+  assert.match(raporNotu({ sozlesme: 'baska/1' }), /okunamadı/);
+});
+t('base64 → bayt (ikili PLY başlığı)', () => {
+  const b = Buffer.from('ply\nformat binary_little_endian 1.0\n\u0000\u00ff', 'latin1');
+  assert.deepEqual([...base64Bayt(b.toString('base64'))], [...b]);
+});
+console.log(fail ? fail + ' başarısız' : 'tümü geçti');
+process.exit(fail ? 1 : 0);

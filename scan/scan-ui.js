@@ -38,7 +38,10 @@ export function openScanImport(api) {
   inp.click();
 }
 
-async function open(file, api) {
+// Uygulamanın kendi ürettiği tarama dosyasını (ör. canlı ARCore taraması) aynı pencerede açar; ek.not bilgi kartına eklenir.
+export function openScanFile(file, api, ek = {}) { return open(file, api, ek); }
+
+async function open(file, api, ek = {}) {
   if (file.size > MAX_BYTES) { api.toast('Dosya çok büyük (en çok 150 MB)'); return; }
   if (!document.getElementById('sc-css')) { const st = document.createElement('style'); st.id = 'sc-css'; st.textContent = CSS; document.head.appendChild(st); }
   const root = document.createElement('div');
@@ -90,7 +93,8 @@ async function open(file, api) {
       `Boyut: <b>${nf(m.size[0])} × ${nf(m.size[1])} × ${nf(m.size[2])} mm</b> (X × Y × Z)<br>` +
       `${m.tris.toLocaleString('tr-TR')} üçgen · ${m.closed ? 'kapalı (su geçirmez)' : '<span class="warn">açık ağ: ' + m.openEdges + ' boş kenar (taramada görünmeyen yüzler)</span>'}` +
       (m.closed ? ` · hacim ${nf(m.volume / 1000, 2)} cm³` : '') +
-      (raw.notes.length ? `<br><span class="muted">${raw.notes.map(esc).join(' · ')}</span>` : '');
+      (raw.notes.length ? `<br><span class="muted">${raw.notes.map(esc).join(' · ')}</span>` : '') +
+      (ek.not ? `<br><span class="warn">${esc(ek.not)}</span>` : '');
   }
   async function rebuild() {
     $('sc-res').style.display = 'none'; $('sc-add').style.display = 'none'; fitR = null; olcumSifirla();

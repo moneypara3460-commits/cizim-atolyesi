@@ -79,12 +79,26 @@ function android() {
   // Android 11+ paket görünürlüğü bildirimi; mikrofonu ses tanıma uygulaması kullanır, bizim izin istememiz gerekmez.
   const ms = fs.readFileSync(man, 'utf8');
   if (!ms.includes('</application>')) throw new Error('AndroidManifest: </application> yok');
-  fs.writeFileSync(man, ms.replace('</application>',
+  // Canlı 3B tarama: ARCore isteğe bağlı (AR desteklemeyen telefonlara da kurulur), tarama ekranı dikey
+  const arEk = '    <meta-data android:name="com.google.ar.core" android:value="optional" />\n'
+    + '        <activity android:name=".ArTaramaActivity" android:exported="false" android:screenOrientation="portrait"'
+    + ' android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme.NoActionBar" />\n    </application>';
+  fs.writeFileSync(man, ms.replace('</application>', arEk).replace('<uses-feature android:name="android.hardware.camera" android:required="false" />',
+    '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />')
+    .replace('    </application>',
     '</application>\n    <queries>\n        <intent>\n            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />\n        </intent>\n    </queries>'));
   const pkt = path.join(AND, 'app/src/main/java/com/cizimatolyesi/app');
-  // Yerel eklentiler: mobil/yerel/*.java (sesli komut, yazdırma) — her biri kopyalanır ve MainActivity'de kaydedilir
-  const eklentiler = fs.readdirSync(path.join(MOBIL, 'yerel')).filter((f) => f.endsWith('.java')).sort();
-  for (const f of eklentiler) fs.copyFileSync(path.join(MOBIL, 'yerel', f), path.join(pkt, f));
+  // Yerel kod: mobil/yerel/*.java (eklentiler + canlı tarama ekranı) ve mobil/yerel/tarama/*.java (Android'siz saf Java
+  // tarama çekirdeği) kopyalanır; MainActivity'de yalnız @CapacitorPlugin sınıfları kaydedilir.
+  const kaynaklar = [];
+  for (const alt of ['yerel', 'yerel/tarama']) {
+    for (const f of fs.readdirSync(path.join(MOBIL, alt)).filter((f) => f.endsWith('.java')).sort()) {
+      if (kaynaklar.some((k) => k.f === f)) throw new Error('Aynı adlı Java dosyası: ' + f);
+      kaynaklar.push({ f, yol: path.join(MOBIL, alt, f) });
+    }
+  }
+  for (const k of kaynaklar) fs.copyFileSync(k.yol, path.join(pkt, k.f));
+  const eklentiler = kaynaklar.filter((k) => /@CapacitorPlugin\s*\(/.test(fs.readFileSync(k.yol, 'utf8'))).map((k) => k.f);
   const kayitlar = eklentiler.map((f) => `        registerPlugin(${f.replace(/\.java$/, '')}.class);`).join('\n');
   const ma = path.join(pkt, 'MainActivity.java');
   const mk = fs.readFileSync(ma, 'utf8');
@@ -108,7 +122,7 @@ ${kayitlar}
   // Google Play abonelikleri (mobil/yerel/Odeme.java): Play Billing Library 8 (Google Play 2026 kuralı: en az 8. sürüm)
   if (!/^dependencies\s*\{/m.test(g)) throw new Error('build.gradle: dependencies bloğu yok');
   // Uygulama içi güncelleme (mobil/yerel/Guncelleme.java): Google Play In-App Updates
-  g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"');
+  g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"\n    implementation "com.google.ar:core:1.50.0"');
   fs.writeFileSync(gradle, g);
 
   // Simgeler (mobil/ikon → res) ve açılış ekranı rengi (Capacitor logosu yerine düz uygulama rengi)
