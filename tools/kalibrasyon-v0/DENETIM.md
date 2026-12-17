@@ -80,3 +80,12 @@ Eski `calibrateCameraCharuco` listede yok, ama gerekmiyor. `cornerSubPix` da yok
 - `tests/e2e/kalibrasyon-csp.mjs`: CSP altında işçi denemesi
 
 Bağlantı noktası `scan/photo-multiview.js`: tam çözünürlük kipi ve kalibrasyon profilinin `olcum/1` `sources` kaydına dönüşmesi.
+
+## 4. Uygulama sonucu (opencv-wasm-v0 dalı)
+
+3. bölümdeki plan uygulandı; ayrıntı ve ölçümler `tools/opencv-wasm/README.md`. Kısaca:
+- Özel derleme (OpenCV 4.14.0, Emscripten 7.0.5): `.wasm` 2,74 MB (gzip 1,0 MB) **[D]**.
+- JS sonucu 6 altın vakada Python ile aynı; tespit köşeleri birebir aynı **[D]**.
+- CSP altında işçide çalışıyor **[D]**. 12 MP kare kare tespitte yığın 128 MB'ta kalıyor **[D]**.
+- **SIMD derlemesi NaN üretiyor**; SIMD kapalı **[D]**.
+- İşçi `<meta>` politikasını devralmıyor; mevcut `csp.mjs` OCCT işçisini politikasız sınıyor **[D]**.
