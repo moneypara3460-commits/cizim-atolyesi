@@ -48,6 +48,62 @@ public class ArTarama extends Plugin {
         startActivityForResult(call, i, "sonuc");
     }
 
+    // Parça tarama (fotoğraf, fotogrametri çekimi): FotoTaramaActivity
+    @PluginMethod
+    public void fotoTara(PluginCall call) {
+        startActivityForResult(call, new Intent(getContext(), FotoTaramaActivity.class), "fotoSonuc");
+    }
+
+    @ActivityCallback
+    private void fotoSonuc(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        Intent d = r.getData();
+        if (r.getResultCode() != Activity.RESULT_OK || d == null) {
+            String hata = d != null ? d.getStringExtra("hata") : null;
+            String kod = d != null ? d.getStringExtra("kod") : null;
+            call.reject(hata != null ? hata : "Tarama iptal edildi", kod != null ? kod : "IPTAL");
+            return;
+        }
+        JSObject o = new JSObject();
+        File z = new File(d.getStringExtra("zip"));
+        o.put("zip", android.net.Uri.fromFile(z).toString());
+        o.put("ad", z.getName());
+        o.put("adet", d.getIntExtra("adet", 0));
+        o.put("boyut", d.getLongExtra("boyut", 0));
+        call.resolve(o);
+    }
+
+    // Mıknatıs testi: manyetometre (µT) belirtilen süre örneklenir; ortalama büyüklük ve bileşenler döner.
+    // Çelik / demir sensörün yanında alanı belirgin değiştirir; alüminyum, pirinç, bakır, ahşap, plastik değiştirmez.
+    @PluginMethod
+    public void manyetik(PluginCall call) {
+        final android.hardware.SensorManager sm = (android.hardware.SensorManager) getContext().getSystemService(android.content.Context.SENSOR_SERVICE);
+        final android.hardware.Sensor s = sm == null ? null : sm.getDefaultSensor(android.hardware.Sensor.TYPE_MAGNETIC_FIELD);
+        if (s == null) { call.reject("Bu telefonda manyetometre (pusula sensörü) yok", "SENSOR_YOK"); return; }
+        final int sure = Math.max(300, Math.min(5000, call.getInt("sureMs", 1500)));
+        final double[] t = new double[7];   // n, Σx, Σy, Σz, Σ|B|, Σ|B|², en çok |B|
+        final android.hardware.SensorEventListener l = new android.hardware.SensorEventListener() {
+            @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+                double x = e.values[0], y = e.values[1], z = e.values[2], b = Math.sqrt(x * x + y * y + z * z);
+                t[0]++; t[1] += x; t[2] += y; t[3] += z; t[4] += b; t[5] += b * b; t[6] = Math.max(t[6], b);
+            }
+            @Override public void onAccuracyChanged(android.hardware.Sensor x, int a) { }
+        };
+        sm.registerListener(l, s, android.hardware.SensorManager.SENSOR_DELAY_GAME);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            sm.unregisterListener(l);
+            if (t[0] < 3) { call.reject("Sensörden veri gelmedi", "VERI_YOK"); return; }
+            double n = t[0], ort = t[4] / n;
+            JSObject o = new JSObject();
+            o.put("ornek", (int) n);
+            o.put("x", t[1] / n); o.put("y", t[2] / n); o.put("z", t[3] / n);
+            o.put("buyukluk", ort);
+            o.put("sapma", Math.sqrt(Math.max(0, t[5] / n - ort * ort)));
+            o.put("enCok", t[6]);
+            call.resolve(o);
+        }, sure);
+    }
+
     @ActivityCallback
     private void sonuc(PluginCall call, ActivityResult r) {
         if (call == null) return;

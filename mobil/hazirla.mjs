@@ -82,6 +82,10 @@ function android() {
   // Canlı 3B tarama: ARCore isteğe bağlı (AR desteklemeyen telefonlara da kurulur), tarama ekranı dikey
   const arEk = '    <meta-data android:name="com.google.ar.core" android:value="optional" />\n'
     + '        <activity android:name=".ArTaramaActivity" android:exported="false" android:screenOrientation="portrait"'
+    + ' android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme.NoActionBar" />\n'
+    // Parça tarama (fotoğraf): CameraX + ML Kit nesne ayırma (model Google Play hizmetlerinden kurulumda iner)
+    + '        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment" />\n'
+    + '        <activity android:name=".FotoTaramaActivity" android:exported="false" android:screenOrientation="portrait"'
     + ' android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme.NoActionBar" />\n    </application>';
   fs.writeFileSync(man, ms.replace('</application>', arEk).replace('<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />')
@@ -122,7 +126,7 @@ ${kayitlar}
   // Google Play abonelikleri (mobil/yerel/Odeme.java): Play Billing Library 8 (Google Play 2026 kuralı: en az 8. sürüm)
   if (!/^dependencies\s*\{/m.test(g)) throw new Error('build.gradle: dependencies bloğu yok');
   // Uygulama içi güncelleme (mobil/yerel/Guncelleme.java): Google Play In-App Updates
-  g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"\n    implementation "com.google.ar:core:1.50.0"');
+  g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"\n    implementation "com.google.ar:core:1.50.0"\n    implementation "androidx.camera:camera-core:1.4.2"\n    implementation "androidx.camera:camera-camera2:1.4.2"\n    implementation "androidx.camera:camera-lifecycle:1.4.2"\n    implementation "androidx.camera:camera-view:1.4.2"\n    implementation "com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1"');
   fs.writeFileSync(gradle, g);
 
   // Simgeler (mobil/ikon → res) ve açılış ekranı rengi (Capacitor logosu yerine düz uygulama rengi)
