@@ -63,7 +63,7 @@ const floats = $('floats'), bar = $('bar'), top = $('top');
 if (floats) {                                      // yeni arayüz: çizim alanındaki yüzen düğmeler + menü
   floats.appendChild(addButton(el('button', { id: 'b-hand', class: 'ui ib', type: 'button', 'aria-label': 'Parmakla kontrol', title: 'Parmakla kontrol: kamerayla, dokunmadan çiz' }, ICON)));
   const menu = $('menu'), mic = menu && menu.querySelector('[data-act="mic"]');
-  if (mic) { const m = addButton(el('button', { class: 'ui trow', type: 'button', id: 'm-hand' }, ICON + 'Parmakla kontrol')); mic.after(m); m.addEventListener('click', () => { const s = $('scrim'); if (s) s.click(); }); }
+  if (mic) { const m = addButton(el('button', { class: 'ui trow', type: 'button', id: 'm-hand' }, ICON + '<span class="tr-t">Parmakla kontrol<small>Kamerayla, dokunmadan çiz</small></span>')); mic.after(m); m.addEventListener('click', () => { const s = $('scrim'); if (s) s.click(); }); }
 } else if (bar) {                                  // eski arayüz: üst çubuk
   const b = addButton(el('button', { id: 'b-hand', type: 'button', title: 'Parmakla kontrol: kamerayla, dokunmadan çiz', 'aria-label': 'Parmakla kontrol' }, '🖐'));
   const p = $('b-panel'); if (p && p.parentElement === bar) bar.insertBefore(b, p); else bar.appendChild(b);

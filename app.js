@@ -3115,8 +3115,8 @@ function muhDuzen(yeni) {
   const masaustu = matchMedia('(min-width: 1000px)').matches;
   const ust = masaustu
     ? 'Üst çubuk: ☰ menü, proje adı, bölüm düğmeleri (Tasarım / Analiz / Üretim / Mekatronik), Komut ara (büyüteç), Geri al, İleri al, Projeler (klasör), Sesli komut (mikrofon), mor AI yazısı (AI Mühendis), kitap simgesi (Nasıl yaparım?), Rehber ve örnekler (soru işareti daire), STL indir.'
-    : 'Telefon ekranı. Üst çubuk soldan sağa: ☰ menü, proje adı, büyüteç (Komut ara), Geri al, İleri al, mor AI yazısı (AI Mühendis), kitap simgesi (Nasıl yaparım?). Bölüm düğmeleri (Tasarım / Analiz / Üretim / Mekatronik) EN ALTTA. Onların hemen üstünde hızlı araç çubuğu: Kutu, Silindir, Kroki, Delik, Tümü (Tümü bölümün bütün araçlarını açar). Sağ kenarda dikey çubuk yukarıdan aşağı: Ekrana sığdır, Taşı, Özellikler paneli (Ölçü / Konum vb. sekmeler burada), el simgesi (Parmakla kontrol). Parça seçilince özellikler paneli alttan açılır.';
-  return ust + ' ☰ menü içinde: Nasıl yaparım?, Projeler: kaydet, aç, Rehber ve hazır örnekler, STL indir, Sesli komut, Komut ara, Komut kılavuzu, Ana ekran. Ekranda "➕ menüsü" ya da "❓" düğmesi YOK; bunları söyleme.';
+    : 'Telefon ekranı. Üst çubuk soldan sağa: ☰ menü, proje adı, büyüteç (Komut ara), Geri al, İleri al, mor AI yazısı (AI Mühendis), kitap simgesi (Nasıl yaparım?). Bölüm düğmeleri (Tasarım / Analiz / Üretim / Mekatronik) EN ALTTA. Onların hemen üstünde hızlı araç çubuğu: Kutu, Silindir, Kroki, Delik, Tümü (Tümü bölümün bütün araçlarını açar). Sol kenarda dikey düzenleme çubuğu: Taşı, Özellikler paneli (ayar simgesi). Sağ kenarda görünüm çubuğu: Ekrana sığdır, el simgesi (Parmakla kontrol). Parça seçilince özellikler paneli alttan açılır; panelin üstünde gruplar (Şekil, İşlem, Yerleşim, Montaj, Görünüm, Çıktı), grubun altında sekmeler (ör. Şekil → Ölçü, Tür, Değişken; Yerleşim → Konum, Döndür, Çoğalt). Tümü listesinin başlıkları: Şekil ekle, Çiz ve modelle, Delik, Kütüphane (Ürün kataloğu, Makine elemanları), Tara ve ölç (Parça tarama, Tarama / STL içe aktar, Telefon cetveli, Malzeme analizi), Deneysel tarama (dokununca açılır: Canlı 3B tarama, LUMEN SCAN), Yapay zekâ (Yazıyla düzenle, Tek fotoğraftan model).';
+  return ust + ' ☰ menü içinde: Bölüm değiştir (Makine / Tekstil / Ayakkabı); Dosya: Projeler, Bulut yedeği, STL indir; Kontrol: Sesli komut, Parmakla kontrol; Yardım: Yardım ve örnekler (Rehber: Nasıl yaparım?, Komut kılavuzu, hazır örnekler), Hakkında. Komut arama üstteki büyüteçtedir. Ekranda "➕ menüsü" ya da "❓" düğmesi YOK; bunları söyleme.';
 }
 function muhEkran() {
   const yeni = !!window.__shell;
@@ -7152,9 +7152,11 @@ function openGuide() {
   o = document.createElement('div');
   o.id = 'guideov';
   o.style.cssText = 'position:fixed;inset:0;z-index:45;background:#0f172a;color:#e2e8f0;overflow-y:auto;font-family:system-ui,sans-serif;padding:10px 12px 24px';
-  o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="flex:1;font-weight:800;font-size:18px">❓ Rehber</div>' +
+  o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="flex:1;font-weight:800;font-size:18px">❓ Yardım ve örnekler</div>' +
     '<button data-g="close" style="flex:none;padding:9px 14px;background:#7f1d1d">✕ Kapat</button></div>' +
     '<button data-g="yardim" style="display:block;width:100%;text-align:left;padding:12px;margin-bottom:10px;background:#0c4a6e;border:1px solid #0284c7;border-radius:12px;font-size:15px">🔎 <b>Nasıl yaparım?</b> — ne yapmak istediğini kendi cümlenle yaz, adım adım anlatsın</button>' +
+    `<a href="${/\/yeni\//.test(location.pathname) ? '../' : ''}kilavuz/index.html" style="display:block;text-align:left;padding:11px 12px;margin-bottom:12px;background:#1e293b;border:1px solid #334155;border-radius:12px;font-size:14.5px;color:#e2e8f0;text-decoration:none">📖 <b>Komut kılavuzu</b> — bütün komutlar, sesli komutlar ve tuşlar</a>` +
+    '<div style="font-size:13px;font-weight:800;color:#7dd3fc;margin:4px 0 6px">Hazır örnekler</div>' +
     '<div style="font-size:13px;color:#94a3b8;margin-bottom:8px">Bir örneğe dokun: proje yüklenir ve ne deneyeceğin yazar. Önceki çalışman ↶ Geri ile geri gelir.</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px">' +
     EXAMPLES.map((e) => `<button data-ex="${e.key}" style="text-align:left;padding:10px;background:#1e293b;border-radius:10px;display:block;white-space:normal"><div style="font-size:15px;font-weight:800">${e.icon} ${esc(e.name)}</div><div style="font-size:11.5px;font-weight:400;color:#94a3b8;margin-top:3px">${esc(e.about)}</div></button>`).join('') +

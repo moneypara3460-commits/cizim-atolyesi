@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1120">
 <title>Çizim⁠ Atölyesi</title>
-<link rel="stylesheet" href="./ui.css?v=20261210b">
+<link rel="stylesheet" href="./ui.css?v=20261217a">
 <script type="importmap">
 { "imports": {
   "three": "../vendor/three@0.160.0/build/three.module.js",
@@ -108,30 +108,44 @@
       <button class="ui tool" data-act="add-tube"><svg><use href="#i-tube"/></svg><span>Boru</span></button>
       <button class="ui tool" data-act="add-gear"><svg><use href="#i-gear"/></svg><span>Dişli</span></button>
     </div>
-    <h3>OLUŞTUR</h3>
+    <h3>ÇİZ VE MODELLE</h3>
     <div class="tlist">
-      <button class="ui trow" data-act="sketch-new"><svg><use href="#i-pen"/></svg>Kroki çiz</button>
-      <button class="ui trow" data-act="add-sweep"><svg><use href="#i-sweep"/></svg>Süpürme</button>
-      <button class="ui trow" data-act="add-loft"><svg><use href="#i-loft"/></svg>Loft</button>
-      <button class="ui trow" data-act="add-sheet"><svg><use href="#i-sheet"/></svg>Sac metal</button>
-      <button class="ui trow" data-act="add-sase"><svg><use href="#i-frame"/></svg>Şase çiz (çizgi → profil)</button>
-      <button class="ui trow" data-act="add-frame"><svg><use href="#i-frame"/></svg>Konstrüksiyon</button>
-      <button class="ui trow" data-act="cad2d"><svg><use href="#i-draw"/></svg>2B çizim</button>
-      <button class="ui trow" data-act="parca-tarama"><svg><use href="#i-eye"/></svg>📸 Parça tarama (dokun, parça izlensin, fotoğraflar kendiliğinden)</button>
-      <button class="ui trow" data-act="lumen-tarama"><svg><use href="#i-eye"/></svg>🔦 LUMEN SCAN (deneysel: ışığı uygulama yönetir)</button>
-      <button class="ui trow" data-act="malzeme-analizi"><svg><use href="#i-cube"/></svg>🧲 Malzeme analizi (mıknatıs testi + yoğunluk)</button>
-      <button class="ui trow" data-act="canli-tarama"><svg><use href="#i-eye"/></svg>📡 Canlı 3B tarama (telefonu nesnenin çevresinde gezdir)</button>
-      <button class="ui trow" data-act="scan-import"><svg><use href="#i-cube"/></svg>Tarama / STL içe aktar → CAD</button>
-      <button class="ui trow" data-act="katalog"><svg><use href="#i-cube"/></svg>📦 Ürün Kataloğu (cıvata, somun, pul… standart ölçülü)</button>
-      <button class="ui trow" data-act="cetvel"><svg><use href="#i-ruler"/></svg>📐 Telefon cetveli (su terazisi, açı ölçer, fotoğraftan ölçü)</button>
-      <button class="ui trow" data-act="elemanlar"><svg><use href="#i-gear"/></svg>🧰 Makine elemanları (motor, rulman, redüktör…)</button>
-      <button class="ui trow" data-act="photo-model"><svg><use href="#i-eye"/></svg>Tek fotoğraftan tahmini model</button>
-      <button class="ui trow" data-act="ai-duzenle"><svg><use href="#i-pen"/></svg>✨ Yazıyla düzenle (yapay zekâ)</button>
+      <button class="ui trow" data-act="sketch-new"><svg><use href="#i-pen"/></svg><span class="tr-t">Kroki çiz<small>2B şekil çiz, kalınlık ver ya da döndür</small></span></button>
+      <button class="ui trow" data-act="cad2d"><svg><use href="#i-draw"/></svg><span class="tr-t">2B çizim<small>Teknik çizim, DXF</small></span></button>
+      <button class="ui trow" data-act="add-sweep"><svg><use href="#i-sweep"/></svg><span class="tr-t">Süpürme<small>Profili bir yol boyunca süpür</small></span></button>
+      <button class="ui trow" data-act="add-loft"><svg><use href="#i-loft"/></svg><span class="tr-t">Loft<small>İki kesit arasında geçiş</small></span></button>
+      <button class="ui trow" data-act="add-sheet"><svg><use href="#i-sheet"/></svg><span class="tr-t">Sac metal<small>Bükümlü sac, açınım</small></span></button>
+      <button class="ui trow" data-act="add-sase"><svg><use href="#i-frame"/></svg><span class="tr-t">Şase çiz<small>Çizgi çiz, profile dönüşsün</small></span></button>
+      <button class="ui trow" data-act="add-frame"><svg><use href="#i-frame"/></svg><span class="tr-t">Konstrüksiyon<small>Hazır profil iskelet, kaynaklı çerçeve</small></span></button>
     </div>
     <h3>DELİK</h3>
     <div class="tlist">
-      <button class="ui trow" data-act="hole-round"><svg><use href="#i-hole"/></svg>Yuvarlak delik</button>
-      <button class="ui trow" data-act="hole-square"><svg><use href="#i-sqhole"/></svg>Kare delik</button>
+      <button class="ui trow" data-act="hole-round"><svg><use href="#i-hole"/></svg><span class="tr-t">Yuvarlak delik</span></button>
+      <button class="ui trow" data-act="hole-square"><svg><use href="#i-sqhole"/></svg><span class="tr-t">Kare delik</span></button>
+    </div>
+    <h3>KÜTÜPHANE</h3>
+    <div class="tlist">
+      <button class="ui trow" data-act="katalog"><svg><use href="#i-stack"/></svg><span class="tr-t">Ürün kataloğu<small>Cıvata, somun, pul, rulman, profil — standart ölçülü</small></span></button>
+      <button class="ui trow" data-act="elemanlar"><svg><use href="#i-gear"/></svg><span class="tr-t">Makine elemanları<small>Motor, rulman yatağı, redüktör, tekerlek</small></span></button>
+    </div>
+    <h3>TARA VE ÖLÇ</h3>
+    <div class="tlist">
+      <button class="ui trow" data-act="parca-tarama"><svg><use href="#i-eye"/></svg><span class="tr-t">Parça tarama<small>Parçaya dokun, fotoğraflar kendiliğinden çekilsin</small></span></button>
+      <button class="ui trow" data-act="scan-import"><svg><use href="#i-download"/></svg><span class="tr-t">Tarama / STL içe aktar<small>STL, OBJ, PLY → düzenlenebilir CAD</small></span></button>
+      <button class="ui trow" data-act="cetvel"><svg><use href="#i-ruler"/></svg><span class="tr-t">Telefon cetveli<small>Su terazisi, açı ölçer, fotoğraftan ölçü</small></span></button>
+      <button class="ui trow" data-act="malzeme-analizi"><svg><use href="#i-weight"/></svg><span class="tr-t">Malzeme analizi<small>Mıknatıs testi ve yoğunlukla malzeme tahmini</small></span></button>
+    </div>
+    <details class="tdeney">
+      <summary>DENEYSEL TARAMA</summary>
+      <div class="tlist">
+        <button class="ui trow" data-act="canli-tarama"><svg><use href="#i-eye"/></svg><span class="tr-t">Canlı 3B tarama<small>Telefonu nesnenin çevresinde gezdir (ARCore)</small></span></button>
+      <button class="ui trow" data-act="lumen-tarama"><svg><use href="#i-flame"/></svg><span class="tr-t">LUMEN SCAN<small>Telefon ışığını uygulama yönetir</small></span></button>
+      </div>
+    </details>
+    <h3>YAPAY ZEKÂ <span class="h-not">internet gerekir</span></h3>
+    <div class="tlist">
+      <button class="ui trow" data-act="ai-duzenle"><svg><use href="#i-pen"/></svg><span class="tr-t">Yazıyla düzenle<small>“Kapak ekle”, “boyu uzat” gibi yaz</small></span></button>
+      <button class="ui trow" data-act="photo-model"><svg><use href="#i-eye"/></svg><span class="tr-t">Tek fotoğraftan model<small>Fotoğraftan kaba, tahmini 3B model</small></span></button>
     </div>
   </aside>
 
@@ -148,6 +162,8 @@
     </div>
     <div id="floats">
       <button class="ui ib" data-act="fit" aria-label="Ekrana sığdır" title="Ekrana sığdır"><svg><use href="#i-fit"/></svg></button>
+    </div>
+    <div id="lfloats" aria-label="Düzenleme">
       <button id="b-move" class="ui ib" data-act="move" aria-label="Taşı" title="Parçayı sürükleyerek taşı"><svg><use href="#i-move"/></svg></button>
       <button class="ui ib p-only" data-ui="props" aria-label="Özellikler paneli" title="Özellikler"><svg><use href="#i-sliders"/></svg></button>
     </div>
@@ -170,6 +186,20 @@
       </div>
     </div>
     <div id="panel">
+      <div id="bos">
+        <p>Model boş. Bir şekille ya da krokiyle başla.</p>
+        <div class="tgrid">
+          <button class="ui tool" data-act="add-box"><svg><use href="#i-cube"/></svg><span>Kutu</span></button>
+          <button class="ui tool" data-act="add-cylinder"><svg><use href="#i-cyl"/></svg><span>Silindir</span></button>
+          <button class="ui tool" data-act="sketch-new"><svg><use href="#i-pen"/></svg><span>Kroki çiz</span></button>
+        </div>
+        <div class="bos-alt">
+          <button class="ui" data-ui="tools"><svg><use href="#i-grid"/></svg>Bütün araçlar</button>
+          <button class="ui" data-act="guide"><svg><use href="#i-folder"/></svg>Hazır örnek aç</button>
+          <button class="ui" data-ui="show-tabs"><svg><use href="#i-sliders"/></svg>Ayarlar</button>
+        </div>
+      </div>
+      <div id="tgroups" role="group" aria-label="Özellik grupları"></div>
       <div class="row" id="tabs"></div>
       <div class="row wrap" id="tabbody"></div>
       <div class="lbl" id="tabhint"></div>
@@ -181,16 +211,16 @@
 
   <div id="menu" role="dialog" aria-label="Menü">
     <div class="menu-head"><span class="logo"><svg><use href="#i-cube"/></svg></span><b>Çizim Atölyesi</b><button class="ui ib" data-ui="close" aria-label="Menüyü kapat"><svg><use href="#i-close"/></svg></button></div>
-    <button class="ui trow" data-act="yardim"><svg><use href="#i-book"/></svg>🔎 Nasıl yaparım? (yardım ve kullanım kılavuzu)</button>
-    <button class="ui trow" data-act="projects"><svg><use href="#i-folder"/></svg>Projeler: kaydet, aç</button>
-    <button class="ui trow" data-act="guide"><svg><use href="#i-help"/></svg>Rehber ve hazır örnekler</button>
-    <button class="ui trow" data-act="stl"><svg><use href="#i-download"/></svg>STL indir (3B yazıcı)</button>
-    <button class="ui trow" data-act="mic"><svg><use href="#i-mic"/></svg>Sesli komut</button>
-    <button class="ui trow" data-ui="search"><svg><use href="#i-search"/></svg>Komut ara</button>
-    <a class="ui trow" id="m-guide" href="../kilavuz/index.html"><svg><use href="#i-book"/></svg>Komut kılavuzu</a>
-    <hr>
-    <a class="ui trow" id="m-home" href="../?sec=1"><svg><use href="#i-home"/></svg>Ana ekran (Makine / Tekstil / Ayakkabı seçimi)</a>
-    <a class="ui trow" href="../tanitim/"><svg><use href="#i-doc"/></svg>Tanıtım sayfası</a>
+    <a class="ui trow" id="m-home" href="../?sec=1"><svg><use href="#i-home"/></svg><span class="tr-t">Bölüm değiştir<small>Makine · Tekstil · Ayakkabı</small></span></a>
+    <h3 class="m-h">DOSYA</h3>
+    <button class="ui trow" data-act="projects"><svg><use href="#i-folder"/></svg><span class="tr-t">Projeler<small>Kaydet, aç, yeni proje</small></span></button>
+    <button class="ui trow" data-act="yedek-ac"><svg><use href="#i-folder"/></svg><span class="tr-t">Bulut yedeği<small>Projeleri Google hesabına yedekle</small></span></button>
+    <button class="ui trow" data-act="stl"><svg><use href="#i-download"/></svg><span class="tr-t">STL indir<small>3B yazıcı için</small></span></button>
+    <h3 class="m-h">KONTROL</h3>
+    <button class="ui trow" data-act="mic"><svg><use href="#i-mic"/></svg><span class="tr-t">Sesli komut</span></button>
+    <h3 class="m-h">YARDIM</h3>
+    <button class="ui trow" data-act="guide"><svg><use href="#i-help"/></svg><span class="tr-t">Yardım ve örnekler<small>Nasıl yaparım, hazır örnekler, komut kılavuzu</small></span></button>
+    <a class="ui trow m-alt" href="../tanitim/"><svg><use href="#i-doc"/></svg><span class="tr-t">Hakkında<small>Tanıtım sayfası</small></span></a>
   </div>
 
   <div id="palette" role="dialog" aria-label="Komut arama">
@@ -222,8 +252,8 @@
 </div>
 
 <script type="module" src="../hesap/guard.js?b=makine&v=20261210b"></script>
-<script type="module" src="./shell.js?v=20261211b"></script>
-<script type="module" src="../app.js?v=20261216j"></script>
+<script type="module" src="./shell.js?v=20261217a"></script>
+<script type="module" src="../app.js?v=20261217a"></script>
 <script type="module" src="../hand/ui.js?v=20261204a"></script>
 <script type="module" src="../yedek/oto.js?v=20261210b"></script>
 </body>

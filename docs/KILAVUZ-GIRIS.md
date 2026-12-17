@@ -7,7 +7,7 @@
 
 | Yol | Nasıl | Ne zaman |
 |---|---|---|
-| Komut ara | Makine'de sol üstteki ☰ menü → **Komut ara**. İşin adını yaz, listeden seç. | Bir düğmenin yerini bilmiyorsan en hızlı yol |
+| Komut ara | Makine'de üstteki **büyüteç** (🔍). İşin adını yaz, listeden seç. | Bir düğmenin yerini bilmiyorsan en hızlı yol |
 | Sesli komut | ☰ menü → **Sesli komut**. Telefonun dinleme ekranı açılır, komutu söyle. | Eller meşgulken, hızlı parça eklerken |
 | 2B komut satırı | 2B çizim ekranında harf ya da rakam yaz; çizim alanının altında komut satırı açılır, **Enter** çalıştırır. | AutoCAD alışkanlığıyla ölçülü çizim |
 | Klavye | Telefona ya da tablete klavye bağlıysa **?** ya da **F1** tuş listesini açar. | Masaüstü gibi hızlı çalışma |

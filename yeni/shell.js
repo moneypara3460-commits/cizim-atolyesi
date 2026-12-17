@@ -24,6 +24,35 @@ const TAB_LABEL = {
   fem: 'FEA analizi', sim: 'Sanal test', str: 'Dayanım', wgt: 'Ağırlık',
   cam: 'CNC', mfg: 'Üretilebilirlik', kalip: 'Kalıp', cost: 'Maliyet', weld: 'Kaynak', asm: 'Montaj sırası', calc: 'Hesap ve dışa aktarma',
 };
+// telefonda tasarım sekmeleri iki katlı: önce grup, sonra o grubun 2–3 sekmesi (uzun yatay kaydırma yok)
+const GROUPS = [
+  ['sekil', 'Şekil', ['dims', 'type', 'param']],
+  ['islem', 'İşlem', ['face', 'edge', 'shell']],
+  ['yer', 'Yerleşim', ['pos', 'rot', 'copy']],
+  ['montaj', 'Montaj', ['mate', 'link', 'anim']],
+  ['gorunum', 'Görünüm', ['part', 'view']],
+  ['cikti', 'Çıktı', ['sheet', 'occt']],
+];
+const TAB_GROUP = {};
+for (const [g, , ks] of GROUPS) for (const k of ks) TAB_GROUP[k] = g;
+let grp = 'sekil', lastTab = null, showTabs = false;
+const groupsEl = $('tgroups');
+if (groupsEl) groupsEl.innerHTML = GROUPS.map(([g, l]) => `<button class="ui" type="button" data-grp="${g}" aria-pressed="false">${l}</button>`).join('');
+function applyGroups() {
+  for (const b of tabsEl.querySelectorAll('.tab')) {
+    const g = TAB_GROUP[b.dataset.act.slice(4)];
+    b.classList.toggle('gx', !!g && g !== grp);
+  }
+  if (groupsEl) for (const b of groupsEl.querySelectorAll('[data-grp]')) b.setAttribute('aria-pressed', String(b.dataset.grp === grp));
+}
+if (groupsEl) groupsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-grp]'); if (!b) return;
+  e.stopPropagation();
+  grp = b.dataset.grp; applyGroups();
+  const ks = GROUPS.find(([g]) => g === grp)[2];
+  if (!ks.includes(currentTab())) clickTab(ks[0]);
+  const on = groupsEl.querySelector('[aria-pressed="true"]'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
 let mode = 'tasarim';
 const isDesk = () => matchMedia('(min-width: 1000px)').matches;
 const currentTab = () => { const b = tabsEl.querySelector('.tab.on'); return b ? b.dataset.act.slice(4) : null; };
@@ -61,6 +90,8 @@ function onTabs() {
     if (TAB_LABEL[k] && b.textContent !== TAB_LABEL[k]) b.textContent = TAB_LABEL[k];
   }
   const k = currentTab(), m = TAB_MODE[k];
+  if (k !== lastTab) { lastTab = k; if (TAB_GROUP[k]) grp = TAB_GROUP[k]; }
+  applyGroups();
   if (m && m !== mode) { mode = m; paintMode(); if (!isDesk() && m !== 'tasarim' && sheet() === 'closed') setSheet('half'); }
   const on = tabsEl.querySelector('.tab.on');
   if (on) { const l = on.offsetLeft, r = l + on.offsetWidth; if (l < tabsEl.scrollLeft || r > tabsEl.scrollLeft + tabsEl.clientWidth) tabsEl.scrollLeft = l - 12; }
@@ -94,6 +125,8 @@ function projectName() {
 function updateTitles() {
   const n = chipsEl.querySelectorAll('.chip').length, s = selected(), sn = s ? cleanName(s.textContent) : '';
   const name = projectName();
+  if (n) showTabs = false;
+  appEl.dataset.empty = n || showTabs ? '0' : '1';
   $('t-name').textContent = name;
   $('t-sub').textContent = n ? `${n} parça${sn ? ' · ' + sn + ' seçili' : ''}` : 'Boş proje';
   const k = currentTab();
@@ -124,6 +157,7 @@ const UI = {
   props: () => setSheet(sheet() === 'closed' ? 'half' : 'closed'),
   'sheet-cycle': () => setSheet(sheet() === 'half' ? 'full' : 'half'),
   'sheet-close': () => setSheet('closed'),
+  'show-tabs': () => { showTabs = true; updateTitles(); },
 };
 window.addEventListener('click', (e) => {
   const u = e.target.closest('[data-ui]');
@@ -303,7 +337,16 @@ function waitFor(sel, cb, ms = 4000) {
   const tick = () => { const el = document.querySelector(sel); if (el) cb(el); else if (Date.now() - t0 < ms) setTimeout(tick, 60); };
   tick();
 }
+// sekme görünür olsun: bölümü, grubu seçer, boş model ekranını açar (sekmeye tıklamaz)
+function reveal(k) {
+  const m = TAB_MODE[k] || 'tasarim';
+  if (m !== mode) { mode = m; paintMode(); }
+  if (TAB_GROUP[k]) grp = TAB_GROUP[k];
+  showTabs = true; updateTitles(); applyGroups();
+  if (!isDesk() && sheet() === 'closed') setSheet('half');
+}
 function showTab(k) {
+  reveal(k);
   const m = TAB_MODE[k] || 'tasarim';
   mode = m; paintMode();
   clickTab(k);
@@ -339,5 +382,5 @@ document.addEventListener('keydown', (e) => {
 }, true);
 
 // testler ve ileride başka modüller için küçük bir kapı
-window.__shell = { setMode, showTab, setSheet, openPalette, closePalette, modeOf: (k) => TAB_MODE[k] || 'tasarim', isDesk, get mode() { return mode; }, get sheet() { return sheet(); } };
+window.__shell = { setMode, showTab, reveal, groupOf: (k) => TAB_GROUP[k] || null, setSheet, openPalette, closePalette, modeOf: (k) => TAB_MODE[k] || 'tasarim', isDesk, get mode() { return mode; }, get sheet() { return sheet(); } };
 paintMode();
