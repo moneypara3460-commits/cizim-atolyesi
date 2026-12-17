@@ -7,7 +7,7 @@ Kod: `scan/olcum-sozlesmesi.js` (kurallar, kararlar ve doğrulayıcılar), `scan
 
 **Sürüm geçmişi:** v1-r1 ilk sürüm · **v1-r2** ChatGPT bağımsız denetimi (17 Aralık 2026) sonrası: 8 bulgu + 6 ek inceleme düzeltildi (bölüm 8).
 
-Durum: **geliştirme dalında, karşılıklı denetim bekliyor.** Mevcut uygulama koduna bağlanmadı; hiçbir mevcut dosya değişmedi.
+Durum: **uygulamaya bağlandı (tarama-entegrasyon dalı).** Tarama / STL içe aktar penceresinde "📏 Ölçüm kontrolü": sapma haritası (OCCT işçisi), kapsama, ölçülen / tahmini ayrımı ve Precision Gate V1 kararı (`scan/olcum-kontrol.js`, `scan/olcum-kontrol-ui.js`). Ana dala birleştirme kullanıcı onayına bağlı.
 Bu sözleşme bir metroloji standardına uygunluk iddiası taşımaz.
 
 ## 1. Kesin kurallar

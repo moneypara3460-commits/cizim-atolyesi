@@ -7,6 +7,7 @@
 //   op 'tespit'  : args { board, img: { data, width, height, channels } } -> { corners, ids } | null
 //                  Görüntü hemen işlenir ve atılır; işçide yalnız köşeler tutulur (12 MP RGBA ≈ 48 MB).
 //   op 'kalibre' : args { board, observations, size, meta } -> camera-calibration/0 sonucu
+//   op 'tahta'   : args { board, width, height, margin } -> { data (gri), width, height }
 //   op 'bellek'  : { heap } (WASM yığını bayt)
 /* global importScripts */
 const BASE = new URL('../vendor/opencv/', self.location.href);
@@ -44,6 +45,10 @@ self.onmessage = async (e) => {
     if (op === 'hazir') res = { build: (/General configuration for OpenCV ([^\s=]+)/.exec(cv.getBuildInformation()) || [])[1] || '', heap: K.yiginBoyutu(cv) };
     else if (op === 'tespit') { const t = tahtaAl(cv, args.board); res = K.tespitEt(cv, t.tahta, args.img, t.dedektor); }
     else if (op === 'kalibre') res = K.kalibreEt(cv, args.board, args.observations, args.size, args.meta);
+    else if (op === 'tahta') {   // yazdırılacak tahta görüntüsü (8 bit gri)
+      const t = tahtaAl(cv, args.board), m = new cv.Mat();
+      try { t.tahta.generateImage(new cv.Size(args.width, args.height), m, args.margin || 0, 1); res = { data: new Uint8Array(m.data), width: m.cols, height: m.rows }; } finally { m.delete(); }
+    }
     else if (op === 'bellek') res = { heap: K.yiginBoyutu(cv) };
     else throw new Error('bilinmeyen işlem: ' + op);
     self.postMessage({ id, ok: true, res });

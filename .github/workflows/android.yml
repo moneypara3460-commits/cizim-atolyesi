@@ -106,8 +106,9 @@ jobs:
           name: cizim-atolyesi-apk
           path: cikti/*.apk
           retention-days: 30
+      # Yalnız ana dal: geliştirme dalında elle tetiklenen derleme (workflow_dispatch) yalnız APK / AAB üretir, Play'e gitmez
       - name: Google Play'e yükle (dahili test)
-        if: env.KS_B64 != '' && github.event_name != 'pull_request'
+        if: env.KS_B64 != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           PLAY_SERVICE_JSON: ${{ secrets.PLAY_SERVICE_JSON }}
           COMMIT_MESAJI: ${{ github.event.head_commit.message }}

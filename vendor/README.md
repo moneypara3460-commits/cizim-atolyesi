@@ -37,4 +37,4 @@
   modüller core, imgproc, calib3d, features2d/flann (bağımlılık), objdetect-aruco; SIMD kapalı; `-sDYNAMIC_EXECUTION=0`)
 - sha256: opencv.js `d8352d01e9ee8c0b210d59c42ac9d06c407028d1d88df6071de7b74962a6bbff`, opencv_js.wasm `9e639207133d2ee3289f9a6dea34a2071e945deba66bc0c3182ec6695e102a02`
 - Lisans: Apache 2.0 (`vendor/opencv/LICENSE`, OpenCV 4.14.0 deposundan). Emscripten çalışma zamanı: MIT / University of Illinois NCSA.
-- Uygulamada henüz hiçbir sayfadan yüklenmez; `scan/kalibrasyon-worker.js` işçisi ve testler kullanır. Ayrıntı: `tools/opencv-wasm/README.md`.
+- Yalnız "Kamera kalibrasyonu" penceresi açılınca `scan/kalibrasyon-worker.js` işçisinde yüklenir (fotoğraflar cihazda işlenir). Ayrıntı: `tools/opencv-wasm/README.md`.

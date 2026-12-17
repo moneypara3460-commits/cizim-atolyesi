@@ -1,7 +1,7 @@
 # OpenCV WASM — kalibrasyon derlemesi (Claude, 17 Aralık 2026)
 
 `tools/kalibrasyon-v0/DENETIM.md` 3. bölümündeki planın uygulaması. Ayrı dal: `opencv-wasm-v0` (taban `entegrasyon-olcum-v1` + `kalibrasyon-v0-denetim`).
-Mevcut uygulama koduna dokunulmadı: yeni dosyalar hiçbir sayfadan yüklenmiyor; yalnız testler kullanıyor.
+Uygulamada: "Kamera kalibrasyonu" penceresi (`scan/kalibrasyon-ui.js`) bu derlemeyi işçide kullanır; kaydedilen profil "Telefon cetveli → Fotoğraftan ölçü"de lens düzeltmesi yapar (`scan/kamera-profil.js`).
 
 Etiketler: **[D]** bu ortamda çalıştırılarak doğrulandı · **[R]** dokümantasyonda · **[T]** tahmin · **[X]** test edilmedi.
 
