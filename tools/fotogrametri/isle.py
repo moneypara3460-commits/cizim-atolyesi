@@ -68,7 +68,7 @@ def tahta_kose(adlar, resim, tahta):
     return o
 
 
-def sfm(cal, resim, maske, adlar, maske_kullan, bos_maske_dizini):
+def sfm(cal, resim, maske, adlar, maske_kullan, bos_maske_dizini, kamera_modu='tek', gevsek=False):
     db = os.path.join(cal, 'db.sqlite')
     if os.path.exists(db): os.remove(db)
     ro = pycolmap.ImageReaderOptions()
@@ -76,10 +76,15 @@ def sfm(cal, resim, maske, adlar, maske_kullan, bos_maske_dizini):
     if maske_kullan: ro.mask_path = maske
     eo = pycolmap.FeatureExtractionOptions()
     eo.sift.max_num_features = 8000
-    pycolmap.extract_features(db, resim, image_names=adlar, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=ro, extraction_options=eo, device=pycolmap.Device.cpu)
-    pycolmap.match_exhaustive(db, device=pycolmap.Device.cpu)
+    pycolmap.extract_features(db, resim, image_names=adlar, camera_mode=pycolmap.CameraMode.SINGLE if kamera_modu == 'tek' else pycolmap.CameraMode.AUTO, reader_options=ro, extraction_options=eo, device=pycolmap.Device.cpu)
+    mo = pycolmap.FeatureMatchingOptions(); mo.guided_matching = True
+    pycolmap.match_exhaustive(db, matching_options=mo, device=pycolmap.Device.cpu)
     out = os.path.join(cal, 'sfm'); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
-    recs = pycolmap.incremental_mapping(db, resim, out)
+    po = pycolmap.IncrementalPipelineOptions()
+    if gevsek:   # desensiz / küçük parça: az sayıda nokta → başlangıç ve kayıt eşiklerini düşür (yanlış kayıt riski artar)
+        po.min_num_matches = 12; po.min_model_size = 4
+        po.mapper.init_min_num_inliers = 30; po.mapper.abs_pose_min_num_inliers = 15; po.mapper.init_min_tri_angle = 4
+    recs = pycolmap.incremental_mapping(db, resim, out, options=po)
     if not recs: return None
     return max(recs.values(), key=lambda r: r.num_reg_images())
 
@@ -195,6 +200,8 @@ def main():
     ap.add_argument('paket'); ap.add_argument('cikti')
     ap.add_argument('--en-buyuk', type=int, default=1600)
     ap.add_argument('--mod', default='otomatik', choices=['otomatik', 'sabit', 'el'])
+    ap.add_argument('--kamera', default='tek', choices=['tek', 'otomatik'], help='otomatik: farklı boyuttaki fotoğraflar ayrı kamera')
+    ap.add_argument('--gevsek', action='store_true', help='az noktalı parça için gevşek kayıt eşikleri')
     ap.add_argument('--yeniden', action='store_true', help='önceki kamera çözümünü kullan (yalnız ölçek / ölçü adımları)')
     ap.add_argument('--kare-mm', type=float, default=0, help='bilgi.json ölçek tahtası yoksa kare kenarı')
     a = ap.parse_args()
@@ -207,7 +214,7 @@ def main():
     if a.yeniden and os.path.isdir(eski):
         rec = pycolmap.Reconstruction(eski)
     else:
-        rec = sfm(a.cikti, resim, maske, adlar, mod == 'el', None)
+        rec = sfm(a.cikti, resim, maske, adlar, mod == 'el', None, a.kamera, a.gevsek)
     r = {'sozlesme': 'parca-tarama-isleme/1', 'cihaz': bilgi.get('cihaz'), 'foto': len(adlar), 'mod': mod, 'tahta_goruldugu_foto': len(koseler)}
     if rec is None:
         r['durum'] = 'KONUM_COZULEMEDI'
