@@ -26,7 +26,9 @@ public final class TaramaCekirdekTest {
     static float[] cap(float[] a, float[] b) { return new float[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; }
 
     // kürenin derinlik görüntüsü (mm, −z boyunca derinlik), isteğe bağlı gauss gürültüsü
-    static short[] derinlik(float[] M, double sigmaMm, Random rnd) {
+    static short[] derinlik(float[] M, double sigmaMm, Random rnd) { return derinlik(M, sigmaMm, rnd, false); }
+    // masa: küre y = −R düzlemine oturur (kamera hep düzlemin üstünde)
+    static short[] derinlik(float[] M, double sigmaMm, Random rnd, boolean masa) {
         short[] o = new short[G * Y];
         float cx = M[12], cy = M[13], cz = M[14];
         for (int v = 0; v < Y; v++) for (int u = 0; u < G; u++) {
@@ -35,9 +37,10 @@ public final class TaramaCekirdekTest {
             float dx = M[0] * rx + M[4] * ry + M[8] * rz, dy = M[1] * rx + M[5] * ry + M[9] * rz, dz = M[2] * rx + M[6] * ry + M[10] * rz;
             double a = dx * dx + dy * dy + dz * dz, b = 2 * (cx * dx + cy * dy + cz * dz), c = cx * cx + cy * cy + cz * cz - R * R;
             double disk = b * b - 4 * a * c;
-            if (disk < 0) continue;
-            double t = (-b - Math.sqrt(disk)) / (2 * a);      // derinlik = t (rz = −1 olduğundan −z bileşeni t)
-            if (t <= 0) continue;
+            double t = disk < 0 ? Double.POSITIVE_INFINITY : (-b - Math.sqrt(disk)) / (2 * a);   // derinlik = t (rz = −1)
+            if (t <= 0) t = Double.POSITIVE_INFINITY;
+            if (masa && dy < 0) { double tm = (-R - cy) / dy; if (tm > 0 && tm < t) t = tm; }
+            if (!Double.isFinite(t) || t > 3) continue;
             double mm = t * 1000 + (sigmaMm > 0 ? rnd.nextGaussian() * sigmaMm : 0);
             o[v * G + u] = (short) Math.max(1, Math.min(65535, Math.round(mm)));
         }
@@ -113,6 +116,40 @@ public final class TaramaCekirdekTest {
         // en çok derinlik: 0,4 m sınırında 0,45 m'deki küre görünmez
         int n1 = g.kaynastir(derinlik(M, 0, new Random(1)), null, G, Y, FX, FY, CX, CY, M, 0.3f, 0.30f);
         ok(n1 == 0, "en çok derinlik sınırının ötesi kaynaştırılmaz", "güncelleme " + n1);
+
+        // 4b. masa: zeminY ayarlıysa masa yüzeyi kaynaştırılmaz, küre korunur; ayarlı değilse masa ağa girer
+        TsdfHacim mz = new TsdfHacim(0, 0, 0, 0.3f, 0.004f, 0.016f), mm2 = new TsdfHacim(0, 0, 0, 0.3f, 0.004f, 0.016f);
+        mz.zeminY = -R + 0.008f;
+        for (int n = 0; n < 36; n++) {
+            float[] P = poz(2 * Math.PI * n / 36, Math.toRadians(new double[]{10, 30, 55}[n % 3]), 0.45);
+            short[] dd = derinlik(P, 0, new Random(n), true);
+            mz.kaynastir(dd, null, G, Y, FX, FY, CX, CY, P, 0.3f, 2f);
+            mm2.kaynastir(dd, null, G, Y, FX, FY, CX, CY, P, 0.3f, 2f);
+        }
+        YuzeyAgi az = YuzeyAgi.cikar(mz, 1f, false), am = YuzeyAgi.cikar(mm2, 1f, false);
+        int masaZ = 0, masaM = 0, kureZ = 0;
+        for (int i = 0; i < az.koseSayisi; i++) { if (az.koseler[i * 3 + 1] < -R + 0.004f) masaZ++; else kureZ++; }
+        for (int i = 0; i < am.koseSayisi; i++) if (am.koseler[i * 3 + 1] < -R + 0.004f && Math.hypot(am.koseler[i * 3], am.koseler[i * 3 + 2]) > 0.05) masaM++;
+        double[] ez = radyal(az);
+        ok(masaM > 500 && masaZ == 0 && kureZ > 3000 && ez[0] < 1.0, "zemin süzgeci: masa yüzeyi ağa girmez, küre korunur",
+            "süzgeçsiz masa köşesi " + masaM + ", süzgeçli " + masaZ + ", küre " + kureZ + String.format(", küre ort. sapma %.2f mm", ez[0]));
+        ok(mz.pikselToplam > 0 && mz.pikselKullanilan <= mz.pikselGecerli && mz.pikselGecerli <= mz.pikselToplam, "piksel sayaçları", mz.pikselKullanilan + "/" + mz.pikselGecerli + "/" + mz.pikselToplam);
+
+        // 4c. telefon ayarı: hareketten derinlik gürültüsü (σ 15 mm) — ince ayar kırıntı üretir, telefon ayarı kararlı
+        {
+            TsdfHacim ince = new TsdfHacim(0, 0, 0, 0.3f, 0.003f, 0.012f), tel = TsdfHacim.telefon(0, 0, 0, 0.3f);
+            Random rr = new Random(11);
+            for (int n = 0; n < 150; n++) {
+                float[] P = poz(2 * Math.PI * n / 50, Math.toRadians(new double[]{-10, 20, 50}[n % 3]), 0.45);
+                short[] dd = derinlik(P, 15, rr);
+                ince.kaynastir(dd, null, G, Y, FX, FY, CX, CY, P, 0.3f, 2f);
+                tel.kaynastir(dd, null, G, Y, FX, FY, CX, CY, P, 0.3f, 2f);
+            }
+            YuzeyAgi ai = YuzeyAgi.cikar(ince, TsdfHacim.AG_MIN_AGIRLIK, false), at = YuzeyAgi.cikar(tel, TsdfHacim.AG_MIN_AGIRLIK, false);
+            double[] ei = radyal(ai), et = radyal(at);
+            ok(et[2] < 5 && et[2] < ei[2] / 2 && ai.koseSayisi > 3 * at.koseSayisi, "σ 15 mm gürültü: telefon ayarı (voksel " + Math.round(tel.voksel * 1000) + " mm, kesme " + Math.round(tel.kesme * 1000) + " mm) kırıntısız ve daha doğru",
+                String.format("3/12 mm: %d köşe RMS %.1f mm → telefon: %d köşe RMS %.1f mm", ai.koseSayisi, ei[2], at.koseSayisi, et[2]));
+        }
 
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }

@@ -6,12 +6,13 @@ import { raporNotu, base64Bayt } from '../scan/canli-tarama.js';
 let fail = 0;
 const t = (ad, fn) => { try { fn(); console.log('ok   ', ad); } catch (e) { fail++; console.log('FAIL ', ad, '\n     ', e.message); } };
 
-const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Xiaomi POCO X7 Pro', voksel_mm: 3.0, sure_sn: 74.2, kare_kaynasan: 812, kapsama_yon: 21, kapsama_toplam: 36, takip_kaybi: 2, ana_kare: 64, dogruluk: 'DOĞRULANMADI' };
+const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Xiaomi POCO X7 Pro', voksel_mm: 3.0, sure_sn: 74.2, kare_kaynasan: 812, kapsama_yon: 21, kapsama_toplam: 36, takip_kaybi: 2, ana_kare: 64, dogruluk: 'DOĞRULANMADI', piksel_toplam: 1000, piksel_kullanilan: 570, derinlik_cozunurluk: '160x90', masa_suzgeci: true };
 t('rapor notu: kare, voksel, kapsama, takip kaybı, ana kare ve DOĞRULANMADI uyarısı', () => {
   const n = raporNotu(rapor);
-  for (const p of ['812 derinlik karesi', 'voksel 3 mm', '21/36 yönden', '2 kez konum takibi koptu', '64 ana kare', 'DOĞRULANMADI']) assert.ok(n.includes(p), p + ' yok: ' + n);
+  for (const p of ['812 derinlik karesi', 'voksel 3 mm', '21/36 yönden', '2 kez konum takibi koptu', '64 ana kare', 'DOĞRULANMADI', '%57', '160x90', 'masa yüzeyi çıkarıldı']) assert.ok(n.includes(p), p + ' yok: ' + n);
   assert.ok(!/hassasiyet(i)? \d|± ?\d/.test(n), 'sayısal hassasiyet iddiası olmamalı');
 });
+t('masa algılanmadıysa söylenir', () => assert.match(raporNotu({ ...rapor, masa_suzgeci: false }), /masa algılanmadı/));
 t('takip kopmadıysa o parça yazılmaz', () => assert.ok(!raporNotu({ ...rapor, takip_kaybi: 0 }).includes('takibi koptu')));
 t('bilinmeyen / bozuk rapor: yine doğrulanmadı der, çökmez', () => {
   assert.match(raporNotu(null), /Doğruluk doğrulanmadı/);

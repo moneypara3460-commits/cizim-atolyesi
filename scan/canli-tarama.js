@@ -21,6 +21,8 @@ export function raporNotu(r) {
     `Canlı tarama (${r.cihaz}): ${r.kare_kaynasan} derinlik karesi kaynaştı, voksel ${nf(r.voksel_mm)} mm, ${nf(r.sure_sn, 0)} sn`,
     r.kapsama_toplam ? `${r.kapsama_yon}/${r.kapsama_toplam} yönden tarandı` : '',
     r.takip_kaybi ? `${r.takip_kaybi} kez konum takibi koptu` : '',
+    r.piksel_toplam ? `derinlik piksellerinin %${Math.round(100 * r.piksel_kullanilan / r.piksel_toplam)}'i kullanılabildi (${r.derinlik_cozunurluk})` : '',
+    r.masa_suzgeci === true ? 'masa yüzeyi çıkarıldı' : r.masa_suzgeci === false ? 'masa algılanmadı, masa yüzeyi de ağda' : '',
     r.ana_kare ? `${r.ana_kare} ana kare telefonda saklandı` : '',
   ].filter(Boolean).join(' · ');
   return p + '. Doğruluk DOĞRULANMADI: telefon derinliği cm düzeyinde gürültülü olabilir; bilinen bir ölçüyle ölçekleyip ölçüm kontrolü yap.';
@@ -61,8 +63,8 @@ export async function openCanliTarama(api) {
     return;
   }
   pencere('Canlı 3B tarama', `<ol style="margin:0;padding-left:18px">
-      <li>Nesneyi masaya koy, iyi aydınlat. Parlak, saydam ve tek renk düz yüzeyler zor taranır.</li>
-      <li>Ekranda nesnenin üstüne dokun: tarama kutusu oraya konur (kutu boyunu alttan seç).</li>
+      <li>Nesneyi masaya koy, iyi aydınlat. Masa tek renkse altına gazete ya da desenli kâğıt koy. Parlak, saydam, beyaz ve küçük (10 cm altı) nesneler zor taranır.</li>
+      <li>Önce telefonu masanın üstünde sağa sola gezdir; "Masa algılandı" yazınca nesnenin üstüne dokun: kutu masaya oturur.</li>
       <li>Telefonu nesnenin çevresinde yavaşça gezdir; kırmızı noktalar az taranmış yerdir, yeşile dönene kadar o tarafa bak. Üstten de tara.</li>
       <li><b>Bitir</b>e bas: ağ, tarama penceresinde açılır.</li></ol>
       <div style="color:#9fb3cf;margin-top:8px;font-size:12px">Sonuç telefon derinliğiyle üretilir; ölçü hassasiyeti doğrulanmamıştır. Kesin ölçü için bilinen bir ölçüyle ölçekle, ölçüm kontrolü yap.</div>`,
