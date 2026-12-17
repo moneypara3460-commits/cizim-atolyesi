@@ -961,10 +961,11 @@ await T('Canlı 3B tarama: web sitesinde "yalnız Android uygulaması" açıklam
   await page.locator('#ct button', { hasText: 'Kapat' }).click();
   // Android eklentisi yerine: Java çekirdeğinin ürettiği gerçek füzyon ağı (sentetik derinlik kareleri, küre R 100 mm)
   const { spawnSync } = require('node:child_process');
-  if (spawnSync('javac', ['-version']).status !== 0) { console.log('      (javac yok: eklenti benzetimi atlandı)'); return; }
+  const JK = [ROOT, path.resolve(ROOT, '..')].find((k) => fs.existsSync(path.join(k, 'mobil/yerel/tarama')) && fs.existsSync(path.join(k, 'tests/java')));
+  if (!JK || spawnSync('javac', ['-version']).status !== 0) { console.log('      (javac ya da Java kaynağı yok: eklenti benzetimi atlandı)'); return; }
   const sinif = fs.mkdtempSync(path.join(OUT, 'tmp_java'));
-  const kaynak = fs.readdirSync(path.join(ROOT, 'mobil/yerel/tarama')).map((f) => path.join(ROOT, 'mobil/yerel/tarama', f));
-  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, path.join(ROOT, 'tests/java/TaramaCekirdekTest.java')]).status === 0, 'javac');
+  const kaynak = fs.readdirSync(path.join(JK, 'mobil/yerel/tarama')).map((f) => path.join(JK, 'mobil/yerel/tarama', f));
+  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, path.join(JK, 'tests/java/TaramaCekirdekTest.java')]).status === 0, 'javac');
   const ply = path.join(sinif, 'kure.ply');
   expect(spawnSync('java', ['-cp', sinif, 'com.cizimatolyesi.app.TaramaCekirdekTest', ply], { timeout: 240000 }).status === 0, 'Java çekirdek testleri');
   const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Benzetim', voksel_mm: 4, sure_sn: 30, kare_kaynasan: 36, kapsama_yon: 30, kapsama_toplam: 36, takip_kaybi: 0, ana_kare: 0, dogruluk: 'DOĞRULANMADI' };

@@ -11,7 +11,10 @@ import { spawnSync } from 'node:child_process';
 import { parseMesh } from '../scan/mesh-import.js';
 import { prepare } from '../scan/mesh-tools.js';
 
-const kok = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// Yayın derlemesi testinde testler dist/ içinden çalışır; Java kaynağı (mobil/) dağıtıma girmez, depo kökünde aranır
+const kok = [path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..')]
+  .find((k) => fs.existsSync(path.join(k, 'mobil/yerel/tarama'))) || null;
+if (!kok) { console.log('atlandı: mobil/yerel/tarama yok (yayın derlemesi)'); process.exit(0); }
 const jv = spawnSync('javac', ['-version'], { encoding: 'utf8' });
 if (jv.status !== 0) { console.log('atlandı: javac yok'); process.exit(0); }
 
