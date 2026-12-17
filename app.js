@@ -72,6 +72,7 @@ import { createFemUI } from './fem-ui.js?v=20261204a';
 import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261217d';
 import { openCanliTarama } from './scan/canli-tarama.js?v=20261217d';
 import { openParcaTarama, openMalzemeAnalizi } from './scan/parca-tarama.js?v=20261217d';
+import { openLumenTarama } from './scan/lumen-tarama.js?v=20261217d';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
 import { createMekaUI } from './meka/ui.js?v=20261210a';
@@ -6770,6 +6771,7 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'parca-tarama') { openParcaTarama({ toast, saveBlob, kalibrasyonAc: () => openKalibrasyon({ toast, saveBlob }) }); return; }
   if (act === 'malzeme-analizi') { openMalzemeAnalizi({ toast }); return; }
+  if (act === 'lumen-tarama') { openLumenTarama({ toast }); return; }
   if (act === 'ai-duzenle') { aiDuzenleAc(); return; }
   if (act === 'katalog') {
     openKatalog({
@@ -7627,6 +7629,7 @@ prodCmd('tool.cetvel', 'Telefon cetveli', 'Phone ruler', ['cetvel', 'telefon cet
 prodCmd('tool.canliTarama', 'Canlı 3B tarama', 'Live 3D scan', ['canlı tarama', '3b tarama', 'arcore', 'kamerayla tara', 'derinlik tarama'], ['live scan', '3d scan', 'arcore'], () => clickAct('canli-tarama'), { tr: 'Telefonu nesnenin çevresinde gezdir: ARCore derinliğiyle gerçek zamanlı ağ (Android uygulaması)', en: 'Move the phone around the object: real-time mesh from ARCore depth (Android app)' });
 prodCmd('tool.parcaTarama', 'Parça tarama (fotoğraf)', 'Part scan (photos)', ['parça tarama', 'fotoğrafla tarama', 'fotogrametri', 'kırık parça tara'], ['part scan', 'photogrammetry'], () => clickAct('parca-tarama'), { tr: 'Dokunduğun parçayı izleyip farklı açılardan otomatik fotoğraf çeker (Android uygulaması)', en: 'Tracks the tapped part and captures photos automatically (Android app)' });
 prodCmd('tool.malzeme', 'Malzeme analizi', 'Material analysis', ['malzeme analizi', 'hangi malzeme', 'mıknatıs testi', 'yoğunluk', 'alüminyum mu çelik mi'], ['material', 'magnet test', 'density'], () => clickAct('malzeme-analizi'), { tr: 'Mıknatıs testi (telefon pusulası) + yoğunluk → olası malzeme', en: 'Magnet test + density → likely material' });
+prodCmd('tool.lumen', 'LUMEN SCAN (deneysel)', 'LUMEN SCAN (experimental)', ['lumen', 'lumen scan', 'flaşlı tarama', 'ışıklı tarama', 'optik tarama'], ['lumen scan', 'flash scan'], () => clickAct('lumen-tarama'), { tr: 'Telefon ışığını uygulama yönetir: flaşlı / flaşsız ölçüm kareleri tek akışta (Android)', en: 'App-controlled phone light: flash / no-flash frames in one stream (Android)' });
 prodCmd('tool.kalibrasyon', 'Kamera kalibrasyonu', 'Camera calibration', ['kamera kalibrasyonu', 'kalibrasyon', 'lens düzeltme', 'charuco'], ['camera calibration', 'lens calibration'], () => clickAct('kamera-kalibrasyon'), { tr: 'ChArUco tahtasıyla lens profili; fotoğraftan ölçüde bozulma düzeltmesi', en: 'Lens profile with a ChArUco board' });
 prodCmd('tool.titresim', 'Titreşim ölçümü', 'Vibration measurement', ['titreşim ölç', 'titreşim ölçümü', 'rezonans', 'rezonans avcısı'], ['vibration', 'resonance'], () => clickAct('cetvel-titresim'), { tr: 'Telefonun ivme sensörüyle doğal frekans ve devir katları (R)', en: 'Natural frequency with the phone sensor (R)' }, ['R']);
 prodCmd('tool.tirlama', 'Tırlama dinleyici', 'Chatter listener', ['tırlama', 'tırlama dinle', 'kesimi dinle'], ['chatter'], () => clickAct('cetvel-tirlama'), { tr: 'Kesim sesinden tırlama ve kararlı devirler (D)', en: 'Chatter from cutting sound (D)' }, ['D']);

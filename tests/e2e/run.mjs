@@ -954,7 +954,11 @@ await T('Çoklu tarama: örtüşen ikinci tarama (döndürülmüş + kaydırılm
 
 await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; eklenti benzetimiyle çekim sonucu paylaşılır; mıknatıs + yoğunluk → çelik / alüminyum', 'C-CanliTarama', async ({ page }) => {
   const tikla = (a) => page.evaluate((a) => { const b = document.createElement('button'); b.dataset.act = a; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, a);
-  expect(await page.locator('[data-act="parca-tarama"]').count() >= 1 && await page.locator('[data-act="malzeme-analizi"]').count() >= 1, 'menü düğmeleri');
+  expect(await page.locator('[data-act="parca-tarama"]').count() >= 1 && await page.locator('[data-act="malzeme-analizi"]').count() >= 1 && await page.locator('[data-act="lumen-tarama"]').count() >= 1, 'menü düğmeleri');
+  await tikla('lumen-tarama');
+  await page.waitForSelector('#ct');
+  expect(/yalnız Çizim Atölyesi Android uygulamasında/.test(await page.locator('#ct').innerText()), 'LUMEN web açıklaması');
+  await page.locator('#ct button', { hasText: 'Kapat' }).click();
   await tikla('parca-tarama');
   await page.waitForSelector('#ct');
   expect(/yalnız Çizim Atölyesi Android uygulamasında/.test(await page.locator('#ct').innerText()), 'web açıklaması');
@@ -964,6 +968,7 @@ await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; ek
     window.__mobil = {
       arTarama: {
         fotoTara: async (o) => ({ zip: 'file:///cache/parca-tarama-x.zip', ad: 'parca-tarama-x.zip', adet: 57, boyut: 83886080, kare: o.kareMm }),
+        lumenTara: async () => ({ zip: 'file:///cache/lumen-x.zip', ad: 'lumen-x.zip', adet: 140, boyut: 31457280, ozet: '12 ışıklı ölçüm (kapalı → açık → kapalı), 3 reddedilen, 140 kare' }),
         manyetik: async (o) => (o.taban == null ? { buyukluk: 44.2, sapma: 0.4, ornek: 90 } : { buyukluk: 70, sapma: 3, enBuyukFark: 61.5, ornek: 240 }),
       },
       dosyaPaylas: async (u, a) => { window.__paylasilan = [u, a]; },
@@ -977,6 +982,11 @@ await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; ek
   expect(/80 MB/.test(await page.locator('#ct').innerText()), 'boyut');
   await page.locator('#ct button', { hasText: 'Paylaş' }).click();
   expect(JSON.stringify(await page.evaluate(() => window.__paylasilan)) === JSON.stringify(['file:///cache/parca-tarama-x.zip', 'parca-tarama-x.zip']), 'paket paylaşıldı');
+  await tikla('lumen-tarama');
+  await page.locator('#ct button', { hasText: 'Başlat' }).click();
+  await waitText(page, '#ct', /12 ışıklı ölçüm/, 10000);
+  await page.locator('#ct button', { hasText: 'Paylaş' }).click();
+  expect((await page.evaluate(() => window.__paylasilan))[1] === 'lumen-x.zip', 'LUMEN paketi paylaşıldı');
   await tikla('malzeme-analizi');
   await page.waitForSelector('#ct [data-a="taban"]');
   await page.locator('#ct [data-a="taban"]').click();
