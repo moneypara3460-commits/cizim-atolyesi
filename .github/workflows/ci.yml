@@ -120,6 +120,14 @@ jobs:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
         run: node tests/e2e/csp.mjs 2>&1 | tee reports-e2e-csp.log
         shell: bash -o pipefail {0}
+      # Kontrollü saldırı senaryoları: XSS (bütün sekmeler, proje listesi, aramalar, 2B, tekstil, ayakkabı içe aktarma)
+      # ve prototype pollution, güvenlik politikası uygulanırken
+      - name: E2E — saldırı senaryoları (XSS, prototype pollution)
+        if: always()
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
+        run: node tests/e2e/saldiri.mjs 2>&1 | tee reports-e2e-saldiri.log
+        shell: bash -o pipefail {0}
       # Kamera kalibrasyonu (OpenCV WASM, vendor/opencv): işçiye politika HTTP başlığıyla verilir (işçi sayfanın <meta>
       # politikasını devralmaz); yükleme, Python ile aynı sonuç, 'wasm-unsafe-eval' karşı denemesi, 12 MP bellek ölçümü
       - name: E2E — kalibrasyon işçisi CSP altında (OpenCV WASM)
