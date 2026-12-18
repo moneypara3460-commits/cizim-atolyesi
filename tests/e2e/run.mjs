@@ -33,13 +33,18 @@ const UI_PATH = process.env.E2E_UI === 'yeni' ? 'yeni/index.html' : undefined;
 // yeni arayüz koşusunda tekstil (ayrı sayfa) ve eski açılış seçimi (yalnız eski arayüzde var) tekrar koşulmaz
 const SKIP_YENI = UI_PATH ? ['t-tekstil', 'w-alan'] : [];
 async function app(view = DESK, empty = false) { const a = await openApp(browser, url, { ...view, path: UI_PATH, init: empty ? NO_GUIDE : NO_GUIDE_BOX }); await waitReady(a.page); return a; }
-const act = async (page, a) => { const b = page.locator(`[data-act="${a}"]:visible`).first(); if (process.env.E2E_ACTLOG) console.log("      act", a); await b.scrollIntoViewIfNeeded(); await b.click(); };
+const act = async (page, a) => {
+  // yeni arayüzde deneysel araçlar katlanır bir bölümde: görünür düğme yoksa bölümü aç
+  if (!(await page.locator(`[data-act="${a}"]:visible`).count())) await page.evaluate((x) => { for (const el of document.querySelectorAll(`[data-act="${x}"]`)) { const d = el.closest('details'); if (d) d.open = true; } }, a);
+  const b = page.locator(`[data-act="${a}"]:visible`).first(); if (process.env.E2E_ACTLOG) console.log("      act", a); await b.scrollIntoViewIfNeeded(); await b.click(); };
 const tab = async (page, k) => {
   // yeni arayüz: sekme önce alttaki / üstteki bölüm düğmesiyle açılır (Tasarım, Analiz, Üretim); telefonda panel kapalıysa açılır
   const m = await page.evaluate((k) => (window.__shell ? window.__shell.modeOf(k) : null), k);
   if (m) {
     if (!(await page.locator(`#tabs [data-act="tab-${k}"]`).isVisible())) { await page.locator(`#nav [data-mode="${m}"]`).click(); await page.waitForTimeout(150); }
-    if (await page.evaluate(() => !window.__shell.isDesk() && window.__shell.sheet === 'closed')) { await page.locator('#floats [data-ui="props"]').click(); await page.waitForTimeout(300); }
+    if (await page.evaluate(() => !window.__shell.isDesk() && window.__shell.sheet === 'closed')) { await page.locator('#lfloats [data-ui="props"]').click(); await page.waitForTimeout(300); }
+    // telefonda tasarım sekmeleri gruplu, model boşken gizli: sekmenin grubunu aç
+    if (!(await page.locator(`#tabs [data-act="tab-${k}"]`).isVisible())) { await page.evaluate((x) => window.__shell.reveal(x), k); await page.waitForTimeout(150); }
   }
   const b = page.locator(`#tabs [data-act="tab-${k}"]`); await b.scrollIntoViewIfNeeded(); await b.click(); await page.waitForTimeout(150);
 };

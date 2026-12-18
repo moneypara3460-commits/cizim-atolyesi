@@ -170,6 +170,48 @@ button.ui.tool { flex-direction: column; gap: 6px; height: 70px; background: var
 button.ui.trow, a.ui.trow { justify-content: flex-start; width: 100%; min-height: 44px; height: auto; padding: 6px 10px; gap: 12px; border-radius: 10px; font-size: 14.5px; line-height: 1.3; text-align: left; color: #dbe3ee; }
 .ui.trow svg { width: 20px; height: 20px; flex: none; color: #b8c4d6; }
 
+/* satır: kısa ad + altında gri açıklama */
+.tr-t { display: flex; flex-direction: column; min-width: 0; }
+.tr-t small { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+#tools h3 .h-not { font-weight: 400; letter-spacing: 0; text-transform: none; margin-left: 6px; color: #6b7a90; }
+.tdeney { margin-top: 6px; border: 1px dashed var(--line2); border-radius: 12px; padding: 0 4px 4px; }
+.tdeney summary { list-style: none; cursor: pointer; padding: 11px 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
+.tdeney summary::-webkit-details-marker { display: none; }
+.tdeney summary::after { content: "  ▸ aç"; letter-spacing: 0; font-weight: 400; color: #6b7a90; }
+.tdeney[open] summary::after { content: "  ▾"; }
+#menu .m-h { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
+#menu .m-alt { margin-top: auto; opacity: .85; }
+
+/* sol düzenleme çubuğu (taşı, özellikler); sağda yalnız görünüm */
+#lfloats { position: absolute; top: 54px; left: 8px; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+           border: 1px solid var(--line); border-radius: 14px; background: rgba(17, 26, 44, .92); }
+#lfloats .ui svg { width: 20px; height: 20px; }
+#lfloats #b-move.on, #lfloats #b-move[aria-pressed="true"] { color: var(--acc); }
+
+/* özellik paneli: tasarım sekmeleri telefonda gruplu (Şekil, İşlem, Yerleşim…) */
+#tgroups { display: none; }
+@media (max-width: 999px) {
+  #measure { left: 62px; right: 62px; }
+  #tipcard { left: 62px !important; }
+  #app[data-mode="tasarim"] #tgroups { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 12px 6px; }
+  #tgroups::-webkit-scrollbar { display: none; }
+  #tgroups .ui { flex: none; height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  #tgroups .ui[aria-pressed="true"] { background: var(--acc-soft); border-color: rgba(240, 164, 58, .55); color: #ffd59a; font-weight: 600; }
+  #tabs[data-mode="tasarim"] .tab.gx { display: none; }
+  #app[data-mode="tasarim"][data-empty="1"] #tgroups,
+  #app[data-mode="tasarim"][data-empty="1"] #tabs,
+  #app[data-mode="tasarim"][data-empty="1"] #tabbody,
+  #app[data-mode="tasarim"][data-empty="1"] #tabhint { display: none; }
+}
+#bos { display: none; }
+#app[data-mode="tasarim"][data-empty="1"] #bos { display: block; }
+#bos { padding: 2px 12px 0; }
+#bos p { margin: 2px 2px 10px; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+#bos .tgrid { margin-bottom: 8px; }
+#bos .bos-alt { display: flex; gap: 8px; flex-wrap: wrap; }
+#bos .bos-alt .ui { gap: 8px; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; color: #cdd6e3; }
+@media (min-width: 1000px) { #app[data-mode="tasarim"][data-empty="1"] #bos { display: none; } #lfloats { top: 12px; left: 12px; } #measure { left: 70px; } }
+
 #scrim { position: fixed; inset: 0; z-index: 35; background: rgba(3, 7, 15, .55); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
 #app.tools-open #scrim, #app.menu-open #scrim { opacity: 1; visibility: visible; transition: opacity .2s, visibility 0s; }
 
@@ -269,3 +311,4 @@ button.ui.pal-it[aria-selected="true"] { background: var(--s3); }
 @media (prefers-reduced-motion: reduce) {
   #panelwrap, #tools, #menu, #scrim, #dock { transition: none !important; }
 }
+#bos .bos-alt .ui svg { width: 18px; height: 18px; }
