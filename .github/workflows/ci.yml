@@ -112,6 +112,14 @@ jobs:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
         run: node tests/e2e/hand.mjs 2>&1 | tee reports-e2e-hand.log
         shell: bash -o pipefail {0}
+      # Motion Link (akıllı saat): SAHTE Web Bluetooth ile bağlantı, saate giden baytlar, yeniden bağlanma, simülasyon ayrımı,
+      # bilek hareketi hakemi. Gerçek saat değildir: gerçek cihaz adımları docs/MOTION-LINK.md
+      - name: E2E senaryoları — Motion Link (akıllı saat, sahte Bluetooth)
+        if: always()
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
+        run: node tests/e2e/motion-link.mjs 2>&1 | tee reports-e2e-motion-link.log
+        shell: bash -o pipefail {0}
       # Diğer uçtan uca testler test aracı için güvenlik politikasını atlar; bu adım atlamaz: eval gerçekten engelli,
       # 3B çekirdek ve gerçek el algılama yine çalışıyor, politika ihlali yok (dört sayfa)
       - name: E2E — güvenlik politikası (CSP) uygulanırken
@@ -185,6 +193,7 @@ jobs:
             reports-e2e.log
             reports-e2e-yeni.log
             reports-e2e-hand.log
+            reports-e2e-motion-link.log
             reports-e2e-csp.log
             reports-e2e-kalibrasyon-csp.log
             reports-e2e-ayakkabi.log

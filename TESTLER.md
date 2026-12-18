@@ -62,6 +62,16 @@ Sayfalar 3B kütüphanelerini depodaki `vendor/` kopyalarından yükler (12.11.2
 - "Gerçek MediaPipe" senaryosu: `vendor/` içindeki kütüphane ve modelin sayfanın güvenlik politikası altında yüklendiğini, kamera karelerini işlediğini, kapatınca serbest bırakıldığını sınar. Deneme görüntüsünde el yoktur.
 - **Sınanmayan:** gerçek kamera, gerçek el, 21 noktanın gerçek elde doğruluğu, birleştirme eşiklerinin gerçek elde uygunluğu, gerçek telefon / tablet / Windows cihazları, Safari ve Firefox. Bunlar cihazda elle denenmelidir.
 
+## Motion Link (akıllı saat) testleri: neyi sınar, neyi sınamaz
+
+- `tests/motion-link-protokol.test.mjs` (birim): gerçek CELLY T-BEAT saatinde doğrulanan üç paketin (titreşim, bildirim ayarı, MERHABA) **bayt bayt** üretilmesi; çerçeve çözme ve bölünmüş bildirimlerin birleştirilmesi; Türkçe → ASCII; MTU / tek yazma kapasitesi; yazma koruması (firmware servisi, başka özellik, doğrulanmamış komut / değer / uygulama türü, MTU aşımı reddedilir).
+- `tests/motion-link-baglanti.test.mjs` (entegrasyon, **simülasyon taşıması**): kullanıcı izni olmadan bağlanmama, uyumluluk, sıralı yazma, gelen çerçeveler, geri çekilmeli yeniden bağlanma, elle kesince durma, açılışta bağlanma kuralları; mühendislik olayı → haptik motor → saate giden baytlar; tekrar önleme, öncelik, dakika sınırı.
+- `tests/motion-link-kurallar.test.mjs` (birim + gerçek motor): dişli eşleşme uyumu; üretilebilirlik, mekanizma çarpışması, CAM, gerçek `tolHesap` tolerans zinciri ve mekatronik kart sonuçlarından olay üretimi.
+- `tests/motion-link-hareket.test.mjs` (birim): kalibrasyon, ölü bölge, One Euro süzgeci, hız sınırı, jestler, zaman aşımı; doğrulanmamış saat sensörü verisinin reddi; kontrol hakemi; sensör araştırma kaydı analizi.
+- `tests/motion-link-android.test.mjs`: Java eklentisi ile web tarafının sözleşmesi (yöntem / olay / UUID), firmware servisine yazma yolu olmaması, Play uyumluluğu (izinler, donanım zorunlu değil); sahte Capacitor eklentisiyle bağlantı yöneticisi.
+- `tests/e2e/motion-link.mjs`: Chromium + **sahte Web Bluetooth** ile gerçek arayüz: bağlanma, tarayıcıdan firmware servisinin istenmemesi, saate giden baytlar, uygulamanın gerçek "Kaydet"inden saate uyarı, kopma / yeniden bağlanma, simülasyon ayrımı, bilek hakemi, telefon görünümü.
+- **Sınanmayan:** gerçek saat, gerçek telefon Bluetooth yığını, Java eklentisinin cihazda çalışması (derlemesi Android işinde yapılır), saatin ekranında yazının görünmesi. Bunlar `docs/MOTION-LINK.md` → "Gerçek cihaz test prosedürü" ile elle denenir.
+
 ## Çıktılar
 
 `reports/` (git'e girmez): `unit.json`, `coverage.json`, `e2e.json`, `e2e-hand.json` (her senaryo: durum, süre, hata, ekran görüntüsü yolu, ⏱ ölçümler, ortam), `perf.json`, `shots/*.png` (başarısız E2E senaryolarının ekran görüntüsü).

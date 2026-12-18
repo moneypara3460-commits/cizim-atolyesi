@@ -8,6 +8,7 @@ import { SINIR_EK, ekTuru, fotoHazirla, pdfHazirla, videoHazirla, ekBloklari, ek
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
 import { yerelCevap, yerelNeden, NEDEN_BASLIK } from './cevrimdisi.js?v=20261210b';
 import { aiOnayZorunlu } from '../ai-onay.js?v=20261210b';
+import { muhendislikOlayi } from '../motion-link/olay.js?v=20261219a';
 
 const PUB_KEY = 'sb_publishable_urzQtn-1lE1-obSXF_ivQg_wZbQMRDr';
 const IZIN = 'cizim:muhendis:baglam';
@@ -246,6 +247,7 @@ export function openMuhendis(api) {
           ciz();
         },
       });
+      if (r.durum === 'bitti') muhendislikOlayi('ai_yanit', { anahtar: 'ai:' + S.konusma.length });   // Motion Link: saate "AI HAZIR"
       if (r.durum === 'sinir') S.hata = 'Soru çok uzun sürdü (çok fazla adım). Daha dar bir soru sor.';
       if (r.bitis === 'max_tokens') S.hata = 'Yanıt uzun olduğu için kesildi. "devam et" yazabilirsin.';
     } catch (e) {
@@ -270,7 +272,7 @@ export function openMuhendis(api) {
 
   const kartAyarla = (id, d) => { S.kartlar[id] = { ...S.kartlar[id], ...d }; yaz(S, ANAHTAR); ciz(false); };
   // araç katmanı kart / düğme eklemek için bu paneli kullanır
-  api.araclar.dugmeHedef = (tur, veri, kimlik) => { S.kartlar[kimlik] = { tur, veri, durum: ['oneri','hazir'].includes(tur) ? 'bekliyor' : undefined, iz: ['oneri','hazir'].includes(tur) ? api.modelIzi() : undefined }; };
+  api.araclar.dugmeHedef = (tur, veri, kimlik) => { S.kartlar[kimlik] = { tur, veri, durum: ['oneri','hazir'].includes(tur) ? 'bekliyor' : undefined, iz: ['oneri','hazir'].includes(tur) ? api.modelIzi() : undefined }; if (tur === 'oneri') muhendislikOlayi('ai_oneri', { anahtar: 'oneri:' + kimlik }); };
 
   root.addEventListener('click', async (ev) => {
     const el = ev.target.closest('[data-a]'); if (!el) return;

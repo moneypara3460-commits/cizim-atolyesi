@@ -4,6 +4,8 @@ import * as C from './cam.js?v=20261128a';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import * as GC from './gcheck.js?v=20261127d';
 import * as GK from './gozkontrol.js?v=20261127z';
+import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
+import { camSimBittiOlayi } from './motion-link/kurallar.js?v=20261219a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -103,7 +105,7 @@ export function createCamUI(api) {
     if (!S.simPlay || !S.sim) return;
     const done = C.simulate(S.R, S.sim.SG, S.sim.st, S.speed);
     const op = S.R.ops[Math.min(S.sim.st.op, S.R.ops.length - 1)]; S.sim.tool = op && op.tool;
-    if (done) { S.sim.done = true; S.simPlay = false; api.render(); }
+    if (done) { S.sim.done = true; S.simPlay = false; api.render(); const o = camSimBittiOlayi(api.name()); muhendislikOlayi(o.tur, o.veri); }
     draw();
   }
 

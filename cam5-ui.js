@@ -5,6 +5,8 @@ import { MACHINES, DEFAULT_LIN, validateMachine } from './kin.js?v=20261112u';
 import { STRATS, STRAT_LIMITS } from './cam5.js?v=20261127a';
 import { POSTS5 } from './post5.js?v=20261127m';
 import { COVERAGE } from './coll5.js?v=20261127a';
+import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
+import { cam5Olaylari } from './motion-link/kurallar.js?v=20261219a';
 
 const V = '20261127a';
 // Güvenli Kesim — değerli parça modu: güvenli mesafe en az 15 mm, kuru çalıştırma payı en az 10 mm, ilk geçişler ve riskli satırlar %50
@@ -83,6 +85,7 @@ export function createCam5UI(api) {
     try {
       S.R = await client.call('plan', { job: j }, (p) => { S.busy = p.step + ' (%' + Math.round(p.f * 100) + ')'; render(); });
       S.stale = false; S.i = 0; S.view = 'path'; draw();
+      for (const o of cam5Olaylari(S.R, api.name())) muhendislikOlayi(o.tur, o.veri);
     } catch (e) { S.err = String(e.message || e); }
     S.busy = null; render();
   }
