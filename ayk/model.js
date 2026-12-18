@@ -245,6 +245,8 @@ export function nextPieceNo(p) { return p.pieces.reduce((m, q) => Math.max(m, q.
 export function migrate(input) {
   const p = typeof input === 'string' ? JSON.parse(input) : clone(input);
   if (!p || p.kind !== KIND) throw new Error('Bu dosya bir Ayakkabı Modelhanesi projesi değil');
+  // Güvenlik: içe aktarılan dosyada nesne anahtarı olarak __proto__ / constructor / prototype kabul edilmez (tekstildeki gibi)
+  (function noBad(o, d = 0) { if (!o || typeof o !== 'object' || d > 40) return; for (const k of Object.keys(o)) { if (k === '__proto__' || k === 'constructor' || k === 'prototype') throw new Error('Dosyada geçersiz alan adı: ' + k); noBad(o[k], d + 1); } })(p);
   if ((p.schema || 0) > SCHEMA) throw new Error('Proje daha yeni bir sürümle kaydedilmiş (şema ' + p.schema + ')');
   const base = createProject({ ...p, id: p.id }, p.created || Date.now());
   const out = { ...base, ...p, schema: SCHEMA };

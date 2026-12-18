@@ -16,6 +16,8 @@ Adımlar
 Sonuçlar bir ölçümdür, doğruluk iddiası değildir: rapor.json yöntemi, saçılımı ve uyarıları açıkça yazar.
 """
 import argparse, json, math, os, shutil, sys, zipfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import guvenli_zip as GZ  # noqa: E402
 import numpy as np
 import cv2
 from PIL import Image, ImageOps
@@ -33,22 +35,18 @@ def hazirla(paket, cal, en_buyuk):
         kok = paket
     else:
         kok = os.path.join(cal, 'paket')
-        with zipfile.ZipFile(paket) as z:
-            for n in z.namelist():
-                if n.startswith('/') or '..' in n.split('/'):
-                    raise ValueError('güvensiz ZIP yolu: ' + n)
-            z.extractall(kok)
-    bilgi = json.load(open(os.path.join(kok, 'bilgi.json'), encoding='utf-8'))
+        GZ.cikar(paket, kok)   # yol, üye sayısı, boyut ve ZIP bombası denetimi
+    bilgi = json.load(open(GZ.yol(kok, 'bilgi.json'), encoding='utf-8'))
     resim, maske = os.path.join(cal, 'resim'), os.path.join(cal, 'maske')
     os.makedirs(resim, exist_ok=True); os.makedirs(maske, exist_ok=True)
     adlar = []
     for k in bilgi['kareler']:
-        im = ImageOps.exif_transpose(Image.open(os.path.join(kok, k['foto']))).convert('RGB')
+        im = ImageOps.exif_transpose(Image.open(GZ.yol(kok, k['foto']))).convert('RGB')
         s = min(1.0, en_buyuk / max(im.size))
         if s < 1: im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
         ad = os.path.basename(k['foto'])
         im.save(os.path.join(resim, ad), quality=95)
-        mp = os.path.join(kok, k['maske'])
+        mp = GZ.yol(kok, k['maske'])
         if os.path.exists(mp):
             m = Image.open(mp).convert('L').resize(im.size, Image.NEAREST)
             m.save(os.path.join(maske, ad + '.png'))

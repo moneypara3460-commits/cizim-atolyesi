@@ -33,12 +33,14 @@ export function parseSTL(data) {
 export function parseOBJ(text) {
   const V = [], T = [];
   for (const raw of String(text).split(/\r?\n/)) {
+    if (raw.length > 1 << 20) throw new Error('OBJ dosyasında aşırı uzun satır (bozuk ya da zararlı dosya)');   // bölmeden önce: bellek
     const line = raw.trim();
     if (line.startsWith('v ')) { const a = line.split(/\s+/); V.push(+a[1], +a[2], +a[3]); continue; }
     if (!line.startsWith('f ')) continue;
     const nv = V.length / 3;
     const idx = line.split(/\s+/).slice(1).map((tok) => { const k = parseInt(tok, 10); return k < 0 ? nv + k : k - 1; });
     if (idx.some((k) => !(k >= 0 && k < nv))) throw new Error('OBJ dosyasında geçersiz yüz: ' + line.slice(0, 60));
+    if (T.length / 9 + idx.length - 2 > MAX_IN_TRIS) throw new Error('çok fazla üçgen');
     for (let i = 1; i + 1 < idx.length; i++) {   // çokgen → yelpaze üçgenler
       for (const k of [idx[0], idx[i], idx[i + 1]]) T.push(V[3 * k], V[3 * k + 1], V[3 * k + 2]);
       if (T.length > MAX_IN_TRIS * 9) throw new Error('çok fazla üçgen');
