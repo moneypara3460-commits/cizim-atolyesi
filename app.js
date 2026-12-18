@@ -1838,7 +1838,7 @@ function renderChips() {
   const p = cur();
   $('chips').innerHTML = parts.map((q, i) =>
     `<button class="chip${q.op === 'sub' && i > 0 ? ' sub' : ''}${q.id === p.id && hasSel() ? ' on' : ''}"${q.hidden ? ' style="opacity:.45"' : ''} data-sel="${esc(q.id)}">` +
-    `${esc(partName(q, i))}${i > 0 && q.op === 'sub' ? ' (oyuk)' : ''}${q.hidden ? ' ⊘' : ''}${q.parent != null && !q.aux ? ' 🔗' : ''}${bendWarnings(q).length ? ' ⚠' : ''}</button>`).join('');
+    `${esc(partName(q, i))}${i > 0 && q.op === 'sub' && !/\(oyuk\)\s*$/i.test(partName(q, i)) ? ' (oyuk)' : ''}${q.hidden ? ' ⊘' : ''}${q.parent != null && !q.aux ? ' 🔗' : ''}${bendWarnings(q).length ? ' ⚠' : ''}</button>`).join('');
 }
 
 function renderPanel() {
