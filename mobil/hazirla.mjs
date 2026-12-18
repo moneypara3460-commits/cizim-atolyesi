@@ -86,6 +86,9 @@ function android() {
     // Parça tarama (fotoğraf): CameraX + ML Kit nesne ayırma (model Google Play hizmetlerinden kurulumda iner)
     + '        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment" />\n'
     + '        <activity android:name=".FotoTaramaActivity" android:exported="false" android:screenOrientation="portrait"'
+    + ' android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme.NoActionBar" />\n'
+    // LUMEN SCAN v0: flaş (torch) kontrollü optik veri toplama
+    + '        <activity android:name=".LumenTaramaActivity" android:exported="false" android:screenOrientation="portrait"'
     + ' android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme.NoActionBar" />\n    </application>';
   fs.writeFileSync(man, ms.replace('</application>', arEk).replace('<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />')
