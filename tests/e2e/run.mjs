@@ -4499,6 +4499,29 @@ await T('Sağlamlık: bozuk otomatik kayıt ve bozuk proje kaydı uygulamayı ç
   void before;
 }, { allowErr: [/bozuk|JSON|Unexpected/i] });   // bozuk proje artık açılmadan reddedilir: sayfa hatası beklenmez
 
+await T('Ani kapanma: son değişiklik otomatik kayıtta; uygulama arka plana atılınca bekleyen kayıt hemen yazılır; yeniden açılınca model aynen gelir', 'S-AniKapanma', async ({ page }) => {
+  await act(page, 'add-box'); await page.waitForTimeout(900);
+  const n1 = await page.evaluate(() => window.__app.parts.length);
+  expect(JSON.parse(JSON.parse(await page.evaluate(() => localStorage.getItem('cizim:auto'))).snap).parts.length === n1, 'yarım saniye sonra otomatik kayıtta');
+  // değişiklikten hemen sonra (500 ms dolmadan) arka plana atılma: kayıt beklemeden yazılmalı
+  const r = await page.evaluate(() => {
+    document.querySelector('[data-act="add-cylinder"]').click();
+    const n = window.__app.parts.length;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const k = JSON.parse(JSON.parse(localStorage.getItem('cizim:auto')).snap).parts.length;
+    delete document.visibilityState;
+    return { n, k };
+  });
+  expect(r.k === r.n && r.n === n1 + 1, 'arka plana atılınca hemen kaydedildi: ' + JSON.stringify(r));
+  // çökme: sayfa uyarısız kapanır; aynı cihazda yeniden açılınca son model gelir
+  const p2 = await page.context().newPage();
+  await p2.goto(page.url()); await waitReady(p2);
+  const n2 = await p2.evaluate(() => window.__app.parts.length);
+  await p2.close();
+  expect(n2 === r.n, 'yeniden açılınca model aynen geldi: ' + n2 + ' / ' + r.n);
+});
+
 /* ---------- performans: büyük model ---------- */
 await T('Performans: 40 parçalı model yeniden kurma süresi', 'P-Performans', async ({ page }) => {
   const t0 = Date.now(), each = [];

@@ -2290,15 +2290,22 @@ function updateToolbar() {
   $('b-redo').disabled = !hist.canRedo;
 }
 
-let saveT;
+let saveT = 0;
+function otoKaydet() {
+  saveT = 0;
+  if (muhOnizleme) { scheduleSave(); return; }   // AI önizlemesi açıkken önizlenen model kaydedilmez
+  if (window.__cizimYedekYukleme) return;   // buluttan geri yükleme sürüyor: geri gelen son çalışmanın üstüne yazılmaz
+  try { localStorage.setItem('cizim:auto', JSON.stringify({ snap: snapshotSave(), projName })); } catch (e) { /* dolu/engelli */ }
+}
 function scheduleSave() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    if (muhOnizleme) { scheduleSave(); return; }   // AI önizlemesi açıkken önizlenen model kaydedilmez
-    if (window.__cizimYedekYukleme) return;   // buluttan geri yükleme sürüyor: geri gelen son çalışmanın üstüne yazılmaz
-    try { localStorage.setItem('cizim:auto', JSON.stringify({ snap: snapshotSave(), projName })); } catch (e) { /* dolu/engelli */ }
-  }, 500);
+  saveT = setTimeout(otoKaydet, 500);
 }
+// Uygulama arka plana atılınca / kapanırken bekleyen kayıt hemen yazılır: son yarım saniyedeki değişiklik kaybolmasın
+// (telefonda uygulama arka plandayken sistem onu haber vermeden kapatabilir).
+const bekleyenKayit = () => { if (saveT) { clearTimeout(saveT); otoKaydet(); } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') bekleyenKayit(); });
+window.addEventListener('pagehide', bekleyenKayit);
 
 /* ================= Parametrik model: değişkenler, denklemler, geri sarma ================= */
 // bağlanabilir alanlar: [etiket, anahtar, tür] — Ölçü sekmesindekiler + konum + dönüş
