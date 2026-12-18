@@ -1973,6 +1973,9 @@ await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince 
   await page.waitForFunction(() => window.__app.parts.length > 300 && window.__app.lastClean, null, { timeout: 240000 });
   await page.waitForTimeout(800);
   const ilk = await page.evaluate(() => ({ n: window.__app.fircaKurulan(), v: window.__app.lastClean.attributes.position.count }));
+  // derinlik çözünürlüğü (telefonda 16 bit): kamera modelin dışındayken yakın kesme düzlemi modele yakın olmalı
+  const yk = await page.evaluate(() => { const A = window.__app; return { near: A.camera.near, d: A.camera.position.distanceTo(A.controls.target) }; });
+  expect(yk.near > yk.d / 40, 'yakın kesme düzlemi çok yakın (yansıma telefonda kırık çıkar): ' + JSON.stringify(yk));
   // ön hazırlık (sunum gölgelendiricileri): çizim görünüşünün ayarları aynen kalır
   const on = await page.evaluate(() => window.__app.sunumIsit());
   expect(on.tm === 0 && on.sh === false && on.env === false && !on.g, 'ön hazırlık görünüşü değiştirdi: ' + JSON.stringify(on));

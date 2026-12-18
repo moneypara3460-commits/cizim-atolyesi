@@ -266,6 +266,19 @@ gridMesh.renderOrder = -1;
 gridMesh.layers.set(1);
 scene.add(gridMesh);
 
+// Yakın kesme düzlemi: kamera modelin (ve zemindeki yansımasının) dışındaysa modele kadar ileri alınır.
+// Telefonlarda derinlik tamponu çoğu zaman 16 bit; yakın düzlem çok yakınken (uzaklık/400) derinlik çözünürlüğü
+// santimetrelere düşüyor, yansıma ve iç içe yüzler kırık kırık / delik delik görünüyordu.
+const _yk = new THREE.Vector3();
+function yakinSinir() {
+  if (!zemin || !zemin.bb || !modelGroup.visible) return 0;
+  const bb = zemin.bb, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+  _yk.set((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2).applyMatrix4(modelGroup.matrixWorld);
+  const r = Math.sqrt(sx * sx / 4 + sy * sy + sz * sz / 4) * 1.5 + 1;   // model + aynası, pay ile
+  let d = (camera.position.distanceTo(_yk) - r) * 0.8;
+  if (gridMesh.visible) d = Math.min(d, Math.abs(camera.position.y - gridMesh.position.y) * 0.5);   // yakındaki ızgara kesilmesin
+  return d > 0 ? d : 0;
+}
 function updateInfinite() {
   const dist = Math.max(camera.position.distanceTo(controls.target), 1);
   // ortografik taklitte (çok dar görüş açısı) ızgara, görünen alana göre ölçeklenir
@@ -282,7 +295,7 @@ function updateInfinite() {
   U.uCam.value.copy(camera.position).sub(P);
   const boy = Math.max(Math.min(dist * 25, eff * 2000), 2000);   // solma mesafesinin (10 × uzaklık) ötesine yeter
   gridMesh.scale.set(boy, 1, boy);
-  camera.near = Math.max(0.05, dist / 400);
+  camera.near = Math.max(0.05, dist / 400, yakinSinir());
   camera.far = Math.max(20000, dist * 400);
   camera.updateProjectionMatrix();
 }
