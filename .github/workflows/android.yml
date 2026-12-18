@@ -71,11 +71,16 @@ jobs:
         run: |
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           chmod +x gradlew
-          ./gradlew --no-daemon bundleRelease assembleRelease \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
-            -Pandroid.injected.signing.store.password="$KS_SIFRE" \
-            -Pandroid.injected.signing.key.alias=cizim \
-            -Pandroid.injected.signing.key.password="$KS_SIFRE"
+          # Maven deposu bazen "429 Too Many Requests" veriyor: geçici ağ hatasında en çok 3 deneme
+          for deneme in 1 2 3; do
+            ./gradlew --no-daemon bundleRelease assembleRelease \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+              -Pandroid.injected.signing.store.password="$KS_SIFRE" \
+              -Pandroid.injected.signing.key.alias=cizim \
+              -Pandroid.injected.signing.key.password="$KS_SIFRE" && break
+            [ "$deneme" = 3 ] && exit 1
+            echo "derleme başarısız (deneme $deneme), 60 sn sonra yeniden"; sleep 60
+          done
           rm -f "$RUNNER_TEMP/upload.jks"
           mkdir -p ../../cikti
           cp app/build/outputs/bundle/release/*.aab "../../cikti/cizim-atolyesi-$SURUM_ADI.aab"
