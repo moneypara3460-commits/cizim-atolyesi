@@ -288,6 +288,7 @@ jobs:
           node tests/e2e/ayk-3d.mjs
           node tests/e2e/tanitim.mjs
           node tests/e2e/csp.mjs
+          node tests/e2e/motion-link.mjs
         shell: bash -o pipefail {0}
       - name: Derlemeyi yükle (yalnız uygulama dosyaları)
         if: success() && matrix.parca == 1

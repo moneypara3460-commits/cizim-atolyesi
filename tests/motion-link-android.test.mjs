@@ -12,11 +12,15 @@ import { base64ten, hexe } from '../motion-link/protokol.js';
 
 const tests = [];
 const t = (n, f) => tests.push([n, f]);
-const JAVA = fs.readFileSync(new URL('../mobil/yerel/SaatBaglanti.java', import.meta.url), 'utf8');
+// Yayın derlemesinde (dist) mobil/ klasörü yoktur: orada Java / manifest sözleşme testleri atlanır, JS testleri çalışır.
+const JAVA_YOL = new URL('../mobil/yerel/SaatBaglanti.java', import.meta.url);
+const MOBIL = fs.existsSync(JAVA_YOL);
+const JAVA = MOBIL ? fs.readFileSync(JAVA_YOL, 'utf8') : '';
 const JS = fs.readFileSync(new URL('../motion-link/tasima-android.js', import.meta.url), 'utf8');
-const HAZIRLA = fs.readFileSync(new URL('../mobil/hazirla.mjs', import.meta.url), 'utf8');
+const HAZIRLA = MOBIL ? fs.readFileSync(new URL('../mobil/hazirla.mjs', import.meta.url), 'utf8') : '';
+const tm = (n, f) => { if (MOBIL) t(n, f); else console.log('atlandı (mobil/ bu ağaçta yok): ' + n); };
 
-t('Yöntem ve olay adları iki tarafta aynı', () => {
+tm('Yöntem ve olay adları iki tarafta aynı', () => {
   const yontemler = [...JAVA.matchAll(/@PluginMethod\s+public void (\w+)\(PluginCall/g)].map((m) => m[1]).sort();
   assert.deepEqual(yontemler, ['baglan', 'bataryaOku', 'durum', 'izinIste', 'kes', 'taraBaslat', 'taraDurdur', 'yaz']);
   const kullanilan = [...new Set([...JS.matchAll(/this\.E\.(\w+)\(/g)].map((m) => m[1]))].filter((x) => x !== 'addListener').sort();
@@ -26,7 +30,7 @@ t('Yöntem ve olay adları iki tarafta aynı', () => {
   for (const o of [...JS.matchAll(/addListener\('(\w+)'/g)].map((m) => m[1])) assert.ok(olaylar.includes(o), 'Java bu olayı yaymıyor: ' + o);
   assert.match(JAVA, /@CapacitorPlugin\(\s*name = "SaatBaglanti"/);
 });
-t('UUID\'ler sürücüyle aynı; yazma hedefi sabit; firmware servisine yazma yolu yok', () => {
+tm('UUID\'ler sürücüyle aynı; yazma hedefi sabit; firmware servisine yazma yolu yok', () => {
   const uuid = (ad) => (JAVA.match(new RegExp(ad + ' = UUID\\.fromString\\("([^"]+)"\\)')) || [])[1];
   assert.equal(uuid('NUS_SERVIS'), NUS.servis); assert.equal(uuid('NUS_YAZ'), NUS.yaz); assert.equal(uuid('NUS_DINLE'), NUS.dinle);
   assert.equal(uuid('BATARYA_SERVIS'), BATARYA.servis); assert.equal(uuid('BATARYA_SEVIYE'), BATARYA.ozellik);
@@ -47,7 +51,7 @@ t('UUID\'ler sürücüyle aynı; yazma hedefi sabit; firmware servisine yazma yo
   assert.match(JAVA, /if \(FIRMWARE_SERVIS\.equals\(s\)\) return false;/);
   assert.equal((JAVA.match(/\.writeDescriptor\(/g) || []).length, 2);
 });
-t('İzinler: Android 12+ yakın cihaz (konum için değil), Android 11- konum yalnız eski sürümlerde; donanım zorunlu değil', () => {
+tm('İzinler: Android 12+ yakın cihaz (konum için değil), Android 11- konum yalnız eski sürümlerde; donanım zorunlu değil', () => {
   assert.match(JAVA, /alias = "ble", strings = \{ Manifest\.permission\.BLUETOOTH_SCAN, Manifest\.permission\.BLUETOOTH_CONNECT \}/);
   assert.match(JAVA, /alias = "konum", strings = \{ Manifest\.permission\.ACCESS_FINE_LOCATION \}/);
   assert.match(JAVA, /Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S \? "ble" : "konum"/);
