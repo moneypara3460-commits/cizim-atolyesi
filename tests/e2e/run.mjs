@@ -1966,6 +1966,35 @@ await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redü
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
 });
 
+await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince parça geometrileri baştan kurulmaz; tek parça düzenlenince yalnız o kurulur; sunum ön hazırlığı görünüşü değiştirmez', 'V-Hiz', async ({ page }) => {
+  await act(page, 'guide');
+  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click());
+  await page.waitForFunction(() => window.__app.parts.length > 300 && window.__app.lastClean, null, { timeout: 240000 });
+  await page.waitForTimeout(800);
+  const ilk = await page.evaluate(() => ({ n: window.__app.fircaKurulan(), v: window.__app.lastClean.attributes.position.count }));
+  // ön hazırlık (sunum gölgelendiricileri): çizim görünüşünün ayarları aynen kalır
+  const on = await page.evaluate(() => window.__app.sunumIsit());
+  expect(on.tm === 0 && on.sh === false && on.env === false && !on.g, 'ön hazırlık görünüşü değiştirdi: ' + JSON.stringify(on));
+  await tab(page, 'view');
+  await act(page, 'sunum');
+  await page.waitForFunction(() => window.__app.sunum.on, null, { timeout: 60000 });
+  await page.waitForTimeout(800);
+  const sonra = await page.evaluate(() => ({ n: window.__app.fircaKurulan(), v: window.__app.lastClean.attributes.position.count }));
+  expect(sonra.n === ilk.n, 'sunumda parçalar yeniden kuruldu: ' + (sonra.n - ilk.n));
+  expect(sonra.v === ilk.v, 'model geometrisi değişti: ' + ilk.v + ' → ' + sonra.v);
+  await act(page, 'sunum'); await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => !document.body.classList.contains('sunum')), 'çizim görünümüne döndü');
+  expect(await page.evaluate(() => window.__app.fircaKurulan()) === ilk.n, 'geri dönüşte de kurulmadı');
+  // bir parçayı (ilk kutu) büyüt: yalnız o parça kurulur, model değişir
+  const once = await page.evaluate(() => window.__app.fircaKurulan());
+  const v0 = await page.evaluate(() => window.__app.lastClean.attributes.position.count);
+  await page.evaluate(() => { const p = window.__app.parts.find((q) => q.type === 'box' && !q.aux && !(q.op === 'sub')); p.w = (+p.w || 10) * 1.5; p.rx = 17; window.__app.rebuild(); });
+  await page.waitForTimeout(800);
+  const fark = (await page.evaluate(() => window.__app.fircaKurulan())) - once;
+  expect(fark === 1, 'tek parça düzenlemesinde kurulan: ' + fark);
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 0), 'model çizildi (' + v0 + ')');
+});
+
 await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);
