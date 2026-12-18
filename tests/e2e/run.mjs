@@ -1976,6 +1976,16 @@ await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince 
   // derinlik çözünürlüğü (telefonda 16 bit): kamera modelin dışındayken yakın kesme düzlemi modele yakın olmalı
   const yk = await page.evaluate(() => { const A = window.__app; return { near: A.camera.near, d: A.camera.position.distanceTo(A.controls.target) }; });
   expect(yk.near > yk.d / 40, 'yakın kesme düzlemi çok yakın (yansıma telefonda kırık çıkar): ' + JSON.stringify(yk));
+  // modelin dışındaki bir nesne (ör. montaj, ölçü, CAM yolu) kameraya yakınsa kırpılmamalı
+  const dis = await page.evaluate(async () => {
+    const A = window.__app, T = A.THREE, cam = A.camera, sc = cam.parent || A.modelMesh.parent.parent;
+    const yon = new T.Vector3(); cam.getWorldDirection(yon);
+    const m = new T.Mesh(new T.BoxGeometry(10, 10, 10), new T.MeshBasicMaterial()); m.position.copy(cam.position).addScaledVector(yon, 300); m.updateMatrixWorld();
+    let s = A.modelMesh; while (s.parent) s = s.parent; s.add(m);
+    await new Promise((r) => setTimeout(r, 600)); await new Promise((r) => requestAnimationFrame(r));
+    const near = cam.near; s.remove(m); return { near };
+  });
+  expect(dis.near < 290, 'model dışındaki yakın nesne kırpılır: ' + JSON.stringify(dis));
   // ön hazırlık (sunum gölgelendiricileri): çizim görünüşünün ayarları aynen kalır
   const on = await page.evaluate(() => window.__app.sunumIsit());
   expect(on.tm === 0 && on.sh === false && on.env === false && !on.g, 'ön hazırlık görünüşü değiştirdi: ' + JSON.stringify(on));
@@ -4488,6 +4498,29 @@ await T('Sağlamlık: bozuk otomatik kayıt ve bozuk proje kaydı uygulamayı ç
   if (has) expect(/bozuk, açılamadı/.test(await page.evaluate(() => document.body.innerText)), 'kullanıcıya söylenir');
   void before;
 }, { allowErr: [/bozuk|JSON|Unexpected/i] });   // bozuk proje artık açılmadan reddedilir: sayfa hatası beklenmez
+
+await T('Ani kapanma: son değişiklik otomatik kayıtta; uygulama arka plana atılınca bekleyen kayıt hemen yazılır; yeniden açılınca model aynen gelir', 'S-AniKapanma', async ({ page }) => {
+  await act(page, 'add-box'); await page.waitForTimeout(900);
+  const n1 = await page.evaluate(() => window.__app.parts.length);
+  expect(JSON.parse(JSON.parse(await page.evaluate(() => localStorage.getItem('cizim:auto'))).snap).parts.length === n1, 'yarım saniye sonra otomatik kayıtta');
+  // değişiklikten hemen sonra (500 ms dolmadan) arka plana atılma: kayıt beklemeden yazılmalı
+  const r = await page.evaluate(() => {
+    document.querySelector('[data-act="add-cylinder"]').click();
+    const n = window.__app.parts.length;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const k = JSON.parse(JSON.parse(localStorage.getItem('cizim:auto')).snap).parts.length;
+    delete document.visibilityState;
+    return { n, k };
+  });
+  expect(r.k === r.n && r.n === n1 + 1, 'arka plana atılınca hemen kaydedildi: ' + JSON.stringify(r));
+  // çökme: sayfa uyarısız kapanır; aynı cihazda yeniden açılınca son model gelir
+  const p2 = await page.context().newPage();
+  await p2.goto(page.url()); await waitReady(p2);
+  const n2 = await p2.evaluate(() => window.__app.parts.length);
+  await p2.close();
+  expect(n2 === r.n, 'yeniden açılınca model aynen geldi: ' + n2 + ' / ' + r.n);
+});
 
 /* ---------- performans: büyük model ---------- */
 await T('Performans: 40 parçalı model yeniden kurma süresi', 'P-Performans', async ({ page }) => {
