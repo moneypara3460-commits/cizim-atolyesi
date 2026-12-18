@@ -152,7 +152,7 @@ export function openMuhendis(api) {
         bosalt();
         const metin = m.content.filter((b) => b.type === 'text' && !(m.meta && m.meta.not === b.text)).map((b) => b.text).join('\n');
         const vid = !!(m.meta && m.meta.video), ks = vid ? 40 : 64;
-        const foto = m.content.filter((b) => b.type === 'image').map((b) => `<img src="data:${esc(b.source.media_type)};base64,${b.source.data}" style="width:${ks}px;height:${ks}px;object-fit:cover;border-radius:6px;margin:2px">`).join('');
+        const foto = m.content.filter((b) => b.type === 'image').map((b) => `<img src="data:${esc(b.source.media_type)};base64,${esc(b.source.data)}" style="width:${ks}px;height:${ks}px;object-fit:cover;border-radius:6px;margin:2px">`).join('');
         const belge = m.content.filter((b) => b.type === 'document').map((b) => `<span class="ekc">📄 ${esc(b.title || 'PDF')}</span>`).join(' ');
         const gorunen = metin.split('\n').filter((x) => !/^\[Ek (PDF|video):/.test(x)).map((x) => x.replace(/^\[Ek video: [^\]]*\]$/, '')).join('\n')
           .replace(/^\[Kullanıcı bir (fotoğraf|PDF|video) ekledi[^\]]*\]$/gm, (x) => x.slice(1, -1));
