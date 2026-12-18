@@ -4,6 +4,7 @@
 // Gizli ayar: RTDN_SECRET (uzun rastgele metin). JWT doğrulaması kapalıdır; kimlik ?k= ile denetlenir.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { acknowledge, ACTIVE, getSubscription, toRow } from '../_shared/google.ts';
+import { jsonOku } from '../_shared/istek.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -23,8 +24,9 @@ Deno.serve(async (req) => {
 
   let note;
   try {
-    const env = await req.json();
-    note = JSON.parse(atob(env?.message?.data || ''));
+    const okunan = await jsonOku(req, 65_536);   // Pub/Sub iletisi birkaç KB; sınırsız okuma bellek saldırısına açık
+    if (!okunan.body) return new Response('ok');
+    note = JSON.parse(atob(okunan.body?.message?.data || ''));
   } catch { return new Response('ok'); }   // bozuk ileti: tekrar gönderilmesin
 
   const sn = note?.subscriptionNotification;

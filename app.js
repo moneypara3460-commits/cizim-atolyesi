@@ -6544,6 +6544,10 @@ document.addEventListener('click', (e) => {
   if (t.dataset.saydam !== undefined) { commit(); const v = Number(t.dataset.saydam); cur().saydam = v < 1 ? v : undefined; refreshAll(); return; }
   if (t.dataset.open) {
     const all = loadProjects(), pr = all[t.dataset.open];
+    // bozuk kayıt (parça listesi yok / okunamıyor): açılmaz, ekrandaki model korunur (yarım yüklenip hata vermez)
+    let gecerli = false;
+    try { const o = JSON.parse(pr && pr.data); gecerli = !!(o && typeof o === 'object' && Array.isArray(o.parts)); } catch (e) { /* bozuk */ }
+    if (pr && !gecerli) { toast('Bu proje kaydı bozuk, açılamadı. Ekrandaki model korundu.'); return; }
     if (pr) { commit(); mekaReset(); restore(pr.data); projName = t.dataset.open; closeDialog(); refreshAll(true); toast('Açıldı: ' + projName); }
     return;
   }

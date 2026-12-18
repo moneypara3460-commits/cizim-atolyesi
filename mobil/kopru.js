@@ -179,6 +179,12 @@
         });
       }).catch(function (e) { bildir('Giriş tamamlanamadı: ' + e.message); });
     } else if (h.get('access_token')) {
+      // Güvenlik: anahtar doğrudan bağlantıda gelirse yalnız bu cihazda başlatılmış bir giriş varsa kabul edilir. Yoksa
+      // herhangi bir site / uygulama "com.cizimatolyesi.app://giris#access_token=<kendi hesabı>" bağlantısıyla kullanıcıyı
+      // sessizce SALDIRGANIN hesabına sokabilir (oturum sabitleme): otomatik bulut yedeği projeleri saldırgana yükler.
+      var bekleyen = null;
+      try { bekleyen = localStorage.getItem(DOGRULAYICI); localStorage.removeItem(DOGRULAYICI); } catch (e) { /* yok */ }
+      if (!bekleyen) { bildir('Giriş tamamlanamadı: giriş bu cihazda başlatılmadı, tekrar dene.'); return true; }
       oturumYaz({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_at: h.get('expires_at'), expires_in: h.get('expires_in') }, hedef);
     } else {
       bildir('Giriş tamamlanamadı: ' + (h.get('error_description') || h.get('error') || 'bilinmeyen hata'));

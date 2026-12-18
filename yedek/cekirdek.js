@@ -205,11 +205,29 @@ export async function paketle(p) {
   const ham = new TextEncoder().encode(JSON.stringify(p));
   return gzVar() ? akis(ham, new CompressionStream('gzip')) : ham;
 }
-export async function paketAc(bayt) {
+// Açılmış paketin üst sınırı: 15 MB'lık sıkıştırılmış dosya açılınca gigabaytlara büyüyebilir (gzip bombası → bellek tükenir,
+// uygulama çöker). Gerçek yedeklerde JSON sıkıştırma oranı ~5–15 kat; 400 MB fazlasıyla yeter.
+export const EN_BUYUK_ACIK = 400 * 1024 * 1024;
+async function sinirliAc(bayt, enCok) {
+  const r = new Blob([bayt]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const par = []; let n = 0;
+  for (;;) {
+    const { done, value } = await r.read();
+    if (done) break;
+    n += value.length;
+    if (n > enCok) { try { await r.cancel(); } catch (e) { /* */ } throw new Error('Yedek dosyası açılınca çok büyük (bozuk ya da zararlı dosya).'); }
+    par.push(value);
+  }
+  const o = new Uint8Array(n); let k = 0;
+  for (const p of par) { o.set(p, k); k += p.length; }
+  return o;
+}
+export async function paketAc(bayt, { enCok = EN_BUYUK_ACIK } = {}) {
   let b = bayt instanceof Uint8Array ? bayt : new Uint8Array(bayt);
+  if (b.length > EN_BUYUK) throw new Error('Yedek dosyası çok büyük.');
   if (b.length > 1 && b[0] === 0x1f && b[1] === 0x8b) {
     if (!gzVar()) throw new Error('Bu cihaz sıkıştırılmış yedeği açamıyor. Uygulamayı ve Android System WebView\'i güncelle.');
-    b = await akis(b, new DecompressionStream('gzip'));
+    b = await sinirliAc(b, enCok);
   }
   let p;
   try { p = JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw new Error('Yedek dosyası okunamadı (bozuk).'); }

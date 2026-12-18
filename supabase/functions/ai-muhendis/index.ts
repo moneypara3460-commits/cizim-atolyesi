@@ -14,7 +14,8 @@
 // koruması; asıl sınır ai_muhendis_hak'taki günlük soru sayısı ve ai_butce_kontrol'deki dolar bütçesidir).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonOku, kullanici, aiHataMesaji } from '../_shared/istek.ts';
-import { SINIR, mesajlarTemizle, yanitTemizle, bolumOku, sistemFor, araclarFor, seviyeSec, eskiyiKisalt, onbellekli, maliyet, soruBaslangici, MODEL } from '../_shared/muhendis.ts';
+import { aiSonrasi, butceAyir, butceBirak } from '../_shared/ai-ortak.ts';
+import { SINIR, mesajlarTemizle, yanitTemizle, bolumOku, sistemFor, araclarFor, seviyeSec, eskiyiKisalt, onbellekli, soruBaslangici, MODEL } from '../_shared/muhendis.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -57,11 +58,14 @@ Deno.serve(async (req) => {
   if (le) { console.error(le); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
   if (!allowed) return json(429, { error: 'Bugünkü AI Mühendis kullanım sınırına ulaşıldı, yarın tekrar dene.' });
 
-  // günlük dolar bütçesi (kişi ve herkes): kredi bir kişinin ya da bir günün yüzünden bitmesin
-  const { data: butce, error: be } = await admin.rpc('ai_butce_kontrol', { p_uid: uid, p_kisi_usd: hak.sinirsiz ? 1e6 : sayi(Deno.env.get('AI_KISI_GUNLUK_USD'), 1.5), p_toplam_usd: sayi(Deno.env.get('AI_GUNLUK_USD'), 10) });
-  if (be) { console.error(be); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
-  if (butce === 'kisi') return json(429, { error: 'Bugünkü AI Mühendis kullanım hakkın doldu, yarın tekrar dene.' });
-  if (butce === 'toplam') return json(503, { error: 'Yapay zekâ bugün yoğunluk nedeniyle dinlenmede; yarın tekrar dene.' });
+  // günlük dolar bütçesi (kişi ve herkes): kredi bir kişinin ya da bir günün yüzünden bitmesin. Yer kilitle ayrılır:
+  // aynı anda gelen istekler kontrolü birlikte geçip bütçeyi aşamaz (uçuştakiler sayılır)
+  const butce = await butceAyir(admin, uid, 'muhendis', !!hak.sinirsiz);
+  if (butce.red) {
+    if (butce.red.status === 429) return json(429, { error: 'Bugünkü AI Mühendis kullanım hakkın doldu, yarın tekrar dene.' });
+    if (butce.red.status === 503) return json(503, { error: 'Yapay zekâ bugün yoğunluk nedeniyle dinlenmede; yarın tekrar dene.' });
+    return json(butce.red.status, butce.red.body);
+  }
 
   // soruya göre model; bulunamazsa (ad değişmiş / hesapta yok) normal modele, o da yoksa uygulamanın genel modeline düşer
   const seviye = seviyeSec(mesajlar, bolum);
@@ -78,7 +82,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ model, max_tokens: 4000, system, tools: araclarFor(bolum), messages }),
         signal: AbortSignal.timeout(140_000),
       });
-    } catch (e) { console.error('ag', String(e).slice(0, 120)); return json(504, { error: 'Yapay zekâ çok uzun sürdü ya da ulaşılamadı. Tekrar dene.' }); }
+    } catch (e) { console.error('ag', String(e).slice(0, 120)); await butceBirak(admin, butce.id); return json(504, { error: 'Yapay zekâ çok uzun sürdü ya da ulaşılamadı. Tekrar dene.' }); }
     out = await r.json().catch(() => ({}));
     kullanilan = model;
     if (r.status === 404 || out?.error?.type === 'not_found_error') { console.error('model yok', model); continue; }
@@ -86,15 +90,10 @@ Deno.serve(async (req) => {
   }
   if (!r || !r.ok) {
     console.error('anthropic', r?.status, out?.error?.type, String(out?.error?.message || '').slice(0, 200));
-    if (/credit balance|billing|purchase credits/i.test(String(out?.error?.message || ''))) {
-      const { error: ge } = await admin.from('guvenlik_olaylari').insert({ tur: 'ai_bakiye_bitti', kim: 'sistem', detay: 'Anthropic bakiyesi bitti' });
-      if (ge) console.error('olay', ge.message);
-    }
+    await aiSonrasi(admin, uid, 'muhendis', kullanilan, false, out, butce.id);   // ayrılan yer bırakılır; bakiye bittiyse olay
     return json(502, { error: aiHataMesaji(r?.status || 502, out) });
   }
-  const m = maliyet(kullanilan, out.usage);
-  const { error: me } = await admin.from('ai_maliyet').insert({ uid, tur: 'muhendis', model: kullanilan, seviye, ...m });
-  if (me) console.error('maliyet', me.message);
+  await aiSonrasi(admin, uid, 'muhendis', kullanilan, true, out, butce.id, seviye);   // ayrılan satır gerçek maliyetle güncellenir
   const icerik = yanitTemizle(out.content, okunan.body.parcaKimlikleri, bolum);
   // araç sonucundan sonra boş yanıt: yapay zekâ söyleyeceğini önceki turda söyledi (ör. son araç "parçayı göster" düğmesiydi); hata değil
   const sonMesaj = mesajlar[mesajlar.length - 1];

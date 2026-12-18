@@ -88,6 +88,21 @@ test('doğrulayıcı yoksa (giriş bu cihazda başlamadı) kod kullanılmaz; sun
   assert.ok(p.bildirim.some((t) => /invalid flow state/.test(t)));
 });
 
+test('saldırı (oturum sabitleme): dışarıdan açılan #access_token bağlantısı giriş başlatılmadan oturum açmaz', async () => {
+  const o = ortam({ status: 200, body: {} });
+  assert.equal(o.m.donusuIsle(DONUS + '#access_token=SALDIRGAN&refresh_token=SR&expires_in=3600'), true);
+  await bekle();
+  assert.equal(o.depo.has('cizim:oturum'), false, 'saldırganın oturumu yazılmamalı');
+  assert.deepEqual(o.gidilen, []);
+  assert.ok(o.bildirim.some((t) => /bu cihazda başlatılmadı/.test(t)));
+  // giriş bu cihazda başlatıldıysa (doğrulayıcı var) yedek yol çalışır ve doğrulayıcı bir kez kullanılır
+  const p = ortam({ status: 200, body: {} });
+  await p.m.girisAc('/');
+  assert.equal(p.m.donusuIsle(DONUS + '#access_token=A&refresh_token=R&expires_at=2000000000'), true);
+  assert.deepEqual(JSON.parse(p.depo.get('cizim:oturum')), { access_token: 'A', refresh_token: 'R', expires_at: 2000000000 });
+  assert.equal(p.depo.has('cizim:pkce'), false);
+});
+
 test('başka adresler dönüş sayılmaz; giriş hatası Türkçe bildirilir', async () => {
   const o = ortam({ status: 200, body: {} });
   assert.equal(o.m.donusuIsle('https://kotu.site/giris?code=X'), false);

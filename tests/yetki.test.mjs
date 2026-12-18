@@ -130,18 +130,20 @@ t('Sunucu: bütün yapay zekâ fonksiyonları ücretli / deneme kapısından ve 
     const s = fs.readFileSync(path.join(dir, f, 'index.ts'), 'utf8');
     const al = s.search(/rpc\(\s*'ai_take_user'/), api = s.indexOf('api.anthropic.com');
     if (f === 'ai-muhendis') {
-      const hak = s.indexOf("rpc('ai_muhendis_hak'"), butce = s.indexOf("rpc('ai_butce_kontrol'");
-      assert.ok(hak > 0 && hak < al && butce > al && butce < api, f + ': hak → sınır → bütçe → çağrı');
-      assert.match(s, /from\('ai_maliyet'\)\.insert/);
+      const hak = s.indexOf("rpc('ai_muhendis_hak'"), butce = s.indexOf("butceAyir(admin, uid, 'muhendis'");
+      assert.ok(hak > 0 && hak < al && butce > al && butce < api, f + ': hak → sınır → bütçe (yer ayırma) → çağrı');
+      assert.ok(s.lastIndexOf('aiSonrasi(admin, uid,') > api, f + ': maliyet kaydı çağrıdan sonra');
       continue;
     }
-    const kapi = s.indexOf('aiKapisi(admin, uid)'), sonra = s.indexOf('aiSonrasi(admin, uid,');
+    const kapi = s.search(/aiKapisi\(admin, uid, '[a-z_]+'\)/), sonra = s.indexOf('aiSonrasi(admin, uid,');
     assert.ok(kapi > 0 && kapi < al, f + ': kapı ai_take_user\'dan önce (hak harcanmasın)');
     assert.ok(sonra > api, f + ': maliyet kaydı çağrıdan sonra');
-    assert.match(s, /if \(kapi\) return json\(kapi\.status, kapi\.body\);/, f);
+    assert.match(s, /if \(kapi\.red\) return json\(kapi\.red\.status, kapi\.red\.body\);/, f);
+    assert.match(s, /aiSonrasi\(admin, uid, '[a-z_]+', [^;]*, kapi\.id\);/, f + ': ayrılan bütçe satırı kapanır');
+    assert.ok((s.match(/butceBirak\(admin, kapi\.id\)/g) || []).length >= 3, f + ': çağrı yapılmazsa ayrılan yer bırakılır');
   }
   const o = fs.readFileSync(path.join(dir, '_shared/ai-ortak.ts'), 'utf8');
-  assert.match(o, /rpc\('ai_erisim'/); assert.match(o, /rpc\('ai_butce_kontrol'/); assert.match(o, /kod: 'ucretli'/);
+  assert.match(o, /rpc\('ai_erisim'/); assert.match(o, /rpc\('ai_butce_ayir'/); assert.match(o, /rpc\('ai_butce_kontrol'/); assert.match(o, /kod: 'ucretli'/);
   const sql = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261209120000_ai_erisim.sql'), 'utf8');
   assert.match(sql, /revoke all on function public\.ai_erisim\(uuid\) from public, anon, authenticated/);
   assert.match(sql, /e := public\.ai_erisim\(p_uid\)/, 'AI Mühendis hakkı aynı kuralı kullanır');

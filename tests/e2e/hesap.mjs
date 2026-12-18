@@ -60,7 +60,22 @@ async function ctxWith({ paywall = true, billing = false, view } = {}) {
   p.on('pageerror', (e) => errs.push(e.message));
   return { ctx, p, state, errs };
 }
-const login = (p, extra = '') => p.goto(url + 'hesap/' + extra + '#access_token=erisim-1&refresh_token=yenile-1&expires_in=3600&token_type=bearer');
+// Google girişi bu sekmede başlatılmış gibi (oturum sabitlemeye karşı dönüş yalnız o zaman kabul edilir), sonra dönüş
+const login = async (p, extra = '') => {
+  await p.goto(url + 'kilavuz/index.html');
+  await p.evaluate(() => sessionStorage.setItem('cizim:giris-bekliyor', String(Date.now())));
+  return p.goto(url + 'hesap/' + extra + '#access_token=erisim-1&refresh_token=yenile-1&expires_in=3600&token_type=bearer');
+};
+
+await R.test('Saldırı (oturum sabitleme): bu sekmede başlatılmamış girişte bağlantıdaki anahtar oturum açmaz, adresten silinir', async () => {
+  const { ctx, p } = await ctxWith({ paywall: true });
+  await p.goto(url + 'hesap/?bolum=makine#access_token=SALDIRGAN&refresh_token=SR&expires_in=3600&token_type=bearer');
+  await p.waitForSelector('#login:not([hidden])');
+  expect(await p.evaluate(() => localStorage.getItem('cizim:oturum')) === null, 'saldırganın oturumu yazıldı');
+  expect(!p.url().includes('access_token'), 'anahtar adreste kaldı');
+  expect(/bu sekmede başlatılmadı/.test(await p.textContent('#msg')), 'kullanıcıya söylenmeli');
+  await ctx.close();
+});
 
 await R.test('Kilit kapalıyken (varsayılan) bölümler açılır, sunucuya hiç istek gitmez', async () => {
   const { ctx, p, state } = await ctxWith({ paywall: false });

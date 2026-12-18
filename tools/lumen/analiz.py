@@ -13,6 +13,8 @@ D doğrudan derinlik DEĞİLDİR: yüzey yansıtıcılığı, ışık yönü ve 
 Kullanım: python3 -I analiz.py PAKET.zip|KLASOR CIKTI
 """
 import json, os, sys, zipfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import guvenli_zip as GZ  # noqa: E402
 import numpy as np
 import cv2
 
@@ -44,9 +46,9 @@ def isi(x, en):
 def main():
     kaynak, cikti = sys.argv[1], sys.argv[2]
     os.makedirs(cikti, exist_ok=True)
-    if os.path.isdir(kaynak): oku = lambda n: open(os.path.join(kaynak, n), 'rb').read()
-    else:
-        z = zipfile.ZipFile(kaynak); oku = z.read
+    # paket telefondan gelir: adlar ve boyutlar denetlenir (klasör dışı okuma, ZIP bombası)
+    if os.path.isdir(kaynak): oku = lambda n: open(GZ.yol(kaynak, n), 'rb').read()
+    else: oku = GZ.ac(kaynak)
     b = json.loads(oku('bilgi.json'))
     K = b['kareler']
     uclu = [(K[i], K[i + 1], K[i + 2]) for i in range(len(K) - 2)
