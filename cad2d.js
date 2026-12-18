@@ -920,7 +920,7 @@ export function openCad2D(opts = {}) {
     const dwg = /\.dwg$/i.test(f.name);
     if (f.size > 40 * 1024 * 1024) { setHint((dwg ? 'DWG' : 'DXF') + ' dosyası çok büyük (en çok 40 MB).', true); fileIn.value = ''; return; }
     // DWG: kendi okuyucumuz (AutoCAD R13 … 2018 biçimleri; 2007 yok); bloklar açılır, ölçüler AutoCAD'in kaydettiği çizimle gelir
-    const oku = dwg ? f.arrayBuffer().then((b) => import('./dwg.js?v=20261204b').then((D) => { try { return D.dwgCizim2B(b); } catch (e) { setHint(String(e.message || e), true); return null; } })) : f.text().then((txt) => parseDXF(txt));
+    const oku = dwg ? f.arrayBuffer().then((b) => import('./dwg.js?v=20261218a').then((D) => { try { return D.dwgCizim2B(b); } catch (e) { setHint(String(e.message || e), true); return null; } })) : f.text().then((txt) => parseDXF(txt));
     oku.then((r) => {
       if (!r) return;
       if (!r.ents.length) { setHint((dwg ? 'DWG' : 'DXF') + ' içinde okunabilir çizgi / daire / yay bulunamadı.', true); return; }

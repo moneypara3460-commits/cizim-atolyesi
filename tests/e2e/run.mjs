@@ -82,7 +82,8 @@ await T('2B: DWG aç (AutoCAD 2000): katman ve renk gelir, yaylı çoklu çizgi 
   await A('tab-file'); await A('f-clear'); await A('f-clear');
   const u = ornekDwg();
   await choose(page, () => A('f-open'), tmp('cizim.dwg', Buffer.from(u)));
-  await page.waitForTimeout(800);
+  // DWG okuyucu ayrı modül olarak yüklenir: yavaş makinede (derlenmiş kod, CI) 800 ms yetmeyebiliyor
+  await page.waitForFunction(() => window.__cad2d.doc.ents.length > 0, null, { timeout: 15000 }).catch(() => {});
   const r = await page.evaluate(() => ({ n: window.__cad2d.doc.ents.length, t: window.__cad2d.doc.ents.map((e) => e.t).sort().join(','), ly: window.__cad2d.doc.layers.find((l) => l.name === 'Kesim'), hint: document.querySelector('#cad').innerText }));
   expect(r.n === 8 && r.t === 'arc,arc,circle,line,line,line,line,text' && r.ly && r.ly.aci === 1, 'DWG içe aktarıldı: ' + JSON.stringify({ n: r.n, t: r.t, ly: r.ly }));
   expect(/8 varlık açıldı \(DWG AutoCAD 2000\)/.test(r.hint), 'bilgi: ' + r.hint.slice(0, 300));
