@@ -12,11 +12,23 @@ const store = {
 export const loginUrl = (returnTo) =>
   `${U}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(returnTo)}`;
 
+// Güvenlik (oturum sabitleme / giriş CSRF): dönüşteki #access_token yalnız BU SEKMEDE başlatılmış bir girişin sonucuysa
+// kabul edilir. Yoksa saldırgan kendi hesabının anahtarını içeren bir bağlantıyla kullanıcıyı sessizce kendi hesabına
+// sokabilir (sonra bulut yedeği kullanıcının projelerini saldırganın hesabına yükler).
+const BEKLEYEN = 'cizim:giris-bekliyor', BEKLEME_MS = 30 * 60 * 1000;
+export function girisBaslat() { try { sessionStorage.setItem(BEKLEYEN, String(Date.now())); } catch (e) { /* gizli sekme */ } }
+
 // Google girişinden dönüşte adres çubuğundaki #access_token=… bilgisini alır ve adresi temizler.
 export function takeSessionFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const err = h.get('error_description') || h.get('error');
   if (!h.get('access_token')) return err ? { error: err } : null;
+  let bas = 0;
+  try { bas = Number(sessionStorage.getItem(BEKLEYEN)) || 0; sessionStorage.removeItem(BEKLEYEN); } catch (e) { /* yok */ }
+  if (!(bas > 0 && Date.now() - bas < BEKLEME_MS)) {
+    history.replaceState(null, '', location.pathname + location.search);   // yabancı anahtar adreste kalmasın
+    return { error: 'giriş bu sekmede başlatılmadı, tekrar dene' };
+  }
   const s = {
     access_token: h.get('access_token'),
     refresh_token: h.get('refresh_token'),

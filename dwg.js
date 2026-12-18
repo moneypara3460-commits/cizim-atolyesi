@@ -489,7 +489,10 @@ function cizimeCevir(nes, hatalar, ver) {
   // POLYLINE_2D köşeleri: VERTEX'ler sahibi polyline olan varlıklar (entmode 0, sahip = polyline)
   const kat = (o) => katmanAd(o.katmanH);
   const varliklar = [];
+  // Güvenlik: iç içe bloklar (8 kat) paylaşılınca varlık sayısı üstel büyüyebilir (1000 ekleme × 1000 × …): toplam iş sınırlı
+  let adim = 0;
   const ekle = (o, M, katman, derin) => {
+    if (++adim > 2_000_000) throw new Error('Çizim çok büyük ya da bloklar aşırı iç içe (en çok 2 milyon varlık açılır).');
     const K = (p) => carp(M, p);
     switch (o.tur) {
       case 19: varliklar.push({ tur: 'cizgi', katman, a: K(o.a), b: K(o.b) }); break;
