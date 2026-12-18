@@ -4131,7 +4131,8 @@ await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde
   expect(await chip() === '', 'düzeltince rozet kalktı');
   // genel tolerans f → uyarı
   await page.evaluate(() => { window.__app.drawCfg.tol = 'f'; window.__app.rebuild(); });
-  await page.waitForTimeout(1500);
+  // usta gözü gecikmeli çalışır (yavaş makinede 1,5 sn yetmeyebiliyor): rozet gelene kadar bekle
+  for (let i = 0; i < 30 && !/1 uyarı/.test(await chip()); i++) await page.waitForTimeout(500);
   expect(/1 uyarı/.test(await chip()), 'tolerans f rozeti: ' + await chip());
   await page.evaluate(() => { window.__app.drawCfg.tol = 'm'; window.__app.rebuild(); });
 });
