@@ -16,3 +16,7 @@ updates:
     labels:
       - "security"
       - "github-actions"
+    groups:
+      codeql:   # init / autobuild / analyze aynı sürümde olmalı, yoksa tarama düşer
+        patterns:
+          - "github/codeql-action*"
