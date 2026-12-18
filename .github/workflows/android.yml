@@ -98,6 +98,17 @@ jobs:
           unzip -p "$a" assets/public/index.html | head -12
           unzip -l "$a" | grep -E "assets/(capacitor|native-bridge)" || true
           for f in cikti/*; do test -s "$f" || { echo "boş çıktı: $f"; exit 1; }; done
+      - name: Cihaz uyumluluğu (zorunlu donanım özellikleri)
+        run: |
+          set -eu
+          a=$(ls cikti/*.apk | head -1)
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt
+          "$AAPT" dump badging "$a" | grep -E "uses-feature|uses-implied-feature|uses-gl-es|feature-group|uses-permission" | tee ozellik.txt
+          # zorunlu (not-required olmayan) özellikler: yalnız bunlara izin var; yenisi gelirse bazı tablet / TV / araba ekranları düşer
+          zorunlu=$("$AAPT" dump badging "$a" | grep -E "^\s*uses-feature:|^\s*uses-implied-feature:" | grep -oE "name='[^']+'" | sort -u | sed "s/name='//;s/'//" || true)
+          echo "zorunlu: $zorunlu"
+          izinli=" android.hardware.faketouch android.hardware.touchscreen android.hardware.screen.portrait "
+          for f in $zorunlu; do case "$izinli" in *" $f "*) ;; *) echo "::error::Zorunlu donanım özelliği: $f (bazı cihazlar Play'de düşer; mobil/hazirla.mjs'te required=false yapın)"; exit 1;; esac; done
       - name: AAB yükle
         if: env.KS_B64 != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
