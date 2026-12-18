@@ -135,6 +135,12 @@ button.ui.search { width: 44px; height: 44px; }
         transition: opacity .18s, visibility .18s; }
 #dock .ui { flex-direction: column; gap: 4px; height: 58px; font-size: 12px; color: #cdd6e3; }
 #app:not([data-sheet="closed"]) #dock { opacity: 0; visibility: hidden; }
+#ctxbar { position: absolute; left: 10px; right: 10px; bottom: 84px; z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+#ctxbar::-webkit-scrollbar { display: none; }
+#ctxbar[hidden] { display: none; }
+#ctxbar .ui { flex: none; height: 38px; gap: 7px; padding: 0 12px 0 10px; border: 1px solid var(--line2); border-radius: 999px; background: rgba(17, 26, 44, .96); color: #dbe3ee; font-size: 13px; }
+#ctxbar .ui svg { width: 17px; height: 17px; color: var(--acc); }
+#app:not([data-sheet="closed"]) #ctxbar { display: none; }
 
 /* özellik paneli (telefonda alt panel) */
 #panelwrap { position: absolute; left: 0; right: 0; bottom: var(--nav); z-index: 8; display: flex; flex-direction: column; height: 56%;
@@ -257,7 +263,7 @@ button.ui.pal-it[aria-selected="true"] { background: var(--s3); }
   button.d-only, a.d-only, .brand.d-only { display: inline-flex !important; }
   kbd.d-only { display: inline !important; }
   .p-only { display: none !important; }
-  #app { padding-bottom: 0; grid-template-columns: 248px minmax(0, 1fr) 408px; grid-template-rows: var(--top) auto minmax(0, 1fr);
+  #app { padding-bottom: 0; grid-template-columns: 248px minmax(0, 1fr) 408px; grid-template-rows: var(--top) minmax(0, 3fr) minmax(0, 2fr);
          grid-template-areas: "top top top" "tools stage panel" "parts stage panel"; }
   #top { gap: 6px; padding: 0 12px; }
   .brand { align-items: center; gap: 10px; flex: none; }
@@ -279,11 +285,13 @@ button.ui.pal-it[aria-selected="true"] { background: var(--s3); }
   #top .ib svg { width: 19px; height: 19px; }
 
   #tools { grid-area: tools; position: static; transform: none; visibility: visible; max-height: none; overflow: visible; border-radius: 0;
-           border-top: 0; border-right: 1px solid var(--line); background: var(--bg); padding: 4px 14px 6px; transition: none; }
+           border-top: 0; border-right: 1px solid var(--line); background: var(--bg); padding: 4px 14px 6px; transition: none;
+           overflow-y: auto; min-height: 0; scrollbar-width: thin; }   /* araç listesi kendi içinde kayar: parça listesi hep görünür */
   #tools h3 { margin-top: 12px; }
   button.ui.tool { height: 62px; }
   .ui.trow { min-height: 36px !important; height: auto !important; font-size: 14px !important; }
-  #parts { grid-area: parts; position: static; pointer-events: auto; border-right: 1px solid var(--line); background: var(--bg); padding: 0 14px 14px; overflow-y: auto; min-height: 0; }
+  #parts { grid-area: parts; position: static; pointer-events: auto; border-right: 1px solid var(--line); border-top: 1px solid var(--line2); background: var(--bg); padding: 0 14px 14px; overflow-y: auto; min-height: 0; }
+  #parts h3 { position: sticky; top: 0; background: var(--bg); padding: 10px 0 6px; margin: 0 0 2px; z-index: 1; }
   #chips { flex-direction: column; gap: 2px; padding: 0; overflow: visible; white-space: normal; }
   #chips:empty { display: flex; }
   #chips:empty::after { content: "Henüz parça yok. Soldan bir şekil ekle."; font-size: 13px; color: var(--muted); padding: 4px 2px; }
@@ -312,3 +320,13 @@ button.ui.pal-it[aria-selected="true"] { background: var(--s3); }
   #panelwrap, #tools, #menu, #scrim, #dock { transition: none !important; }
 }
 #bos .bos-alt .ui svg { width: 18px; height: 18px; }
+#app[data-sheet="closed"]:has(#ctxbar:not([hidden])) #toast { bottom: 132px; }
+
+/* akıllı rehber: gösterilen düğme yanıp söner */
+.isaret { outline: 2.5px solid var(--acc) !important; outline-offset: 2px; animation: isaret 1s ease-in-out 6; }
+@keyframes isaret { 50% { outline-color: rgba(240, 164, 58, .15); box-shadow: 0 0 0 7px rgba(240, 164, 58, .22); } }
+@media (prefers-reduced-motion: reduce) { .isaret { animation: none; } }
+
+/* ustanın uyarı etiketi soldaki düzenleme çubuğunun sağında (üstüne binmez) */
+#usta-chip { left: 66px !important; }
+@media (min-width: 1000px) { #usta-chip { left: 72px !important; } }

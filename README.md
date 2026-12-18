@@ -1,6 +1,18 @@
 # Çizim Atölyesi
 
-Telefonda çalışan basit bir 3D çizim (mini CAD) uygulaması. Parçaları ölçüyle oluşturur, birleştirir, oyuk açar, 3D yazıcı için STL olarak indirirsin.
+Telefonda çalışan, bilgisayar gerektirmeyen bir **makine tasarım ve üretim hazırlık** uygulaması. Atölyede çalışan biri için yazıldı: parçayı ölçüyle çizer, montajı kurar, teknik resmini ve üretim çıktısını (STL, STEP, DXF, G-kodu, iş emri PDF) telefondan alır.
+
+Bölümler:
+- **Makine** (ana bölüm): parametrik 3B parça ve montaj, 2B çizim / DXF, sac metal, konstrüksiyon, teknik resim, hassas katı (OCCT B-Rep, STEP / IGES), dayanım ve FEA analizi, CNC freze ve torna G-kodu, kalıp, kaynak, maliyet, standart parça kataloğu ve makine elemanları, mekatronik hesaplar.
+- **Tekstil ve Moda**: teknik çizim, kalıp, örgü, beden tabloları, föy.
+- **Ayakkabı**: model, kalıp ve 3B ayakkabı modelhanesi.
+
+Çalışma biçimi: sesli komut, parmakla (kamerayla, dokunmadan) kontrol, yazıyla düzenleme ve AI Mühendis (internet ve giriş gerekir).
+
+**Doğrulama durumu (dürüst not).** Hesapların çoğu birim ve uçtan uca testlerle sınanır; bu testler yazılımın tutarlılığını gösterir, fiziksel doğruluğu değil. CNC çıktıları, analiz sonuçları ve ölçümler gerçek üretimde ayrıca doğrulanmalıdır. Aşağıdakiler **deneyseldir** ve fiziksel doğruluk iddiası taşımaz:
+- **Tarama** (Parça tarama, Canlı 3B tarama, LUMEN SCAN): veri toplama telefonda çalışır; telefondan güvenilir ölçülü 3B model henüz gerçek parçalarla doğrulanmadı. Canlı 3B tarama (ARCore derinlik) ToF sensörü olmayan telefonlarda cm düzeyinde gürültülüdür.
+- **SurfaceCraft** (serbest yüzey): sentetik testlerle sınandı; tarama hassasiyeti yerine geçmez.
+- **Tek fotoğraftan model**: yapay zekâ tahminidir, ölçü değildir.
 
 Uygulama Google Play'deki Android sürümüyle kullanılır (`mobil/`, `docs/ANDROID.md`).
 Web sitesinde yalnız tanıtım, gizlilik politikası, hesap silme ve hesap sayfası yayınlanır:
@@ -10,7 +22,9 @@ Geliştirirken uygulama yerelde `index.html` ile açılır.
 
 ## Özellikler
 
-**❓ Rehber ve örnek projeler** — üst çubuktaki ❓: ilk açılışta kendiliğinden gelir. 7 hazır örnek (L braket, flanş, menteşeli kutu, mil ve burç, sac U kanal, masa iskeleti, boru dirseği) tek dokunuşla yüklenir ve ne deneneceği ekranın üstünde yazar; ↶ Geri önceki çalışmayı geri getirir. Konu konu kısa kullanım rehberi.
+**Yardım ve örnekler** — ☰ menü → Yardım ve örnekler (ilk açılışta kendiliğinden gelir): "Nasıl yaparım?" araması, komut kılavuzu ve 10 hazır örnek (L braket, flanş, menteşeli kutu, mil ve burç, sac U kanal, masa iskeleti, boru dirseği, bantlı konveyör, yatay paketleme makinesi, plastik ekstrüder). Örnek tek dokunuşla yüklenir; ↶ Geri önceki çalışmayı getirir. Yardım konularında "Yerini ekranda göster" ilgili düğmeyi yanıp sönen çerçeveyle işaretler.
+
+**Arayüz düzeni (yeni arayüz)** — Alttaki hızlı çubuk sabittir (Kutu, Silindir, Kroki, Delik, Tümü); parça seçiliyken üstünde parçanın türüne göre araç şeridi çıkar (silindir: Ölçü ve diş, Delik, Pah / radyüs, Kanal…). Tümü listesi başlıklıdır: Şekil ekle, Çiz ve modelle, Delik, Kütüphane, Tara ve ölç, Deneysel tarama, Yapay zekâ. Solda düzenleme (Taşı, Özellikler), sağda görünüm (Sığdır, Parmakla kontrol). Telefonda özellik sekmeleri gruplu: Şekil, İşlem, Yerleşim, Montaj, Görünüm, Çıktı.
 
 
 **Şekiller ve düzenleme**

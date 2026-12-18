@@ -25,7 +25,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
 import { createMfg } from './mfg-ui.js?v=20261205c';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261210c';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261218a';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -52,7 +52,7 @@ import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261210c';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261218a';
 import { createCamUI } from './cam-ui.js?v=20261128a';
 import { createCam5UI } from './cam5-ui.js?v=20261127m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
@@ -1838,7 +1838,7 @@ function renderChips() {
   const p = cur();
   $('chips').innerHTML = parts.map((q, i) =>
     `<button class="chip${q.op === 'sub' && i > 0 ? ' sub' : ''}${q.id === p.id && hasSel() ? ' on' : ''}"${q.hidden ? ' style="opacity:.45"' : ''} data-sel="${esc(q.id)}">` +
-    `${esc(partName(q, i))}${i > 0 && q.op === 'sub' ? ' (oyuk)' : ''}${q.hidden ? ' ⊘' : ''}${q.parent != null && !q.aux ? ' 🔗' : ''}${bendWarnings(q).length ? ' ⚠' : ''}</button>`).join('');
+    `${esc(partName(q, i))}${i > 0 && q.op === 'sub' && !/\(oyuk\)\s*$/i.test(partName(q, i)) ? ' (oyuk)' : ''}${q.hidden ? ' ⊘' : ''}${q.parent != null && !q.aux ? ' 🔗' : ''}${bendWarnings(q).length ? ' ⚠' : ''}</button>`).join('');
 }
 
 function renderPanel() {
@@ -7145,25 +7145,44 @@ function yardimGit(g) {
   if (g.tab) gotoTab(g.tab);
   for (const a of g.act || []) clickAct(a);
 }
-function yardimAc(sorgu) { openYardim({ bolum: 'makine', sorgu, git: yardimGit }); }
+// yeni arayüzde "Yerini ekranda göster": düğmeyi yapmadan, nerede olduğunu işaretler (kabuk: yeni/shell.js)
+function yardimAc(sorgu) { const sh = window.__shell; openYardim({ bolum: 'makine', sorgu, git: yardimGit, goster: sh && sh.goster ? (g) => sh.goster(g) : null }); }
 function openGuide() {
   let o = $('guideov');
   if (o) o.remove();
   o = document.createElement('div');
   o.id = 'guideov';
-  o.style.cssText = 'position:fixed;inset:0;z-index:45;background:#0f172a;color:#e2e8f0;overflow-y:auto;font-family:system-ui,sans-serif;padding:10px 12px 24px';
-  o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="flex:1;font-weight:800;font-size:18px">❓ Yardım ve örnekler</div>' +
-    '<button data-g="close" style="flex:none;padding:9px 14px;background:#7f1d1d">✕ Kapat</button></div>' +
-    '<button data-g="yardim" style="display:block;width:100%;text-align:left;padding:12px;margin-bottom:10px;background:#0c4a6e;border:1px solid #0284c7;border-radius:12px;font-size:15px">🔎 <b>Nasıl yaparım?</b> — ne yapmak istediğini kendi cümlenle yaz, adım adım anlatsın</button>' +
-    `<a href="${/\/yeni\//.test(location.pathname) ? '../' : ''}kilavuz/index.html" style="display:block;text-align:left;padding:11px 12px;margin-bottom:12px;background:#1e293b;border:1px solid #334155;border-radius:12px;font-size:14.5px;color:#e2e8f0;text-decoration:none">📖 <b>Komut kılavuzu</b> — bütün komutlar, sesli komutlar ve tuşlar</a>` +
-    '<div style="font-size:13px;font-weight:800;color:#7dd3fc;margin:4px 0 6px">Hazır örnekler</div>' +
-    '<div style="font-size:13px;color:#94a3b8;margin-bottom:8px">Bir örneğe dokun: proje yüklenir ve ne deneyeceğin yazar. Önceki çalışman ↶ Geri ile geri gelir.</div>' +
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px">' +
-    EXAMPLES.map((e) => `<button data-ex="${e.key}" style="text-align:left;padding:10px;background:#1e293b;border-radius:10px;display:block;white-space:normal"><div style="font-size:15px;font-weight:800">${e.icon} ${esc(e.name)}</div><div style="font-size:11.5px;font-weight:400;color:#94a3b8;margin-top:3px">${esc(e.about)}</div></button>`).join('') +
-    '</div>' +
-    GUIDE.map((g) => `<div style="background:#111c33;border:1px solid #1e293b;border-radius:10px;padding:9px 11px;margin-bottom:8px"><div style="font-weight:800;margin-bottom:4px;color:#7dd3fc">${esc(g.t)}</div>` +
-      g.s.map((x) => `<div style="font-size:13px;line-height:1.4;margin:3px 0">• ${esc(x)}</div>`).join('') + '</div>').join('') +
-    '<div style="font-size:12px;color:#64748b;margin-top:6px">Her sekmenin altındaki gri yazı o sekmenin kısa açıklamasıdır.</div>';
+  // yeni arayüzün renk ve ölçüleriyle (değişken yoksa klasik arayüzde aynı değerler)
+  o.innerHTML = `<style>
+#guideov{position:fixed;inset:0;z-index:45;overflow-y:auto;background:var(--bg,#0a1120);color:var(--text,#e6ecf5);font-family:var(--font,system-ui,sans-serif);padding:0 14px 28px}
+#guideov .gh{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;margin:0 -14px 12px;padding:10px 8px 10px 16px;background:var(--bg,#0a1120);border-bottom:1px solid var(--line,#24304a)}
+#guideov .gh b{flex:1;font-size:17px;font-weight:600}
+#guideov .gx{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--text,#e6ecf5);font-size:20px}
+#guideov .gc{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;margin-bottom:8px;border:1px solid var(--line,#24304a);border-radius:14px;background:var(--s1,#111a2c);color:inherit;text-align:left;text-decoration:none;font:inherit}
+#guideov .gc.on{border-color:rgba(240,164,58,.55);background:var(--acc-soft,rgba(240,164,58,.15))}
+#guideov .gc i{font-style:normal;font-size:20px;width:28px;text-align:center;flex:none}
+#guideov .gc span{display:flex;flex-direction:column;min-width:0}
+#guideov .gc b{font-size:15px;font-weight:600}
+#guideov .gc small,#guideov .gs{font-size:12.5px;color:var(--muted,#9aa8bc);line-height:1.35}
+#guideov h4{margin:18px 2px 8px;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--muted,#9aa8bc)}
+#guideov .gg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#guideov .ge{display:block;padding:10px 11px;border:1px solid var(--line,#24304a);border-radius:12px;background:var(--s1,#111a2c);color:inherit;text-align:left;white-space:normal;font:inherit}
+#guideov .ge b{display:block;font-size:14px;font-weight:600}
+#guideov .ge small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:12px;color:var(--muted,#9aa8bc);line-height:1.35}
+#guideov details{margin-top:8px;border:1px solid var(--line,#24304a);border-radius:12px;background:var(--s1,#111a2c)}
+#guideov summary{padding:12px 14px;font-size:14px;font-weight:600;cursor:pointer}
+#guideov .gt{padding:0 14px 10px}
+#guideov .gt b{display:block;margin:8px 0 3px;font-size:13px;color:var(--acc,#f0a43a);font-weight:600}
+#guideov .gt div{font-size:13px;line-height:1.4;margin:2px 0;color:#cdd6e3}
+</style>` +
+    '<div class="gh"><b>Yardım ve örnekler</b><button data-g="close" class="gx" aria-label="Kapat">✕</button></div>' +
+    '<button data-g="yardim" class="gc on"><i>🔎</i><span><b>Nasıl yaparım?</b><small>Ne yapmak istediğini kendi cümlenle yaz, adım adım anlatsın</small></span></button>' +
+    `<a href="${/\/yeni\//.test(location.pathname) ? '../' : ''}kilavuz/index.html" class="gc"><i>📖</i><span><b>Komut kılavuzu</b><small>Bütün komutlar, sesli komutlar ve tuşlar</small></span></a>` +
+    '<h4>HAZIR ÖRNEKLER</h4><div class="gs" style="margin:0 2px 8px">Bir örneğe dokun: proje yüklenir, ne deneyeceğin yazar. Önceki çalışman ↶ Geri ile geri gelir.</div>' +
+    '<div class="gg">' + EXAMPLES.map((e) => `<button data-ex="${e.key}" class="ge"><b>${e.icon} ${esc(e.name)}</b><small>${esc(e.about)}</small></button>`).join('') + '</div>' +
+    '<details><summary>Kısa ipuçları</summary><div class="gt">' +
+    GUIDE.map((g) => `<b>${esc(g.t)}</b>` + g.s.map((x) => `<div>• ${esc(x)}</div>`).join('')).join('') +
+    '<div class="gs" style="margin-top:8px">Her sekmenin altındaki gri yazı o sekmenin kısa açıklamasıdır.</div></div></details>';
   o.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
