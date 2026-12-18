@@ -174,14 +174,17 @@ await T('Simüle bilek hareketi sahneyi sürükler; parmakla kontrol / dokunma a
   });
   await panelAc(page);
   await page.locator('[data-ml="hsim"]').click();
-  await page.waitForTimeout(800);
-  const e1 = await page.evaluate(() => ({ ...window.__ev }));
-  expect(e1.down >= 1 && e1.move > 5, 'bilek komutları sahneye gitmedi: ' + JSON.stringify(e1));
+  // yavaş CI makinesinde zamanlayıcılar seyrekleşir: sabit bekleme yerine olay sayısını bekle
+  const gitti = await page.waitForFunction(() => window.__ev.down >= 1 && window.__ev.move >= 5, null, { timeout: 5000 }).then(() => true, () => false);
+  expect(gitti, 'bilek komutları sahneye gitmedi: ' + JSON.stringify(await page.evaluate(() => window.__ev)));
+  // hakem testi için simülasyon uzun sürsün (düğmedeki 6 sn yavaş makinede yetmeyebilir)
+  await page.evaluate(() => window.__motionLink.simHareketBaslat(20000));
   // hakem: parmakla kontrol açık say → komut gitmemeli
   await page.evaluate(() => { window.__eskiHand = window.__hand; window.__hand = { active: true }; });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => window.__motionLink.hakem.parmakAktif, null, { timeout: 5000 });
+  await page.waitForTimeout(100);   // o anda işlenmekte olan son komut
   const e2 = await page.evaluate(() => window.__ev.move);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(600);
   expect((await page.evaluate(() => window.__ev.move)) === e2, 'parmakla kontrol açıkken bilek komutu gitti');
   await page.evaluate(() => { window.__hand = window.__eskiHand; });
   await page.locator('[data-ml="hsim"]').click();
