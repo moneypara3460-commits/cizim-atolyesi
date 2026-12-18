@@ -269,14 +269,36 @@ scene.add(gridMesh);
 // Yakın kesme düzlemi: kamera modelin (ve zemindeki yansımasının) dışındaysa modele kadar ileri alınır.
 // Telefonlarda derinlik tamponu çoğu zaman 16 bit; yakın düzlem çok yakınken (uzaklık/400) derinlik çözünürlüğü
 // santimetrelere düşüyor, yansıma ve iç içe yüzler kırık kırık / delik delik görünüyordu.
-const _yk = new THREE.Vector3();
+// Sahnedeki bütün görünür nesnelerin (model, montaj, ölçü, CAM yolu, kalıp…) kutusu 250 ms'de bir yeniden hesaplanır;
+// yansıma için kutu zemin düzleminde aynalanarak büyütülür. Kamera bu kutunun içindeyse eski davranış (uzaklık/400).
+const _yk = { kutu: new THREE.Box3(), t: -1e9, gb: new THREE.Box3() };
+const _ykAtla = new Set();
+function sahneKutusu(simdi) {
+  if (simdi - _yk.t < 250) return _yk.kutu;
+  _yk.t = simdi;
+  const K = _yk.kutu.makeEmpty(), gb = _yk.gb;
+  if (!_ykAtla.size) { _ykAtla.add(gridMesh); _ykAtla.add(golgeZemin); _ykAtla.add(zeminGrp); }
+  const gez = (o) => {
+    if (!o.visible || _ykAtla.has(o)) return;
+    const g = o.geometry;
+    if (g && (o.isMesh || o.isLine || o.isPoints || o.isSprite)) {
+      if (o.isSprite) { gb.setFromCenterAndSize(new THREE.Vector3(), o.scale).applyMatrix4(o.matrixWorld); K.union(gb); }
+      else if (o.isInstancedMesh) { o.computeBoundingBox(); if (o.boundingBox) K.union(gb.copy(o.boundingBox).applyMatrix4(o.matrixWorld)); }
+      else { if (!g.boundingBox) g.computeBoundingBox(); if (g.boundingBox && !g.boundingBox.isEmpty()) K.union(gb.copy(g.boundingBox).applyMatrix4(o.matrixWorld)); }
+    }
+    for (const c of o.children) gez(c);
+  };
+  for (const c of scene.children) gez(c);
+  if (!K.isEmpty() && zemin && zeminGrp.visible) K.min.y = Math.min(K.min.y, 2 * zemin.y - K.max.y);   // yansıma
+  return K;
+}
 function yakinSinir() {
-  if (!zemin || !zemin.bb || !modelGroup.visible) return 0;
-  const bb = zemin.bb, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
-  _yk.set((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2).applyMatrix4(modelGroup.matrixWorld);
-  const r = Math.sqrt(sx * sx / 4 + sy * sy + sz * sz / 4) * 1.5 + 1;   // model + aynası, pay ile
-  let d = (camera.position.distanceTo(_yk) - r) * 0.8;
+  const K = sahneKutusu(performance.now());
+  if (K.isEmpty() || !Number.isFinite(K.min.x) || !Number.isFinite(K.max.x)) return 0;
+  const pay = K.getSize(new THREE.Vector3()).length() * 0.05 + 1;
+  let d = (K.distanceToPoint(camera.position) - pay) * 0.8;
   if (gridMesh.visible) d = Math.min(d, Math.abs(camera.position.y - gridMesh.position.y) * 0.5);   // yakındaki ızgara kesilmesin
+  if (golgeZemin.visible) d = Math.min(d, Math.abs(camera.position.y - golgeZemin.position.y) * 0.5);   // sunum gölge zemini
   return d > 0 ? d : 0;
 }
 function updateInfinite() {

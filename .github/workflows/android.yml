@@ -105,9 +105,9 @@ jobs:
           AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt
           "$AAPT" dump badging "$a" | grep -E "uses-feature|uses-implied-feature|uses-gl-es|feature-group|uses-permission" | tee ozellik.txt
           # zorunlu (not-required olmayan) özellikler: yalnız bunlara izin var; yenisi gelirse bazı tablet / TV / araba ekranları düşer
-          zorunlu=$("$AAPT" dump badging "$a" | grep -E "^\s*uses-feature:|^\s*uses-implied-feature:" | grep -oE "name='[^']+'" | sort -u | sed "s/name='//;s/'//" || true)
+          zorunlu=$(awk -F"'" '/^[[:space:]]*(uses-feature|uses-implied-feature): name=/{print $2}' ozellik.txt | sort -u)
           echo "zorunlu: $zorunlu"
-          izinli=" android.hardware.faketouch android.hardware.touchscreen android.hardware.screen.portrait "
+          izinli=" android.hardware.faketouch "
           for f in $zorunlu; do case "$izinli" in *" $f "*) ;; *) echo "::error::Zorunlu donanım özelliği: $f (bazı cihazlar Play'de düşer; mobil/hazirla.mjs'te required=false yapın)"; exit 1;; esac; done
       - name: AAB yükle
         if: env.KS_B64 != ''

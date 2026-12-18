@@ -91,7 +91,9 @@ function android() {
     + '        <activity android:name=".LumenTaramaActivity" android:exported="false" android:screenOrientation="portrait"'
     + ' android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme.NoActionBar" />\n    </application>';
   fs.writeFileSync(man, ms.replace('</application>', arEk).replace('<uses-feature android:name="android.hardware.camera" android:required="false" />',
-    '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />')
+    '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />'
+    // tarama ekranları dikey açılır; bu "dikey ekran zorunlu" sayılmasın (yatay TV / araba ekranı / bazı tabletler Play'de düşmesin)
+    + '\n    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />')
     .replace('    </application>',
     '</application>\n    <queries>\n        <intent>\n            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />\n        </intent>\n    </queries>'));
   const pkt = path.join(AND, 'app/src/main/java/com/cizimatolyesi/app');

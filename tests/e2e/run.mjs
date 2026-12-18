@@ -1976,6 +1976,16 @@ await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince 
   // derinlik çözünürlüğü (telefonda 16 bit): kamera modelin dışındayken yakın kesme düzlemi modele yakın olmalı
   const yk = await page.evaluate(() => { const A = window.__app; return { near: A.camera.near, d: A.camera.position.distanceTo(A.controls.target) }; });
   expect(yk.near > yk.d / 40, 'yakın kesme düzlemi çok yakın (yansıma telefonda kırık çıkar): ' + JSON.stringify(yk));
+  // modelin dışındaki bir nesne (ör. montaj, ölçü, CAM yolu) kameraya yakınsa kırpılmamalı
+  const dis = await page.evaluate(async () => {
+    const A = window.__app, T = A.THREE, cam = A.camera, sc = cam.parent || A.modelMesh.parent.parent;
+    const yon = new T.Vector3(); cam.getWorldDirection(yon);
+    const m = new T.Mesh(new T.BoxGeometry(10, 10, 10), new T.MeshBasicMaterial()); m.position.copy(cam.position).addScaledVector(yon, 300); m.updateMatrixWorld();
+    let s = A.modelMesh; while (s.parent) s = s.parent; s.add(m);
+    await new Promise((r) => setTimeout(r, 600)); await new Promise((r) => requestAnimationFrame(r));
+    const near = cam.near; s.remove(m); return { near };
+  });
+  expect(dis.near < 290, 'model dışındaki yakın nesne kırpılır: ' + JSON.stringify(dis));
   // ön hazırlık (sunum gölgelendiricileri): çizim görünüşünün ayarları aynen kalır
   const on = await page.evaluate(() => window.__app.sunumIsit());
   expect(on.tm === 0 && on.sh === false && on.env === false && !on.g, 'ön hazırlık görünüşü değiştirdi: ' + JSON.stringify(on));
