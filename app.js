@@ -730,7 +730,9 @@ function sunumIsit(zorla) {
     scene.environment = sunumOrtam();
     modelMesh.material = Array.isArray(eski.mat) ? eski.mat.map(yuvadanMalzeme) : yuvadanMalzeme(eski.mat);
     modelMesh.castShadow = modelMesh.receiveShadow = true;
-    renderer.compileAsync(scene, camera).catch(() => {});   // programlar şimdi kurulur, GPU arka planda derler
+    // programlar şimdi kurulur, GPU arka planda derler. compileAsync KULLANILMAZ: hazır olmayı yoklarken malzeme bu arada
+    // değişirse (model yeniden kurulur) üç.js içinde yakalanmayan hata verir; derlemeyi başlatmak için compile yeter
+    renderer.compile(scene, camera);
   } catch (e) { sunumIsitAnahtar = ''; }
   finally {
     settings.gorunum = eski.g; renderer.toneMapping = eski.tm; renderer.shadowMap.enabled = eski.sh; light.castShadow = eski.cs;
