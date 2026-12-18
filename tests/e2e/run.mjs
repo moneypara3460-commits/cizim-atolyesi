@@ -4451,8 +4451,9 @@ await T('Sağlamlık: bozuk otomatik kayıt ve bozuk proje kaydı uygulamayı ç
   const has = await page.locator('[data-open="bozuk"]').count();
   if (has) { await page.locator('[data-open="bozuk"]').click(); await page.waitForTimeout(500); }
   expect(await chips(page) >= 1 && (await page.locator('#chips').innerText()).length > 0, 'bozuk proje açılınca model kaybolmadı');
+  if (has) expect(/bozuk, açılamadı/.test(await page.evaluate(() => document.body.innerText)), 'kullanıcıya söylenir');
   void before;
-}, { allowErr: [/bozuk|JSON|Unexpected|parts|\.map is not a function/i, /\(\.\.\.\)\] is not a function/] });   // derlenmiş kodda değişken adı kısalır (parts → t); karıştırıcı rastgele '.map'i h[_0x…(...)] yapabilir
+}, { allowErr: [/bozuk|JSON|Unexpected/i] });   // bozuk proje artık açılmadan reddedilir: sayfa hatası beklenmez
 
 /* ---------- performans: büyük model ---------- */
 await T('Performans: 40 parçalı model yeniden kurma süresi', 'P-Performans', async ({ page }) => {
