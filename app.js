@@ -212,37 +212,45 @@ scene.add(light);
 scene.add(light.target);
 
 // Sonsuz zemin ızgarası (kırmızı çizgi X, mavi çizgi Z)
+// Izgara: konumlar ızgara merkezine göre KÜÇÜK sayılarla taşınır (vLoc), çizgi deseni için merkez kayması işlemcide hücre
+// katına indirgenir (uMod). Telefon GPU'larında ara değişkenler (varying) düşük duyarlıkla taşınabiliyor; büyük dünya
+// koordinatıyla (ör. 2000 mm) çizgiler basamaklı / bantlı çıkıyordu, en çok ortografik görünüşte.
 const gridMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
-  uniforms: { uCell: { value: 10 }, uFade: { value: 1 }, uFar: { value: 1000 }, uAcik: { value: 0 } },
+  uniforms: { uCell: { value: 10 }, uFade: { value: 1 }, uFar: { value: 1000 }, uAcik: { value: 0 }, uOrg: { value: new THREE.Vector3() }, uMod: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } },
   vertexShader: `
-    varying vec3 vPos;
+    uniform vec3 uOrg;
+    varying vec3 vLoc;
     void main() {
       vec4 w = modelMatrix * vec4(position, 1.0);
-      vPos = w.xyz;
+      vLoc = w.xyz - uOrg;
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: `
-    varying vec3 vPos;
+    varying vec3 vLoc;
     uniform float uCell;
     uniform float uFade;
     uniform float uFar;
     uniform float uAcik;
+    uniform vec3 uOrg;
+    uniform vec2 uMod;
+    uniform vec3 uCam;
     float gridLine(vec2 p, float cell) {
       vec2 c = p / cell;
       vec2 g = abs(fract(c - 0.5) - 0.5) / fwidth(c);
       return 1.0 - min(min(g.x, g.y), 1.0);
     }
     void main() {
-      float minor = gridLine(vPos.xz, uCell) * uFade;
-      float major = gridLine(vPos.xz, uCell * 10.0);
-      float d = length(vPos - cameraPosition);
+      vec2 p = vLoc.xz + uMod;
+      float minor = gridLine(p, uCell) * uFade;
+      float major = gridLine(p, uCell * 10.0);
+      float d = length(vLoc - uCam);
       float fade = 1.0 - smoothstep(uFar * 0.15, uFar, d);
-      vec2 aw = fwidth(vPos.xz) * 1.5;
-      float axX = 1.0 - min(abs(vPos.z) / max(aw.y, 1e-6), 1.0);
-      float axZ = 1.0 - min(abs(vPos.x) / max(aw.x, 1e-6), 1.0);
+      vec2 aw = fwidth(vLoc.xz) * 1.5;
+      float axX = 1.0 - min(abs(vLoc.z + uOrg.z) / max(aw.y, 1e-6), 1.0);
+      float axZ = 1.0 - min(abs(vLoc.x + uOrg.x) / max(aw.x, 1e-6), 1.0);
       vec3 col = mix(vec3(0.39, 0.45, 0.55), vec3(0.36, 0.42, 0.52), uAcik);   // açık arka planda biraz koyu, daha belirgin çizgi
       float a = max(minor * mix(0.35, 0.42, uAcik), major * mix(0.7, 0.62, uAcik));
       col = mix(col, vec3(0.94, 0.27, 0.27), axX);
@@ -251,7 +259,7 @@ const gridMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, a * fade);
     }`,
 });
-const gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), gridMat);
+const gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 64, 64).rotateX(-Math.PI / 2), gridMat);
 gridMesh.scale.set(400000, 1, 400000);
 gridMesh.frustumCulled = false;
 gridMesh.renderOrder = -1;
@@ -268,6 +276,12 @@ function updateInfinite() {
   gridMat.uniforms.uFade.value = 1 - (e - k);
   gridMat.uniforms.uFar.value = dist * 10;
   gridMesh.position.set(controls.target.x, -eff * 0.0004, controls.target.z);
+  const U = gridMat.uniforms, P = gridMesh.position, buyuk = U.uCell.value * 10;
+  U.uOrg.value.copy(P);
+  U.uMod.value.set(((P.x % buyuk) + buyuk) % buyuk, ((P.z % buyuk) + buyuk) % buyuk);   // merkez kayması büyük hücre katına indirgenir
+  U.uCam.value.copy(camera.position).sub(P);
+  const boy = Math.max(Math.min(dist * 25, eff * 2000), 2000);   // solma mesafesinin (10 × uzaklık) ötesine yeter
+  gridMesh.scale.set(boy, 1, boy);
   camera.near = Math.max(0.05, dist / 400);
   camera.far = Math.max(20000, dist * 400);
   camera.updateProjectionMatrix();
