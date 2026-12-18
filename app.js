@@ -212,37 +212,45 @@ scene.add(light);
 scene.add(light.target);
 
 // Sonsuz zemin ızgarası (kırmızı çizgi X, mavi çizgi Z)
+// Izgara: konumlar ızgara merkezine göre KÜÇÜK sayılarla taşınır (vLoc), çizgi deseni için merkez kayması işlemcide hücre
+// katına indirgenir (uMod). Telefon GPU'larında ara değişkenler (varying) düşük duyarlıkla taşınabiliyor; büyük dünya
+// koordinatıyla (ör. 2000 mm) çizgiler basamaklı / bantlı çıkıyordu, en çok ortografik görünüşte.
 const gridMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
-  uniforms: { uCell: { value: 10 }, uFade: { value: 1 }, uFar: { value: 1000 }, uAcik: { value: 0 } },
+  uniforms: { uCell: { value: 10 }, uFade: { value: 1 }, uFar: { value: 1000 }, uAcik: { value: 0 }, uOrg: { value: new THREE.Vector3() }, uMod: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } },
   vertexShader: `
-    varying vec3 vPos;
+    uniform vec3 uOrg;
+    varying vec3 vLoc;
     void main() {
       vec4 w = modelMatrix * vec4(position, 1.0);
-      vPos = w.xyz;
+      vLoc = w.xyz - uOrg;
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: `
-    varying vec3 vPos;
+    varying vec3 vLoc;
     uniform float uCell;
     uniform float uFade;
     uniform float uFar;
     uniform float uAcik;
+    uniform vec3 uOrg;
+    uniform vec2 uMod;
+    uniform vec3 uCam;
     float gridLine(vec2 p, float cell) {
       vec2 c = p / cell;
       vec2 g = abs(fract(c - 0.5) - 0.5) / fwidth(c);
       return 1.0 - min(min(g.x, g.y), 1.0);
     }
     void main() {
-      float minor = gridLine(vPos.xz, uCell) * uFade;
-      float major = gridLine(vPos.xz, uCell * 10.0);
-      float d = length(vPos - cameraPosition);
+      vec2 p = vLoc.xz + uMod;
+      float minor = gridLine(p, uCell) * uFade;
+      float major = gridLine(p, uCell * 10.0);
+      float d = length(vLoc - uCam);
       float fade = 1.0 - smoothstep(uFar * 0.15, uFar, d);
-      vec2 aw = fwidth(vPos.xz) * 1.5;
-      float axX = 1.0 - min(abs(vPos.z) / max(aw.y, 1e-6), 1.0);
-      float axZ = 1.0 - min(abs(vPos.x) / max(aw.x, 1e-6), 1.0);
+      vec2 aw = fwidth(vLoc.xz) * 1.5;
+      float axX = 1.0 - min(abs(vLoc.z + uOrg.z) / max(aw.y, 1e-6), 1.0);
+      float axZ = 1.0 - min(abs(vLoc.x + uOrg.x) / max(aw.x, 1e-6), 1.0);
       vec3 col = mix(vec3(0.39, 0.45, 0.55), vec3(0.36, 0.42, 0.52), uAcik);   // açık arka planda biraz koyu, daha belirgin çizgi
       float a = max(minor * mix(0.35, 0.42, uAcik), major * mix(0.7, 0.62, uAcik));
       col = mix(col, vec3(0.94, 0.27, 0.27), axX);
@@ -251,13 +259,26 @@ const gridMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, a * fade);
     }`,
 });
-const gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), gridMat);
+const gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 64, 64).rotateX(-Math.PI / 2), gridMat);
 gridMesh.scale.set(400000, 1, 400000);
 gridMesh.frustumCulled = false;
 gridMesh.renderOrder = -1;
 gridMesh.layers.set(1);
 scene.add(gridMesh);
 
+// Yakın kesme düzlemi: kamera modelin (ve zemindeki yansımasının) dışındaysa modele kadar ileri alınır.
+// Telefonlarda derinlik tamponu çoğu zaman 16 bit; yakın düzlem çok yakınken (uzaklık/400) derinlik çözünürlüğü
+// santimetrelere düşüyor, yansıma ve iç içe yüzler kırık kırık / delik delik görünüyordu.
+const _yk = new THREE.Vector3();
+function yakinSinir() {
+  if (!zemin || !zemin.bb || !modelGroup.visible) return 0;
+  const bb = zemin.bb, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+  _yk.set((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2).applyMatrix4(modelGroup.matrixWorld);
+  const r = Math.sqrt(sx * sx / 4 + sy * sy + sz * sz / 4) * 1.5 + 1;   // model + aynası, pay ile
+  let d = (camera.position.distanceTo(_yk) - r) * 0.8;
+  if (gridMesh.visible) d = Math.min(d, Math.abs(camera.position.y - gridMesh.position.y) * 0.5);   // yakındaki ızgara kesilmesin
+  return d > 0 ? d : 0;
+}
 function updateInfinite() {
   const dist = Math.max(camera.position.distanceTo(controls.target), 1);
   // ortografik taklitte (çok dar görüş açısı) ızgara, görünen alana göre ölçeklenir
@@ -268,7 +289,13 @@ function updateInfinite() {
   gridMat.uniforms.uFade.value = 1 - (e - k);
   gridMat.uniforms.uFar.value = dist * 10;
   gridMesh.position.set(controls.target.x, -eff * 0.0004, controls.target.z);
-  camera.near = Math.max(0.05, dist / 400);
+  const U = gridMat.uniforms, P = gridMesh.position, buyuk = U.uCell.value * 10;
+  U.uOrg.value.copy(P);
+  U.uMod.value.set(((P.x % buyuk) + buyuk) % buyuk, ((P.z % buyuk) + buyuk) % buyuk);   // merkez kayması büyük hücre katına indirgenir
+  U.uCam.value.copy(camera.position).sub(P);
+  const boy = Math.max(Math.min(dist * 25, eff * 2000), 2000);   // solma mesafesinin (10 × uzaklık) ötesine yeter
+  gridMesh.scale.set(boy, 1, boy);
+  camera.near = Math.max(0.05, dist / 400, yakinSinir());
   camera.far = Math.max(20000, dist * 400);
   camera.updateProjectionMatrix();
 }
@@ -705,8 +732,43 @@ function sunumUygula() {
   selLineMat.color.set(acik ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : acik ? 0.9 : 0.95; selLineMat.needsUpdate = true;
   selMat.color.set(acik ? 0x2563eb : 0xfacc15); selMat.opacity = on ? 0.07 : acik ? 0.14 : 0.12;
   document.body.classList.toggle('sunum', on);
-  matCache.forEach((m) => m.dispose()); matCache.clear();
-  disKabukCache.forEach((m) => m.dispose()); disKabukCache.clear();
+  // malzemeler atılmaz: iki görünüşün anahtarları ayrı ('s|…'), geri dönüşte gölgelendiriciler yeniden derlenmez
+}
+// Sunum görünümüne ön hazırlık: model kurulduktan sonra boşta, sunum malzemelerinin gölgelendiricileri (telefonda en pahalı iş:
+// her biri yüzlerce ms) ve ortam ışığı arka planda hazırlanır; "Sunum görünümü"ne basınca beklemeden açılır.
+// Yalnız tarayıcı gölgelendiriciyi ana iş parçacığını bekletmeden derleyebiliyorsa (KHR_parallel_shader_compile) yapılır.
+let sunumIsitAnahtar = '', sunumIsitZaman = 0;
+function yuvadanMalzeme(m) {
+  const y = malzemeYuvasi.get(m);
+  if (y == null) return m;
+  const [color, mid, o] = y.split('|');
+  return matFor(color || '', { mat: mid || undefined, saydam: o ? Number(o.slice(1)) : undefined });
+}
+function sunumIsit(zorla) {
+  if (settings.gorunum === 'sunum' || !modelMesh || !(zorla || renderer.extensions.has('KHR_parallel_shader_compile'))) return;
+  const mats = Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material];
+  const anahtar = mats.map((m) => malzemeYuvasi.get(m) || '').sort().join(',');
+  if (anahtar === sunumIsitAnahtar) return;
+  sunumIsitAnahtar = anahtar;
+  const eski = { g: settings.gorunum, tm: renderer.toneMapping, sh: renderer.shadowMap.enabled, cs: light.castShadow, env: scene.environment, mat: modelMesh.material, mc: modelMesh.castShadow, mr: modelMesh.receiveShadow };
+  try {
+    settings.gorunum = 'sunum';
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; light.castShadow = true;
+    scene.environment = sunumOrtam();
+    modelMesh.material = Array.isArray(eski.mat) ? eski.mat.map(yuvadanMalzeme) : yuvadanMalzeme(eski.mat);
+    modelMesh.castShadow = modelMesh.receiveShadow = true;
+    // programlar şimdi kurulur, GPU arka planda derler. compileAsync KULLANILMAZ: hazır olmayı yoklarken malzeme bu arada
+    // değişirse (model yeniden kurulur) üç.js içinde yakalanmayan hata verir; derlemeyi başlatmak için compile yeter
+    renderer.compile(scene, camera);
+  } catch (e) { sunumIsitAnahtar = ''; }
+  finally {
+    settings.gorunum = eski.g; renderer.toneMapping = eski.tm; renderer.shadowMap.enabled = eski.sh; light.castShadow = eski.cs;
+    scene.environment = eski.env; modelMesh.material = eski.mat; modelMesh.castShadow = eski.mc; modelMesh.receiveShadow = eski.mr;
+  }
+}
+function sunumIsitPlanla() {
+  clearTimeout(sunumIsitZaman);
+  sunumIsitZaman = setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(sunumIsit, { timeout: 4000 }); else sunumIsit(); }, 1500);
 }
 // derinlik aralığı: modelin kamera ekseni boyunca kapladığı kalınlık (16 bit tam bunu paylaşır)
 function setDepthRange() {
@@ -1304,6 +1366,20 @@ const degerMi = (a, b) => a.min.x < b.max.x - ADA_PAY && b.min.x < a.max.x - ADA
 //   (A ∪ B ∪ C sırasız; zincir halinde büyüyen tek gövdeye her parçayı tek tek katmaktan çok daha az iş).
 // - Her ara sonuç parça verisinden çıkan bir anahtarla saklanır; bir parça değişince yalnız onun girdiği işlemler yeniden yapılır.
 let csgBellek = new Map();   // anahtar → Brush (son kurulumun ara sonuçları)
+// Parça geometrisi önbelleği: anahtar (şekli ve yeri belirleyen alanlar) → yerleştirilmiş geometri. Görünüş kipi, renk, ad,
+// seçim değişince ya da tek parça düzenlenince yüzlerce parçanın geometrisi baştan kurulmaz (644 parçalı makinede ~yarı süre).
+// Geometri değiştirilmez (CSG fırçayı yalnız okur; BVH'si de saklanır, sonraki birleştirmeler hızlanır).
+let fircaBellek = new Map(), fircaKurulan = 0;   // kurulan: önbellekte olmayıp baştan kurulan parça sayısı (e2e)
+const fircaAnahtari = (p) => { try { return ozet('F' + JSON.stringify({ ...p, id: 0, name: 0, color: 0, note: 0, mat: 0, saydam: 0, op: 0, aux: 0, gizli: 0, hidden: 0 })); } catch (e) { return null; } };
+function fircaAl(p, m, yeni) {
+  const k = fircaAnahtari(p);
+  const g = k ? yeni.get(k) || fircaBellek.get(k) : null;
+  if (g) { yeni.set(k, g); const b = new Brush(g, m); b.updateMatrixWorld(); return b; }
+  const b = makeBrush(p, m);
+  fircaKurulan++;
+  if (k) yeni.set(k, b.geometry);
+  return b;
+}
 const ozet = (str) => {   // kısa, sabit karma (cyrb53)
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
@@ -1330,7 +1406,7 @@ function buildResult(useColors) {
   const baseColor = vis[0].color;
   const brushes = [];
   const adalar = [];   // { b: Brush, kutular: [Box3] (üyelerin kutuları), bilesen: bool, a: anahtar }
-  const yeniBellek = new Map();
+  const yeniBellek = new Map(), yeniFirca = new Map();
   const yuvaMalzeme = new Map();   // bu kurulumun yuva → malzeme eşlemesi (görünüş kipi değiştiyse saklı sonuçların malzemesi yenilenir)
   const yenile = (x) => { const y = malzemeYuvasi.get(x); return (y != null && yuvaMalzeme.get(y)) || x; };
   const isle = (anahtar, yap) => {   // anahtar yoksa (veri karmaya çevrilemedi) her zaman yeniden yapılır
@@ -1394,7 +1470,7 @@ function buildResult(useColors) {
     // oyuğun açtığı yüzler: oyuğa renk verilmişse o renk (ör. sarı huninin içi), verilmemişse ilk gövdenin rengi
     const m = matFor(sub ? p.color || baseColor : p.color, sub && !p.color ? vis[0] : p);
     yuvaMalzeme.set(malzemeYuvasi.get(m), m);
-    const b = makeBrush(p, m);
+    const b = fircaAl(p, m, yeniFirca);
     brushes.push({ p, geo: b.geometry });
     const box = kutusu(b.geometry);
     let a = null;
@@ -1420,6 +1496,10 @@ function buildResult(useColors) {
   });
   bosalt();
   csgBellek = yeniBellek;
+  // artık kullanılmayan parça geometrileri bırakılır (bellek); kullanılanlar sonraki kurulumda yeniden kullanılır
+  const kalanG = new Set(yeniFirca.values());
+  for (const g of fircaBellek.values()) if (!kalanG.has(g)) g.dispose();
+  fircaBellek = yeniFirca;
   if (adalar.length === 1) return { result: adalar[0].b, brushes };
   return { result: adalarıBirlestir(adalar, useColors), brushes };
 }
@@ -1485,7 +1565,7 @@ function rebuild0(refit) {
   const moved = solveMates();
   if (tab === 'mate' && badBefore !== (mateErr > 1e-2) && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tabbody'))) setTimeout(renderPanel, 0);
   try {
-    ownedGeos.forEach((g) => g.dispose());
+    { const sakli = new Set(fircaBellek.values()); ownedGeos.forEach((g) => { if (!sakli.has(g)) g.dispose(); }); }   // önbellektekiler kalır
     ownedGeos = [];
     modelGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     modelGroup.clear();
@@ -1533,6 +1613,7 @@ function rebuild0(refit) {
     if (settings.gorunum === 'sunum') sunumGolge(clean.boundingBox);
     kapakKur(clean, materials);
     zeminKur(clean, materials);
+    sunumIsitPlanla();
     try { drawThreadLines(vis); } catch (e) { /* kozmetik diş çizilemezse model yine gösterilir */ }
 
     setMsg(rollTo != null && rollTo < parts.length ? '⏪ Geri sarıldı: ilk ' + rollTo + ' / ' + parts.length + ' adım gösteriliyor (ƒx Değişken → Geçmiş)' : '', false);
@@ -6659,7 +6740,16 @@ document.addEventListener('click', (e) => {
   if (act === 'izgara') { settings.izgara = settings.izgara !== true; sunumUygula(); afterSettings(); toast(settings.izgara ? 'Izgara açık' : 'Düz zemin'); return; }
   if (act === 'yansima') { settings.yansima = settings.yansima === false; afterSettings(); toast(settings.yansima === false ? 'Zemin yansıması kapalı' : 'Zemin yansıması açık'); return; }
   if (act === 'arka') { settings.arka = settings.arka === 'koyu' ? 'acik' : 'koyu'; sunumUygula(); rebuild(); afterSettings(); toast(settings.arka === 'koyu' ? 'Koyu arka plan' : 'Açık arka plan'); return; }
-  if (act === 'sunum') { settings.gorunum = settings.gorunum === 'sunum' ? '' : 'sunum'; sunumUygula(); rebuild(); afterSettings(); toast(settings.gorunum === 'sunum' ? 'Sunum görünümü: gölge, yansıma ve gerçek malzeme' : 'Çizim görünümü'); return; }
+  if (act === 'sunum') {
+    // dokunuş hemen karşılık görsün (telefonda ilk açılış birkaç saniye sürebilir): düğme "hazırlanıyor" der, iş bir kare sonra
+    const ac = settings.gorunum !== 'sunum';
+    t.disabled = true; t.textContent = ac ? '⏳ Sunum görünümü hazırlanıyor…' : '⏳ Çizim görünümüne dönülüyor…';
+    requestAnimationFrame(() => setTimeout(() => {
+      settings.gorunum = ac ? 'sunum' : ''; sunumUygula(); rebuild(); afterSettings();
+      toast(ac ? 'Sunum görünümü: gölge, yansıma ve gerçek malzeme' : 'Çizim görünümü');
+    }, 0));
+    return;
+  }
   if (act === 'fmode-basic' || act === 'fmode-hw' || act === 'fmode-lib' || act === 'fmode-kanal') { cp.fmode = act.slice(6); renderPanel(); return; }
   if (act === 'face-kanal') { faceKanal(); return; }
   if (act.startsWith('kn-yon-')) { cp.knYon = act.slice(7); renderPanel(); return; }
@@ -7192,7 +7282,17 @@ function openGuide() {
     if (!b) return;
     if (b.dataset.g === 'close') { o.remove(); return; }
     if (b.dataset.g === 'yardim') { o.remove(); yardimAc(); return; }
-    if (b.dataset.ex) { o.remove(); loadExample(b.dataset.ex); }
+    if (b.dataset.ex) {
+      // büyük makinede kurulum telefonda birkaç saniye sürer: önce "kuruluyor" görünsün, iş bir kare sonra başlasın (ekran donmuş sanılmasın)
+      o.remove();
+      const ad = (EXAMPLES.find((e) => e.key === b.dataset.ex) || {}).name || 'Örnek';
+      const k = document.createElement('div');
+      k.id = 'kuruluyor'; k.setAttribute('role', 'status');
+      k.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;padding:14px 18px;border-radius:14px;background:rgba(15,23,42,.94);color:#e6ecf5;border:1px solid #33415d;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)';
+      k.textContent = '⏳ ' + ad + ' kuruluyor…';
+      document.body.appendChild(k);
+      requestAnimationFrame(() => setTimeout(() => { try { loadExample(b.dataset.ex); } finally { k.remove(); } }, 0));
+    }
   });
   document.body.appendChild(o);
   try { localStorage.setItem('cizim:guideSeen', '1'); } catch (e) { /* */ }
@@ -7812,6 +7912,8 @@ window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => 
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 window.__app.ustaModel = () => ustaModel();
+window.__app.fircaKurulan = () => fircaKurulan;
+window.__app.sunumIsit = () => { sunumIsitAnahtar = ''; sunumIsit(true); return { tm: renderer.toneMapping, sh: renderer.shadowMap.enabled, g: settings.gorunum, env: !!scene.environment }; };   // e2e: ön hazırlık görünüşü değiştirmez
 window.__app.montajKipi = () => sonMontajKipi;   // e2e: çok parçalı model montaj kipinde mi (birleştirmesiz, hızlı)   // e2e: usta gözü girdisi (örnek projelerin kritik bulgusu yok mu)
 
 sunumUygula();   // açılışta arka plan / sunum ayarı uygulanır

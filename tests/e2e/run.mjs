@@ -82,7 +82,8 @@ await T('2B: DWG aç (AutoCAD 2000): katman ve renk gelir, yaylı çoklu çizgi 
   await A('tab-file'); await A('f-clear'); await A('f-clear');
   const u = ornekDwg();
   await choose(page, () => A('f-open'), tmp('cizim.dwg', Buffer.from(u)));
-  await page.waitForTimeout(800);
+  // DWG okuyucu ayrı modül olarak yüklenir: yavaş makinede (derlenmiş kod, CI) 800 ms yetmeyebiliyor
+  await page.waitForFunction(() => window.__cad2d.doc.ents.length > 0, null, { timeout: 15000 }).catch(() => {});
   const r = await page.evaluate(() => ({ n: window.__cad2d.doc.ents.length, t: window.__cad2d.doc.ents.map((e) => e.t).sort().join(','), ly: window.__cad2d.doc.layers.find((l) => l.name === 'Kesim'), hint: document.querySelector('#cad').innerText }));
   expect(r.n === 8 && r.t === 'arc,arc,circle,line,line,line,line,text' && r.ly && r.ly.aci === 1, 'DWG içe aktarıldı: ' + JSON.stringify({ n: r.n, t: r.t, ly: r.ly }));
   expect(/8 varlık açıldı \(DWG AutoCAD 2000\)/.test(r.hint), 'bilgi: ' + r.hint.slice(0, 300));
@@ -1964,6 +1965,38 @@ await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redü
   const usta = await page.evaluate(() => { const c = document.getElementById('usta-chip'); return c && c.style.display !== 'none' ? c.textContent : ''; });
   expect(!/kritik/.test(usta), 'usta gözü: ' + usta);
   expect(!a.errors.length, 'hata yok: ' + a.errors.join(' | '));
+});
+
+await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince parça geometrileri baştan kurulmaz; tek parça düzenlenince yalnız o kurulur; sunum ön hazırlığı görünüşü değiştirmez', 'V-Hiz', async ({ page }) => {
+  await act(page, 'guide');
+  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click());
+  await page.waitForFunction(() => window.__app.parts.length > 300 && window.__app.lastClean, null, { timeout: 240000 });
+  await page.waitForTimeout(800);
+  const ilk = await page.evaluate(() => ({ n: window.__app.fircaKurulan(), v: window.__app.lastClean.attributes.position.count }));
+  // derinlik çözünürlüğü (telefonda 16 bit): kamera modelin dışındayken yakın kesme düzlemi modele yakın olmalı
+  const yk = await page.evaluate(() => { const A = window.__app; return { near: A.camera.near, d: A.camera.position.distanceTo(A.controls.target) }; });
+  expect(yk.near > yk.d / 40, 'yakın kesme düzlemi çok yakın (yansıma telefonda kırık çıkar): ' + JSON.stringify(yk));
+  // ön hazırlık (sunum gölgelendiricileri): çizim görünüşünün ayarları aynen kalır
+  const on = await page.evaluate(() => window.__app.sunumIsit());
+  expect(on.tm === 0 && on.sh === false && on.env === false && !on.g, 'ön hazırlık görünüşü değiştirdi: ' + JSON.stringify(on));
+  await tab(page, 'view');
+  await act(page, 'sunum');
+  await page.waitForFunction(() => window.__app.sunum.on, null, { timeout: 60000 });
+  await page.waitForTimeout(800);
+  const sonra = await page.evaluate(() => ({ n: window.__app.fircaKurulan(), v: window.__app.lastClean.attributes.position.count }));
+  expect(sonra.n === ilk.n, 'sunumda parçalar yeniden kuruldu: ' + (sonra.n - ilk.n));
+  expect(sonra.v === ilk.v, 'model geometrisi değişti: ' + ilk.v + ' → ' + sonra.v);
+  await act(page, 'sunum'); await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => !document.body.classList.contains('sunum')), 'çizim görünümüne döndü');
+  expect(await page.evaluate(() => window.__app.fircaKurulan()) === ilk.n, 'geri dönüşte de kurulmadı');
+  // bir parçayı (ilk kutu) büyüt: yalnız o parça kurulur, model değişir
+  const once = await page.evaluate(() => window.__app.fircaKurulan());
+  const v0 = await page.evaluate(() => window.__app.lastClean.attributes.position.count);
+  await page.evaluate(() => { const p = window.__app.parts.find((q) => q.type === 'box' && !q.aux && !(q.op === 'sub')); p.w = (+p.w || 10) * 1.5; p.rx = 17; window.__app.rebuild(); });
+  await page.waitForTimeout(800);
+  const fark = (await page.evaluate(() => window.__app.fircaKurulan())) - once;
+  expect(fark === 1, 'tek parça düzenlemesinde kurulan: ' + fark);
+  expect(await page.evaluate(() => !!window.__app.lastClean && window.__app.lastClean.attributes.position.count > 0), 'model çizildi (' + v0 + ')');
 });
 
 await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
@@ -4101,7 +4134,8 @@ await T('Usta gözü: cep köşesi keskin → köşede rozet, Üretim sekmesinde
   expect(await chip() === '', 'düzeltince rozet kalktı');
   // genel tolerans f → uyarı
   await page.evaluate(() => { window.__app.drawCfg.tol = 'f'; window.__app.rebuild(); });
-  await page.waitForTimeout(1500);
+  // usta gözü gecikmeli çalışır (yavaş makinede 1,5 sn yetmeyebiliyor): rozet gelene kadar bekle
+  for (let i = 0; i < 30 && !/1 uyarı/.test(await chip()); i++) await page.waitForTimeout(500);
   expect(/1 uyarı/.test(await chip()), 'tolerans f rozeti: ' + await chip());
   await page.evaluate(() => { window.__app.drawCfg.tol = 'm'; window.__app.rebuild(); });
 });
