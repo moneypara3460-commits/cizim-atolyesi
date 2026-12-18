@@ -61,3 +61,19 @@ takıldığı için, kapalı test / inceleme süresince **tek bir davetli hesaba
 **Kaldırma (inceleme / üretime çıkış bitince):** Email sağlayıcısını kapat; davetli hesabı sil; giriş ekranındaki
 "Davetli hesapla giriş" bölümünü, `sifreyleGir`'i, `tests/mobil-davetli-giris.test.mjs`'i ve tetiği kaldır
 (yeni bir migration ile `drop trigger eposta_kaydi_yalniz_davetli on auth.users`).
+
+## Canlı 3B tarama (ARCore ham derinlik)
+
+- Yerel kod: `mobil/yerel/ArTarama.java` (Capacitor eklentisi), `mobil/yerel/ArTaramaActivity.java` (kamera ekranı),
+  `mobil/yerel/tarama/*.java` (Android'e bağlı olmayan saf Java çekirdek: TSDF füzyonu, Surface Nets ağ, kapsama, PLY).
+- `hazirla.mjs`: iki klasördeki Java dosyalarını kopyalar, yalnız `@CapacitorPlugin` sınıflarını kaydeder;
+  `com.google.ar:core:1.50.0` bağımlılığı, `com.google.ar.core = optional` (ARCore'suz telefonlara da kurulur),
+  `android.hardware.camera.ar` (required=false) ve tarama etkinliği eklenir.
+- Akış: Web (`scan/canli-tarama.js`) → `ArTarama.baslat` → etkinlik: nesneye dokun (kutu), telefonu gezdir
+  (ham derinlik 16 bit mm + güven ≥ 0,3, ≤ 1,5 m; ARCore konumu; TSDF), ekranda kaynaşmış yüzeyin gerçek noktaları
+  ağırlığa göre renkli (kırmızı az / sarı orta / yeşil yeterli), 36 yönlük kapsama şeridi; ana kareler (JPEG + konum +
+  iç parametreler) `files/canli-tarama/<zaman>/kareler/` altına. Bitir → `tarama.ply` (mm) + `rapor.json` + `kareler.json`;
+  PLY base64 ile web'e döner, mevcut tarama penceresinde açılır.
+- Testler: `node tests/tarama-cekirdek.test.mjs` (JVM; sentetik küre derinlik kareleri), e2e `C-CanliTarama`.
+  Bunlar algoritma doğruluğudur; telefon derinliğinin fiziksel hassasiyeti DEĞİLDİR (`rapor.json` → `dogruluk: DOĞRULANMADI`).
+- Fotogrametri (COLMAP) ile detay iyileştirme henüz yok: ana kareler toplanır, işlem sunucu (GPU) kararından sonra eklenecek.

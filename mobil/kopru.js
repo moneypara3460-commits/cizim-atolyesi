@@ -208,7 +208,12 @@
   // Google Play abonelikleri: hesap/billing.js bunu kullanır (mobil/yerel/Odeme.java)
   var odeme = null;
   try { odeme = C.registerPlugin ? C.registerPlugin('Odeme') : P.Odeme; } catch (e) { odeme = P.Odeme || null; }
-  window.__mobil = { girisAc: girisAc, sifreyleGir: sifreyleGir, donusuIsle: donusuIsle, odeme: odeme, guncellemeBak: guncellemeBak };
+  // Canlı 3B tarama (ARCore ham derinlik): scan/canli-tarama.js bunu kullanır (mobil/yerel/ArTarama.java)
+  var arTarama = null;
+  try { arTarama = C.registerPlugin ? C.registerPlugin('ArTarama') : P.ArTarama; } catch (e) { arTarama = P.ArTarama || null; }
+  // Uygulamanın yazdığı bir dosyayı (ör. parça tarama paketi) Android paylaşım ekranıyla gönderir
+  function dosyaPaylas(uri, ad) { return P.Share.share({ title: ad, files: [uri], dialogTitle: ad }); }
+  window.__mobil = { girisAc: girisAc, sifreyleGir: sifreyleGir, donusuIsle: donusuIsle, odeme: odeme, guncellemeBak: guncellemeBak, arTarama: arTarama, dosyaPaylas: dosyaPaylas };
 
   // ---------- Uygulama içi güncelleme (mobil/yerel/Guncelleme.java) ----------
   // Play'de yeni sürüm varsa: öncelik 4-5 → zorunlu (Play'in tam ekran güncellemesi; vazgeçilirse uygulama kullanılamaz),

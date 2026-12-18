@@ -952,6 +952,78 @@ await T('Çoklu tarama: örtüşen ikinci tarama (döndürülmüş + kaydırılm
   expect(ucgen1 > ucgen0 * 1.8, 'birleşik üçgen ' + ucgen0 + ' → ' + ucgen1);
 });
 
+await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; eklenti benzetimiyle çekim sonucu paylaşılır; mıknatıs + yoğunluk → çelik / alüminyum', 'C-CanliTarama', async ({ page }) => {
+  const tikla = (a) => page.evaluate((a) => { const b = document.createElement('button'); b.dataset.act = a; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, a);
+  expect(await page.locator('[data-act="parca-tarama"]').count() >= 1 && await page.locator('[data-act="malzeme-analizi"]').count() >= 1, 'menü düğmeleri');
+  await tikla('parca-tarama');
+  await page.waitForSelector('#ct');
+  expect(/yalnız Çizim Atölyesi Android uygulamasında/.test(await page.locator('#ct').innerText()), 'web açıklaması');
+  await page.locator('#ct button', { hasText: 'Kapat' }).click();
+  await page.evaluate(() => {
+    window.__paylasilan = null;
+    window.__mobil = {
+      arTarama: {
+        fotoTara: async (o) => ({ zip: 'file:///cache/parca-tarama-x.zip', ad: 'parca-tarama-x.zip', adet: 57, boyut: 83886080, kare: o.kareMm }),
+        manyetik: async (o) => (o.taban == null ? { buyukluk: 44.2, sapma: 0.4, ornek: 90 } : { buyukluk: 70, sapma: 3, enBuyukFark: 61.5, ornek: 240 }),
+      },
+      dosyaPaylas: async (u, a) => { window.__paylasilan = [u, a]; },
+    };
+  });
+  await tikla('parca-tarama');
+  await page.waitForSelector('#ct [data-k="kare"]');
+  await page.locator('#ct [data-k="kare"]').fill('20.05');
+  await page.locator('#ct button', { hasText: 'Kamerayı aç' }).click();
+  await waitText(page, '#ct', /57.*fotoğraf/, 10000);
+  expect(/80 MB/.test(await page.locator('#ct').innerText()), 'boyut');
+  await page.locator('#ct button', { hasText: 'Paylaş' }).click();
+  expect(JSON.stringify(await page.evaluate(() => window.__paylasilan)) === JSON.stringify(['file:///cache/parca-tarama-x.zip', 'parca-tarama-x.zip']), 'paket paylaşıldı');
+  await tikla('malzeme-analizi');
+  await page.waitForSelector('#ct [data-a="taban"]');
+  await page.locator('#ct [data-a="taban"]').click();
+  await waitText(page, '#ct [data-k="mk"]', /Taban: 44,2|Taban: 44\.2/, 10000);
+  await page.locator('#ct [data-a="parca"]').click();
+  await waitText(page, '#ct [data-k="mk"]', /Belirgin manyetik/, 10000);
+  await page.locator('#ct [data-k="g"]').fill('78.5');
+  await page.locator('#ct [data-k="v"]').fill('10');
+  await waitText(page, '#ct [data-k="sonuc"]', /1\. Çelik/, 10000);
+  await page.locator('#ct button', { hasText: 'Kapat' }).click();
+  await page.evaluate(() => { delete window.__mobil; });
+});
+
+await T('Canlı 3B tarama: web sitesinde "yalnız Android uygulaması" açıklaması + dosyadan içe aktarma; Android eklentisinin döndürdüğü ARCore füzyon ağı (Java çekirdeği, sentetik küre) tarama penceresinde DOĞRULANMADI notuyla açılır', 'C-CanliTarama', async ({ page }) => {
+  const tikla = () => page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'canli-tarama'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+  expect(await page.locator('[data-act="canli-tarama"]').count() >= 1, 'menüde "Canlı 3B tarama" düğmesi var');
+  await tikla();
+  await page.waitForSelector('#ct');
+  expect(/yalnız Çizim Atölyesi Android uygulamasında/.test(await page.locator('#ct').innerText()), 'web açıklaması');
+  expect(await page.locator('#ct button', { hasText: 'Dosyadan içe aktar' }).count() === 1, 'içe aktar düğmesi');
+  await page.locator('#ct button', { hasText: 'Kapat' }).click();
+  // Android eklentisi yerine: Java çekirdeğinin ürettiği gerçek füzyon ağı (sentetik derinlik kareleri, küre R 100 mm)
+  const { spawnSync } = require('node:child_process');
+  const JK = [ROOT, path.resolve(ROOT, '..')].find((k) => fs.existsSync(path.join(k, 'mobil/yerel/tarama')) && fs.existsSync(path.join(k, 'tests/java')));
+  if (!JK || spawnSync('javac', ['-version']).status !== 0) { console.log('      (javac ya da Java kaynağı yok: eklenti benzetimi atlandı)'); return; }
+  const sinif = fs.mkdtempSync(path.join(OUT, 'tmp_java'));
+  const kaynak = fs.readdirSync(path.join(JK, 'mobil/yerel/tarama')).map((f) => path.join(JK, 'mobil/yerel/tarama', f));
+  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, path.join(JK, 'tests/java/TaramaCekirdekTest.java')]).status === 0, 'javac');
+  const ply = path.join(sinif, 'kure.ply');
+  expect(spawnSync('java', ['-cp', sinif, 'com.cizimatolyesi.app.TaramaCekirdekTest', ply], { timeout: 240000 }).status === 0, 'Java çekirdek testleri');
+  const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Benzetim', voksel_mm: 4, sure_sn: 30, kare_kaynasan: 36, kapsama_yon: 30, kapsama_toplam: 36, takip_kaybi: 0, ana_kare: 0, dogruluk: 'DOĞRULANMADI' };
+  await page.evaluate(([b64, r]) => {
+    window.__mobil = { arTarama: { durum: async () => ({ destek: true, arcore: 'SUPPORTED_INSTALLED' }), baslat: async () => ({ ply: b64, rapor: JSON.stringify(r) }) } };
+  }, [fs.readFileSync(ply).toString('base64'), rapor]);
+  await tikla();
+  await page.waitForSelector('#ct');
+  await page.locator('#ct button', { hasText: 'Kamerayı aç' }).click();
+  await waitText(page, '#sc-info', /Boyut:/, 60000);
+  const bilgi = await page.locator('#sc-info').innerText();
+  expect(/canli-tarama\.ply/.test(bilgi) && /36 derinlik karesi kaynaştı/.test(bilgi) && /DOĞRULANMADI/.test(bilgi), 'bilgi: ' + bilgi);
+  const boy = (/Boyut:\s*([\d,]+) × ([\d,]+) × ([\d,]+)/.exec(bilgi) || []).slice(1).map((x) => Number(x.replace(',', '.')));
+  expect(boy.length === 3 && boy.every((v) => Math.abs(v - 200) < 4), 'küre çapı ≈ 200 mm: ' + boy.join(' × '));
+  await page.evaluate(() => { delete window.__mobil; });
+  await page.locator('#sc [data-a="close"]').click();
+  fs.rmSync(sinif, { recursive: true, force: true });
+});
+
 await T('Tarama içe aktarma: STL borudan düzenlenebilir CAD (Boru Ø50/Ø40), eğik takoz kesit krokisi, serbest şekil ağ olarak, bozuk dosya açık hata', 'C-Tarama', async ({ page }) => {
   const c0 = await chips(page);
   await choose(page, () => act(page, 'scan-import'), tmp('boru.stl', stlText(tubeTris(50, 40, 100))));
