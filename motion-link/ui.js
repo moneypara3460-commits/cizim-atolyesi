@@ -114,9 +114,10 @@ function cizTarama() {
 function cizTest() {
   const B = M.aktif, on = B.bagli;
   const kap = B.mesajKapasitesi;
-  $('ml-test').innerHTML = `<b>Doğrulanmış komutlar</b><div class="ml-not">Gerçek saatte denenmiş iki komut: titreşim (3 kez) ve WhatsApp bildirimi olarak kısa yazı.</div>
-    <div class="ml-btns"><button type="button" data-ml="titret"${on ? '' : ' disabled'}>📳 Titreşim testi</button></div>
-    <div class="ml-mesaj"><input id="ml-metin" type="text" maxlength="200" placeholder="Saate yazı (en çok ${kap} karakter)" ${on ? '' : 'disabled'}><button type="button" data-ml="mesaj"${on ? '' : ' disabled'}>Gönder</button></div>
+  const sim = M.sim;
+  $('ml-test').innerHTML = `<b>Doğrulanmış komutlar</b>${sim ? '<div class="ml-not kotu"><b>SİMÜLASYON AÇIK:</b> bu düğmeler gerçek saate hiçbir şey göndermez. Saatle denemek için yukarıdan "Simülasyondan çık", sonra "Saati bul".</div>' : ''}<div class="ml-not">Gerçek saatte denenmiş iki komut: titreşim (3 kez) ve WhatsApp bildirimi olarak kısa yazı.</div>
+    <div class="ml-btns"><button type="button" data-ml="titret"${on ? '' : ' disabled'}>📳 ${sim ? 'Titreşim (simülasyon)' : 'Titreşim testi'}</button></div>
+    <div class="ml-mesaj"><input id="ml-metin" type="text" maxlength="200" placeholder="Saate yazı (en çok ${kap} karakter)" ${on ? '' : 'disabled'}><button type="button" data-ml="mesaj"${on ? '' : ' disabled'}>${sim ? 'Simülasyona gönder' : 'Gönder'}</button></div>
     <div class="ml-not" id="ml-onizleme">Türkçe harfler ASCII karşılığına, metin büyük harfe çevrilir (yalnız bu biçim saatte doğrulandı).</div>`;
 }
 
@@ -230,8 +231,8 @@ panel.addEventListener('click', async (e) => {
     else if (a === 'sim-ac') { await M.simulasyon(true); ciz(); }
     else if (a === 'sim-kapat') { await M.simulasyon(false); ciz(); }
     else if (a === 'sim-kop') M.aktif.tasima.kopar('Simülasyon: saat menzil dışına çıktı');
-    else if (a === 'titret') { await M.aktif.titret(); toast(M.sim ? 'Simülasyon: titreşim paketi gönderildi' : 'Titreşim gönderildi'); }
-    else if (a === 'mesaj') { const r = await M.aktif.mesaj($('ml-metin').value); toast('Gönderildi: ' + r.metin + (r.kesildi ? ' (kısaltıldı)' : '')); }
+    else if (a === 'titret') { await M.aktif.titret(); toast(M.sim ? 'SİMÜLASYON — saate gitmedi (titreşim)' : 'Titreşim gönderildi'); }
+    else if (a === 'mesaj') { const r = await M.aktif.mesaj($('ml-metin').value); toast((M.sim ? 'SİMÜLASYON — saate gitmedi: ' : 'Saate gönderildi: ') + r.metin + (r.kesildi ? ' (kısaltıldı)' : '')); }
     else if (a === 'bildirim-ayari') { if (confirm('Bu komutun saatteki etkisi doğrulanmadı. Yine de gönderilsin mi?')) { await M.aktif.bildirimAyariGonder(); toast('Bildirim ayarı komutu gönderildi (etkisi doğrulanmadı)'); } }
     else if (a === 'hsim') { if (M.simHareket) M.simHareketDurdur(); else M.simHareketBaslat(); }
     else if (a === 'ar-durgun') arastirmaKaydi('hareketsiz');
