@@ -1,8 +1,8 @@
 // MOTION LINK — modülleri birbirine bağlayan çekirdek (tarayıcıda; arayüz: ui.js).
 // Gerçek bağlantı ile simülasyon iki AYRI bağlantı nesnesidir: simülasyon açıkken gerçek saate hiçbir şey gitmez ve
 // arayüz her yerde "SİMÜLASYON" yazar. Mühendislik olayları yalnız etkin bağlantıya gider.
-import { SaatBaglantisi, tarayiciDepo } from './baglanti.js?v=20261219a';
-import { CELLY_TBEAT, dogrulanmisMi } from './suruculer.js?v=20261219a';
+import { SaatBaglantisi, tarayiciDepo } from './baglanti.js?v=20261219b';
+import { CELLY_TBEAT, dogrulanmisMi } from './suruculer.js?v=20261219b';
 import { HaptikMotor } from './haptik.js?v=20261219a';
 import { HareketMotoru } from './hareket.js?v=20261219a';
 import { KontrolHakemi } from './hakem.js?v=20261219a';

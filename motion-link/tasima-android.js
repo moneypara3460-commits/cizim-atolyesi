@@ -1,8 +1,8 @@
 // MOTION LINK — Android yerel BLE taşıması (Capacitor eklentisi mobil/yerel/SaatBaglanti.java).
 // Eklenti yalnız Çizim Atölyesi Android uygulamasında vardır. Yazma hedefi eklentinin içinde sabittir (NUS yazma
 // özelliği); firmware servisine yazma yolu Java tarafında da yoktur.
-import { base64e, base64ten } from './protokol.js?v=20261219a';
-import { NUS } from './suruculer.js?v=20261219a';
+import { base64e, base64ten } from './protokol.js?v=20261219b';
+import { NUS } from './suruculer.js?v=20261219b';
 
 export function androidEklentisi(w = (typeof window !== 'undefined' ? window : null)) {
   const C = w && w.Capacitor;

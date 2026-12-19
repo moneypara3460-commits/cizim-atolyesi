@@ -4,7 +4,7 @@
 // Güvenlik: tarayıcı yalnız optionalServices listesindeki servisleri açar. Firmware servisi listede YOKTUR: sayfa o
 // servise hiçbir şekilde erişemez. Cihaz seçimi tarayıcının kendi penceresiyle ve yalnız kullanıcı dokununca olur.
 // MTU tarayıcı tarafından anlaşılır ve sayfaya bildirilmez: güvenli tarafta kalmak için 23 varsayılır.
-import { NUS, BATARYA } from './suruculer.js?v=20261219a';
+import { NUS, BATARYA } from './suruculer.js?v=20261219b';
 
 export class WebTasima {
   constructor(surucu, nav = (typeof navigator !== 'undefined' ? navigator : null)) {

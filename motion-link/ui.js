@@ -4,8 +4,8 @@
 import { motionLinkKur } from './cekirdek.js?v=20261219a';
 import { GorunumSurucusu } from './gorunum.js?v=20261219a';
 import { KURALLAR } from './haptik.js?v=20261219a';
-import { DURUM, DURUM_ADI } from './suruculer.js?v=20261219a';
-import { metinKodla } from './protokol.js?v=20261219a';
+import { DURUM, DURUM_ADI } from './suruculer.js?v=20261219b';
+import { metinKodla } from './protokol.js?v=20261219b';
 
 const V = '20261219a';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -164,12 +164,13 @@ function cizHareket() {
 
 function cizYetenek() {
   const Y = M.surucu.yetenekler;
-  const ad = { titresim: 'Saati bul (titreşim)', mesaj: 'Kısa yazı (bildirim)', uzunMesaj: 'Uzun yazı (parçalı)', bulDurdur: 'Saati bul ekranını kapatma', tuslar: 'Saat tuşları', bildirimAyari: 'Bildirim ayarı komutu', batarya: 'Batarya', turkceHarf: 'Türkçe harf', kucukHarf: 'Küçük harf', hareketSensoru: 'Hareket sensörü' };
+  const ad = { titresim: 'Saati bul (titreşim)', mesaj: 'Kısa yazı (bildirim)', uzunMesaj: 'Uzun yazı (parçalı)', bulDurdur: 'Saati bul ekranını kapatma', tuslar: 'Saat tuşları', baslatma: 'Bağlanınca başlatma ve veri onayı', bildirimAyari: 'Bildirim ayarı komutu', batarya: 'Batarya', turkceHarf: 'Türkçe harf', kucukHarf: 'Küçük harf', hareketSensoru: 'Hareket sensörü' };
   $('ml-yetenek').innerHTML = `<b>Saat: ${esc(M.surucu.ad)}</b><div class="ml-not">${esc(M.surucu.bilgi)}</div><ul class="ml-liste">` + Object.entries(Y).map(([k, v]) =>
     `<li><span class="ml-yd ${v.durum}">${esc(DURUM_ADI[v.durum])}</span> <b>${esc(ad[k] || k)}</b><br><small>${esc(v.not)}</small></li>`).join('') + '</ul>'
     + `<div class="ml-not">Firmware güncelleme servisine hiçbir koşulda yazılmaz; saatin yazılımı değiştirilmez.</div>`
     + `<details class="ml-det"><summary>Deneysel (doğrulanmamış)</summary><div class="ml-not">Bildirim ayarı komutu saatte cevap aldı ama hangi ayarı değiştirdiği bilinmiyor. Yalnız deneme için.</div><button type="button" data-ml="bildirim-ayari"${M.aktif.bagli ? '' : ' disabled'}>Bildirim ayarı komutunu gönder</button>`
-    + `<label class="ml-sec"><input type="checkbox" data-mla="yanitsizYaz"${M.gercek.ayar.yanitsizYaz ? ' checked' : ''}> Yanıtsız yazma (saat komutları kaçırıyorsa dene)</label></details>`;
+    + `<label class="ml-sec"><input type="checkbox" data-mla="yanitsizYaz"${M.gercek.ayar.yanitsizYaz ? ' checked' : ''}> Yanıtsız yazma (saat komutları kaçırıyorsa dene)</label>`
+    + `<label class="ml-sec"><input type="checkbox" data-mla="baslatma"${M.gercek.ayar.baslatma !== false ? ' checked' : ''}> Bağlanınca FitPro başlatma sırasını gönder (saat ayarı dahil)</label></details>`;
 }
 
 function cizGunluk() {

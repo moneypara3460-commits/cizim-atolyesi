@@ -70,6 +70,11 @@ async function baglan(page) {
   await panelAc(page);
   await page.locator('[data-ml="bul"]').click();
   await page.waitForFunction(() => window.__motionLink.aktif.durum === 'bagli', null, { timeout: 10000 });
+  // Bağlanınca FitPro başlatma sırası (9 paket: saat ayarı ve veri istekleri) gider; sonraki testler için temizlenir
+  await page.waitForFunction(() => window.__motionLink.aktif.gunluk.some((k) => /Başlatma sırası gönderildi/.test(k.metin)), null, { timeout: 8000 });
+  const ilk = await page.evaluate(() => window.__bt.yazilan.map((b) => b.map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase()));
+  expect(ilk.length === 9 && ilk[0] === 'CD000612010A000102' && ilk[8] === 'CD00052001020000', 'başlatma sırası: ' + ilk.join(' '));
+  await page.evaluate(() => { window.__bt.yazilan.length = 0; });
 }
 
 await T('Sayfa açılınca Bluetooth\'a dokunulmaz; menüde "Akıllı saat", panel açılır', async ({ page }) => {

@@ -128,6 +128,29 @@ t('Paket koruması: yalnız doğrulanmış biçimler; MTU aşımı reddedilir', 
   assert.equal(P.tusOlayi(P.coz(P.hexten('CD000612010B000101'))), null);
 });
 
+t('FitPro onayı (Gadgetbridge sendAck): DC 00 05 GRUP 01 TOPLAM 01; yalnız 15 / 1A / 20 grupları', () => {
+  const gunluk = P.hexten('CD001115010C000C000000000E3100000D60003B');   // gerçek saatin gönderdiği günlük adım özeti
+  assert.equal(P.hexe(P.onayPaketi(gunluk)), 'DC00051501001401');
+  assert.equal(paketKontrol(CELLY_TBEAT, P.onayPaketi(gunluk)), 'onay');
+  assert.equal(P.onayGerekir(P.coz(P.hexten('CD00061C010C000101'))), false, 'tuş olayı onaylanmaz');
+  assert.throws(() => P.onayPaketi(P.hexten('CD00061C010C000101')));
+  hata(() => paketKontrol(CELLY_TBEAT, P.hexten('DC00051C01000901')), 'DOGRULANMAMIS');
+  hata(() => paketKontrol(CELLY_TBEAT, P.hexten('DC0005150100140200')), 'DOGRULANMAMIS');
+  assert.match(P.aciklama(gunluk), /Günlük adım özeti/);
+});
+t('Başlatma sırası: birebir liste + geçerli saat ayarı; listede olmayan 1A / 20 isteği reddedilir', () => {
+  const d = new Date(2026, 11, 19, 20, 5, 7);
+  const b = CELLY_TBEAT.komutlar.baslatma(d);
+  assert.equal(b.length, 9);
+  for (const p of b) assert.ok(['baslatma', 'saatAyari'].includes(paketKontrol(CELLY_TBEAT, p)));
+  assert.deepEqual(P.saatCoz(P.saatVerisi(d)), { yil: 2026, ay: 12, gun: 19, saat: 20, dakika: 5, saniye: 7 });
+  assert.equal(P.hexe(CELLY_TBEAT.komutlar.saatAyari(d)), 'CD000912010100046B274147');
+  hata(() => paketKontrol(CELLY_TBEAT, P.paketleGrup(0x1a, 0x05)), 'DOGRULANMAMIS');
+  hata(() => paketKontrol(CELLY_TBEAT, P.paketleGrup(0x1d, 0x01)), 'DOGRULANMAMIS');   // sıfırlama grubu asla
+  hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x01, [0xff, 0xff, 0xff, 0xff])), 'DOGRULANMAMIS');
+  hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x15, [0x01])), 'DOGRULANMAMIS');   // dil değiştirilmez
+});
+
 let fail = 0;
 for (const [name, fn] of tests) {
   try { await fn(); console.log('ok   ' + name); }

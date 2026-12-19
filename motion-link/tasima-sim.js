@@ -1,8 +1,8 @@
 // MOTION LINK — SİMÜLASYON taşıması. Gerçek Bluetooth kullanmaz; arayüzde her zaman "SİMÜLASYON" olarak gösterilir.
 // Saatin cevap biçimi bilinmediği için simülasyon CEVAP UYDURMAZ: yalnız gelen paketleri doğrular, kaydeder ve
 // doğrulanmış paketlerin gerçek cihazdaki gözlenen etkisini ("3 kez titrer", "ekranda yazı") olay olarak bildirir.
-import { coz, KOMUT, MESAJ_ON_EK, yazmaSiniri, Birlestirici } from './protokol.js?v=20261219a';
-import { NUS, BATARYA } from './suruculer.js?v=20261219a';
+import { coz, KOMUT, MESAJ_ON_EK, yazmaSiniri, Birlestirici } from './protokol.js?v=20261219b';
+import { NUS, BATARYA } from './suruculer.js?v=20261219b';
 
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 

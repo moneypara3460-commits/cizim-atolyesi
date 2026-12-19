@@ -2,7 +2,7 @@
 // Her sürücü: hangi servis / özelliklerle konuşulacağını, hangi paketlerin GERÇEK CİHAZDA doğrulandığını ve hangi
 // yeteneklerin henüz doğrulanmadığını kendisi bildirir. Arayüz ve olay motoru yalnız "DOGRULANDI" olan yetenekleri
 // gerçek cihazda kullanır. Yeni saat / bileklik eklemek için bu listeye yeni bir sürücü eklenir.
-import { KOMUT, UYGULAMA, PARCA, paketle, mesajVerisi, metinKodla, hexe } from './protokol.js?v=20261219a';
+import { KOMUT, UYGULAMA, PARCA, paketle, paketleGrup, mesajVerisi, metinKodla, hexe, onayPaketi, saatVerisi } from './protokol.js?v=20261219b';
 const ENCOK_MESAJ = 100;   // karakter; FitPro uygulamaları 250 bayta kadar gönderir, parçalı yazılır
 
 // 16 bitlik kısa UUID'yi (ör. 180f) Bluetooth taban UUID'sine genişletir; hepsi küçük harf
@@ -39,6 +39,22 @@ const DOGRULANMIS = Object.freeze({
   bulDurdur: 'CD000612010B000100',
 });
 
+// FitPro başlatma sırası (Gadgetbridge initializeDevice, dil ayarı hariç: saatin dili değiştirilmez). Bağlanınca,
+// aralarında 200 ms beklenerek gönderilir. Saat ayarı (12 01 + 4 bayt) ayrıca, o anki saatle üretilir.
+// Hepsi ayar / veri isteğidir; firmware servisine değil, normal veri özelliğine (NUS) yazılır.
+export const BASLATMA = Object.freeze([
+  'CD000612010A000102',   // 12 0A 02  (INIT1)
+  'SAAT',                 // 12 01 + saat
+  'CD00051A010A0000',     // 1A 0A     (veri isteği)
+  'CD00051A010C0000',     // 1A 0C
+  'CD00061201FF000101',   // 12 FF 01  (INIT3)
+  'CD00051A01010000',     // 1A 01
+  'CD00051A010F0000',     // 1A 0F
+  'CD00051A01100000',     // 1A 10     (donanım bilgisi)
+  'CD00052001020000',     // 20 02     (bant bilgisi)
+]);
+export const BASLATMA_ARALIK = 200;
+
 export const CELLY_TBEAT = Object.freeze({
   kimlik: 'celly-tbeat',
   ad: 'CELLY TRAINERBEAT (T-BEAT)',
@@ -61,6 +77,7 @@ export const CELLY_TBEAT = Object.freeze({
     uzunMesaj: { durum: DURUM.PROTOKOL, not: `En çok ${ENCOK_MESAJ} karakter, 20 baytlık parçalarla gönderilir (FitPro protokolü).` },
     bulDurdur: { durum: DURUM.PROTOKOL, not: '"Saati bul" ekranını kapatma (12 0B 00).' },
     tuslar: { durum: DURUM.PROTOKOL, not: 'Saatin Müzik ekranındaki geri / oynat / ileri tuşları ve Kamera tuşu telefona komut gönderir: Çizim Atölyesi bunları görünüm kontrolü olarak kullanır.' },
+    baslatma: { durum: DURUM.PROTOKOL, not: 'Bağlanınca FitPro başlatma sırası (saat ayarı ve veri istekleri) gönderilir; saatin gönderdiği adım / bant bilgisi çerçeveleri onaylanır (DC). Gadgetbridge böyle yapar; dil değiştirilmez.' },
     bildirimAyari: { durum: DURUM.ETKI_BELIRSIZ, not: 'FitPro protokolünde bildirimleri açma komutu. Otomatik gönderilmez.' },
     batarya: { durum: DURUM.SERVISE_BAGLI, not: 'Standart Bluetooth batarya servisi (180F) varsa okunur; yoksa gösterilmez.' },
     turkceHarf: { durum: DURUM.DOGRULANMADI, not: 'Türkçe harfler ASCII karşılığına çevrilerek gönderilir.' },
@@ -68,11 +85,17 @@ export const CELLY_TBEAT = Object.freeze({
     hareketSensoru: { durum: DURUM.DOGRULANMADI, not: 'Saat ivme / jiroskop verisini Bluetooth ile vermiyor (FitPro protokolünde böyle bir komut yok). Akıcı bilek kontrolü yalnız simülasyonda; saat tuşları kullanılabilir.' },
   }),
   dogrulanmisPaketler: DOGRULANMIS,
+  baslatmaPaketleri: BASLATMA,
+  baslatmaAraligi: BASLATMA_ARALIK,
   // Doğrulanmış komutların paket üreticileri. Başka değer üretmezler.
   komutlar: Object.freeze({
     titresim: () => paketle(KOMUT.TITRESIM, [0x01]),
     bulDurdur: () => paketle(KOMUT.TITRESIM, [0x00]),
     bildirimAyari: () => paketle(KOMUT.BILDIRIM_AYARI, new Array(12).fill(0x01)),
+    saatAyari: (d = new Date()) => paketle(0x01, saatVerisi(d)),
+    onay: (cerceve) => onayPaketi(cerceve),
+    // Başlatma sırası: her eleman bir paket (Uint8Array)
+    baslatma: (d = new Date()) => BASLATMA.map((h) => (h === 'SAAT' ? paketle(0x01, saatVerisi(d)) : Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16))))),
     mesaj: (metin, { buyukHarf = true } = {}) => {
       const k = metinKodla(metin, { buyukHarf, sinir: ENCOK_MESAJ });
       return { paket: paketle(KOMUT.MESAJ, mesajVerisi(k.bytes, UYGULAMA.WHATSAPP)), ...k };
