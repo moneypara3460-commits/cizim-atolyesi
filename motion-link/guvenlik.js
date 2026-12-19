@@ -38,6 +38,7 @@ export function paketKontrol(surucu, paket, { mtu = null } = {}) {
     for (let i = MESAJ_ON_EK; i < v.length; i++) if (v[i] < 0x20 || v[i] > 0x7e) throw new GuvenlikHatasi('Mesajda doğrulanmamış karakter', 'KARAKTER');
     tur = 'mesaj';
   } else throw new GuvenlikHatasi('Doğrulanmamış komut 0x' + c.komut.toString(16), 'DOGRULANMAMIS');
+  if (surucu.encokPaket && p.length > surucu.encokPaket) throw new GuvenlikHatasi(`Paket ${p.length} bayt, saat en çok ${surucu.encokPaket} baytlık paketi gösterdi (uzun paket doğrulanmadı)`, 'PAKET');
   if (p.length > yazmaSiniri(mtu)) throw new GuvenlikHatasi(`Paket ${p.length} bayt, bağlantı tek yazmada en çok ${yazmaSiniri(mtu)} bayt taşır`, 'MTU');
   return tur;
 }

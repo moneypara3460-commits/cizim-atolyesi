@@ -115,10 +115,16 @@ t('Paket koruması: yalnız doğrulanmış biçimler; MTU aşımı reddedilir', 
   hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0, 0xc3, 0x87])), 'KARAKTER');
   hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0])), 'BOS');
   hata(() => paketKontrol(CELLY_TBEAT, P.hexten('CD000712010B000101')), 'BOZUK');
-  const uzun = CELLY_TBEAT.komutlar.mesaj('ABCDEFGHIJKLMNOP', { mtu: 247 }).paket;
-  assert.equal(paketKontrol(CELLY_TBEAT, uzun, { mtu: 247 }), 'mesaj');
-  hata(() => paketKontrol(CELLY_TBEAT, uzun, { mtu: 23 }), 'MTU');
-  hata(() => paketKontrol(CELLY_TBEAT, uzun), 'MTU');
+  // gerçek cihaz (MTU 247): 31 baytlık "SENI SEVIYORUM DENIZ" göründü → en çok 31 bayt; daha uzunu doğrulanmadı
+  const dogru = CELLY_TBEAT.komutlar.mesaj('Seni seviyorum Deniz', { mtu: 247 });
+  assert.equal(dogru.paket.length, 31); assert.equal(paketKontrol(CELLY_TBEAT, dogru.paket, { mtu: 247 }), 'mesaj');
+  hata(() => paketKontrol(CELLY_TBEAT, dogru.paket, { mtu: 23 }), 'MTU');
+  hata(() => paketKontrol(CELLY_TBEAT, dogru.paket), 'MTU');
+  const uzun = P.paketle(0x12, [0x08, 0, 0, ...Array.from('SENI SEVIYORUM DENIZ!', (c) => c.charCodeAt(0))]);
+  assert.equal(uzun.length, 32);
+  hata(() => paketKontrol(CELLY_TBEAT, uzun, { mtu: 247 }), 'PAKET');
+  const kisa = CELLY_TBEAT.komutlar.mesaj('Montaj hatası: mil yatağa girmiyor', { mtu: 247 });
+  assert.equal(kisa.metin, 'MONTAJ HATASI: MIL Y'); assert.equal(kisa.kesildi, true);
 });
 
 let fail = 0;

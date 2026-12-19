@@ -2,7 +2,8 @@
 // Her sürücü: hangi servis / özelliklerle konuşulacağını, hangi paketlerin GERÇEK CİHAZDA doğrulandığını ve hangi
 // yeteneklerin henüz doğrulanmadığını kendisi bildirir. Arayüz ve olay motoru yalnız "DOGRULANDI" olan yetenekleri
 // gerçek cihazda kullanır. Yeni saat / bileklik eklemek için bu listeye yeni bir sürücü eklenir.
-import { KOMUT, UYGULAMA, paketle, mesajVerisi, metinKodla, mesajKapasitesi, hexe } from './protokol.js?v=20261219a';
+import { KOMUT, UYGULAMA, ATT_EK, paketle, mesajVerisi, metinKodla, mesajKapasitesi, hexe } from './protokol.js?v=20261219a';
+const CELLY_ENCOK_PAKET = 31;
 
 // 16 bitlik kısa UUID'yi (ör. 180f) Bluetooth taban UUID'sine genişletir; hepsi küçük harf
 export function uuid(u) {
@@ -43,7 +44,11 @@ export const CELLY_TBEAT = Object.freeze({
   bilgi: 'İşlemci PHY6222 (PHYPLUS) · Firmware V20236 · Donanım 01 · Yazılım 001000010000011',
   isimDesenleri: [/t-?beat/i, /trainer\s*beat/i],
   isimOnekleri: ['T-BEAT', 'TBEAT', 'TRAINERBEAT', 'TrainerBeat'],
-  bilinenAdresler: ['AC:82:51:00:04:43'],      // geliştirme saatinin adresi (yalnız eşleştirme ipucu; zorunlu değil)
+  bilinenAdresler: ['AC:82:51:00:04:43'],
+  // Saatte ekranda görüldüğü doğrulanan en uzun tek paket (bayt). Gerçek cihaz (19.12.2026, MTU 247): 18 baytlık MERHABA
+  // ve 31 baytlık "SENI SEVIYORUM DENIZ" (20 karakter) göründü. Daha uzunu denenince bu sınır büyütülür: mesaj en çok 20 karakter.
+  // Not: aynı denemede bir mesaj (SELAMIN ALEYKUM, 26 bayt) ilk gönderimde görünmedi, tekrar deneyince göründü.
+  encokPaket: CELLY_ENCOK_PAKET,      // geliştirme saatinin adresi (yalnız eşleştirme ipucu; zorunlu değil)
   servis: NUS.servis, yaz: NUS.yaz, dinle: NUS.dinle,
   yasakServisler: [FIRMWARE_SERVISI],
   batarya: BATARYA,
@@ -54,7 +59,7 @@ export const CELLY_TBEAT = Object.freeze({
     batarya: { durum: DURUM.SERVISE_BAGLI, not: 'Standart Bluetooth batarya servisi (180F) varsa okunur; yoksa gösterilmez.' },
     turkceHarf: { durum: DURUM.DOGRULANMADI, not: 'Türkçe harfler ASCII karşılığına çevrilerek gönderilir.' },
     kucukHarf: { durum: DURUM.DOGRULANMADI, not: 'Metin büyük harfe çevrilerek gönderilir (yalnız büyük harf doğrulandı).' },
-    uzunMesaj: { durum: DURUM.DOGRULANMADI, not: 'Bir çerçevenin birden fazla yazmaya bölünmesi denenmedi; mesaj tek yazmaya sığdırılır.' },
+    uzunMesaj: { durum: DURUM.DOGRULANMADI, not: '20 karaktere kadar saatte doğrulandı (SENI SEVIYORUM DENIZ). Daha uzunu denenmedi: mesaj en çok 20 karakter gönderilir. Bazen ilk gönderim görünmeyebiliyor, tekrar gönder.' },
     hareketSensoru: { durum: DURUM.DOGRULANMADI, not: 'Saatin ivme / jiroskop verisini Bluetooth ile verdiği gösterilmedi. Bilek kontrolü yalnız simülasyonda ve araştırma kaydında.' },
   }),
   dogrulanmisPaketler: DOGRULANMIS,
@@ -63,7 +68,7 @@ export const CELLY_TBEAT = Object.freeze({
     titresim: () => paketle(KOMUT.TITRESIM, [0x01]),
     bildirimAyari: () => paketle(KOMUT.BILDIRIM_AYARI, new Array(12).fill(0x01)),
     mesaj: (metin, { mtu = null, buyukHarf = true } = {}) => {
-      const k = metinKodla(metin, { buyukHarf, sinir: mesajKapasitesi(mtu) });
+      const k = metinKodla(metin, { buyukHarf, sinir: Math.min(mesajKapasitesi(mtu), mesajKapasitesi(CELLY_ENCOK_PAKET + ATT_EK)) });
       return { paket: paketle(KOMUT.MESAJ, mesajVerisi(k.bytes, UYGULAMA.WHATSAPP)), ...k };
     },
   }),

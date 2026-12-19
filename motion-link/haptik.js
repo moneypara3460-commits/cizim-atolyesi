@@ -82,10 +82,13 @@ export class HaptikMotor extends Yayici {
     return 'kuyruk';
   }
 
+  // Sığarsa uzun yazı; sığmazsa kapasite en az 12 ise uzun yazı kelime sınırında kısaltılır; yoksa kısa yazı (≤ 9)
   metin(tur, veri, kapasite) {
     const r = KURALLAR[tur];
     const uzun = typeof r.uzun === 'function' ? r.uzun(veri || {}) : r.kisa;
-    return uzun && uzun.length <= kapasite ? uzun : r.kisa;
+    if (uzun && uzun.length <= kapasite) return uzun;
+    if (uzun && kapasite >= 12) { const k = uzun.slice(0, kapasite); const b = k.lastIndexOf(' '); return (b >= 8 ? k.slice(0, b) : k).replace(/[\s:-]+$/, ''); }
+    return r.kisa;
   }
 
   _isle() {

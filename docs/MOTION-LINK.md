@@ -12,7 +12,7 @@ Menü → KONTROL → **Akıllı saat**.
 | Bildirim ayarı komutu | Gönderildi, etkisi doğrulanmadı | `CD0011120107000C010101010101010101010101`. Otomatik gönderilmez; panelde "Deneysel" altında onayla. |
 | Batarya | Saatte standart servis (180F) varsa | Bağlanınca anlaşılır; servis yoksa "yok" yazar, uydurma değer gösterilmez. |
 | Türkçe harf / küçük harf | Doğrulanmadı | Metin ASCII'ye ve büyük harfe çevrilerek gönderilir. |
-| Uzun mesaj (bölünmüş paket) | Doğrulanmadı | Mesaj tek yazmaya sığdırılır (MTU 23'te en çok 9 karakter, Android'de MTU 247 ile 233). |
+| Uzun mesaj | **20 karaktere kadar gerçek cihazda doğrulandı** (19.12.2026, MTU 247) | "SENI SEVIYORUM DENIZ" (31 bayt) göründü. Daha uzunu denenmedi: mesaj en çok **20 karakter** (bilgisayarda MTU bilinmediği için 9). Bir denemede "SELAMIN ALEYKUM" ilk gönderimde görünmedi, tekrar gönderince göründü — nedeni araştırılacak. |
 | Bilek hareket sensörü | **Doğrulanmadı** | Bilek kontrolü gerçek saatle çalışmaz. Motor hazır; yalnız simülasyonla ve araştırma kaydıyla. |
 
 ## Mimari
@@ -55,7 +55,7 @@ motion-link/
 Kritik ve uyarı olayları varsayılan olarak titreşim + yazı, bilgi olayları yalnız yazı gönderir (panelden değiştirilir).
 Aynı bulgu bekleme süresi içinde tekrar gönderilmez; aynı türden olaylar kısa sürede birleşir; iki gönderim arası en az
 2,5 sn; dakikada en çok 6 olay. Saat bağlı değilse olay gönderilmez ve sonradan da gönderilmez.
-Bağlıyken MTU büyükse uzun yazı gider (ör. `CARPISMA MIL - GOVDE`).
+Telefonda uyarılar en çok 20 karakterlik uzun biçimde (ör. `MONTAJ HATASI: MIL`), bilgisayarda 9 karakterlik kısa biçimde gider.
 
 Dişli eşleşme uyumu (`disliUyumu`): modül eşitliği, tür uyumu (düz–düz, helis–helis, konik–konik, sonsuz vida–dişli,
 kremayer–pinyon, zincir–zincir), helis açısı ve yönü (dış çift zıt, iç çift aynı), konik eşlerin birbirine göre çizilmesi,
@@ -115,7 +115,7 @@ dosyasını sakla.
 | A4 | "Titreşim testi". | Saat 3 kez titrer. Günlükte `→ Titreşim … CD 00 06 12 01 0B 00 01 01`. |
 | A5 | Yazı: `Merhaba` → Gönder. | Saatte WhatsApp bildirimi "MERHABA". |
 | A6 | Yazı: `Çarpışma` → Gönder. | Saatte "CARPISMA" (Türkçe harf çevrildi). |
-| A7 | Yazı: 20 karakterlik bir metin. | MTU 247 ise tamamı; saatte kaç karakter göründüğünü not et (saat ekran sınırı). |
+| A7 | Yazı: 20 karakterden uzun bir metin. | İlk 20 karakteri gider ve saatte görünür. Aynı yazıyı 3 kez gönder: kaçında göründüğünü not et (ilk gönderim kaybı araştırması). |
 | A8 | Günlük → gelen satırlar. | Saatin cevapları (←) çözülmüş görünür; "Çözülemedi" varsa not et. |
 
 ### B. Mühendislik olayları
