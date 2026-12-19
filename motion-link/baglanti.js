@@ -5,7 +5,7 @@
 // Olaylar: 'durum' {durum, cihaz, mtu, uyum, batarya, hata, deneme}, 'gunluk' kayıt, 'cerceve' {bytes, cozum, zaman},
 //          'batarya' yüzde, 'kopma' {neden}, 'bagli', 'cihaz' (tarama sonucu)
 import { Yayici } from './yayici.js?v=20261219a';
-import { Birlestirici, coz, hexe, aciklama, mesajKapasitesi, VARSAYILAN_MTU } from './protokol.js?v=20261219a';
+import { Birlestirici, coz, hexe, aciklama, mesajKapasitesi, parcala, tusOlayi, VARSAYILAN_MTU } from './protokol.js?v=20261219a';
 import { CELLY_TBEAT, uyumKontrol, surucuBul } from './suruculer.js?v=20261219a';
 import { hedefKontrol, paketKontrol, GuvenlikHatasi } from './guvenlik.js?v=20261219a';
 
@@ -36,7 +36,7 @@ export class SaatBaglantisi extends Yayici {
     this.gunluk = []; this.birlestirici = new Birlestirici();
     this.izinliKimlik = null; this._elleKesildi = false; this._deneme = 0; this._yenidenT = null; this._batT = null;
     this._kuyruk = Promise.resolve(); this._nesil = 0;
-    this.ayar = { yenidenBaglan: true, acilistaBaglan: false, buyukHarf: true, yanitsizYaz: false, ...this._oku().ayar };
+    this.ayar = { yenidenBaglan: true, acilistaBaglan: false, buyukHarf: true, yanitsizYaz: false, tusKontrol: true, ...this._oku().ayar };
     this.kayitliCihaz = this._oku().cihaz || null;
     tasima.bildirimAc((b) => this._gelen(b));
     tasima.onKopma((d) => this._koptu(d && d.neden));
@@ -52,7 +52,8 @@ export class SaatBaglantisi extends Yayici {
   get bagli() { return this.durum === 'bagli'; }
   get gercek() { return !!this.tasima.gercek; }
   // Bağlantının taşıyabildiği (MTU) ile saatin gerçekten gösterdiği (sürücüdeki encokPaket) en küçüğü
-  get mesajKapasitesi() { return Math.min(mesajKapasitesi(this.mtu || VARSAYILAN_MTU), this.surucu.encokPaket ? mesajKapasitesi(this.surucu.encokPaket + 3) : Infinity); }
+  // Parçalı yazan sürücüde (FitPro) MTU'dan bağımsız: sürücünün karakter sınırı. Parçalamayan sürücüde tek yazma kapasitesi.
+  get mesajKapasitesi() { return this.surucu.parcaBoyu ? (this.surucu.encokMesaj || 100) : mesajKapasitesi(this.mtu || VARSAYILAN_MTU); }
 
   _bildir() { this.emit('durum', { durum: this.durum, cihaz: this.cihaz, mtu: this.mtu, uyum: this.uyum, batarya: this.batarya, hata: this.hata, deneme: this._deneme, gercek: this.gercek }); }
   _durum(d, hata = '') { this.durum = d; this.hata = hata; this._bildir(); }
@@ -83,7 +84,7 @@ export class SaatBaglantisi extends Yayici {
     this.cihaz = { kimlik: cihaz.kimlik, ad: cihaz.ad || '' };
     this._durum(this._deneme ? 'yeniden' : 'baglaniyor');
     let r;
-    try { r = await this.tasima.baglan(cihaz.kimlik, { mtu: 247 }); }
+    try { r = await this.tasima.baglan(cihaz.kimlik, { mtu: this.surucu.mtuIste || 247 }); }
     catch (e) {
       if (nesil !== this._nesil) return false;
       this._kaydet('hata', 'Bağlanılamadı: ' + (e.message || e));
@@ -174,6 +175,8 @@ export class SaatBaglantisi extends Yayici {
       const cozum = coz(c);
       this._kaydet('gelen', aciklama(c), c);
       this.emit('cerceve', { bytes: c, cozum, zaman });
+      const tus = tusOlayi(cozum);
+      if (tus) this.emit('tus', { ...tus, zaman });
     }
   }
 
@@ -183,14 +186,23 @@ export class SaatBaglantisi extends Yayici {
       if (!this.bagli) throw new Error('Saat bağlı değil');
       hedefKontrol(this.surucu, this.surucu.servis, this.surucu.yaz);
       const tur = paketKontrol(this.surucu, paket, { mtu: this.mtu });
-      await this.tasima.yaz(this.surucu.servis, this.surucu.yaz, paket, { yanitsiz: !!this.ayar.yanitsizYaz });
+      // FitPro: çerçeve 20 baytlık parçalarla, sırayla yazılır (saat uzunluk alanına göre birleştirir)
+      const parcalar = this.surucu.parcaBoyu ? parcala(paket, this.surucu.parcaBoyu) : [paket];
+      for (const p of parcalar) await this.tasima.yaz(this.surucu.servis, this.surucu.yaz, p, { yanitsiz: !!this.ayar.yanitsizYaz });
       this._kaydet('giden', aciklama(paket), paket);
       return tur;
     });
     this._kuyruk = is.catch(() => {});
     return is.catch((e) => { this._kaydet('hata', 'Gönderilemedi: ' + (e.message || e), paket); throw e; });
   }
-  titret() { return this._gonder(this.surucu.komutlar.titresim()); }
+  // "Saati bul": saat 3 kez titrer ve arama ekranını açar. durdurMs sonra (bulDurdur varsa) ekran kapatılır.
+  titret({ durdurMs = 2500 } = {}) {
+    const is = this._gonder(this.surucu.komutlar.titresim());
+    if (durdurMs > 0 && this.surucu.komutlar.bulDurdur) {
+      is.then(() => { this.zaman.setTimeout(() => { if (this.bagli) this._gonder(this.surucu.komutlar.bulDurdur()).catch(() => {}); }, durdurMs); }, () => {});
+    }
+    return is;
+  }
   mesaj(metin) {
     const r = this.surucu.komutlar.mesaj(metin, { mtu: this.mtu, buyukHarf: this.ayar.buyukHarf });
     if (!r.metin) return Promise.reject(new Error('Gönderilecek metin boş'));

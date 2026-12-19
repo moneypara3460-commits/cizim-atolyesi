@@ -3,17 +3,23 @@
 Çizim Atölyesi'nin Makine bölümüne akıllı saat desteği. İlk sürücü: **CELLY TRAINERBEAT (T-BEAT)**.
 Menü → KONTROL → **Akıllı saat**.
 
-## Durum özeti (19.12.2026)
+## Durum özeti (19.12.2026, gerçek cihaz denemeleri sonrası)
+
+Saat **FitPro** protokolünü kullanıyor (saat menüsü: `LP715(D) V20236 T-BEAT`). Aynı protokolü açık kaynak Gadgetbridge
+projesi destekliyor; çerçeve biçimi, "saati bul", bildirim ve saat tuşları oradaki bilgiyle aynı. Gadgetbridge MTU'yu
+büyütmüyor ve paketleri **20 baytlık parçalarla** yazıyor; ilk sürümümüz MTU 247 isteyip tek yazmada gönderiyordu ve
+saat komutları düzensiz işledi ("ilk basış kayboluyor", bir süre sonra hiç tepki yok). Artık Gadgetbridge gibi çalışıyoruz.
 
 | Yetenek | Durum | Not |
 | --- | --- | --- |
-| Titreşim | **Gerçek cihazda doğrulandı** | `CD000612010B000101` → 3 kez titreşim. Başka değer gönderilmez. |
-| Kısa yazı (bildirim) | **Gerçek cihazda doğrulandı** | `CD000F120112000A0800004D455248414241` → ekranda WhatsApp bildirimi "MERHABA". |
-| Bildirim ayarı komutu | Gönderildi, etkisi doğrulanmadı | `CD0011120107000C010101010101010101010101`. Otomatik gönderilmez; panelde "Deneysel" altında onayla. |
-| Batarya | Saatte standart servis (180F) varsa | Bağlanınca anlaşılır; servis yoksa "yok" yazar, uydurma değer gösterilmez. |
-| Türkçe harf / küçük harf | Doğrulanmadı | Metin ASCII'ye ve büyük harfe çevrilerek gönderilir. |
-| Uzun mesaj | **20 karaktere kadar gerçek cihazda doğrulandı** (19.12.2026, MTU 247) | "SENI SEVIYORUM DENIZ" (31 bayt) göründü. Daha uzunu denenmedi: mesaj en çok **20 karakter** (bilgisayarda MTU bilinmediği için 9). Bir denemede "SELAMIN ALEYKUM" ilk gönderimde görünmedi, tekrar gönderince göründü — nedeni araştırılacak. |
-| Bilek hareket sensörü | **Doğrulanmadı** | Bilek kontrolü gerçek saatle çalışmaz. Motor hazır; yalnız simülasyonla ve araştırma kaydıyla. |
+| Saati bul (titreşim) | **Gerçek cihazda doğrulandı** | `CD000612010B000101` → 3 titreşim + telefon-arama ekranı. 2,5 sn sonra `…0B000100` ile kapatılır (protokolde var, cihazda denenecek). |
+| Kısa yazı (bildirim) | **Gerçek cihazda doğrulandı** | WhatsApp bildirimi; saatin "bilgi" menüsünde saklanıyor (32 karakterlik yazı görüldü). |
+| Uzun yazı | Protokolde var, denenecek | En çok 100 karakter, 20 baytlık parçalarla. |
+| Saat tuşları | Protokolde var, denenecek | Müzik ekranı ◀ / ⏯ / ▶ ve Kamera tuşu telefona `CD 00 06 1C 01 <kod> …` gönderir → sola / sağa döndür, ekrana sığdır, ortadaki parçayı seç. |
+| Bildirim ayarı komutu | Gönderildi, etkisi doğrulanmadı | Otomatik gönderilmez. |
+| Batarya | **Okundu** (%95) | Standart 180F servisi var. |
+| Türkçe harf / küçük harf | Doğrulanmadı | ASCII'ye ve büyük harfe çevrilir. |
+| Bilek hareket sensörü | **Yok** | FitPro protokolünde ham ivme / jiroskop komutu yok. Akıcı bilek kontrolü yalnız simülasyonda; yerine saat tuşları. |
 
 ## Mimari
 

@@ -25,6 +25,7 @@ root.innerHTML = `
     <section class="ml-kart" id="ml-tarama" hidden></section>
     <section class="ml-kart" id="ml-test"></section>
     <section class="ml-kart" id="ml-bildirim"></section>
+    <section class="ml-kart" id="ml-tuslar"></section>
     <section class="ml-kart" id="ml-hareket"></section>
     <section class="ml-kart" id="ml-yetenek"></section>
     <section class="ml-kart" id="ml-gunluk"></section>
@@ -115,8 +116,8 @@ function cizTest() {
   const B = M.aktif, on = B.bagli;
   const kap = B.mesajKapasitesi;
   const sim = M.sim;
-  $('ml-test').innerHTML = `<b>Doğrulanmış komutlar</b>${sim ? '<div class="ml-not kotu"><b>SİMÜLASYON AÇIK:</b> bu düğmeler gerçek saate hiçbir şey göndermez. Saatle denemek için yukarıdan "Simülasyondan çık", sonra "Saati bul".</div>' : ''}<div class="ml-not">Gerçek saatte denenmiş iki komut: titreşim (3 kez) ve WhatsApp bildirimi olarak kısa yazı.</div>
-    <div class="ml-btns"><button type="button" data-ml="titret"${on ? '' : ' disabled'}>📳 ${sim ? 'Titreşim (simülasyon)' : 'Titreşim testi'}</button></div>
+  $('ml-test').innerHTML = `<b>Saate gönder</b>${sim ? '<div class="ml-not kotu"><b>SİMÜLASYON AÇIK:</b> bu düğmeler gerçek saate hiçbir şey göndermez. Saatle denemek için yukarıdan "Simülasyondan çık", sonra "Saati bul".</div>' : ''}<div class="ml-not">"Saati bul": saat 3 kez titrer, 2,5 sn sonra ekranı kapatılır. Yazı WhatsApp bildirimi olarak görünür ve saatin "bilgi" menüsünde kalır.</div>
+    <div class="ml-btns"><button type="button" data-ml="titret"${on ? '' : ' disabled'}>📳 ${sim ? 'Saati bul (simülasyon)' : 'Saati bul (3 titreşim)'}</button></div>
     <div class="ml-mesaj"><input id="ml-metin" type="text" maxlength="200" placeholder="Saate yazı (en çok ${kap} karakter)" ${on ? '' : 'disabled'}><button type="button" data-ml="mesaj"${on ? '' : ' disabled'}>${sim ? 'Simülasyona gönder' : 'Gönder'}</button></div>
     <div class="ml-not" id="ml-onizleme">Türkçe harfler ASCII karşılığına, metin büyük harfe çevrilir (yalnız bu biçim saatte doğrulandı).</div>`;
 }
@@ -132,6 +133,16 @@ function cizBildirim() {
   const g = M.haptik.gecmis.slice(0, 8);
   h += '<b class="ml-alt">Son olaylar</b>' + (g.length ? '<ul class="ml-liste">' + g.map((x) => `<li><small>${saat(x.zaman)}</small> ${esc(x.ad)} — <span class="s-${esc(x.sonuc)}">${esc(SONUC_YAZI[x.sonuc] || x.sonuc)}</span>${x.metin ? ' <code>' + esc(x.metin) + '</code>' : ''}</li>`).join('') + '</ul>' : '<div class="ml-not">Henüz olay yok. Ör. Montaj → Bağ → "Çarpışmaları bul" ya da Üretim → "Üretimi analiz et".</div>');
   $('ml-bildirim').innerHTML = h;
+}
+
+let sonTus = null;
+function cizTuslar() {
+  const B = M.aktif, on = B.bagli;
+  let h = `<div class="ml-ust"><b>Saat tuşlarıyla kontrol</b><label class="ml-sec"><input type="checkbox" data-mla="tusKontrol"${M.gercek.ayar.tusKontrol ? ' checked' : ''}> Açık</label></div>`;
+  h += '<div class="ml-not">Saatte <b>Müzik</b> ekranını aç: ◀ sola döndürür, ▶ sağa döndürür, ⏯ ekrana sığdırır. <b>Bir resim çekin</b> (kamera) ortadaki parçayı seçer, <b>Aramak</b> telefonu titretir. Yalnız görünüm değişir; proje değişmez.</div>';
+  if (sonTus) h += `<div class="ml-not">Son tuş: <b>${esc(sonTus.tus)}</b> → ${esc(sonTus.yapilan)} <small>${saat(sonTus.zaman || Date.now())}</small></div>`;
+  if (M.sim && on) h += '<div class="ml-btns"><button type="button" data-ml-tus="10">◀ (sim)</button><button type="button" data-ml-tus="11">⏯ (sim)</button><button type="button" data-ml-tus="12">▶ (sim)</button><button type="button" data-ml-tus="2">📷 (sim)</button></div>';
+  $('ml-tuslar').innerHTML = h;
 }
 
 function cizHareket() {
@@ -153,7 +164,7 @@ function cizHareket() {
 
 function cizYetenek() {
   const Y = M.surucu.yetenekler;
-  const ad = { titresim: 'Titreşim', mesaj: 'Kısa yazı (bildirim)', bildirimAyari: 'Bildirim ayarı komutu', batarya: 'Batarya', turkceHarf: 'Türkçe harf', kucukHarf: 'Küçük harf', uzunMesaj: 'Uzun mesaj (bölünmüş paket)', hareketSensoru: 'Hareket sensörü' };
+  const ad = { titresim: 'Saati bul (titreşim)', mesaj: 'Kısa yazı (bildirim)', uzunMesaj: 'Uzun yazı (parçalı)', bulDurdur: 'Saati bul ekranını kapatma', tuslar: 'Saat tuşları', bildirimAyari: 'Bildirim ayarı komutu', batarya: 'Batarya', turkceHarf: 'Türkçe harf', kucukHarf: 'Küçük harf', hareketSensoru: 'Hareket sensörü' };
   $('ml-yetenek').innerHTML = `<b>Saat: ${esc(M.surucu.ad)}</b><div class="ml-not">${esc(M.surucu.bilgi)}</div><ul class="ml-liste">` + Object.entries(Y).map(([k, v]) =>
     `<li><span class="ml-yd ${v.durum}">${esc(DURUM_ADI[v.durum])}</span> <b>${esc(ad[k] || k)}</b><br><small>${esc(v.not)}</small></li>`).join('') + '</ul>'
     + `<div class="ml-not">Firmware güncelleme servisine hiçbir koşulda yazılmaz; saatin yazılımı değiştirilmez.</div>`
@@ -167,16 +178,17 @@ function cizGunluk() {
     + (gunlukAcik ? '<ul class="ml-liste ml-log">' + G.map((k) => `<li class="y-${esc(k.yon)}"><small>${saat(k.zaman)} ${k.yon === 'giden' ? '→' : k.yon === 'gelen' ? '←' : '•'}</small> ${esc(k.metin)}${k.hex ? '<br><code>' + esc(k.hex) + '</code>' : ''}</li>`).join('') + '</ul>' : '');
 }
 
-function ciz() { if (panel.hidden) { cizBaglanti(); return; } cizBaglanti(); cizTarama(); cizTest(); cizBildirim(); cizHareket(); cizYetenek(); cizGunluk(); }
+function ciz() { if (panel.hidden) { cizBaglanti(); return; } cizBaglanti(); cizTarama(); cizTest(); cizBildirim(); cizTuslar(); cizHareket(); cizYetenek(); cizGunluk(); }
 
 /* ---------- olaylar ---------- */
-M.on('durum', () => { cizBaglanti(); if (!panel.hidden) { cizTarama(); cizTest(); cizHareket(); cizYetenek(); } });
+M.on('durum', () => { cizBaglanti(); if (!panel.hidden) { cizTarama(); cizTest(); cizTuslar(); cizHareket(); cizYetenek(); } });
 M.on('bagli', (c) => toast('Saate bağlandı: ' + (c.ad || c.kimlik) + (M.sim ? ' (simülasyon)' : '')));
 M.on('kopma', (k) => { if (!k.elle) toast('Saat bağlantısı koptu. ' + (M.aktif.ayar.yenidenBaglan ? 'Yeniden bağlanılıyor…' : '')); });
 M.on('gunluk', () => { if (!panel.hidden && gunlukAcik) cizGunluk(); });
 M.on('olay', () => { if (!panel.hidden) cizBildirim(); });
 M.haptik.on('gecmis', () => { if (!panel.hidden) cizBildirim(); });
 M.on('hareket', () => { if (!panel.hidden) cizHareket(); });
+M.on('tus', (t) => { sonTus = { ...t, zaman: Date.now() }; if (!panel.hidden) cizTuslar(); else toast('Saat tuşu: ' + t.yapilan, 1800); });
 M.gercek.on('cihaz', (c) => { bulunan.set(c.kimlik, c); if (!panel.hidden) cizTarama(); });
 
 async function bul(tumu = false) {
@@ -222,6 +234,7 @@ panel.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.ml, bag = b.dataset.mlBag;
   if (bag) { await bagKimlik(bag); return; }
+  if (b.dataset.mlTus && M.sim) { M.aktif.tasima.tusBas(Number(b.dataset.mlTus)); return; }
   try {
     if (a === 'kapat') ac(false);
     else if (a === 'bul') await bul(false);

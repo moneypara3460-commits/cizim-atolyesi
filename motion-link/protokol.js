@@ -14,6 +14,11 @@
 //   bildirim ayarı CD0011120107000C010101010101010101010101 → cevap geldi, ETKİSİ DOĞRULANMADI
 //   mesaj         CD000F120112000A0800004D455248414241     → ekranda WhatsApp bildirimi olarak "MERHABA"
 // Mesaj verisi: 08 (WhatsApp türü) 00 00 + ASCII metin. 00 00'ın anlamı bilinmiyor, olduğu gibi korunur.
+//
+// Bu çerçeve, ucuz saatlerde yaygın "FitPro" protokolüdür (açık kaynak Gadgetbridge projesi aynı biçimi kullanır;
+// saatin menüsünde "LP715(D)" yazıyor). O projede: paketler 20 baytlık parçalar hâlinde yazılır (MTU büyütülmez),
+// 12 0B 01 / 12 0B 00 "saati bul" başlat / durdur, saatteki tuşlar 1C grubuyla telefona gelir (01 telefonu bul,
+// 02–04 kamera, 0A geri, 0B oynat/duraklat, 0C ileri).
 
 export const BASLIK = 0xcd;
 export const GRUP = 0x12;
@@ -26,6 +31,9 @@ export const MESAJ_ON_EK = 3;          // 08 00 00
 export const ATT_EK = 3;               // BLE ATT yazma başlığı: bir yazmada en çok MTU − 3 bayt
 export const VARSAYILAN_MTU = 23;      // BLE 4.x anlaşmasız MTU
 export const ENCOK_VERI = 0xffff - 5;
+export const PARCA = 20;               // FitPro saatleri bir yazmada 20 bayt alır; uzun çerçeve 20'şer bayta bölünür
+export const TUS_GRUBU = 0x1c;
+export const TUS = Object.freeze({ 0x01: 'telefonuBul', 0x02: 'kamera', 0x03: 'kamera', 0x04: 'kamera', 0x0a: 'geri', 0x0b: 'oynat', 0x0c: 'ileri' });
 
 /* ---------------- onaltılık ---------------- */
 export function hexten(s) {
@@ -138,6 +146,21 @@ export function mesajVerisi(metinBaytlari, uygulama = UYGULAMA.WHATSAPP) {
   return Uint8Array.from([uygulama, 0x00, 0x00, ...metinBaytlari]);
 }
 
+/* ---------------- parçalama ---------------- */
+export function parcala(paket, boy = PARCA) {
+  const p = paket instanceof Uint8Array ? paket : Uint8Array.from(paket);
+  if (!(boy > 0)) throw new Error('Parça boyu geçersiz');
+  const out = [];
+  for (let i = 0; i < p.length; i += boy) out.push(p.slice(i, i + boy));
+  return out;
+}
+// Saatten gelen tuş olayı (1C grubu): { tus: 'ileri' | 'geri' | 'oynat' | 'kamera' | 'telefonuBul', kod } ya da null
+export function tusOlayi(c) {
+  if (!c || !c.tamam || c.grup !== TUS_GRUBU) return null;
+  const kod = c.komut;
+  return TUS[kod] ? { tus: TUS[kod], kod } : { tus: 'bilinmeyen', kod };
+}
+
 /* ---------------- MTU / kapasite ---------------- */
 export const yazmaSiniri = (mtu) => Math.max(0, (Number(mtu) || VARSAYILAN_MTU) - ATT_EK);
 // Tek yazmaya sığan en uzun mesaj metni (karakter). MTU bilinmiyorsa anlaşmasız MTU (23) varsayılır: 20 − 8 − 3 = 9.
@@ -149,7 +172,8 @@ export const tekYazmayaSigar = (paket, mtu) => paket.length <= yazmaSiniri(mtu);
 export function aciklama(b) {
   const c = coz(b);
   if (!c.tamam) return 'Çözülemedi: ' + c.hata;
-  const ad = KOMUT_ADI[c.komut] || ('Bilinmeyen komut 0x' + c.komut.toString(16).padStart(2, '0').toUpperCase());
+  if (c.grup === TUS_GRUBU) return 'Saat tuşu: ' + ({ telefonuBul: 'telefonu bul', kamera: 'kamera', geri: 'geri', oynat: 'oynat / duraklat', ileri: 'ileri' }[TUS[c.komut]] || 'bilinmeyen 0x' + c.komut.toString(16).toUpperCase()) + ' · ' + hexe(c.veri, ' ');
+  const ad = c.grup === GRUP && KOMUT_ADI[c.komut] ? KOMUT_ADI[c.komut] : 'Bilinmeyen komut ' + hexe([c.grup]) + ' 0x' + c.komut.toString(16).padStart(2, '0').toUpperCase();
   let s = `${ad} · grup ${hexe([c.grup])} ${hexe([c.alt])} · ${c.veri.length} bayt veri`;
   if (c.komut === KOMUT.MESAJ && c.veri.length >= MESAJ_ON_EK) {
     const yazi = Array.from(c.veri.slice(MESAJ_ON_EK), (x) => (x >= 0x20 && x <= 0x7e ? String.fromCharCode(x) : '·')).join('');

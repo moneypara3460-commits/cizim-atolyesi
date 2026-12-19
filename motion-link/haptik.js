@@ -6,19 +6,20 @@ import { Yayici } from './yayici.js?v=20261219a';
 
 export const SEVIYE = { kritik: 0, uyari: 1, bilgi: 2 };
 const kes = (s, n) => String(s ?? '').slice(0, n);
+const ek = (s, n = 60) => (s ? ': ' + kes(s, n) : '');
 
 // kisa: en çok 9 karakter (anlaşmasız MTU 23'te tek yazmaya sığan mesaj). uzun: MTU izin verirse.
 export const KURALLAR = Object.freeze({
   carpisma: { ad: 'Mekanik çarpışma', seviye: 'kritik', kisa: 'CARPISMA', uzun: (v) => v.a && v.b ? `CARPISMA ${kes(v.a, 18)} - ${kes(v.b, 18)}` : `CARPISMA: ${v.adet || 1} BULGU`, bekleme: 60000 },
   cam_carpisma: { ad: 'CAM takım / tezgâh çarpışması', seviye: 'kritik', kisa: 'CAM CARP!', uzun: (v) => `CAM CARPISMA ${v.adet || ''} KAYIT, G-KODU ENGELLI`, bekleme: 60000 },
-  montaj_hatasi: { ad: 'Montaj hatası', seviye: 'kritik', kisa: 'MONTAJ!', uzun: (v) => `MONTAJ HATASI: ${kes(v.ilk, 30)}`, bekleme: 60000 },
-  olcu_ihlali: { ad: 'Ölçü hatası', seviye: 'uyari', kisa: 'OLCU!', uzun: (v) => `OLCU HATASI: ${kes(v.ilk, 30)}`, bekleme: 90000 },
+  montaj_hatasi: { ad: 'Montaj hatası', seviye: 'kritik', kisa: 'MONTAJ!', uzun: (v) => 'MONTAJ HATASI' + ek(v.ilk), bekleme: 60000 },
+  olcu_ihlali: { ad: 'Ölçü hatası', seviye: 'uyari', kisa: 'OLCU!', uzun: (v) => 'OLCU HATASI' + ek(v.ilk), bekleme: 90000 },
   tolerans_ihlali: { ad: 'Tolerans ihlali', seviye: 'uyari', kisa: 'TOLERANS', uzun: () => 'TOLERANS ZINCIRI TASIYOR', bekleme: 90000 },
-  disli_uyumsuz: { ad: 'Dişli / mekanik uyumsuzluk', seviye: 'uyari', kisa: 'DISLI!', uzun: (v) => `DISLI UYUMSUZ: ${kes(v.ilk, 30)}`, bekleme: 90000 },
-  meka_hesap_hata: { ad: 'Mekatronik hesap sınırı aşıldı', seviye: 'uyari', kisa: 'HESAP!', uzun: (v) => `HESAP SINIRI: ${kes(v.ilk, 30)}`, bekleme: 90000 },
-  cam_sim_bitti: { ad: 'CAM simülasyonu bitti', seviye: 'bilgi', kisa: 'CAM BITTI', uzun: (v) => `CAM SIMULASYON BITTI ${kes(v.ad, 20)}`, bekleme: 5000 },
+  disli_uyumsuz: { ad: 'Dişli / mekanik uyumsuzluk', seviye: 'uyari', kisa: 'DISLI!', uzun: (v) => 'DISLI UYUMSUZ' + ek(v.ilk), bekleme: 90000 },
+  meka_hesap_hata: { ad: 'Mekatronik hesap sınırı aşıldı', seviye: 'uyari', kisa: 'HESAP!', uzun: (v) => 'HESAP SINIRI' + ek(v.ilk), bekleme: 90000 },
+  cam_sim_bitti: { ad: 'CAM simülasyonu bitti', seviye: 'bilgi', kisa: 'CAM BITTI', uzun: (v) => 'CAM SIMULASYON BITTI' + ek(v.ad, 20), bekleme: 5000 },
   cam_hesap_bitti: { ad: 'CAM hesabı bitti', seviye: 'bilgi', kisa: 'CAM BITTI', uzun: (v) => v.guvenli ? 'CAM HESABI BITTI, CARPISMA YOK' : 'CAM HESABI BITTI', bekleme: 5000 },
-  proje_kaydedildi: { ad: 'Proje kaydedildi', seviye: 'bilgi', kisa: 'KAYIT OK', uzun: (v) => `KAYDEDILDI: ${kes(v.ad, 24)}`, bekleme: 10000 },
+  proje_kaydedildi: { ad: 'Proje kaydedildi', seviye: 'bilgi', kisa: 'KAYIT OK', uzun: (v) => 'KAYDEDILDI' + ek(v.ad, 24), bekleme: 10000 },
   ai_yanit: { ad: 'AI Mühendis yanıtladı', seviye: 'bilgi', kisa: 'AI HAZIR', uzun: () => 'AI MUHENDIS YANITLADI', bekleme: 10000 },
   ai_oneri: { ad: 'AI Mühendis öneri hazırladı', seviye: 'bilgi', kisa: 'AI ONERI', uzun: () => 'AI MUHENDIS ONERI HAZIRLADI', bekleme: 10000 },
 });
@@ -26,6 +27,7 @@ const TUR_BEKLEME = { kritik: 5000, uyari: 15000, bilgi: 3000 };
 export const ARALIK = 2500;          // iki gönderim arası en az (ms)
 export const ENCOK_DAKIKA = 6;       // bir dakikada en çok olay
 export const KUYRUK = 4;
+export const TITRESIM_SONRA = 3000;   // ms: saati bul ekranı kapandıktan sonra yazı
 const AYAR = 'cizim:motionlink:haptik';
 
 export function varsayilanAyar() {
@@ -110,6 +112,8 @@ export class HaptikMotor extends Yayici {
     let metin = '';
     try {
       if (a.titresim) await this.cikis.titret();
+      // "Saati bul" ekranı açıkken saat bildirimi göstermiyor olabilir: ekran kapanınca (≈2,5 sn) yazı gönderilir
+      if (a.titresim && a.mesaj) await new Promise((r) => this.zaman.setTimeout(r, TITRESIM_SONRA));
       if (a.mesaj) { metin = this.metin(is.tur, is.veri, this.cikis.mesajKapasitesi); await this.cikis.mesaj(metin); }
       this._gecmis({ zaman: this.simdi(), tur: is.tur, ad: r.ad, sonuc: 'gonderildi', metin });
     } catch (e) {

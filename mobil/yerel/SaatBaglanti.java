@@ -242,7 +242,8 @@ public class SaatBaglanti extends Plugin {
             ana.post(() -> {
                 if (g != gatt) { try { g.close(); } catch (Exception e) { /* */ } return; }
                 if (yeni == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                    if (!g.requestMtu(istenenMtu)) { mtu = 23; if (!g.discoverServices()) baglanmaBasarisiz("Servisler okunamadı"); }
+                    // FitPro saatleri 20 baytlık parçalarla çalışır: 23 istenirse MTU anlaşması hiç yapılmaz
+                    if (istenenMtu <= 23 || !g.requestMtu(istenenMtu)) { mtu = 23; if (!g.discoverServices()) baglanmaBasarisiz("Servisler okunamadı"); }
                 } else if (yeni == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                     boolean oncedenBagli = bagli;
                     if (bekleyenBaglan != null) { baglanmaBasarisiz("Bağlanılamadı (durum " + status + ")"); return; }
