@@ -4,6 +4,8 @@
 import { analyzeModel } from './mfgcheck.js?v=20261216j';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
+import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
+import { mfgOlaylari } from './motion-link/kurallar.js?v=20261219a';
 
 const SEV = { crit: { dot: '🔴', name: 'KRİTİK', col: '#ef4444', bg: '#3b0d0d' }, warn: { dot: '🟠', name: 'UYARI', col: '#f59e0b', bg: '#3a2506' }, tip: { dot: '🟢', name: 'ÖNERİ', col: '#22c55e', bg: '#052e1a' } };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -50,6 +52,8 @@ export function createMfg(api) {
       // önceki analizde çözüldü işaretlenenler: hâlâ duruyorsa işaret kalsın
       const now = new Set(S.result.issues.map(keyOf));
       S.resolved = new Set([...S.resolved].filter((k) => now.has(k)));
+      // Motion Link: çözülmemiş kritik çakışma / montaj / ölçü bulguları saate
+      for (const o of mfgOlaylari({ issues: S.result.issues.filter((x) => !S.resolved.has(keyOf(x))) })) muhendislikOlayi(o.tur, o.veri);
     } catch (e) { S.err = 'Analiz yarıda kaldı: ' + (e && e.message ? e.message : e); }
     S.running = false;
     api.render();

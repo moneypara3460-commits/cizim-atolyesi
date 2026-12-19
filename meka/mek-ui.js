@@ -10,6 +10,8 @@ import { kamaSanitize, kamaHesap, kamaRapor, KAMA_ORNEK, GOBEK, kamaOlcu } from 
 import { civataSanitize, civataHesap, civataRapor, CIVATA_ORNEK, DISLER, SINIF, YONTEM, SURTUNME } from './civata.js?v=20261128a';
 import { tolSanitize, tolHesap, tolRapor, TOL_ORNEK, SINIFLAR as TOL_SINIF, halkaYeni } from './tolerans.js?v=20261128a';
 import { kaynakSanitize, kaynakHesap, kaynakRapor, KAYNAK_ORNEK, CELIK, DESEN } from './kaynak.js?v=20261128a';
+import { muhendislikOlayi } from '../motion-link/olay.js?v=20261219a';
+import { toleransOlayi } from '../motion-link/kurallar.js?v=20261219a';
 import { pnoSanitize, pnoHesap, pnoRapor, PNO_ORNEK, silYeni, ROD as PNO_ROD, HORTUM } from './pnodevre.js?v=20261128a';
 import { kasnaktanMile, dislidenMile, konveyordenMile, uygula, valflerdenYukler, yukAktar } from './aktarim.js?v=20261128c';
 import { konvSanitize, konvHesap, konvRapor, KONV_ORNEK, TABLA } from './konveyor.js?v=20261128a';
@@ -328,6 +330,7 @@ export function createMekUI(h) {
     s += '<div class="mk-card"><b>İstenen sonuç (isteğe bağlı)</b><div class="mk-grid">' + fld('En az', num('tol.alt', G.alt, 0.01), 'mm') + fld('En çok', num('tol.ust', G.ust, 0.01), 'mm') + '</div><div class="mk-n">Örneğin eksenel boşluk 0,2–2 mm olsun. Boş (0–0) bırakırsan yalnız aralık hesaplanır.</div></div>';
     const r = tolHesap(G);
     if (r.hata) return s + `<div class="mk-card"><div class="mk-c hata">✗ ${esc(r.hata)}</div></div>`;
+    { const o = toleransOlayi(r, r.g); if (o) muhendislikOlayi(o.tur, o.veri); }   // Motion Link: tolerans zinciri taşıyor
     s += `<div class="mk-card"><b>Sonuç</b> ${G.ust > G.alt ? (r.uygun ? '<span class="mk-c ok">✓ Uygun</span>' : '<span class="mk-c hata">✗ Düzeltilmeli</span>') : ''}` + tolSvg(r);
     s += `<div class="mk-s">Nominal <b>${tr(r.nom, 3)} mm</b> · en kötü durum <b>${tr(r.wcMin, 3)} … ${tr(r.wcMax, 3)} mm</b> · gerçekçi (±3σ) <b>${tr(r.rssMin, 3)} … ${tr(r.rssMax, 3)} mm</b></div>`;
     s += '<div class="mk-tbl"><table><tr><th>Halka</th><th>±</th><th>Katkı</th></tr>' + r.H.map((h) => `<tr><td>${esc(h.ad)}</td><td>${tr(h.T, 3)}</td><td>%${tr(h.pay * 100, 0)}</td></tr>`).join('') + '</table></div>';

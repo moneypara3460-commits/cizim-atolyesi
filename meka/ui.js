@@ -14,10 +14,12 @@ import { createKamUI } from './kam-ui.js?v=20261127c';
 import { createHareketUI, hareketSanitize } from './hareket-ui.js?v=20261210a';
 import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
 import { cevrimSanitize } from './cevrim.js?v=20261128a';
-import { createMekUI, mekSanitize } from './mek-ui.js?v=20261210a';
+import { createMekUI, mekSanitize } from './mek-ui.js?v=20261219m';
 import { midenRulmana, midenKamaya, uygula, motordanYuk, yukAktar } from './aktarim.js?v=20261128c';
 import { createTeklifUI } from './teklif-ui.js?v=20261128b';
 import { teklifSanitize } from './teklif.js?v=20261128b';
+import { muhendislikOlayi } from '../motion-link/olay.js?v=20261219a';
+import { mekaOlayi } from '../motion-link/kurallar.js?v=20261219a';
 import { createDfaUI } from './dfa-ui.js?v=20261128a';
 import { dfaSanitize } from './dfa.js?v=20261128a';
 import { kamSanitize } from './kam.js?v=20261127c';
@@ -152,6 +154,8 @@ export function createMekaUI(api) {
       const extra = linkChecks(k, r, P).map((c) => ({ ...c, duzey: c.ok ? 'tamam' : c.duzey }));
       r.kontroller = [...r.kontroller, ...extra];
       r.uygun = r.kontroller.every((c) => c.ok || c.duzey !== 'hata');
+      // Motion Link: sınır aşan hesap saate (aynı sonuç tekrar tekrar hesaplansa da haptik motor bir kez bildirir)
+      const o = mekaOlayi(k, r); if (o) muhendislikOlayi(o.tur, o.veri);
       return r;
     } catch (e) { return { hata: e.message }; }
   };

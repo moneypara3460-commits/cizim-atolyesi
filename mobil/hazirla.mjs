@@ -55,13 +55,32 @@ function web() {
   console.log(`www hazır: ${n} sayfaya köprü eklendi`);
 }
 
+// Motion Link (mobil/yerel/SaatBaglanti.java): akıllı saate Bluetooth Low Energy bağlantısı.
+// Android 12+ (API 31): BLUETOOTH_SCAN (konum için kullanılmaz: neverForLocation) + BLUETOOTH_CONNECT.
+// Android 11 ve öncesi: BLE taraması işletim sistemi kuralı gereği konum izni ister (yalnız bu sürümlerde, maxSdkVersion 30).
+// Konum hiçbir yerde okunmaz / saklanmaz. Bluetooth ve konum donanımı ZORUNLU DEĞİL (required=false): Bluetooth'suz
+// cihazlar ve tabletler Play'de düşmez (android.yml "Cihaz uyumluluğu" adımı bunu denetler).
+export const BLE_IZINLERI = [
+  '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
+  '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />',
+  '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />',
+  '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />',
+  '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
+  '<uses-feature android:name="android.hardware.bluetooth" android:required="false" />',
+  '<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />',
+  '<uses-feature android:name="android.hardware.location" android:required="false" />',
+  '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
+  '<uses-feature android:name="android.hardware.location.network" android:required="false" />',
+].map((s) => '    ' + s).join('\n');
+
 function android() {
   const man = path.join(AND, 'app/src/main/AndroidManifest.xml');
   // Kamera (el ile kontrol, tarama, fotoğraftan model) ve mikrofon (tırlama dinleyici)
   degistir(man, '<uses-permission android:name="android.permission.INTERNET" />',
     '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />'
     // Tırlama dinleyici: WebView getUserMedia({ audio }) → Capacitor çalışma anında RECORD_AUDIO ister (ses cihazda işlenir)
-    + '\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />');
+    + '\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />'
+    + '\n' + BLE_IZINLERI);
   // Google girişinden dönüş: com.cizimatolyesi.app://giris
   const s = fs.readFileSync(man, 'utf8');
   const i = s.indexOf('</intent-filter>');

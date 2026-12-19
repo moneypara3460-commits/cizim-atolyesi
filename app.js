@@ -23,7 +23,7 @@ import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261204a';
-import { createMfg } from './mfg-ui.js?v=20261205c';
+import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
 import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261218a';
 import { openSase } from './sase-ui.js?v=20261204a';
@@ -46,15 +46,18 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216j';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261211f';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261219m';
+// Motion Link (akıllı saat): mühendislik sonuçları saate titreşim + kısa yazı olarak gider (saat bağlı değilse hiçbir şey olmaz)
+import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
+import { disliUyumu, mekanizmaCarpismaOlayi } from './motion-link/kurallar.js?v=20261219a';
 import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261129a';
 import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261218a';
-import { createCamUI } from './cam-ui.js?v=20261128a';
-import { createCam5UI } from './cam5-ui.js?v=20261127m';
+import { createCamUI } from './cam-ui.js?v=20261219m';
+import { createCam5UI } from './cam5-ui.js?v=20261219m';
 import { createLatheUI } from './lathe-ui.js?v=20261127m';
 import { machinePose } from './kin.js?v=20261112u';
 import { createOcctUI } from './occt-ui.js?v=20261203a';
@@ -75,7 +78,7 @@ import { openParcaTarama, openMalzemeAnalizi } from './scan/parca-tarama.js?v=20
 import { openLumenTarama } from './scan/lumen-tarama.js?v=20261217d';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
-import { createMekaUI } from './meka/ui.js?v=20261210a';
+import { createMekaUI } from './meka/ui.js?v=20261219m';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
@@ -5794,7 +5797,12 @@ function mechAct(act) {
     if (!couplingValid(c)) { toast('Oran için gereken ölçüleri gir'); return; }
     const test = mechPropagate([...mechData.cs.filter(couplingValid), c], a, 1);
     if (test.conflict) { toast('Bu bağıntı mevcutlarla çelişiyor (kapalı döngü); eklenmedi'); return; }
-    commit(); mechData.cs.push(c); scheduleSave(); renderPanel(); toast('Bağıntı eklendi'); return;
+    commit(); mechData.cs.push(c); scheduleSave(); renderPanel();
+    // dişli eşleşme uyumu (modül, tür, helis yönü, konik eş, diş sayısı): bağıntı yine eklenir, uyumsuzluk bildirilir
+    const DK = ['gear', 'igear', 'rack'].includes(c.t) ? disliUyumu(parts.find((q) => q.id === a), parts.find((q) => q.id === b), c) : [];
+    const dh = DK.find((k) => k.duzey === 'hata');
+    if (dh) muhendislikOlayi('disli_uyumsuz', { ilk: dh.metin, anahtar: 'bag:' + a + ':' + b + ':' + dh.metin });
+    toast(DK.length ? 'Bağıntı eklendi · ⚠ ' + DK[0].metin : 'Bağıntı eklendi'); return;
   }
   let m = act.match(/^mc-del-(\d+)$/); if (m) { commit(); mechData.cs.splice(+m[1], 1); scheduleSave(); renderPanel(); return; }
   if (act === 'mc-col') { mechCollision(); return; }
@@ -5929,6 +5937,7 @@ async function mechCollision() {
   }
   const hits = [...pairs.values()].sort((a, b) => b.depth - a.depth).map((x) => ({ ...x, at: mc ? 'motor ' + fmtNum((360 * x.frame) / N, 0) + '° konumunda' : 'hareketin %' + Math.round((x.frame / (N - 1)) * 100) + "'inde" }));
   mechCol.res = { hits, frames: N, pairs: npairs, N, motor: !!mc, start };
+  { const o = mekanizmaCarpismaOlayi(mechCol.res); if (o) muhendislikOlayi(o.tur, o.veri); }
   if (tab === 'anim') renderPanel();
   toast(hits.length ? hits.length + ' çarpışma bulundu' : 'Çarpışma yok');
 }
@@ -6622,7 +6631,7 @@ function saveProject(name) {
   const yetki = window.__cizimYetki;   // ücretsiz sürümde yeni proje sınırı; var olan proje her zaman kaydedilir
   if (yetki && !yetki.izin('proje', { adet: Object.keys(all).length, yeni: !all[name] })) { yetki.yukselt('proje'); return; }
   all[name] = { data: snapshotSave(), at: Date.now() };
-  if (storeProjects(all)) { projName = name; scheduleSave(); toast('Kaydedildi: ' + name); }
+  if (storeProjects(all)) { projName = name; scheduleSave(); toast('Kaydedildi: ' + name); muhendislikOlayi('proje_kaydedildi', { ad: name, anahtar: name + ':' + all[name].at }); }
 }
 function renderDialog() {
   const all = loadProjects();
