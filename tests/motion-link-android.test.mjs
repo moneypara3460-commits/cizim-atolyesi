@@ -87,7 +87,7 @@ t('Eklenti yalnız Android uygulamasında seçilir', () => {
   const p = {}; assert.equal(androidEklentisi({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { SaatBaglanti: p } } }), p);
 });
 t('Tarama → bağlanma (MTU anlaşması yok: 23) → doğrulanmış paketler 20 baytlık parçalarla base64 ile gider', async () => {
-  const E = sahteEklenti(), A = new AndroidTasima(E), B = new SaatBaglantisi({ tasima: A });
+  const E = sahteEklenti(), A = new AndroidTasima(E), B = new SaatBaglantisi({ tasima: A, zaman: { setTimeout: (f) => setImmediate(f), clearTimeout: () => {} }, simdi: () => new Date(2026, 11, 19, 20, 5, 7).getTime() });
   const bulunan = await new Promise((r) => { const l = []; B.tara((c) => l.push(c), { sure: 5000, bitti: () => r(l) }); });
   assert.equal(bulunan.length, 1); assert.equal(bulunan[0].uygun, true); assert.equal(bulunan[0].kimlik, 'AC:82:51:00:04:43');
   assert.deepEqual(E.cagri[0], ['taraBaslat', { sure: 5000 }]);
@@ -96,11 +96,22 @@ t('Tarama → bağlanma (MTU anlaşması yok: 23) → doğrulanmış paketler 20
   assert.equal(B.uyum.firmwareServisi, true, 'firmware servisi görülür ama kullanılmaz');
   assert.equal(B.mesajKapasitesi, 100);
   await B.titret({ durdurMs: 0 }); await B.mesaj('MERHABA');
-  assert.deepEqual(E.yazilan.map((p) => hexe(p)), ['CD000612010B000101', 'CD000F120112000A0800004D455248414241']);
+  // Önce FitPro başlatma sırası (Gadgetbridge; dil hariç), sonra kullanıcının komutları
+  assert.deepEqual(E.yazilan.map((p) => hexe(p)), ['CD000612010A000102', 'CD000912010100046B274147', 'CD00051A010A0000', 'CD00051A010C0000', 'CD00061201FF000101',
+    'CD00051A01010000', 'CD00051A010F0000', 'CD00051A01100000', 'CD00052001020000', 'CD000612010B000101', 'CD000F120112000A0800004D455248414241']);
+  assert.ok(B.gunluk.some((k) => /Başlatma sırası gönderildi/.test(k.metin)));
+  // Saatin gönderdiği günlük adım özeti (gerçek saatin günlüğünden) DC ile onaylanır; tuşlar onaylanmaz
+  E.yazilan.length = 0;
+  E.yay('veri', { veri: Buffer.from('CD001115010C000C000000000E3100000D60003B', 'hex').toString('base64') });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(E.yazilan.map((p) => hexe(p)), ['DC00051501001401']);
+  E.yazilan.length = 0;
   const tuslar = []; B.on('tus', (x) => tuslar.push(x.tus));
   for (const h of ['CD00061C010C000101', 'CD00061C010A000101', 'CD00061C010B000101', 'CD00061C0102000101', 'CD00061C0101000101'])
     E.yay('veri', { veri: Buffer.from(h, 'hex').toString('base64') });
   assert.deepEqual(tuslar, ['ileri', 'geri', 'oynat', 'kamera', 'telefonuBul']);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(E.yazilan.length, 0, 'tuş olayları onaylanmaz');
   const gelen = []; B.on('cerceve', (c) => gelen.push(c.cozum.komut));
   E.yay('veri', { veri: Buffer.from('CD0006120107000101', 'hex').toString('base64') });
   assert.deepEqual(gelen, [0x07]);

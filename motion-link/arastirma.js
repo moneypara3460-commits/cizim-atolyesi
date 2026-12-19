@@ -3,7 +3,7 @@
 // Kullanım: "hareketsiz" aşamasında 10 sn bilek sabit, "hareket" aşamasında 10 sn bilek döndürülür. Analiz, yalnız
 // hareket aşamasında gelen ya da hareketle değişen komut türlerini "aday" olarak listeler. Aday bulunması sensör
 // verisinin çözüldüğü anlamına GELMEZ; yalnız sonraki doğrulama adımı için ipucudur.
-import { hexe } from './protokol.js?v=20261219a';
+import { hexe } from './protokol.js?v=20261219b';
 
 export class SensorArastirma {
   constructor() { this.kayit = []; this.asama = null; this.sureler = { hareketsiz: 0, hareket: 0 }; this._bas = null; }

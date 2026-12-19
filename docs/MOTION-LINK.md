@@ -10,12 +10,19 @@ projesi destekliyor; çerçeve biçimi, "saati bul", bildirim ve saat tuşları 
 büyütmüyor ve paketleri **20 baytlık parçalarla** yazıyor; ilk sürümümüz MTU 247 isteyip tek yazmada gönderiyordu ve
 saat komutları düzensiz işledi ("ilk basış kayboluyor", bir süre sonra hiç tepki yok). Artık Gadgetbridge gibi çalışıyoruz.
 
+19 Aralık 2026 gerçek saat testi: saat tuşları çalıştı (dinleme aboneliği başarılı), ama titreşim ve yazı gönderilse de
+saat tepki vermedi. Günlükte saatin `CD 00 11 15 01 0C …` (günlük adım özeti) çerçevesini **tekrar tekrar** gönderdiği
+görüldü: Gadgetbridge bu çerçeveleri `DC 00 05 15 01 00 14 01` onayıyla karşılıyor, biz karşılamıyorduk. Ayrıca
+Gadgetbridge bağlanır bağlanmaz bir başlatma sırası (saat ayarı + veri istekleri) gönderiyor. İkisi de eklendi
+(dil ayarı hariç; saatin dili değiştirilmez). Panelde "Deneysel" altından başlatma kapatılabilir.
+
 | Yetenek | Durum | Not |
 | --- | --- | --- |
 | Saati bul (titreşim) | **Gerçek cihazda doğrulandı** | `CD000612010B000101` → 3 titreşim + telefon-arama ekranı. 2,5 sn sonra `…0B000100` ile kapatılır (protokolde var, cihazda denenecek). |
 | Kısa yazı (bildirim) | **Gerçek cihazda doğrulandı** | WhatsApp bildirimi; saatin "bilgi" menüsünde saklanıyor (32 karakterlik yazı görüldü). |
 | Uzun yazı | Protokolde var, denenecek | En çok 100 karakter, 20 baytlık parçalarla. |
 | Saat tuşları | Protokolde var, denenecek | Müzik ekranı ◀ / ⏯ / ▶ ve Kamera tuşu telefona `CD 00 06 1C 01 <kod> …` gönderir → sola / sağa döndür, ekrana sığdır, ortadaki parçayı seç. |
+| Başlatma sırası + veri onayı (DC) | Protokolde var, denenecek | Gadgetbridge `initializeDevice` / `sendAck`. 15 / 1A / 20 grupları onaylanır, tuşlar (1C) onaylanmaz. |
 | Bildirim ayarı komutu | Gönderildi, etkisi doğrulanmadı | Otomatik gönderilmez. |
 | Batarya | **Okundu** (%95) | Standart 180F servisi var. |
 | Türkçe harf / küçük harf | Doğrulanmadı | ASCII'ye ve büyük harfe çevrilir. |

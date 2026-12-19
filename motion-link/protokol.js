@@ -34,6 +34,12 @@ export const ENCOK_VERI = 0xffff - 5;
 export const PARCA = 20;               // FitPro saatleri bir yazmada 20 bayt alır; uzun çerçeve 20'şer bayta bölünür
 export const TUS_GRUBU = 0x1c;
 export const TUS = Object.freeze({ 0x01: 'telefonuBul', 0x02: 'kamera', 0x03: 'kamera', 0x04: 'kamera', 0x0a: 'geri', 0x0b: 'oynat', 0x0c: 'ileri' });
+// FitPro (Gadgetbridge): saatin kendiliğinden gönderdiği veri çerçeveleri (15 spor/adım, 1A istenen veri, 20 bant bilgisi)
+// telefon tarafından DC başlıklı kısa bir onayla karşılanır. Onay gelmezse saat aynı çerçeveyi tekrar tekrar gönderir.
+// Tuş olayları (1C) onaylanmaz.
+export const ONAY_BASLIK = 0xdc;
+export const ONAYLI_GRUPLAR = Object.freeze([0x15, 0x1a, 0x20]);
+export const GRUP_ADI = Object.freeze({ 0x15: 'Spor / adım verisi', 0x1a: 'İstenen veri', 0x20: 'Bant bilgisi' });
 
 /* ---------------- onaltılık ---------------- */
 export function hexten(s) {
@@ -72,7 +78,11 @@ export function base64ten(s) {
 }
 
 /* ---------------- çerçeve ---------------- */
-export function paketle(komut, veri = []) {
+export function paketle(komut, veri = []) { return paketleGrup(GRUP, komut, veri); }
+// Grubu verilen çerçeve (FitPro başlatma sırasındaki 1A / 20 istekleri için). Hangi paketin gönderilebileceğine
+// guvenlik.js karar verir.
+export function paketleGrup(grup, komut, veri = []) {
+  if (!Number.isInteger(grup) || grup < 0 || grup > 255) throw new Error('Grup 0–255 arası olmalı');
   if (!Number.isInteger(komut) || komut < 0 || komut > 255) throw new Error('Komut 0–255 arası olmalı');
   const d = Array.from(veri);
   if (d.length > ENCOK_VERI) throw new Error('Veri çok uzun');
@@ -80,7 +90,7 @@ export function paketle(komut, veri = []) {
   const v = Uint8Array.from(d);
   const uz = 5 + v.length;
   const p = new Uint8Array(3 + uz);
-  p.set([BASLIK, uz >> 8, uz & 255, GRUP, ALT, komut, v.length >> 8, v.length & 255]);
+  p.set([BASLIK, uz >> 8, uz & 255, grup, ALT, komut, v.length >> 8, v.length & 255]);
   p.set(v, BAS_UZUNLUK);
   return p;
 }
@@ -161,6 +171,26 @@ export function tusOlayi(c) {
   return TUS[kod] ? { tus: TUS[kod], kod } : { tus: 'bilinmeyen', kod };
 }
 
+// Saatten gelen çerçeve onay istiyor mu (Gadgetbridge'in onayladığı gruplar)
+export const onayGerekir = (c) => !!(c && c.tamam && ONAYLI_GRUPLAR.includes(c.grup));
+// Onay: DC 00 05 GRUP 01 TOPLAM_H TOPLAM_L 01  (TOPLAM = gelen çerçevenin toplam bayt sayısı)
+export function onayPaketi(cerceve) {
+  const p = cerceve instanceof Uint8Array ? cerceve : Uint8Array.from(cerceve);
+  const c = coz(p);
+  if (!onayGerekir(c)) throw new Error('Bu çerçeve onaylanmaz');
+  const t = p.length;
+  return Uint8Array.from([ONAY_BASLIK, 0x00, 0x05, c.grup, ALT, t >> 8, t & 255, 0x01]);
+}
+// Saat ayarı verisi (Gadgetbridge setTime): sn | dk<<6 | sa<<12 | gün<<17 | ay<<22 | (yıl−2000)<<26, büyük uçlu 4 bayt
+export function saatVerisi(d) {
+  const v = (d.getSeconds() | (d.getMinutes() << 6) | (d.getHours() << 12) | (d.getDate() << 17) | ((d.getMonth() + 1) << 22) | ((d.getFullYear() - 2000) << 26)) >>> 0;
+  return Uint8Array.from([v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
+}
+export function saatCoz(b) {
+  const v = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+  return { yil: 2000 + (v >>> 26), ay: (v >>> 22) & 15, gun: (v >>> 17) & 31, saat: (v >>> 12) & 31, dakika: (v >>> 6) & 63, saniye: v & 63 };
+}
+
 /* ---------------- MTU / kapasite ---------------- */
 export const yazmaSiniri = (mtu) => Math.max(0, (Number(mtu) || VARSAYILAN_MTU) - ATT_EK);
 // Tek yazmaya sığan en uzun mesaj metni (karakter). MTU bilinmiyorsa anlaşmasız MTU (23) varsayılır: 20 − 8 − 3 = 9.
@@ -170,10 +200,16 @@ export const tekYazmayaSigar = (paket, mtu) => paket.length <= yazmaSiniri(mtu);
 
 /* ---------------- gelen çerçeveyi insan diliyle anlat ---------------- */
 export function aciklama(b) {
+  const p = b instanceof Uint8Array ? b : Uint8Array.from(b);
+  if (p.length === 8 && p[0] === ONAY_BASLIK) return `Onay (DC) · grup ${hexe([p[3]])} · ${(p[5] << 8) | p[6]} baytlık çerçeve için`;
   const c = coz(b);
   if (!c.tamam) return 'Çözülemedi: ' + c.hata;
   if (c.grup === TUS_GRUBU) return 'Saat tuşu: ' + ({ telefonuBul: 'telefonu bul', kamera: 'kamera', geri: 'geri', oynat: 'oynat / duraklat', ileri: 'ileri' }[TUS[c.komut]] || 'bilinmeyen 0x' + c.komut.toString(16).toUpperCase()) + ' · ' + hexe(c.veri, ' ');
-  const ad = c.grup === GRUP && KOMUT_ADI[c.komut] ? KOMUT_ADI[c.komut] : 'Bilinmeyen komut ' + hexe([c.grup]) + ' 0x' + c.komut.toString(16).padStart(2, '0').toUpperCase();
+  const ad = c.grup === GRUP && KOMUT_ADI[c.komut] ? KOMUT_ADI[c.komut]
+    : c.grup === 0x15 && c.komut === 0x0c ? 'Günlük adım özeti'
+    : c.grup === GRUP && c.komut === 0x01 ? 'Saat ayarı'
+    : GRUP_ADI[c.grup] ? GRUP_ADI[c.grup] + ' 0x' + c.komut.toString(16).padStart(2, '0').toUpperCase()
+    : 'Bilinmeyen komut ' + hexe([c.grup]) + ' 0x' + c.komut.toString(16).padStart(2, '0').toUpperCase();
   let s = `${ad} · grup ${hexe([c.grup])} ${hexe([c.alt])} · ${c.veri.length} bayt veri`;
   if (c.komut === KOMUT.MESAJ && c.veri.length >= MESAJ_ON_EK) {
     const yazi = Array.from(c.veri.slice(MESAJ_ON_EK), (x) => (x >= 0x20 && x <= 0x7e ? String.fromCharCode(x) : '·')).join('');

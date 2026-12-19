@@ -5,9 +5,9 @@
 // Olaylar: 'durum' {durum, cihaz, mtu, uyum, batarya, hata, deneme}, 'gunluk' kayıt, 'cerceve' {bytes, cozum, zaman},
 //          'batarya' yüzde, 'kopma' {neden}, 'bagli', 'cihaz' (tarama sonucu)
 import { Yayici } from './yayici.js?v=20261219a';
-import { Birlestirici, coz, hexe, aciklama, mesajKapasitesi, parcala, tusOlayi, VARSAYILAN_MTU } from './protokol.js?v=20261219a';
-import { CELLY_TBEAT, uyumKontrol, surucuBul } from './suruculer.js?v=20261219a';
-import { hedefKontrol, paketKontrol, GuvenlikHatasi } from './guvenlik.js?v=20261219a';
+import { Birlestirici, coz, hexe, aciklama, mesajKapasitesi, parcala, tusOlayi, onayGerekir, VARSAYILAN_MTU } from './protokol.js?v=20261219b';
+import { CELLY_TBEAT, uyumKontrol, surucuBul } from './suruculer.js?v=20261219b';
+import { hedefKontrol, paketKontrol, GuvenlikHatasi } from './guvenlik.js?v=20261219b';
 
 export const AYAR_ANAHTARI = 'cizim:motionlink';
 export const GERI_CEKILME = [1000, 2000, 4000, 8000, 15000, 30000];
@@ -36,7 +36,7 @@ export class SaatBaglantisi extends Yayici {
     this.gunluk = []; this.birlestirici = new Birlestirici();
     this.izinliKimlik = null; this._elleKesildi = false; this._deneme = 0; this._yenidenT = null; this._batT = null;
     this._kuyruk = Promise.resolve(); this._nesil = 0;
-    this.ayar = { yenidenBaglan: true, acilistaBaglan: false, buyukHarf: true, yanitsizYaz: false, tusKontrol: true, ...this._oku().ayar };
+    this.ayar = { yenidenBaglan: true, acilistaBaglan: false, buyukHarf: true, yanitsizYaz: false, tusKontrol: true, baslatma: true, ...this._oku().ayar };
     this.kayitliCihaz = this._oku().cihaz || null;
     tasima.bildirimAc((b) => this._gelen(b));
     tasima.onKopma((d) => this._koptu(d && d.neden));
@@ -110,6 +110,7 @@ export class SaatBaglantisi extends Yayici {
     this._durum('bagli');
     this.emit('bagli', this.cihaz);
     this._bataryaBaslat();
+    this.baslat();
     return true;
   }
 
@@ -177,20 +178,47 @@ export class SaatBaglantisi extends Yayici {
       this.emit('cerceve', { bytes: c, cozum, zaman });
       const tus = tusOlayi(cozum);
       if (tus) this.emit('tus', { ...tus, zaman });
+      // Saatin gönderdiği veri çerçevesi onaylanır; onaylanmazsa saat aynı çerçeveyi tekrar tekrar gönderir
+      if (onayGerekir(cozum) && this.surucu.komutlar.onay && this.bagli) this._gonder(this.surucu.komutlar.onay(c)).catch(() => {});
     }
+  }
+
+  /* ---------- FitPro başlatma ---------- */
+  // Gadgetbridge'in yaptığı gibi bağlanınca saat ayarı ve veri istekleri gönderilir (aralarında 200 ms). Yalnız gerçek
+  // cihazda ve ayar açıksa. Sıra tek kuyruk işi olarak gider: kullanıcının komutları araya girmez, ardından gider.
+  baslat() {
+    const P = this.surucu.komutlar.baslatma;
+    if (!P || !this.gercek || this.ayar.baslatma === false) return Promise.resolve(false);
+    const paketler = P(new Date(this.simdi()));
+    const bekle = (ms) => new Promise((r) => this.zaman.setTimeout(r, ms));
+    const ara = this.surucu.baslatmaAraligi || 200;
+    const is = this._kuyruk.then(async () => {
+      for (const p of paketler) {
+        if (!this.bagli) throw new Error('Saat bağlı değil');
+        await this._yazHam(p);
+        await bekle(ara);
+      }
+      this._kaydet('bilgi', `Başlatma sırası gönderildi (${paketler.length} paket, saat ayarı dahil)`);
+      return true;
+    });
+    this._kuyruk = is.catch(() => {});
+    return is.catch((e) => { this._kaydet('hata', 'Başlatma tamamlanamadı: ' + (e.message || e)); return false; });
+  }
+  async _yazHam(paket) {
+    hedefKontrol(this.surucu, this.surucu.servis, this.surucu.yaz);
+    const tur = paketKontrol(this.surucu, paket, { mtu: this.mtu });
+    const parcalar = this.surucu.parcaBoyu ? parcala(paket, this.surucu.parcaBoyu) : [paket];
+    for (const p of parcalar) await this.tasima.yaz(this.surucu.servis, this.surucu.yaz, p, { yanitsiz: !!this.ayar.yanitsizYaz });
+    this._kaydet('giden', aciklama(paket), paket);
+    return tur;
   }
 
   /* ---------- gönderme (sıralı + korumalı) ---------- */
   _gonder(paket) {
     const is = this._kuyruk.then(async () => {
       if (!this.bagli) throw new Error('Saat bağlı değil');
-      hedefKontrol(this.surucu, this.surucu.servis, this.surucu.yaz);
-      const tur = paketKontrol(this.surucu, paket, { mtu: this.mtu });
       // FitPro: çerçeve 20 baytlık parçalarla, sırayla yazılır (saat uzunluk alanına göre birleştirir)
-      const parcalar = this.surucu.parcaBoyu ? parcala(paket, this.surucu.parcaBoyu) : [paket];
-      for (const p of parcalar) await this.tasima.yaz(this.surucu.servis, this.surucu.yaz, p, { yanitsiz: !!this.ayar.yanitsizYaz });
-      this._kaydet('giden', aciklama(paket), paket);
-      return tur;
+      return this._yazHam(paket);
     });
     this._kuyruk = is.catch(() => {});
     return is.catch((e) => { this._kaydet('hata', 'Gönderilemedi: ' + (e.message || e), paket); throw e; });
