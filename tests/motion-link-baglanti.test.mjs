@@ -61,15 +61,15 @@ t('Titreşim ve mesaj saate doğrulanmış baytlarla gider; günlükte görünü
   assert.deepEqual(S.etkiler.map((e) => e.tur), ['titresim', 'mesaj']);
   assert.ok(B.gunluk.some((k) => k.yon === 'giden' && k.hex === 'CD 00 06 12 01 0B 00 01 01'));
 });
-t('Uzun mesaj bağlantı kapasitesine kısaltılır (tek yazma); MTU 247 iken uzun gider', async () => {
+t('Uzun mesaj 9 karaktere kısaltılır (saat 20 bayttan uzun paketi göstermedi) — MTU 247 olsa da', async () => {
   let { S, B } = kur();
   await B.baglan(CIHAZ, { kullanici: true });
   const r = await B.mesaj('Montaj hatası: mil yatağa girmiyor');
   assert.equal(r.metin, 'MONTAJ HA'); assert.equal(S.yazilanlar[0].length, 20);
   ({ S, B } = kur({ mtu: 247 }));
   await B.baglan(CIHAZ, { kullanici: true });
-  const r2 = await B.mesaj('Montaj hatası: mil yatağa girmiyor');
-  assert.equal(r2.metin, 'MONTAJ HATASI: MIL YATAGA GIRMIYOR');
+  const r2 = await B.mesaj('Selamın aleyküm');
+  assert.equal(r2.metin, 'SELAMIN A'); assert.equal(B.mesajKapasitesi, 9); assert.ok(S.yazilanlar[0].length <= 20);
 });
 t('Yazmalar sıralıdır: aynı anda istenen üç gönderim sırayla yazılır', async () => {
   const { S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });

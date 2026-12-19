@@ -115,10 +115,14 @@ t('Paket koruması: yalnız doğrulanmış biçimler; MTU aşımı reddedilir', 
   hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0, 0xc3, 0x87])), 'KARAKTER');
   hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0])), 'BOS');
   hata(() => paketKontrol(CELLY_TBEAT, P.hexten('CD000712010B000101')), 'BOZUK');
-  const uzun = CELLY_TBEAT.komutlar.mesaj('ABCDEFGHIJKLMNOP', { mtu: 247 }).paket;
-  assert.equal(paketKontrol(CELLY_TBEAT, uzun, { mtu: 247 }), 'mesaj');
-  hata(() => paketKontrol(CELLY_TBEAT, uzun, { mtu: 23 }), 'MTU');
-  hata(() => paketKontrol(CELLY_TBEAT, uzun), 'MTU');
+  // gerçek cihaz: 26 baytlık "SELAMIN ALEYKUM" görünmedi → 20 baytı aşan paket MTU büyük olsa da reddedilir
+  const uzun = P.paketle(0x12, [0x08, 0, 0, ...Array.from('SELAMIN ALEYKUM', (c) => c.charCodeAt(0))]);
+  assert.equal(uzun.length, 26);
+  hata(() => paketKontrol(CELLY_TBEAT, uzun, { mtu: 247 }), 'PAKET');
+  hata(() => paketKontrol(CELLY_TBEAT, uzun), 'PAKET');
+  const kisa = CELLY_TBEAT.komutlar.mesaj('Selamın aleyküm', { mtu: 247 });
+  assert.equal(kisa.metin, 'SELAMIN A'); assert.equal(kisa.kesildi, true); assert.equal(paketKontrol(CELLY_TBEAT, kisa.paket, { mtu: 247 }), 'mesaj');
+  hata(() => paketKontrol({ ...CELLY_TBEAT, encokPaket: 0 }, uzun, { mtu: 23 }), 'MTU');
 });
 
 let fail = 0;

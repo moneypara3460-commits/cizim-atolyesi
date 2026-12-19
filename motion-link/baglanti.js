@@ -44,7 +44,8 @@ export class SaatBaglantisi extends Yayici {
 
   get bagli() { return this.durum === 'bagli'; }
   get gercek() { return !!this.tasima.gercek; }
-  get mesajKapasitesi() { return mesajKapasitesi(this.mtu || VARSAYILAN_MTU); }
+  // Bağlantının taşıyabildiği (MTU) ile saatin gerçekten gösterdiği (sürücüdeki encokPaket) en küçüğü
+  get mesajKapasitesi() { return Math.min(mesajKapasitesi(this.mtu || VARSAYILAN_MTU), this.surucu.encokPaket ? mesajKapasitesi(this.surucu.encokPaket + 3) : Infinity); }
 
   _bildir() { this.emit('durum', { durum: this.durum, cihaz: this.cihaz, mtu: this.mtu, uyum: this.uyum, batarya: this.batarya, hata: this.hata, deneme: this._deneme, gercek: this.gercek }); }
   _durum(d, hata = '') { this.durum = d; this.hata = hata; this._bildir(); }
