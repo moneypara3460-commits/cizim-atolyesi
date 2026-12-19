@@ -48,7 +48,22 @@ export function motionLinkKur({ pencere = window, belge = document, gorunum = nu
     });
     B.on('bagli', (c) => { if (B === aktif) ML.emit('bagli', c); });
     B.on('cerceve', (c) => { if (B === aktif) arastirma.ekle(c); });
+    B.on('tus', (t) => { if (B === aktif) tusIsle(t); });
   };
+  // Saatin tuşları (Müzik ekranı: geri / oynat / ileri, Kamera, Telefonu bul) → yalnız görünüm işlemleri
+  const TUS_ADIM = 6, TUS_PX = 20;
+  function tusIsle(t) {
+    let yapilan = 'yok sayıldı';
+    if (!gercek.ayar.tusKontrol) yapilan = 'tuş kontrolü kapalı';
+    else if (hakem.parmakAktif) yapilan = 'parmakla kontrol açık';
+    else if (t.tus === 'ileri' || t.tus === 'geri') {
+      if (gorunum) { const y = t.tus === 'ileri' ? 1 : -1; for (let i = 0; i < TUS_ADIM; i++) gorunum.uygula({ tur: 'dondur', dx: y * TUS_PX, dy: 0 }); gorunum.birak(); }
+      yapilan = t.tus === 'ileri' ? 'sağa döndürüldü' : 'sola döndürüldü';
+    } else if (t.tus === 'oynat') { const b = belge.querySelector('[data-act="fit"]'); if (b) b.click(); yapilan = 'ekrana sığdırıldı'; }
+    else if (t.tus === 'kamera') { if (gorunum) gorunum.uygula({ tur: 'sec' }); yapilan = 'ortadaki parça seçildi'; }
+    else if (t.tus === 'telefonuBul') { try { if (pencere.navigator.vibrate) pencere.navigator.vibrate([300, 150, 300]); } catch (e) { /* */ } yapilan = 'telefon titretildi'; }
+    ML.emit('tus', { ...t, yapilan });
+  }
   bagla(gercek);
 
   // mühendislik olayları → haptik

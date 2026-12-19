@@ -77,6 +77,8 @@ public class SaatBaglanti extends Plugin {
     private int mtu = 23, istenenMtu = 247;
     private PluginCall bekleyenBaglan;
     private JSObject ozellikler;
+    // Tanı: özellik yetenekleri ve bildirim aboneliği (CCCD) sonucu; günlükte görünür
+    private JSObject tani = new JSObject();
 
     // GATT işlemleri sıralı yürür (Android aynı anda tek işlem kabul eder)
     private interface Is { boolean basla(); }
@@ -230,6 +232,7 @@ public class SaatBaglanti extends Plugin {
         JSObject o = new JSObject();
         o.put("mtu", mtu);
         o.put("ozellikler", ozellikler);
+        o.put("tani", tani);
         c.resolve(o);
     }
 
@@ -239,7 +242,8 @@ public class SaatBaglanti extends Plugin {
             ana.post(() -> {
                 if (g != gatt) { try { g.close(); } catch (Exception e) { /* */ } return; }
                 if (yeni == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                    if (!g.requestMtu(istenenMtu)) { mtu = 23; if (!g.discoverServices()) baglanmaBasarisiz("Servisler okunamadı"); }
+                    // FitPro saatleri 20 baytlık parçalarla çalışır: 23 istenirse MTU anlaşması hiç yapılmaz
+                    if (istenenMtu <= 23 || !g.requestMtu(istenenMtu)) { mtu = 23; if (!g.discoverServices()) baglanmaBasarisiz("Servisler okunamadı"); }
                 } else if (yeni == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                     boolean oncedenBagli = bagli;
                     if (bekleyenBaglan != null) { baglanmaBasarisiz("Bağlanılamadı (durum " + status + ")"); return; }
@@ -270,6 +274,7 @@ public class SaatBaglanti extends Plugin {
                 if (g != gatt) return;
                 if (status != BluetoothGatt.GATT_SUCCESS) { baglanmaBasarisiz("Servisler okunamadı (" + status + ")"); return; }
                 ozellikler = new JSObject();
+                tani = new JSObject();
                 for (BluetoothGattService s : g.getServices()) {
                     JSArray l = new JSArray();
                     for (BluetoothGattCharacteristic c : s.getCharacteristics()) l.put(c.getUuid().toString());
@@ -280,6 +285,8 @@ public class SaatBaglanti extends Plugin {
                 tx = nus == null ? null : nus.getCharacteristic(NUS_DINLE);
                 BluetoothGattService bs = g.getService(BATARYA_SERVIS);
                 bat = bs == null ? null : bs.getCharacteristic(BATARYA_SEVIYE);
+                if (rx != null) tani.put("rxOzellik", rx.getProperties());
+                if (tx != null) tani.put("txOzellik", tx.getProperties());
                 if (tx != null) bildirimAc(tx);
                 if (bat != null && (bat.getProperties() & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) bildirimAc(bat);
                 kuyrugaEkle(new Islem(() -> { baglandi(); ana.post(SaatBaglanti.this::islemBitti); return true; }, null, "baglandi"));
@@ -287,7 +294,12 @@ public class SaatBaglanti extends Plugin {
         }
 
         @Override
-        public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) { ana.post(() -> islemBitti()); }
+        public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
+            ana.post(() -> {
+                try { if (NUS_DINLE.equals(d.getCharacteristic().getUuid())) tani.put("abonelik", status); } catch (Exception e) { /* */ }
+                islemBitti();
+            });
+        }
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
@@ -355,7 +367,10 @@ public class SaatBaglanti extends Plugin {
             if (!g.setCharacteristicNotification(hedef, true)) return false;
             BluetoothGattDescriptor d = hedef.getDescriptor(CCCD);
             if (d == null) { ana.post(this::islemBitti); return true; }
-            byte[] v = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
+            // Özellik yalnız "gösterge" (indicate) destekliyorsa bildirim (notify) değeri saat tarafından reddedilir
+            int pr = hedef.getProperties();
+            byte[] v = (pr & BluetoothGattCharacteristic.PROPERTY_NOTIFY) == 0 && (pr & BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
+                ? BluetoothGattDescriptor.ENABLE_INDICATION_VALUE : BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
             if (Build.VERSION.SDK_INT >= 33) return g.writeDescriptor(d, v) == BluetoothStatusCodes.SUCCESS;
             d.setValue(v);
             return g.writeDescriptor(d);
@@ -398,11 +413,14 @@ public class SaatBaglanti extends Plugin {
         if (veri.length > mtu - 3) { call.reject("Paket " + veri.length + " bayt, bağlantı en çok " + (mtu - 3) + " bayt taşır", "MTU"); return; }
         final byte[] p = veri;
         final BluetoothGattCharacteristic hedef = rx;
+        final boolean yanitsiz = Boolean.TRUE.equals(call.getBoolean("yanitsiz", false));
         kuyrugaEkle(new Islem(() -> {
             BluetoothGatt g = gatt;
             if (g == null || !yazilabilir(hedef.getService().getUuid(), hedef.getUuid())) return false;
-            int tur = (hedef.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
-                ? BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT : BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE;
+            int pr = hedef.getProperties();
+            boolean yanitli = (pr & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0;
+            boolean yanitsizVar = (pr & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0;
+            int tur = (yanitsiz && yanitsizVar) || !yanitli ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
             return yazGatt(g, hedef, p, tur);
         }, call, "yaz"));
     }

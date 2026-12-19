@@ -108,15 +108,17 @@ await T('Titreşim ve mesaj: saate doğrulanmış baytlar gider', async ({ page 
   expect(y[1] === 'CD000F120112000A0800004D455248414241', 'MERHABA baytları: ' + y[1]);
 });
 
-await T('Uygulamada proje kaydedilince saate "KAYIT OK" gider (gerçek kaydetme işlevi)', async ({ page }) => {
+await T('Uygulamada proje kaydedilince saate "KAYDEDILDI: FLANS" gider, 20 baytlık parçalarla (gerçek kaydetme işlevi)', async ({ page }) => {
   await baglan(page);
   await page.evaluate(() => { document.querySelector('[data-act="projects"]').click(); });
   await page.locator('#pname').fill('flans');
   await page.locator('[data-act="dlg-save"]').click();
   await page.waitForFunction(() => window.__bt.yazilan.length >= 1, null, { timeout: 8000 });
+  await page.waitForTimeout(300);
   const y = await yazilan(page);
-  const metin = String.fromCharCode(...y[y.length - 1].slice(11));
-  expect(metin === 'KAYIT OK', 'saate giden yazı: ' + metin);
+  expect(y.every((p) => p.length <= 20), 'FitPro: her yazma en çok 20 bayt');
+  const tum = y.flat(), metin = String.fromCharCode(...tum.slice(11));
+  expect(metin === 'KAYDEDILDI: FLANS', 'saate giden yazı: ' + metin);
   expect(!y.some((p) => HEX(p) === 'CD000612010B000101'), 'bilgi olayı varsayılan olarak titretmemeli');
   const g = await page.evaluate(() => window.__motionLink.haptik.gecmis.map((x) => x.tur + ':' + x.sonuc));
   expect(g.includes('proje_kaydedildi:gonderildi'), 'geçmişte yok: ' + g.join(','));
@@ -151,6 +153,21 @@ await T('Gelen bildirim çözülür ve günlükte görünür', async ({ page }) 
   await page.locator('[data-ml="gunluk"]').click();
   const t = await page.locator('#ml-gunluk').innerText();
   expect(/Bildirim ayarı/.test(t) && /CD 00 06 12 01 07 00 01 01/.test(t), 'günlükte çözülmüş çerçeve yok: ' + t.slice(0, 200));
+});
+
+await T('Saatin tuşları: ▶ sahneyi döndürür, ⏯ ekrana sığdırır; günlükte "Saat tuşu"', async ({ page }) => {
+  await baglan(page);
+  await page.evaluate(() => {
+    window.__ev = { move: 0 }; window.__fit = 0;
+    document.getElementById('view').addEventListener('pointermove', (e) => { if (e.pointerId === 7341) window.__ev.move++; }, true);
+    const f = document.querySelector('[data-act="fit"]'); if (f) f.addEventListener('click', () => window.__fit++, true);
+  });
+  await page.evaluate(() => window.__bt.bildir([0xcd, 0x00, 0x06, 0x1c, 0x01, 0x0c, 0x00, 0x01, 0x01]));
+  await page.waitForFunction(() => window.__ev.move >= 3, null, { timeout: 3000 });
+  await page.evaluate(() => window.__bt.bildir([0xcd, 0x00, 0x06, 0x1c, 0x01, 0x0b, 0x00, 0x01, 0x01]));
+  await page.waitForFunction(() => window.__fit >= 1, null, { timeout: 3000 });
+  expect(/Son tuş: oynat/.test(await page.locator('#ml-tuslar').innerText()), 'son tuş yazmıyor');
+  expect((await yazilan(page)).length === 0, 'tuşlar saate bir şey yazdırmamalı');
 });
 
 await T('Simülasyon gerçek saatten ayrıdır: rozet SİMÜLASYON, gerçek saate bayt gitmez', async ({ page }) => {

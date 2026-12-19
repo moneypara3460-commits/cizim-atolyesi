@@ -3,7 +3,7 @@
 // korumalı yazma, gelen verinin çözülmesi, batarya, kopunca yeniden bağlanma (geri çekilmeli), elle kesince durma.
 // Ayrıca uçtan uca: mühendislik olayı → haptik motor → bağlantı → saate giden BAYTLAR.
 import assert from 'node:assert/strict';
-import { SaatBaglantisi, GERI_CEKILME, ENCOK_DENEME, AYAR_ANAHTARI } from '../motion-link/baglanti.js';
+import { SaatBaglantisi, GERI_CEKILME, ENCOK_DENEME, AYAR_ANAHTARI, taniMetni } from '../motion-link/baglanti.js';
 import { SimTasima } from '../motion-link/tasima-sim.js';
 import { HaptikMotor, KURALLAR, ARALIK, ENCOK_DAKIKA } from '../motion-link/haptik.js';
 import { mfgOlaylari, mekanizmaCarpismaOlayi } from '../motion-link/kurallar.js';
@@ -44,7 +44,7 @@ t('Kullanıcı izni olmadan bağlanılmaz; izinle bağlanır, uyumluluk ve MTU k
   assert.equal(await B.baglan(CIHAZ, { kullanici: true }), true);
   assert.equal(B.durum, 'bagli'); assert.equal(B.mtu, 23); assert.equal(B.uyum.uyumlu, true); assert.equal(B.uyum.batarya, true);
   assert.equal(B.batarya, 87);
-  assert.equal(B.mesajKapasitesi, 9);
+  assert.equal(B.mesajKapasitesi, 100, 'FitPro: parçalı yazma, en çok 100 karakter');
 });
 t('Uyumsuz cihaz (veri servisi yok): bağlantı kapatılır, yazılamaz', async () => {
   const { S, B } = kur();
@@ -53,26 +53,27 @@ t('Uyumsuz cihaz (veri servisi yok): bağlantı kapatılır, yazılamaz', async 
   assert.equal(B.durum, 'hata'); assert.match(B.hata, /uyumlu değil/); assert.equal(S.bagli, false);
   await assert.rejects(B.titret(), /bağlı değil/);
 });
-t('Titreşim ve mesaj saate doğrulanmış baytlarla gider; günlükte görünür', async () => {
-  const { S, B } = kur();
+t('Titreşim ve mesaj saate doğrulanmış baytlarla gider (20 baytlık parçalar); saati bul 2,5 sn sonra durdurulur; günlükte görünür', async () => {
+  const { Z, S, B } = kur();
   await B.baglan(CIHAZ, { kullanici: true });
   await B.titret(); await B.mesaj('Merhaba');
   assert.deepEqual(S.yazilanlar.map((p) => hexe(p)), ['CD000612010B000101', 'CD000F120112000A0800004D455248414241']);
-  assert.deepEqual(S.etkiler.map((e) => e.tur), ['titresim', 'mesaj']);
+  assert.ok(S.parcalar.every((p) => p.length <= 20));
+  await Z.ilerle(2500);
+  assert.equal(hexe(S.yazilanlar[2]), 'CD000612010B000100', 'saati bul ekranı kapatıldı');
+  assert.deepEqual(S.etkiler.map((e) => e.tur), ['titresim', 'mesaj', 'bulDurdur']);
   assert.ok(B.gunluk.some((k) => k.yon === 'giden' && k.hex === 'CD 00 06 12 01 0B 00 01 01'));
 });
-t('Mesaj kapasitesi: MTU 23 → 9 karakter; MTU 247 → saatte doğrulanan 20 karakter (SENI SEVIYORUM DENIZ)', async () => {
-  let { S, B } = kur();
+t('Uzun mesaj 20 baytlık parçalara bölünür, saat tarafında birleşir; 100 karakter sınırı', async () => {
+  const { S, B } = kur();
   await B.baglan(CIHAZ, { kullanici: true });
-  const r = await B.mesaj('Montaj hatası: mil yatağa girmiyor');
-  assert.equal(r.metin, 'MONTAJ HA'); assert.equal(S.yazilanlar[0].length, 20);
-  ({ S, B } = kur({ mtu: 247 }));
-  await B.baglan(CIHAZ, { kullanici: true });
-  assert.equal(B.mesajKapasitesi, 20);
-  const r2 = await B.mesaj('Seni seviyorum Deniz');
-  assert.equal(r2.metin, 'SENI SEVIYORUM DENIZ'); assert.equal(r2.kesildi, false); assert.equal(S.yazilanlar[0].length, 31);
-  const r3 = await B.mesaj('Montaj hatası: mil yatağa girmiyor');
-  assert.equal(r3.metin, 'MONTAJ HATASI: MIL Y'); assert.equal(S.yazilanlar[1].length, 31);
+  const r = await B.mesaj('Bugün hava nasıl güzel mi canım benim');
+  assert.equal(r.metin, 'BUGUN HAVA NASIL GUZEL MI CANIM BENIM'); assert.equal(r.kesildi, false);
+  assert.equal(S.yazilanlar.length, 1); assert.equal(S.yazilanlar[0].length, 11 + 37);
+  assert.deepEqual(S.parcalar.map((p) => p.length), [20, 20, 8]);
+  assert.equal(S.etkiler[0].metin, 'BUGUN HAVA NASIL GUZEL MI CANIM BENIM');
+  const r2 = await B.mesaj('x'.repeat(150));
+  assert.equal(r2.metin.length, 100); assert.equal(r2.kesildi, true);
 });
 t('Yazmalar sıralıdır: aynı anda istenen üç gönderim sırayla yazılır', async () => {
   const { S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
@@ -133,16 +134,18 @@ t('Açılışta bağlanma yalnız kullanıcı açtıysa ve daha önce onaylanan 
   assert.equal(await B2.acilistaBaglan(), false); assert.equal(W.bagli, false);
   assert.ok(JSON.parse(D.get(AYAR_ANAHTARI)).cihaz.kimlik === CIHAZ.kimlik);
 });
-t('Uçtan uca: çarpışma olayı → titreşim + "CARPISMA" mesajı baytları; tekrar eden aynı bulgu gönderilmez', async () => {
+t('Uçtan uca: çarpışma olayı → saati bul, ekran kapanınca "CARPISMA MIL - GOVDE" yazısı; tekrar eden aynı bulgu gönderilmez', async () => {
   const { Z, S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
   const H = new HaptikMotor({ cikis: B, simdi: Z.simdi, zaman: Z.zaman });
   const o = mekanizmaCarpismaOlayi({ hits: [{ a: 'Mil', b: 'Gövde', depth: 1.2, n: 4 }], frames: 36 });
   assert.equal(H.olay(o), 'kuyruk');
   await Z.ilerle(10);
-  assert.deepEqual(S.yazilanlar.map((p) => hexe(p)), ['CD000612010B000101', hexe(CELLY_TBEAT.komutlar.mesaj('CARPISMA').paket)]);
-  assert.equal(coz(S.yazilanlar[1]).veri.length, 3 + 8);
+  assert.deepEqual(S.yazilanlar.map((p) => hexe(p)), ['CD000612010B000101']);
+  await Z.ilerle(3000);
+  assert.deepEqual(S.yazilanlar.map((p) => hexe(p)), ['CD000612010B000101', 'CD000612010B000100', hexe(CELLY_TBEAT.komutlar.mesaj('CARPISMA MIL - GOVDE').paket)]);
+  assert.equal(coz(S.yazilanlar[2]).veri.length, 3 + 20);
   assert.equal(H.olay(o), 'tekrar');
-  await Z.ilerle(5000); assert.equal(S.yazilanlar.length, 2);
+  await Z.ilerle(5000); assert.equal(S.yazilanlar.length, 3);
   await Z.ilerle(KURALLAR.carpisma.bekleme);
   assert.equal(H.olay(o), 'kuyruk', 'bekleme bitince aynı bulgu yeniden bildirilir');
 });
@@ -166,10 +169,9 @@ t('Haptik: bilgi olayları titretmez (yalnız mesaj); öncelik kritik > uyarı >
   H.olay({ tur: 'montaj_hatasi', veri: { anahtar: 'c' } });
   assert.deepEqual(H.kuyruk.map((x) => x.tur), ['montaj_hatasi', 'tolerans_ihlali', 'proje_kaydedildi']);
   H.calisiyor = false; H._isle();
-  await Z.ilerle(1);
-  await Z.ilerle(ARALIK); await Z.ilerle(ARALIK); await Z.ilerle(ARALIK);
-  const metinler = S.yazilanlar.map((p) => coz(p)).map((c) => c.komut === 0x0b ? 'TIT' : String.fromCharCode(...c.veri.slice(3)));
-  assert.deepEqual(metinler, ['TIT', 'MONTAJ!', 'TIT', 'TOLERANS', 'KAYIT OK']);
+  for (let i = 0; i < 8; i++) await Z.ilerle(ARALIK);
+  const metinler = S.yazilanlar.map((p) => coz(p)).map((c) => c.komut === 0x0b ? (c.veri[0] ? 'BUL' : 'DUR') : String.fromCharCode(...c.veri.slice(3)));
+  assert.deepEqual(metinler, ['BUL', 'DUR', 'MONTAJ HATASI', 'BUL', 'DUR', 'TOLERANS ZINCIRI TASIYOR', 'KAYDEDILDI']);
   // dakika sınırı
   const { Z: Z2, S: S2, B: B2 } = kur(); await B2.baglan(CIHAZ, { kullanici: true });
   const H2 = new HaptikMotor({ cikis: B2, simdi: Z2.simdi, zaman: Z2.zaman });
@@ -195,8 +197,8 @@ t('Üretilebilirlik sonucundan olaylar (yalnız kritik) haptik motoru üzerinden
   assert.deepEqual(O.map((o) => o.tur), ['carpisma', 'montaj_hatasi']);
   const { Z, S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
   const H = new HaptikMotor({ cikis: B, simdi: Z.simdi, zaman: Z.zaman });
-  O.forEach((o) => H.olay(o)); await Z.ilerle(ARALIK * 3);
-  assert.equal(S.yazilanlar.length, 4);
+  O.forEach((o) => H.olay(o)); for (let i = 0; i < 6; i++) await Z.ilerle(ARALIK);
+  assert.equal(S.yazilanlar.length, 6, 'iki olay × (bul + durdur + yazı)');
 });
 t('Kopunca bekleyen uyarılar boşaltılır (yanlış anda gelmesin)', async () => {
   const { Z, S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
@@ -209,9 +211,19 @@ t('Kopunca bekleyen uyarılar boşaltılır (yanlış anda gelmesin)', async () 
 t('Yazma hedefi her zaman NUS yazma özelliği (firmware servisine istek gitmez)', async () => {
   const { S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
   const hedefler = []; const yaz = S.yaz.bind(S); S.yaz = async (s, o, p) => { hedefler.push(s + '/' + o); return yaz(s, o, p); };
-  await B.titret(); await B.mesaj('X'); await B.bildirimAyariGonder();
+  await B.titret({ durdurMs: 0 }); await B.mesaj('X'); await B.bildirimAyariGonder();
   assert.ok(hedefler.every((h) => h === NUS.servis + '/' + NUS.yaz));
   assert.equal(hexe(S.yazilanlar[2]), 'CD0011120107000C010101010101010101010101');
+});
+
+t('Tanı: özellik bitleri ve abonelik sonucu okunur; yanıtsız yazma ayarı taşımaya iletilir', async () => {
+  assert.equal(taniMetni({ rxOzellik: 12, txOzellik: 16, abonelik: 0 }), 'yazma özelliği: yazma+yanıtsız yazma · dinleme özelliği: bildirim · dinleme aboneliği: başarılı');
+  assert.match(taniMetni({ rxOzellik: 8, txOzellik: 32, abonelik: 3 }), /gösterge .*HATA 3/);
+  assert.match(taniMetni({}), /bilinmiyor.*yanıt gelmedi/);
+  const { S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
+  const sec = []; const yaz = S.yaz.bind(S); S.yaz = async (s, o, p, x) => { sec.push(x && x.yanitsiz); return yaz(s, o, p); };
+  await B.titret(); B.ayarla({ yanitsizYaz: true }); await B.titret();
+  assert.deepEqual(sec, [false, true]);
 });
 
 let fail = 0;

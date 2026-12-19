@@ -2,8 +2,8 @@
 // Her sürücü: hangi servis / özelliklerle konuşulacağını, hangi paketlerin GERÇEK CİHAZDA doğrulandığını ve hangi
 // yeteneklerin henüz doğrulanmadığını kendisi bildirir. Arayüz ve olay motoru yalnız "DOGRULANDI" olan yetenekleri
 // gerçek cihazda kullanır. Yeni saat / bileklik eklemek için bu listeye yeni bir sürücü eklenir.
-import { KOMUT, UYGULAMA, ATT_EK, paketle, mesajVerisi, metinKodla, mesajKapasitesi, hexe } from './protokol.js?v=20261219a';
-const CELLY_ENCOK_PAKET = 31;
+import { KOMUT, UYGULAMA, PARCA, paketle, mesajVerisi, metinKodla, hexe } from './protokol.js?v=20261219a';
+const ENCOK_MESAJ = 100;   // karakter; FitPro uygulamaları 250 bayta kadar gönderir, parçalı yazılır
 
 // 16 bitlik kısa UUID'yi (ör. 180f) Bluetooth taban UUID'sine genişletir; hepsi küçük harf
 export function uuid(u) {
@@ -18,9 +18,10 @@ export const DURUM = Object.freeze({
   DOGRULANDI: 'DOGRULANDI',                     // gerçek cihazda denendi, sonucu gözle görüldü
   ETKI_BELIRSIZ: 'ETKI_BELIRSIZ',               // gönderildi, cihaz cevap verdi, ne değiştirdiği kesin değil
   SERVISE_BAGLI: 'SERVISE_BAGLI',               // cihazda standart servis varsa çalışır (bağlanınca anlaşılır)
+  PROTOKOL: 'PROTOKOL',                         // FitPro protokolünde bilinen (Gadgetbridge), bu saatte henüz denenmedi
   DOGRULANMADI: 'DOGRULANMADI',                 // denenmedi / erişim yolu bilinmiyor: çalışıyor gibi gösterilmez
 });
-export const DURUM_ADI = { DOGRULANDI: 'Gerçek cihazda doğrulandı', ETKI_BELIRSIZ: 'Gönderildi, etkisi doğrulanmadı', SERVISE_BAGLI: 'Cihazda servis varsa', DOGRULANMADI: 'Doğrulanmadı' };
+export const DURUM_ADI = { DOGRULANDI: 'Gerçek cihazda doğrulandı', ETKI_BELIRSIZ: 'Gönderildi, etkisi doğrulanmadı', SERVISE_BAGLI: 'Cihazda servis varsa', PROTOKOL: 'Protokolde var, bu saatte denenecek', DOGRULANMADI: 'Doğrulanmadı' };
 
 export const NUS = Object.freeze({
   servis: '6e400001-b5a3-f393-e0a9-e50e24dcca9d',
@@ -35,6 +36,7 @@ const DOGRULANMIS = Object.freeze({
   titresim: 'CD000612010B000101',
   bildirimAyari: 'CD0011120107000C010101010101010101010101',
   merhaba: 'CD000F120112000A0800004D455248414241',
+  bulDurdur: 'CD000612010B000100',
 });
 
 export const CELLY_TBEAT = Object.freeze({
@@ -45,30 +47,34 @@ export const CELLY_TBEAT = Object.freeze({
   isimDesenleri: [/t-?beat/i, /trainer\s*beat/i],
   isimOnekleri: ['T-BEAT', 'TBEAT', 'TRAINERBEAT', 'TrainerBeat'],
   bilinenAdresler: ['AC:82:51:00:04:43'],
-  // Saatte ekranda görüldüğü doğrulanan en uzun tek paket (bayt). Gerçek cihaz (19.12.2026, MTU 247): 18 baytlık MERHABA
-  // ve 31 baytlık "SENI SEVIYORUM DENIZ" (20 karakter) göründü. Daha uzunu denenince bu sınır büyütülür: mesaj en çok 20 karakter.
-  // Not: aynı denemede bir mesaj (SELAMIN ALEYKUM, 26 bayt) ilk gönderimde görünmedi, tekrar deneyince göründü.
-  encokPaket: CELLY_ENCOK_PAKET,      // geliştirme saatinin adresi (yalnız eşleştirme ipucu; zorunlu değil)
+  // FitPro protokolü: paketler 20 baytlık parçalarla yazılır, MTU büyütülmez (Gadgetbridge da böyle yapar). Önceki
+  // denemelerde MTU 247 istenip tek yazmada gönderilince komutlar düzensiz işlendi (ilk basış kayboldu).
+  parcaBoyu: PARCA,
+  mtuIste: 23,
+  encokMesaj: ENCOK_MESAJ,
   servis: NUS.servis, yaz: NUS.yaz, dinle: NUS.dinle,
   yasakServisler: [FIRMWARE_SERVISI],
   batarya: BATARYA,
   yetenekler: Object.freeze({
-    titresim: { durum: DURUM.DOGRULANDI, not: 'CD000612010B000101 saati 3 kez titretti. Titreşim sayısı / gücü değiştirilemiyor (başka değer denenmedi).' },
-    mesaj: { durum: DURUM.DOGRULANDI, not: 'Büyük harfli ASCII metin, WhatsApp bildirimi olarak görünür (MERHABA ile doğrulandı).' },
-    bildirimAyari: { durum: DURUM.ETKI_BELIRSIZ, not: 'Gönderildi ve cevap geldi; hangi ayarı değiştirdiği kesin değil. Otomatik gönderilmez.' },
+    titresim: { durum: DURUM.DOGRULANDI, not: '"Saati bul" komutu (12 0B 01): saat 3 kez titrer ve telefon-arama ekranını açar. Uyarılarda 2,5 sn sonra durdurulur (12 0B 00).' },
+    mesaj: { durum: DURUM.DOGRULANDI, not: 'Büyük harfli ASCII metin, WhatsApp bildirimi olarak görünür; saatin "bilgi" menüsünde saklanır (32 karakterlik mesaj görüldü).' },
+    uzunMesaj: { durum: DURUM.PROTOKOL, not: `En çok ${ENCOK_MESAJ} karakter, 20 baytlık parçalarla gönderilir (FitPro protokolü).` },
+    bulDurdur: { durum: DURUM.PROTOKOL, not: '"Saati bul" ekranını kapatma (12 0B 00).' },
+    tuslar: { durum: DURUM.PROTOKOL, not: 'Saatin Müzik ekranındaki geri / oynat / ileri tuşları ve Kamera tuşu telefona komut gönderir: Çizim Atölyesi bunları görünüm kontrolü olarak kullanır.' },
+    bildirimAyari: { durum: DURUM.ETKI_BELIRSIZ, not: 'FitPro protokolünde bildirimleri açma komutu. Otomatik gönderilmez.' },
     batarya: { durum: DURUM.SERVISE_BAGLI, not: 'Standart Bluetooth batarya servisi (180F) varsa okunur; yoksa gösterilmez.' },
     turkceHarf: { durum: DURUM.DOGRULANMADI, not: 'Türkçe harfler ASCII karşılığına çevrilerek gönderilir.' },
     kucukHarf: { durum: DURUM.DOGRULANMADI, not: 'Metin büyük harfe çevrilerek gönderilir (yalnız büyük harf doğrulandı).' },
-    uzunMesaj: { durum: DURUM.DOGRULANMADI, not: '20 karaktere kadar saatte doğrulandı (SENI SEVIYORUM DENIZ). Daha uzunu denenmedi: mesaj en çok 20 karakter gönderilir. Bazen ilk gönderim görünmeyebiliyor, tekrar gönder.' },
-    hareketSensoru: { durum: DURUM.DOGRULANMADI, not: 'Saatin ivme / jiroskop verisini Bluetooth ile verdiği gösterilmedi. Bilek kontrolü yalnız simülasyonda ve araştırma kaydında.' },
+    hareketSensoru: { durum: DURUM.DOGRULANMADI, not: 'Saat ivme / jiroskop verisini Bluetooth ile vermiyor (FitPro protokolünde böyle bir komut yok). Akıcı bilek kontrolü yalnız simülasyonda; saat tuşları kullanılabilir.' },
   }),
   dogrulanmisPaketler: DOGRULANMIS,
   // Doğrulanmış komutların paket üreticileri. Başka değer üretmezler.
   komutlar: Object.freeze({
     titresim: () => paketle(KOMUT.TITRESIM, [0x01]),
+    bulDurdur: () => paketle(KOMUT.TITRESIM, [0x00]),
     bildirimAyari: () => paketle(KOMUT.BILDIRIM_AYARI, new Array(12).fill(0x01)),
-    mesaj: (metin, { mtu = null, buyukHarf = true } = {}) => {
-      const k = metinKodla(metin, { buyukHarf, sinir: Math.min(mesajKapasitesi(mtu), mesajKapasitesi(CELLY_ENCOK_PAKET + ATT_EK)) });
+    mesaj: (metin, { buyukHarf = true } = {}) => {
+      const k = metinKodla(metin, { buyukHarf, sinir: ENCOK_MESAJ });
       return { paket: paketle(KOMUT.MESAJ, mesajVerisi(k.bytes, UYGULAMA.WHATSAPP)), ...k };
     },
   }),

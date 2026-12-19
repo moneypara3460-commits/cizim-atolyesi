@@ -44,7 +44,8 @@ t('Çözücü: doğrulanmış paketleri çözer, bozukları hata ile döndürür
   assert.equal(P.coz(P.hexten('CD000712010B000101')).tamam, false, 'uzunluk alanı tutmuyor');
   assert.equal(P.coz(P.hexten('CD000612010B000201')).tamam, false, 'veri uzunluğu tutmuyor');
   assert.match(P.aciklama(P.hexten('CD000F120112000A0800004D455248414241')), /Mesaj .*"MERHABA"/);
-  assert.match(P.aciklama(P.hexten('CD000612019900010A')), /Bilinmeyen komut 0x99/);
+  assert.match(P.aciklama(P.hexten('CD000612019900010A')), /Bilinmeyen komut 12 0x99/);
+  assert.match(P.aciklama(P.hexten('CD00061C010C000101')), /Saat tuşu: ileri/);
 });
 t('Birleştirici: bölünmüş, yapışık ve çöplü bildirim akışından çerçeve toplar', () => {
   const B = new P.Birlestirici();
@@ -72,8 +73,8 @@ t('Metin: Türkçe harf ASCII karşılığına, büyük harfe; bilinmeyen karakt
 t('MTU: anlaşmasız MTU 23 → 20 bayt yazma, 9 karakter mesaj; 247 → 233 karakter', () => {
   assert.equal(P.yazmaSiniri(23), 20); assert.equal(P.mesajKapasitesi(23), 9); assert.equal(P.mesajKapasitesi(null), 9);
   assert.equal(P.mesajKapasitesi(247), 247 - 3 - 8 - 3);
-  const r = CELLY_TBEAT.komutlar.mesaj('ABCDEFGHIJKLMNOP', { mtu: 23 });
-  assert.equal(r.paket.length, 20); assert.ok(P.tekYazmayaSigar(r.paket, 23)); assert.equal(r.kesildi, true);
+  const r = CELLY_TBEAT.komutlar.mesaj('ABCDEFGHIJKLMNOP');
+  assert.equal(r.paket.length, 27); assert.equal(r.kesildi, false); assert.ok(!P.tekYazmayaSigar(r.paket, 23), 'parçalı yazılır');
   assert.ok(P.tekYazmayaSigar(CELLY_TBEAT.komutlar.mesaj('MERHABA').paket, 23), 'doğrulanmış MERHABA 18 bayt, 20 sınırına sığar');
 });
 t('Sürücü: UUID\'ler, yetenek durumları (doğrulanmamış olan çalışıyor gösterilmez)', () => {
@@ -115,16 +116,16 @@ t('Paket koruması: yalnız doğrulanmış biçimler; MTU aşımı reddedilir', 
   hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0, 0xc3, 0x87])), 'KARAKTER');
   hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0])), 'BOS');
   hata(() => paketKontrol(CELLY_TBEAT, P.hexten('CD000712010B000101')), 'BOZUK');
-  // gerçek cihaz (MTU 247): 31 baytlık "SENI SEVIYORUM DENIZ" göründü → en çok 31 bayt; daha uzunu doğrulanmadı
-  const dogru = CELLY_TBEAT.komutlar.mesaj('Seni seviyorum Deniz', { mtu: 247 });
-  assert.equal(dogru.paket.length, 31); assert.equal(paketKontrol(CELLY_TBEAT, dogru.paket, { mtu: 247 }), 'mesaj');
-  hata(() => paketKontrol(CELLY_TBEAT, dogru.paket, { mtu: 23 }), 'MTU');
-  hata(() => paketKontrol(CELLY_TBEAT, dogru.paket), 'MTU');
-  const uzun = P.paketle(0x12, [0x08, 0, 0, ...Array.from('SENI SEVIYORUM DENIZ!', (c) => c.charCodeAt(0))]);
-  assert.equal(uzun.length, 32);
-  hata(() => paketKontrol(CELLY_TBEAT, uzun, { mtu: 247 }), 'PAKET');
-  const kisa = CELLY_TBEAT.komutlar.mesaj('Montaj hatası: mil yatağa girmiyor', { mtu: 247 });
-  assert.equal(kisa.metin, 'MONTAJ HATASI: MIL Y'); assert.equal(kisa.kesildi, true);
+  // FitPro: çerçeve 20 baytlık parçalarla yazılır → uzun mesaj MTU 23'te de geçer; 100 karakter sınırı
+  const uzun = CELLY_TBEAT.komutlar.mesaj('Bugün hava nasıl güzel mi canım benim');
+  assert.equal(paketKontrol(CELLY_TBEAT, uzun.paket, { mtu: 23 }), 'mesaj');
+  hata(() => paketKontrol(CELLY_TBEAT, P.paketle(0x12, [0x08, 0, 0, ...new Array(101).fill(0x41)])), 'UZUN');
+  hata(() => paketKontrol({ ...CELLY_TBEAT, parcaBoyu: 0 }, uzun.paket, { mtu: 23 }), 'MTU');
+  assert.equal(paketKontrol(CELLY_TBEAT, P.hexten('CD000612010B000100')), 'bulDurdur');
+  hata(() => paketKontrol(CELLY_TBEAT, P.hexten('CD00061C010C000101')), 'DOGRULANMAMIS');   // tuş grubu telefona gelir, saate yazılmaz
+  assert.deepEqual(P.parcala(P.hexten('00'.repeat(45))).map((x) => x.length), [20, 20, 5]);
+  assert.deepEqual(P.tusOlayi(P.coz(P.hexten('CD00061C010B000101'))), { tus: 'oynat', kod: 0x0b });
+  assert.equal(P.tusOlayi(P.coz(P.hexten('CD000612010B000101'))), null);
 });
 
 let fail = 0;

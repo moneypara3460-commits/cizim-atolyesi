@@ -46,15 +46,15 @@ export class AndroidTasima {
   async baglan(kimlik, { mtu = 247 } = {}) {
     await this._kur();
     const r = await this.E.baglan({ adres: kimlik, mtu });
-    return { mtu: r.mtu || null, ozellikler: r.ozellikler || {} };
+    return { mtu: r.mtu || null, ozellikler: r.ozellikler || {}, tani: r.tani || null };
   }
   bildirimAc(fn) { this._veri = fn; }
   onKopma(fn) { this._kopma = fn; }
   bataryaDinle(fn) { this._bat = fn; }
   async bataryaOku() { const r = await this.E.bataryaOku(); return r && Number.isFinite(r.yuzde) ? r.yuzde : null; }
-  async yaz(servis, ozellik, paket) {
+  async yaz(servis, ozellik, paket, { yanitsiz = false } = {}) {
     if (servis !== NUS.servis || ozellik !== NUS.yaz) throw new Error('Yazma hedefi izinli değil');
-    await this.E.yaz({ veri: base64e(paket) });
+    await this.E.yaz({ veri: base64e(paket), yanitsiz: !!yanitsiz });
   }
   async kes() { await this.E.kes(); }
 }

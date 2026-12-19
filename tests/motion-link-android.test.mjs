@@ -86,17 +86,21 @@ t('Eklenti yalnız Android uygulamasında seçilir', () => {
   assert.equal(androidEklentisi({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { SaatBaglanti: {} } } }), null);
   const p = {}; assert.equal(androidEklentisi({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { SaatBaglanti: p } } }), p);
 });
-t('Tarama → bağlanma (MTU 247 istenir) → doğrulanmış paketler base64 ile gider', async () => {
+t('Tarama → bağlanma (MTU anlaşması yok: 23) → doğrulanmış paketler 20 baytlık parçalarla base64 ile gider', async () => {
   const E = sahteEklenti(), A = new AndroidTasima(E), B = new SaatBaglantisi({ tasima: A });
   const bulunan = await new Promise((r) => { const l = []; B.tara((c) => l.push(c), { sure: 5000, bitti: () => r(l) }); });
   assert.equal(bulunan.length, 1); assert.equal(bulunan[0].uygun, true); assert.equal(bulunan[0].kimlik, 'AC:82:51:00:04:43');
   assert.deepEqual(E.cagri[0], ['taraBaslat', { sure: 5000 }]);
   assert.equal(await B.baglan(bulunan[0], { kullanici: true }), true);
-  assert.deepEqual(E.cagri.find((c) => c[0] === 'baglan')[1], { adres: 'AC:82:51:00:04:43', mtu: 247 });
+  assert.deepEqual(E.cagri.find((c) => c[0] === 'baglan')[1], { adres: 'AC:82:51:00:04:43', mtu: 23 });
   assert.equal(B.uyum.firmwareServisi, true, 'firmware servisi görülür ama kullanılmaz');
-  assert.equal(B.mesajKapasitesi, 20, 'MTU 247; saatte doğrulanan en uzun yazı 20 karakter');
-  await B.titret(); await B.mesaj('MERHABA');
+  assert.equal(B.mesajKapasitesi, 100);
+  await B.titret({ durdurMs: 0 }); await B.mesaj('MERHABA');
   assert.deepEqual(E.yazilan.map((p) => hexe(p)), ['CD000612010B000101', 'CD000F120112000A0800004D455248414241']);
+  const tuslar = []; B.on('tus', (x) => tuslar.push(x.tus));
+  for (const h of ['CD00061C010C000101', 'CD00061C010A000101', 'CD00061C010B000101', 'CD00061C0102000101', 'CD00061C0101000101'])
+    E.yay('veri', { veri: Buffer.from(h, 'hex').toString('base64') });
+  assert.deepEqual(tuslar, ['ileri', 'geri', 'oynat', 'kamera', 'telefonuBul']);
   const gelen = []; B.on('cerceve', (c) => gelen.push(c.cozum.komut));
   E.yay('veri', { veri: Buffer.from('CD0006120107000101', 'hex').toString('base64') });
   assert.deepEqual(gelen, [0x07]);
