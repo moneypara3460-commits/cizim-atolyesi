@@ -63,10 +63,12 @@ export class WebTasima {
   onKopma(fn) { this._kopma = fn; }
   bataryaDinle(fn) { this._batFn = fn; }
   async bataryaOku() { if (!this.bat) return null; const v = await this.bat.readValue(); return v.getUint8(0); }
-  async yaz(servis, ozellik, paket) {
+  async yaz(servis, ozellik, paket, { yanitsiz = false } = {}) {
     if (servis !== NUS.servis || ozellik !== NUS.yaz || !this.rx) throw new Error('Yazma hedefi hazır değil');
     const p = Uint8Array.from(paket);
-    if (this.rx.properties && this.rx.properties.write && this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(p);
+    const pr = this.rx.properties || {};
+    if (yanitsiz && pr.writeWithoutResponse && this.rx.writeValueWithoutResponse) await this.rx.writeValueWithoutResponse(p);
+    else if (pr.write && this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(p);
     else if (this.rx.writeValueWithoutResponse) await this.rx.writeValueWithoutResponse(p);
     else await this.rx.writeValue(p);
   }

@@ -21,6 +21,13 @@ export const tarayiciDepo = () => ({
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* */ } },
 });
 
+// Android eklentisinin tanı bilgisi: özellik yetenekleri (BLE özellik bitleri) ve bildirim aboneliği sonucu (0 = başarılı)
+export function taniMetni(t) {
+  const ozl = (p) => (Number.isFinite(p) ? [[8, 'yazma'], [4, 'yanıtsız yazma'], [16, 'bildirim'], [32, 'gösterge'], [2, 'okuma']].filter(([b]) => p & b).map(([, a]) => a).join('+') || 'yok' : 'bilinmiyor');
+  const ab = t.abonelik === undefined ? 'yanıt gelmedi' : t.abonelik === 0 ? 'başarılı' : 'HATA ' + t.abonelik;
+  return `yazma özelliği: ${ozl(t.rxOzellik)} · dinleme özelliği: ${ozl(t.txOzellik)} · dinleme aboneliği: ${ab}`;
+}
+
 export class SaatBaglantisi extends Yayici {
   constructor({ tasima, surucu = CELLY_TBEAT, depo = bellekDepo(), zaman = { setTimeout: (f, t) => setTimeout(f, t), clearTimeout: (h) => clearTimeout(h) }, simdi = () => Date.now() } = {}) {
     super();
@@ -29,7 +36,7 @@ export class SaatBaglantisi extends Yayici {
     this.gunluk = []; this.birlestirici = new Birlestirici();
     this.izinliKimlik = null; this._elleKesildi = false; this._deneme = 0; this._yenidenT = null; this._batT = null;
     this._kuyruk = Promise.resolve(); this._nesil = 0;
-    this.ayar = { yenidenBaglan: true, acilistaBaglan: false, buyukHarf: true, ...this._oku().ayar };
+    this.ayar = { yenidenBaglan: true, acilistaBaglan: false, buyukHarf: true, yanitsizYaz: false, ...this._oku().ayar };
     this.kayitliCihaz = this._oku().cihaz || null;
     tasima.bildirimAc((b) => this._gelen(b));
     tasima.onKopma((d) => this._koptu(d && d.neden));
@@ -98,6 +105,7 @@ export class SaatBaglantisi extends Yayici {
     this.kayitliCihaz = { kimlik: cihaz.kimlik, ad: cihaz.ad || '', surucu: this.surucu.kimlik };
     this._yaz();
     this._kaydet('bilgi', `Bağlandı: ${cihaz.ad || cihaz.kimlik} · MTU ${this.mtu ?? 'bilinmiyor (23 varsayıldı)'} · batarya servisi ${this.uyum.batarya ? 'var' : 'yok'}${this.uyum.firmwareServisi ? ' · firmware servisi görüldü (yazılmaz)' : ''}`);
+    if (r.tani) this._kaydet('bilgi', 'Tanı: ' + taniMetni(r.tani));
     this._durum('bagli');
     this.emit('bagli', this.cihaz);
     this._bataryaBaslat();
@@ -175,7 +183,7 @@ export class SaatBaglantisi extends Yayici {
       if (!this.bagli) throw new Error('Saat bağlı değil');
       hedefKontrol(this.surucu, this.surucu.servis, this.surucu.yaz);
       const tur = paketKontrol(this.surucu, paket, { mtu: this.mtu });
-      await this.tasima.yaz(this.surucu.servis, this.surucu.yaz, paket);
+      await this.tasima.yaz(this.surucu.servis, this.surucu.yaz, paket, { yanitsiz: !!this.ayar.yanitsizYaz });
       this._kaydet('giden', aciklama(paket), paket);
       return tur;
     });

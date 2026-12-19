@@ -3,7 +3,7 @@
 // korumalı yazma, gelen verinin çözülmesi, batarya, kopunca yeniden bağlanma (geri çekilmeli), elle kesince durma.
 // Ayrıca uçtan uca: mühendislik olayı → haptik motor → bağlantı → saate giden BAYTLAR.
 import assert from 'node:assert/strict';
-import { SaatBaglantisi, GERI_CEKILME, ENCOK_DENEME, AYAR_ANAHTARI } from '../motion-link/baglanti.js';
+import { SaatBaglantisi, GERI_CEKILME, ENCOK_DENEME, AYAR_ANAHTARI, taniMetni } from '../motion-link/baglanti.js';
 import { SimTasima } from '../motion-link/tasima-sim.js';
 import { HaptikMotor, KURALLAR, ARALIK, ENCOK_DAKIKA } from '../motion-link/haptik.js';
 import { mfgOlaylari, mekanizmaCarpismaOlayi } from '../motion-link/kurallar.js';
@@ -212,6 +212,16 @@ t('Yazma hedefi her zaman NUS yazma özelliği (firmware servisine istek gitmez)
   await B.titret(); await B.mesaj('X'); await B.bildirimAyariGonder();
   assert.ok(hedefler.every((h) => h === NUS.servis + '/' + NUS.yaz));
   assert.equal(hexe(S.yazilanlar[2]), 'CD0011120107000C010101010101010101010101');
+});
+
+t('Tanı: özellik bitleri ve abonelik sonucu okunur; yanıtsız yazma ayarı taşımaya iletilir', async () => {
+  assert.equal(taniMetni({ rxOzellik: 12, txOzellik: 16, abonelik: 0 }), 'yazma özelliği: yazma+yanıtsız yazma · dinleme özelliği: bildirim · dinleme aboneliği: başarılı');
+  assert.match(taniMetni({ rxOzellik: 8, txOzellik: 32, abonelik: 3 }), /gösterge .*HATA 3/);
+  assert.match(taniMetni({}), /bilinmiyor.*yanıt gelmedi/);
+  const { S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
+  const sec = []; const yaz = S.yaz.bind(S); S.yaz = async (s, o, p, x) => { sec.push(x && x.yanitsiz); return yaz(s, o, p); };
+  await B.titret(); B.ayarla({ yanitsizYaz: true }); await B.titret();
+  assert.deepEqual(sec, [false, true]);
 });
 
 let fail = 0;

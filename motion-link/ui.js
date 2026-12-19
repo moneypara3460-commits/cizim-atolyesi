@@ -157,7 +157,8 @@ function cizYetenek() {
   $('ml-yetenek').innerHTML = `<b>Saat: ${esc(M.surucu.ad)}</b><div class="ml-not">${esc(M.surucu.bilgi)}</div><ul class="ml-liste">` + Object.entries(Y).map(([k, v]) =>
     `<li><span class="ml-yd ${v.durum}">${esc(DURUM_ADI[v.durum])}</span> <b>${esc(ad[k] || k)}</b><br><small>${esc(v.not)}</small></li>`).join('') + '</ul>'
     + `<div class="ml-not">Firmware güncelleme servisine hiçbir koşulda yazılmaz; saatin yazılımı değiştirilmez.</div>`
-    + `<details class="ml-det"><summary>Deneysel (doğrulanmamış)</summary><div class="ml-not">Bildirim ayarı komutu saatte cevap aldı ama hangi ayarı değiştirdiği bilinmiyor. Yalnız deneme için.</div><button type="button" data-ml="bildirim-ayari"${M.aktif.bagli ? '' : ' disabled'}>Bildirim ayarı komutunu gönder</button></details>`;
+    + `<details class="ml-det"><summary>Deneysel (doğrulanmamış)</summary><div class="ml-not">Bildirim ayarı komutu saatte cevap aldı ama hangi ayarı değiştirdiği bilinmiyor. Yalnız deneme için.</div><button type="button" data-ml="bildirim-ayari"${M.aktif.bagli ? '' : ' disabled'}>Bildirim ayarı komutunu gönder</button>`
+    + `<label class="ml-sec"><input type="checkbox" data-mla="yanitsizYaz"${M.gercek.ayar.yanitsizYaz ? ' checked' : ''}> Yanıtsız yazma (saat komutları kaçırıyorsa dene)</label></details>`;
 }
 
 function cizGunluk() {
