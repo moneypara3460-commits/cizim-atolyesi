@@ -3,7 +3,7 @@
 // yeteneklerin henüz doğrulanmadığını kendisi bildirir. Arayüz ve olay motoru yalnız "DOGRULANDI" olan yetenekleri
 // gerçek cihazda kullanır. Yeni saat / bileklik eklemek için bu listeye yeni bir sürücü eklenir.
 import { KOMUT, UYGULAMA, ATT_EK, paketle, mesajVerisi, metinKodla, mesajKapasitesi, hexe } from './protokol.js?v=20261219a';
-const CELLY_ENCOK_PAKET = 20;
+const CELLY_ENCOK_PAKET = 31;
 
 // 16 bitlik kısa UUID'yi (ör. 180f) Bluetooth taban UUID'sine genişletir; hepsi küçük harf
 export function uuid(u) {
@@ -45,9 +45,9 @@ export const CELLY_TBEAT = Object.freeze({
   isimDesenleri: [/t-?beat/i, /trainer\s*beat/i],
   isimOnekleri: ['T-BEAT', 'TBEAT', 'TRAINERBEAT', 'TrainerBeat'],
   bilinenAdresler: ['AC:82:51:00:04:43'],
-  // Saatin kabul ettiği en uzun tek paket (bayt). Gerçek cihaz (19.12.2026): 18 baytlık MERHABA ekranda göründü, 26 baytlık
-  // "SELAMIN ALEYKUM" (MTU 247 ile tek yazmada) GÖRÜNMEDİ. Uzun paket doğrulanana dek 20 bayt (anlaşmasız MTU sınırı)
-  // aşılmaz: mesaj en çok 9 karakter.
+  // Saatte ekranda görüldüğü doğrulanan en uzun tek paket (bayt). Gerçek cihaz (19.12.2026, MTU 247): 18 baytlık MERHABA
+  // ve 31 baytlık "SENI SEVIYORUM DENIZ" (20 karakter) göründü. Daha uzunu denenince bu sınır büyütülür: mesaj en çok 20 karakter.
+  // Not: aynı denemede bir mesaj (SELAMIN ALEYKUM, 26 bayt) ilk gönderimde görünmedi, tekrar deneyince göründü.
   encokPaket: CELLY_ENCOK_PAKET,      // geliştirme saatinin adresi (yalnız eşleştirme ipucu; zorunlu değil)
   servis: NUS.servis, yaz: NUS.yaz, dinle: NUS.dinle,
   yasakServisler: [FIRMWARE_SERVISI],
@@ -59,7 +59,7 @@ export const CELLY_TBEAT = Object.freeze({
     batarya: { durum: DURUM.SERVISE_BAGLI, not: 'Standart Bluetooth batarya servisi (180F) varsa okunur; yoksa gösterilmez.' },
     turkceHarf: { durum: DURUM.DOGRULANMADI, not: 'Türkçe harfler ASCII karşılığına çevrilerek gönderilir.' },
     kucukHarf: { durum: DURUM.DOGRULANMADI, not: 'Metin büyük harfe çevrilerek gönderilir (yalnız büyük harf doğrulandı).' },
-    uzunMesaj: { durum: DURUM.DOGRULANMADI, not: '20 bayttan uzun paket saatte görünmedi (15 harflik yazı denendi). Mesaj en çok 9 karakter gönderilir.' },
+    uzunMesaj: { durum: DURUM.DOGRULANMADI, not: '20 karaktere kadar saatte doğrulandı (SENI SEVIYORUM DENIZ). Daha uzunu denenmedi: mesaj en çok 20 karakter gönderilir. Bazen ilk gönderim görünmeyebiliyor, tekrar gönder.' },
     hareketSensoru: { durum: DURUM.DOGRULANMADI, not: 'Saatin ivme / jiroskop verisini Bluetooth ile verdiği gösterilmedi. Bilek kontrolü yalnız simülasyonda ve araştırma kaydında.' },
   }),
   dogrulanmisPaketler: DOGRULANMIS,

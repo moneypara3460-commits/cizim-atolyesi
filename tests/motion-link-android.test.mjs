@@ -94,7 +94,7 @@ t('Tarama → bağlanma (MTU 247 istenir) → doğrulanmış paketler base64 ile
   assert.equal(await B.baglan(bulunan[0], { kullanici: true }), true);
   assert.deepEqual(E.cagri.find((c) => c[0] === 'baglan')[1], { adres: 'AC:82:51:00:04:43', mtu: 247 });
   assert.equal(B.uyum.firmwareServisi, true, 'firmware servisi görülür ama kullanılmaz');
-  assert.equal(B.mesajKapasitesi, 9, 'MTU 247 olsa da saat 20 bayttan uzun paketi göstermedi');
+  assert.equal(B.mesajKapasitesi, 20, 'MTU 247; saatte doğrulanan en uzun yazı 20 karakter');
   await B.titret(); await B.mesaj('MERHABA');
   assert.deepEqual(E.yazilan.map((p) => hexe(p)), ['CD000612010B000101', 'CD000F120112000A0800004D455248414241']);
   const gelen = []; B.on('cerceve', (c) => gelen.push(c.cozum.komut));

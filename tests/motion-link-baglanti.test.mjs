@@ -61,15 +61,18 @@ t('Titreşim ve mesaj saate doğrulanmış baytlarla gider; günlükte görünü
   assert.deepEqual(S.etkiler.map((e) => e.tur), ['titresim', 'mesaj']);
   assert.ok(B.gunluk.some((k) => k.yon === 'giden' && k.hex === 'CD 00 06 12 01 0B 00 01 01'));
 });
-t('Uzun mesaj 9 karaktere kısaltılır (saat 20 bayttan uzun paketi göstermedi) — MTU 247 olsa da', async () => {
+t('Mesaj kapasitesi: MTU 23 → 9 karakter; MTU 247 → saatte doğrulanan 20 karakter (SENI SEVIYORUM DENIZ)', async () => {
   let { S, B } = kur();
   await B.baglan(CIHAZ, { kullanici: true });
   const r = await B.mesaj('Montaj hatası: mil yatağa girmiyor');
   assert.equal(r.metin, 'MONTAJ HA'); assert.equal(S.yazilanlar[0].length, 20);
   ({ S, B } = kur({ mtu: 247 }));
   await B.baglan(CIHAZ, { kullanici: true });
-  const r2 = await B.mesaj('Selamın aleyküm');
-  assert.equal(r2.metin, 'SELAMIN A'); assert.equal(B.mesajKapasitesi, 9); assert.ok(S.yazilanlar[0].length <= 20);
+  assert.equal(B.mesajKapasitesi, 20);
+  const r2 = await B.mesaj('Seni seviyorum Deniz');
+  assert.equal(r2.metin, 'SENI SEVIYORUM DENIZ'); assert.equal(r2.kesildi, false); assert.equal(S.yazilanlar[0].length, 31);
+  const r3 = await B.mesaj('Montaj hatası: mil yatağa girmiyor');
+  assert.equal(r3.metin, 'MONTAJ HATASI: MIL Y'); assert.equal(S.yazilanlar[1].length, 31);
 });
 t('Yazmalar sıralıdır: aynı anda istenen üç gönderim sırayla yazılır', async () => {
   const { S, B } = kur(); await B.baglan(CIHAZ, { kullanici: true });
