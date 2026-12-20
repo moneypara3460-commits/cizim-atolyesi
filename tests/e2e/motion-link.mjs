@@ -78,6 +78,21 @@ async function baglan(page) {
 }
 
 
+
+await T('PHONE MODE: ayrı panel, tarayıcıda gerçek sensör uydurulmaz ve CELLY yazılmaz', async ({page}) => {
+  await panelAc(page);
+  await page.locator('[data-wear-model="phone"]').click();
+  expect(await page.locator('#ml-phone-panel').isVisible(),'Telefon paneli yok');
+  expect(await page.locator('#ml-celly').isHidden(),'CELLY paneli gizlenmedi');
+  expect(await page.locator('#ml-wear-panel').isHidden(),'Samsung paneli gizlenmedi');
+  await page.locator('[data-phone-action="start"]').click();
+  expect(/Android paketi/.test(await page.locator('#ml-phone-status').innerText()),'yerel köprü yok uyarısı yok');
+  expect(await page.locator('[data-phone-action="cad"]').isDisabled(),'doğrulanmamış CAD kontrolü açık');
+  expect((await yazilan(page)).length===0,'CELLY yazma yapıldı');
+  expect((await page.evaluate(()=>window.__bt.istek))===null,'Bluetooth tarandı');
+  await page.locator('[data-wear-model="celly"]').click();
+  expect(await page.locator('#ml-celly').isVisible(),'CELLY paneline dönülemedi');
+}, {view:PHONE});
 await T('Samsung menüsü saat olmadan açılır; önizleme CELLY Bluetooth yazmaz', async ({page}) => {
   await panelAc(page);
   await page.locator('[data-wear-model="samsung"]').click();
