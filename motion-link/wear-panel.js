@@ -1,5 +1,6 @@
 // MOTION LINK Samsung: UI-only preview. No BLE, native calls, timers or network.
 // Existing CELLY panel remains the default; Samsung preview never routes commands to it.
+import { OrientationEngine, wearSample } from './yonelim.js?v=20261220q';
 export function wearPanelKur(root, celly, phone) {
   root.innerHTML = `
     <div class="ml-wear-tabs" role="group" aria-label="Kontrol cihazı">
@@ -35,6 +36,7 @@ export function wearPanelKur(root, celly, phone) {
     </section>`;
   root.appendChild(phone.element);
   const panel=root.querySelector('#ml-wear-panel'), sim=root.querySelector('#ml-wear-sim'), msg=root.querySelector('#ml-wear-message'), preview=root.querySelector('#ml-wear-preview'), status=root.querySelector('#ml-wear-status'), log=root.querySelector('#ml-wear-log');
+  const demoEngine=new OrientationEngine('wear-sim');
   const demoActions=new Set(['find','vibrate','battery','sensors','alerts','message']);
   function record(text) {
     status.textContent=text;
@@ -43,7 +45,7 @@ export function wearPanelKur(root, celly, phone) {
     while(list.children.length>20) list.lastElementChild.remove();
   }
   function reset() {
-    sim.checked=false; msg.value=''; msg.disabled=true; preview.textContent='Saat ekranı önizlemesi';
+    demoEngine.reset();sim.checked=false; msg.value=''; msg.disabled=true; preview.textContent='Saat ekranı önizlemesi';
     for(const b of panel.querySelectorAll('[data-wear-action]')) if(demoActions.has(b.dataset.wearAction)) b.disabled=true;
     status.textContent='Bağlantı bekleniyor. Simülasyonu açarak arayüzü deneyebilirsin.';
   }
@@ -51,7 +53,7 @@ export function wearPanelKur(root, celly, phone) {
     for(const b of panel.querySelectorAll('[data-wear-action]')) if(demoActions.has(b.dataset.wearAction)) b.disabled=!sim.checked;
     msg.disabled=!sim.checked;
     preview.textContent=sim.checked?'SİMÜLASYON • Saat ekranı':'Saat ekranı önizlemesi';
-    if(!sim.checked) msg.value='';
+    demoEngine.reset();if(!sim.checked) msg.value='';
     record(sim.checked?'SİMÜLASYON açık. Gerçek saate veri gitmez.':'Simülasyon kapalı.');
   });
   root.addEventListener('click', e=>{
@@ -72,7 +74,8 @@ export function wearPanelKur(root, celly, phone) {
     if(a==='settings'){record('Hedef: Wear OS / Galaxy Watch4. Gerçek cihaz bilgisi henüz okunmadı.');return;}
     if(a==='log'){log.open=!log.open;return;}
     if(!sim.checked||!demoActions.has(a))return;
-    const texts={find:'Saati bul: örnek titreşim isteği',vibrate:'Örnek kısa titreşim isteği',battery:'Örnek pil: %76 (sahte veri)',sensors:'Örnek ivme: X 0.1 / Y 0.0 / Z 9.8 m/s²',alerts:'Örnek uyarı: Analiz tamamlandı'};
+    const demo=demoEngine.feed(wearSample({t:performance.now(),q:[Math.sin(Math.PI/12),0,0,Math.cos(Math.PI/12)],acc:[0,4.905,8.496],gyro:[0,0,0]},true));
+    const texts={find:'Saati bul: örnek titreşim isteği',vibrate:'Örnek kısa titreşim isteği',battery:'Örnek pil: %76 (sahte veri)',sensors:'Örnek ivme: X 0 / Y 4.9 / Z 8.5 m/s²; örnek eğim '+(demo?demo.measure.tilt.toFixed(1):'—')+'°',alerts:'Örnek uyarı: Analiz tamamlandı'};
     if(a==='message'&&!msg.value.trim()){record('Önce mesaj yaz.');return;}
     preview.textContent='SİMÜLASYON • '+(a==='message'?msg.value:texts[a]);
     record('SİMÜLASYON: '+(a==='message'?'Mesaj önizlendi':texts[a])+'; gerçek saate gönderilmedi.');

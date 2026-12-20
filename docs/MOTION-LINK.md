@@ -174,3 +174,9 @@ A4, A5, B1, C1–C3. MTU bilinmediği için yazı en çok 9 karakterdir (beklene
 - Bildirim ayarı komutunun anlamı: saatin resmi uygulamasındaki bildirim anahtarlarıyla karşılaştırarak belirlenmeli.
 - Titreşim sayısı / gücü: başka değerler denenmedi; denemek için önce bu dokümana test adımı eklenir.
 - Tekstil ve Ayakkabı bölümlerine bağlanmadı (yalnız Makine).
+
+
+## V0.2 — deneysel yönelim ve ölçüm (taslak)
+PHONE MODE: Android game rotation vector (yoksa rotation vector), 50 ms köprü sorgusu, ortak [x,y,z,w] quaternion motoru. Referans kalibrasyonu en az 20 farklı örnek / 900 ms, jiroskop ve ivme durağanlık kontrolü; filtre ve kaynak ayrımı. Açı referansa göre 3B en kısa dönüş açısı, X/Y yerçekimi bileşenleri ve ekran yüzeyi eğimi; ±1° gösterge toleransı, doğruluk garantisi değildir. Hareketliyken terazi ölçümü gizlenir. Kılıf, sensör sapması, eksenler ve sıcaklık gerçek cihazda sınanmalı.
+3B kontrol yalnız kamera konumunu hedef etrafında döndürür, OrbitControls sınırlarını korur; roll uygulanmaz. Açık kullanıcı onayı, kalibrasyon, görünür sahne ve diğer kontrol yöntemlerinin boşta olması şarttır. Panel yerine durdurma düğmesi görünür. Dokunma, ses/parmak, CELLY/simülasyon, odak veya sensör kaybı kontrolü keser. Model geometrisi, proje geçmişi, CNC ve otomatik seçim değişmez.
+Wear OS aynı örnek sözleşmesine uygun adaptör içerir; yalnız etiketli önizleme çalışır. Gerçek saat Data Layer telefon köprüsü, canlı akış ve eş imza henüz yok; gerçek Wear kontrolü kapalı. Fiziksel cihaz ve Play dağıtımı bu PR ile doğrulanmış değildir.

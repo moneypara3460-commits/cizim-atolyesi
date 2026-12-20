@@ -83,3 +83,5 @@
 #ml-root .ml-phone-axis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 #ml-root .ml-phone-axis span { text-align:center; border:1px solid var(--ml-line); border-radius:8px; padding:8px 2px; font-variant-numeric:tabular-nums; }
 #ml-root .ml-phone-axis b { display:block; }
+
+#ml-root #ml-phone-cad-stop {position:fixed;z-index:9101;top:calc(12px + env(safe-area-inset-top, 0px));right:12px;max-width:calc(100vw - 24px);}

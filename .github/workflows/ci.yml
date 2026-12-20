@@ -71,7 +71,8 @@ jobs:
   # dört işin toplamı bütün testlerdir. Biri kırmızıysa CI kırmızıdır.
   e2e:
     name: Tarayıcı uçtan uca (Chromium, emülasyon) ${{ matrix.parca }}/4
-    runs-on: ubuntu-latest
+    # Keep Playwright 1.49.1 system dependencies on a supported, stable runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -243,7 +244,7 @@ jobs:
   # Birim + OCCT testleri ve dist/ yüklemesi yalnız 1. işte.
   yayin-derlemesi:
     name: Yayın derlemesi (küçültme + karıştırma) ve derlenmiş kodda testler ${{ matrix.parca }}/4
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

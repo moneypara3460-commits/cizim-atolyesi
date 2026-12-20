@@ -7,10 +7,11 @@ import { KURALLAR } from './haptik.js?v=20261219a';
 import { DURUM, DURUM_ADI } from './suruculer.js?v=20261219b';
 import { metinKodla } from './protokol.js?v=20261219b';
 
-import { wearPanelKur } from './wear-panel.js?v=20261220p';
-import { phonePanelKur } from './phone-panel.js?v=20261220p';
+import { wearPanelKur } from './wear-panel.js?v=20261220q';
+import { phonePanelKur } from './phone-panel.js?v=20261220q';
+import { cameraRotate } from './kamera.js?v=20261220q';
 
-const V = '20261220p';
+const V = '20261220q';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
 const saat = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -41,11 +42,25 @@ root.innerHTML = `
 document.body.appendChild(root);
 const $ = (id) => document.getElementById(id);
 const panel = $('ml-panel');
-const phonePanel = phonePanelKur();
-wearPanelKur($('ml-wear'), $('ml-celly'), phonePanel);
-
 const gorunum = new GorunumSurucusu(document);
 const M = motionLinkKur({ gorunum });
+const cadStop=el('button',{id:'ml-phone-cad-stop',type:'button',hidden:'',class:'bad'},'■ Telefon 3B kontrolünü durdur');
+root.appendChild(cadStop);
+const held=new Set();
+document.addEventListener('pointerdown',e=>{if(e.isTrusted&&!e.target.closest?.('#ml-root'))held.add(e.pointerId);},true);
+for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>held.delete(e.pointerId),true);
+window.addEventListener('blur',()=>{held.clear();phonePanel.stop();});
+function canPhoneCad(){
+  const view=$('view'),app=window.__app;
+  return !document.hidden&&!!view?.getClientRects().length&&!!app?.controls?.enabled&&!held.size&&!window.__hand?.active&&!$('b-mic')?.classList.contains('rec')&&!M.sim&&!M.gercek.bagli&&!M.hareket.calisiyor&&Date.now()-M.hakem.sonDokunma>=1500;
+}
+const phonePanel=phonePanelKur({canCad:canPhoneCad,rotate:d=>cameraRotate(window.__app,d),onCad:on=>{
+  cadStop.hidden=!on;
+  if(on)panel.hidden=true;
+  else if(!document.hidden)panel.hidden=false;
+}});
+cadStop.addEventListener('click',()=>phonePanel.stop());
+wearPanelKur($('ml-wear'), $('ml-celly'), phonePanel);
 window.__motionLink = M;   // testler ve tanılama için
 
 /* ---------- menü satırı + bağlıyken yüzen gösterge ---------- */
@@ -66,7 +81,7 @@ if (floats) floats.appendChild(gosterge);
 
 let toastT = 0;
 function toast(s, ms = 4200) { const t = $('ml-toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
-function ac(on = true) { panel.hidden = !on; if (on) { ciz(); destekOku(); } else { phonePanel.stop(); } }
+function ac(on = true) { if(phonePanel.cad)phonePanel.stop(); panel.hidden = !on; if (on) { ciz(); destekOku(); } else { phonePanel.stop(); } }
 
 /* ---------- durum ---------- */
 let destek = null, bulunan = new Map(), taramaDur = null, gunlukAcik = false, kayitAsamasi = null, analiz = null;
@@ -278,5 +293,5 @@ panel.addEventListener('change', (e) => {
   else if (t.dataset.mlm === 'mod') M.hareket.ayarla({ mod: t.value });
   else if (t.dataset.mlm && t.type === 'range') cizHareket();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) ac(false); });
+document.addEventListener('keydown', (e) => { if(e.key==='Escape'&&phonePanel.cad)phonePanel.stop();else if (e.key === 'Escape' && !panel.hidden) ac(false); });
 cizBaglanti();
