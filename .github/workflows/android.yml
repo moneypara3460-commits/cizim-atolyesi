@@ -71,11 +71,22 @@ jobs:
         run: |
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           chmod +x gradlew
-          ./gradlew --no-daemon bundleRelease assembleRelease \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
-            -Pandroid.injected.signing.store.password="$KS_SIFRE" \
-            -Pandroid.injected.signing.key.alias=cizim \
-            -Pandroid.injected.signing.key.password="$KS_SIFRE"
+          # Maven Central GitHub sunucularına bazen "429 Too Many Requests" veriyor: önce Google'ın resmî Maven Central
+          # aynası denenir (bulunmayan paket yine Maven Central'dan gelir); geçici ağ hatasında en çok 3 deneme
+          cat > "$RUNNER_TEMP/ayna.gradle" <<'GRADLE'
+          def ayna = { r -> r.maven { url 'https://maven-central.storage-download.googleapis.com/maven2/'; name 'MavenCentralAyna' } }
+          beforeSettings { s -> s.pluginManagement.repositories { ayna(delegate) } }
+          allprojects { buildscript { repositories { ayna(delegate) } }; repositories { ayna(delegate) } }
+          GRADLE
+          for deneme in 1 2 3; do
+            ./gradlew --no-daemon --init-script "$RUNNER_TEMP/ayna.gradle" bundleRelease assembleRelease \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+              -Pandroid.injected.signing.store.password="$KS_SIFRE" \
+              -Pandroid.injected.signing.key.alias=cizim \
+              -Pandroid.injected.signing.key.password="$KS_SIFRE" && break
+            [ "$deneme" = 3 ] && exit 1
+            echo "derleme başarısız (deneme $deneme), $((deneme * 90)) sn sonra yeniden"; sleep $((deneme * 90))
+          done
           rm -f "$RUNNER_TEMP/upload.jks"
           mkdir -p ../../cikti
           cp app/build/outputs/bundle/release/*.aab "../../cikti/cizim-atolyesi-$SURUM_ADI.aab"

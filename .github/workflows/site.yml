@@ -28,9 +28,6 @@ jobs:
     name: Tanıtım sitesini yayınla
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Site klasörünü hazırla (yalnız tanıtım + hesap sayfaları)
@@ -61,5 +58,15 @@ jobs:
         with:
           path: _site
           include-hidden-files: true   # .nojekyll (v4'ten beri gizli dosyalar varsayılan olarak atlanıyor)
+  # Yayın ayrı işte: aynı işte yüklenen paket bazen henüz listelenmiyordu ("No artifacts named github-pages")
+  dagit:
+    name: Siteyi yayına al
+    needs: yayinla
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
