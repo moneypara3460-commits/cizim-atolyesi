@@ -77,6 +77,22 @@ async function baglan(page) {
   await page.evaluate(() => { window.__bt.yazilan.length = 0; });
 }
 
+
+await T('Samsung menüsü saat olmadan açılır; önizleme CELLY Bluetooth yazmaz', async ({page}) => {
+  await panelAc(page);
+  await page.locator('[data-wear-model="samsung"]').click();
+  expect(await page.locator('#ml-wear-panel').isVisible(),'Samsung paneli yok');
+  expect(await page.locator('#ml-celly').isHidden(),'CELLY paneli gizlenmedi');
+  expect(await page.locator('[data-wear-action="find"]').isDisabled(),'bağlantısız gerçek komut açık');
+  await page.locator('#ml-wear-sim').check();
+  await page.locator('#ml-wear-message').fill('Merhaba');
+  await page.locator('[data-wear-action="message"]').click();
+  expect(/SİMÜLASYON.*Merhaba/.test(await page.locator('#ml-wear-preview').innerText()),'mesaj önizleme yok');
+  expect((await yazilan(page)).length===0,'CELLY yazma yapıldı');
+  expect((await page.evaluate(()=>window.__bt.istek))===null,'Bluetooth tarandı');
+  await page.locator('[data-wear-model="celly"]').click();
+  expect(await page.locator('#ml-celly').isVisible(),'CELLY paneline dönülemedi');
+}, {view:PHONE});
 await T('Sayfa açılınca Bluetooth\'a dokunulmaz; menüde "Akıllı saat", panel açılır', async ({ page }) => {
   expect((await page.evaluate(() => window.__bt.istek)) === null, 'kullanıcı basmadan cihaz istendi');
   expect(await page.evaluate(() => !!document.querySelector('#menu #m-saat')), 'menü satırı yok');

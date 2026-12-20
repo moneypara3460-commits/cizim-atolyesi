@@ -67,3 +67,14 @@
 #b-saat[data-d="yeniden"] i, #b-saat[data-d="baglaniyor"] i { background: #fbbf24; }
 #b-saat.sim i { background: #fbbf24; }
 #m-saat svg, #b-saat svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Wear OS önizleme: mevcut CELLY paneli değişmeden kalır. */
+#ml-celly { display:flex; flex-direction:column; gap:10px; }
+#ml-wear { display:flex; flex-direction:column; gap:8px; flex:none; }
+#ml-root .ml-wear-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+#ml-root .ml-wear-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#ml-root .ml-wear-grid button { min-height:66px; flex-direction:column; padding:8px; overflow-wrap:anywhere; }
+#ml-root .ml-wear-grid button small { font-size:11px; font-weight:400; }
+#ml-root .ml-wear-head { color:#f97316; font-size:18px; letter-spacing:.04em; }
+#ml-root .ml-wear-preview { border:1px solid var(--ml-line); border-radius:14px; background:var(--ml-bg); padding:12px; text-align:center; overflow-wrap:anywhere; }
+#ml-root .ml-wear-status { min-height:36px; overflow-wrap:anywhere; }
