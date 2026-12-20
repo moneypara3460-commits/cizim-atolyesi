@@ -1,10 +1,11 @@
 // MOTION LINK Samsung: UI-only preview. No BLE, native calls, timers or network.
 // Existing CELLY panel remains the default; Samsung preview never routes commands to it.
-export function wearPanelKur(root, celly) {
+export function wearPanelKur(root, celly, phone) {
   root.innerHTML = `
-    <div class="ml-wear-tabs" role="group" aria-label="Saat modeli">
+    <div class="ml-wear-tabs" role="group" aria-label="Kontrol cihazı">
       <button type="button" data-wear-model="celly" class="on" aria-pressed="true">CELLY T-BEAT</button>
       <button type="button" data-wear-model="samsung" aria-pressed="false">Samsung Wear OS</button>
+      <button type="button" data-wear-model="phone" aria-pressed="false">PHONE MODE</button>
     </div>
     <section id="ml-wear-panel" class="ml-kart" hidden aria-label="Samsung kontrol merkezi">
       <b class="ml-wear-head">MOTION LINK</b>
@@ -32,6 +33,7 @@ export function wearPanelKur(root, celly) {
       <div class="ml-not ml-wear-status" id="ml-wear-status" role="status">Bağlantı bekleniyor. Simülasyonu açarak arayüzü deneyebilirsin.</div>
       <details class="ml-det" id="ml-wear-log"><summary>Yerel önizleme günlüğü</summary><ul class="ml-liste"></ul></details>
     </section>`;
+  root.appendChild(phone.element);
   const panel=root.querySelector('#ml-wear-panel'), sim=root.querySelector('#ml-wear-sim'), msg=root.querySelector('#ml-wear-message'), preview=root.querySelector('#ml-wear-preview'), status=root.querySelector('#ml-wear-status'), log=root.querySelector('#ml-wear-log');
   const demoActions=new Set(['find','vibrate','battery','sensors','alerts','message']);
   function record(text) {
@@ -56,7 +58,9 @@ export function wearPanelKur(root, celly) {
     const b=e.target.closest('button'); if(!b||b.disabled)return;
     if(b.dataset.wearModel){
       const samsung=b.dataset.wearModel==='samsung';
-      celly.hidden=samsung; panel.hidden=!samsung;
+      const telefon=b.dataset.wearModel==='phone';
+      celly.hidden=samsung||telefon; panel.hidden=!samsung; phone.element.hidden=!telefon;
+      if(!telefon)phone.stop();
       for(const tab of root.querySelectorAll('[data-wear-model]')){
         const on=tab===b; tab.classList.toggle('on',on);tab.setAttribute('aria-pressed',String(on));
       }

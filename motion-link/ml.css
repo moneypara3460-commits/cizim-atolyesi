@@ -71,10 +71,15 @@
 /* Wear OS önizleme: mevcut CELLY paneli değişmeden kalır. */
 #ml-celly { display:flex; flex-direction:column; gap:10px; }
 #ml-wear { display:flex; flex-direction:column; gap:8px; flex:none; }
-#ml-root .ml-wear-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+#ml-root .ml-wear-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 #ml-root .ml-wear-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 #ml-root .ml-wear-grid button { min-height:66px; flex-direction:column; padding:8px; overflow-wrap:anywhere; }
 #ml-root .ml-wear-grid button small { font-size:11px; font-weight:400; }
 #ml-root .ml-wear-head { color:#f97316; font-size:18px; letter-spacing:.04em; }
 #ml-root .ml-wear-preview { border:1px solid var(--ml-line); border-radius:14px; background:var(--ml-bg); padding:12px; text-align:center; overflow-wrap:anywhere; }
 #ml-root .ml-wear-status { min-height:36px; overflow-wrap:anywhere; }
+
+#ml-root .ml-wear-tabs button { padding:6px 4px; min-height:48px; overflow-wrap:anywhere; font-size:12px; }
+#ml-root .ml-phone-axis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+#ml-root .ml-phone-axis span { text-align:center; border:1px solid var(--ml-line); border-radius:8px; padding:8px 2px; font-variant-numeric:tabular-nums; }
+#ml-root .ml-phone-axis b { display:block; }

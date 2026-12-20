@@ -7,9 +7,10 @@ import { KURALLAR } from './haptik.js?v=20261219a';
 import { DURUM, DURUM_ADI } from './suruculer.js?v=20261219b';
 import { metinKodla } from './protokol.js?v=20261219b';
 
-import { wearPanelKur } from './wear-panel.js?v=20261220w';
+import { wearPanelKur } from './wear-panel.js?v=20261220p';
+import { phonePanelKur } from './phone-panel.js?v=20261220p';
 
-const V = '20261220w';
+const V = '20261220p';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
 const saat = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -40,7 +41,8 @@ root.innerHTML = `
 document.body.appendChild(root);
 const $ = (id) => document.getElementById(id);
 const panel = $('ml-panel');
-wearPanelKur($('ml-wear'), $('ml-celly'));
+const phonePanel = phonePanelKur();
+wearPanelKur($('ml-wear'), $('ml-celly'), phonePanel);
 
 const gorunum = new GorunumSurucusu(document);
 const M = motionLinkKur({ gorunum });
@@ -50,7 +52,7 @@ window.__motionLink = M;   // testler ve tanılama için
 const menu = $('menu');
 if (menu) {
   const yer = menu.querySelector('#m-hand') || menu.querySelector('[data-act="mic"]');
-  const m = el('button', { class: 'ui trow', type: 'button', id: 'm-saat' }, ICON + '<span class="tr-t">Akıllı saat<small>Motion Link · CELLY / Samsung Wear OS</small></span>');
+  const m = el('button', { class: 'ui trow', type: 'button', id: 'm-saat' }, ICON + '<span class="tr-t">Akıllı saat<small>Motion Link · CELLY / Samsung / Telefon</small></span>');
   m.addEventListener('click', () => { const s = $('scrim'); if (s) s.click(); ac(true); });
   if (yer) yer.after(m); else menu.appendChild(m);
   // parmakla kontrol satırı sonradan eklenirse yine onun altına geç
@@ -64,7 +66,7 @@ if (floats) floats.appendChild(gosterge);
 
 let toastT = 0;
 function toast(s, ms = 4200) { const t = $('ml-toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
-function ac(on = true) { panel.hidden = !on; if (on) { ciz(); destekOku(); } }
+function ac(on = true) { panel.hidden = !on; if (on) { ciz(); destekOku(); } else { phonePanel.stop(); } }
 
 /* ---------- durum ---------- */
 let destek = null, bulunan = new Map(), taramaDur = null, gunlukAcik = false, kayitAsamasi = null, analiz = null;
