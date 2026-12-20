@@ -7,7 +7,9 @@ import { KURALLAR } from './haptik.js?v=20261219a';
 import { DURUM, DURUM_ADI } from './suruculer.js?v=20261219b';
 import { metinKodla } from './protokol.js?v=20261219b';
 
-const V = '20261219a';
+import { wearPanelKur } from './wear-panel.js?v=20261220w';
+
+const V = '20261220w';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
 const saat = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -21,6 +23,8 @@ root.innerHTML = `
 <div id="ml-panel" role="dialog" aria-label="Akıllı saat" hidden>
   <div class="ml-hd"><h3>⌚ Akıllı Saat <small>Motion Link</small></h3><button type="button" class="sq" data-ml="kapat" aria-label="Kapat">✕</button></div>
   <div class="ml-body">
+    <div id="ml-wear"></div>
+    <div id="ml-celly">
     <section class="ml-kart" id="ml-baglanti"></section>
     <section class="ml-kart" id="ml-tarama" hidden></section>
     <section class="ml-kart" id="ml-test"></section>
@@ -29,12 +33,14 @@ root.innerHTML = `
     <section class="ml-kart" id="ml-hareket"></section>
     <section class="ml-kart" id="ml-yetenek"></section>
     <section class="ml-kart" id="ml-gunluk"></section>
+    </div>
   </div>
 </div>
 <div id="ml-toast" role="status"></div>`;
 document.body.appendChild(root);
 const $ = (id) => document.getElementById(id);
 const panel = $('ml-panel');
+wearPanelKur($('ml-wear'), $('ml-celly'));
 
 const gorunum = new GorunumSurucusu(document);
 const M = motionLinkKur({ gorunum });
@@ -44,7 +50,7 @@ window.__motionLink = M;   // testler ve tanılama için
 const menu = $('menu');
 if (menu) {
   const yer = menu.querySelector('#m-hand') || menu.querySelector('[data-act="mic"]');
-  const m = el('button', { class: 'ui trow', type: 'button', id: 'm-saat' }, ICON + '<span class="tr-t">Akıllı saat<small>Titreşimli mühendislik uyarıları (Motion Link)</small></span>');
+  const m = el('button', { class: 'ui trow', type: 'button', id: 'm-saat' }, ICON + '<span class="tr-t">Akıllı saat<small>Motion Link · CELLY / Samsung Wear OS</small></span>');
   m.addEventListener('click', () => { const s = $('scrim'); if (s) s.click(); ac(true); });
   if (yer) yer.after(m); else menu.appendChild(m);
   // parmakla kontrol satırı sonradan eklenirse yine onun altına geç
