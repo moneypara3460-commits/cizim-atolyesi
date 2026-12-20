@@ -51,7 +51,13 @@ public class TelefonSensor extends Plugin implements SensorEventListener {
     @Override public void onAccuracyChanged(Sensor s,int a){}
     private void putFresh(JSObject o,String k,float[] v,long at,long now){
         if(v==null||now-at>1500)return;
-        JSArray a=new JSArray();for(float x:v)a.put((double)x);o.put(k,a);
+        try {
+            JSArray a=new JSArray();
+            for(float x:v)a.put((double)x);
+            o.put(k,a);
+        } catch (org.json.JSONException ex) {
+            // Invalid numeric sample: omit this axis set instead of inventing values.
+        }
     }
     @PluginMethod public void oku(PluginCall call){ui(()->{
         if(!getActivity().hasWindowFocus())clear();
