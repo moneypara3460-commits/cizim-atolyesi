@@ -34,4 +34,4 @@ const target=new THREE.Vector3();const controls={enabled:true,target,update(){ca
 assert.equal(cameraRotate({camera,controls,THREE},rot),true);
 near(camera.position.length(),10);near(target.length(),0);assert.ok(Math.abs(camera.position.y)>1);
 controls.enabled=false;assert.equal(cameraRotate({camera,controls,THREE},rot),false);
-console.log('MOTION LINK quaternion, calibration, source isolation, measurement and camera tests passed');
+console.log('ok MOTION LINK quaternion, calibration, source isolation, measurement and camera tests passed');

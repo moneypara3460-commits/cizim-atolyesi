@@ -93,6 +93,35 @@ await T('PHONE MODE: ayrı panel, tarayıcıda gerçek sensör uydurulmaz ve CEL
   await page.locator('[data-wear-model="celly"]').click();
   expect(await page.locator('#ml-celly').isVisible(),'CELLY paneline dönülemedi');
 }, {view:PHONE});
+await T('PHONE MODE: sahte yerel köprü ile kalibrasyon, kamera ve güvenli duruş', async ({page}) => {
+  // Explicitly mocked native sensor bridge, not a hardware test.
+  await page.evaluate(() => {
+    const f=window.__phoneTest={active:false,angle:0,freeze:false,t:0};
+    window.Capacitor={isNativePlatform:()=>true,getPlatform:()=> 'android',Plugins:{TelefonSensor:{
+      baslat:async()=>{f.active=true;return {aktif:true};},
+      durdur:async()=>{f.active=false;return {};},
+      oku:async()=>{if(!f.freeze)f.t=performance.now();const a=f.angle*Math.PI/180;return {aktif:f.active,yonelimT:f.t,ivmeT:f.t,jiroskopT:f.t,yonelim:[Math.sin(a/2),0,0,Math.cos(a/2)],ivme:[0,9.81*Math.sin(a),9.81*Math.cos(a)],jiroskop:[0,0,0]};}
+    }}};
+  });
+  await panelAc(page);
+  await page.locator('[data-wear-model="phone"]').click();
+  await page.locator('[data-phone-action="start"]').click();
+  await page.locator('[data-phone-action="calibrate"]').click({timeout:5000});
+  await page.waitForFunction(()=>/kalibrasyonu tamamlandı/.test(document.getElementById('ml-phone-status').textContent),null,{timeout:8000});
+  expect(/Düz/.test(await page.locator('#ml-phone-level').innerText()),'terazi düz yüzeyi göstermedi');
+  const before=await page.evaluate(()=>({pos:window.__app.camera.position.toArray(),parts:JSON.stringify(window.__app.parts),hist:window.__app.histLen}));
+  await page.locator('[data-phone-action="cad"]').click();
+  await page.locator('#ml-phone-cad-stop').waitFor({state:'visible'});
+  await page.waitForTimeout(250);
+  await page.evaluate(()=>{window.__phoneTest.angle=25;});
+  await page.waitForFunction(p=>window.__app.camera.position.distanceTo(new window.__app.THREE.Vector3(...p))>1,before.pos,{timeout:5000});
+  expect(await page.evaluate(b=>JSON.stringify(window.__app.parts)===b.parts&&window.__app.histLen===b.hist,before),'kamera kontrolü modeli değiştirdi');
+  await page.evaluate(()=>{window.__phoneTest.freeze=true;});
+  await page.locator('#ml-phone-cad-stop').waitFor({state:'hidden',timeout:5000});
+  expect(await page.locator('[data-phone-action="cad"]').isDisabled(),'eski sensör verisiyle CAD açık');
+  expect((await yazilan(page)).length===0,'CELLY yazma yapıldı');
+}, {view:PHONE});
+
 await T('Samsung menüsü saat olmadan açılır; önizleme CELLY Bluetooth yazmaz', async ({page}) => {
   await panelAc(page);
   await page.locator('[data-wear-model="samsung"]').click();

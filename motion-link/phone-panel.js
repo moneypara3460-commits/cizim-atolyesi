@@ -23,6 +23,7 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
     <div class="ml-satir"><span>Referansa göre açı</span><b id="ml-phone-angle">—</b></div>
     <div class="ml-satir"><span>X / Y eğimi</span><b id="ml-phone-tilt">—</b></div>
     <div class="ml-satir"><span>Su terazisi</span><b id="ml-phone-level">—</b></div>
+    <div class="ml-phone-axis" aria-label="Deneysel terazi göstergeleri"><span><b>X</b><meter id="ml-phone-meter-x" min="-10" max="10" low="-1" high="1" optimum="0" value="0" hidden></meter></span><span><b>Y</b><meter id="ml-phone-meter-y" min="-10" max="10" low="-1" high="1" optimum="0" value="0" hidden></meter></span></div>
     <div class="ml-not">Düz, sabit yüzeyde kullan. Ölçümler sertifikalı değildir; telefon kılıfı ve sensör sapması etkiler.</div>
     <b>İvmeölçer · m/s²</b><div class="ml-phone-axis" id="ml-phone-acc"></div>
     <b>Jiroskop · °/s</b><div class="ml-phone-axis" id="ml-phone-gyro"></div>
@@ -34,14 +35,14 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
   const q=id=>element.querySelector('#ml-phone-'+id);
   const button=a=>element.querySelector('[data-phone-action="'+a+'"]');
   const plugin=()=>window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.getPlatform?.()==='android'?window.Capacitor?.Plugins?.TelefonSensor:null;
-  let running=false, timer=null, generation=0, pendingStart=false, cad=false, lastGood=0, rawAt=0, calibrationAt=0;
+  let running=false, timer=null, generation=0, pendingStart=false, cad=false, watchdog=null, lastGood=0, rawAt=0, calibrationAt=0;
   const engine=new OrientationEngine('phone');
   const fmt=x=>Number.isFinite(x)?x.toFixed(1)+'°':'—';
-  function blank(){for(const k of ['angle','tilt','level'])q(k).textContent='—';}
+  function blank(){for(const k of ['angle','tilt','level'])q(k).textContent='—';for(const k of ['meter-x','meter-y'])q(k).hidden=true;}
   function endCad(){if(cad){cad=false;engine.rebase();onCad(false);}}
   function orientation(d){
     const result=engine.feed(phoneSample(d));
-    if(!result){if(performance.now()-lastGood>400){endCad();engine.reset();blank();controls();}return;}
+    if(!result){if(performance.now()-lastGood>400){const was=cad||!!engine.samples;endCad();engine.reset();calibrationAt=0;blank();controls();if(was)say('Yönelim verisi kesildi; yeniden kalibre et.');}return;}
     lastGood=performance.now();
     if(result.calibration==='moving'){calibrationAt=0;say('Kalibrasyon reddedildi: cihazı sabit tut.');}
     if(result.calibration==='ok'){calibrationAt=0;say('Referans kalibrasyonu tamamlandı.');}
@@ -50,6 +51,7 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
     q('angle').textContent=fmt(m.relative);
     q('tilt').textContent=result.stable?fmt(m.x)+' / '+fmt(m.y):'Hareket var';
     q('level').textContent=result.stable?(m.level?'Düz (±1° deneysel)':fmt(m.tilt)+' eğim'):'Sabit tut';
+    for(const k of ['x','y']){const meter=q('meter-'+k);meter.hidden=!result.stable;meter.value=Math.max(-10,Math.min(10,m[k]));}
     if(cad){if(!result.calibrated||!canCad()){endCad();say('3B kontrol durdu: diğer kontrol veya sensör öncelikli.');}else{const delta=engine.delta();if(delta&&!rotate(delta)){endCad();say('3B görünüm kullanılamıyor.');}}}
     controls();
   }
@@ -57,7 +59,7 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
   function axis(id,values){q(id).replaceChildren();for(const [i,k] of ['X','Y','Z'].entries()){const span=document.createElement('span'),b=document.createElement('b');b.textContent=k;span.append(b,Number.isFinite(values?.[i])?values[i].toFixed(2):'—');q(id).append(span);}}
   function clear(){for(const k of ['acc','gyro','mag'])axis(k,null);}
   function controls(){button('start').disabled=running||pendingStart;button('stop').disabled=!running&&!pendingStart;q('state').textContent=running?'Veri okunuyor':pendingStart?'Başlatılıyor':'Kapalı';button('calibrate').disabled=!running||!engine.q||!!engine.samples||cad;button('cad').disabled=!running||!engine.reference||cad;}
-  function stop(){endCad();engine.reset();calibrationAt=0;lastGood=0;blank();generation++;running=false;pendingStart=false;clearTimeout(timer);timer=null;controls();clear();const p=plugin();if(p)p.durdur().catch(()=>{});}
+  function stop(){endCad();engine.reset();calibrationAt=0;lastGood=0;blank();generation++;running=false;pendingStart=false;clearTimeout(timer);timer=null;clearInterval(watchdog);watchdog=null;controls();clear();const p=plugin();if(p)p.durdur().catch(()=>{});}
   async function tick(g){if(!running||g!==generation)return;try{const p=plugin();if(!p)throw Error('Yerel sensör köprüsü yok');const d=await p.oku();if(!running||g!==generation)return;if(!d.aktif)throw Error('Sensör oturumu kapandı');if(performance.now()-rawAt>=250){rawAt=performance.now();axis('acc',d.ivme);axis('gyro',d.jiroskop);axis('mag',d.manyetik);}orientation(d);q('state').textContent=(d.ivme||d.jiroskop||d.manyetik)?'Canlı veri':'Örnek bekleniyor';timer=setTimeout(()=>tick(g),50);}catch(e){if(g===generation){stop();say('Sensör okuma durdu: '+(e.message||e));}}}
   element.addEventListener('click',async e=>{const b=e.target.closest('[data-phone-action]');if(!b||b.disabled)return;const a=b.dataset.phoneAction;
     if(a==='log'){q('log').open=!q('log').open;return;}
@@ -66,7 +68,7 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
     if(a==='cad'){if(!canCad()){say('Diğer kontrolleri kapat ve 3B görünümü aç.');return;}cad=true;engine.rebase();onCad(true);controls();say('3B kamera kontrolü açık.');return;}
     const p=plugin();if(!p){say('Gerçek sensörler için yeni Çizim Atölyesi Android paketi gerekir. Tarayıcıda sahte değer gösterilmez.');return;}
     try{
-      if(a==='start'){const g=++generation;pendingStart=true;controls();let d;try{d=await p.baslat();}catch(e){if(g===generation){stop();say('Sensör başlatılamadı: '+(e.message||e));}return;}if(g!==generation){if(!pendingStart&&!running)p.durdur().catch(()=>{});return;}pendingStart=false;if(!d.aktif){stop();say('Kullanılabilir sensör bulunamadı.');return;}running=true;lastGood=performance.now();controls();say('Yerel sensör okuma başladı. Model kendiliğinden hareket etmez.');tick(g);}
+      if(a==='start'){const g=++generation;pendingStart=true;controls();let d;try{d=await p.baslat();}catch(e){if(g===generation){stop();say('Sensör başlatılamadı: '+(e.message||e));}return;}if(g!==generation){if(!pendingStart&&!running)p.durdur().catch(()=>{});return;}pendingStart=false;if(!d.aktif){stop();say('Kullanılabilir sensör bulunamadı.');return;}running=true;lastGood=performance.now();watchdog=setInterval(()=>{if(cad&&performance.now()-lastGood>400){stop();say('Yönelim zaman aşımı; 3B kontrol durduruldu.');}},100);controls();say('Yerel sensör okuma başladı. Model kendiliğinden hareket etmez.');tick(g);}
       else if(a==='battery'){const d=await p.bilgi();q('battery').textContent=Number.isFinite(d.pil)?'%'+d.pil:'Okunamadı';say('Pil bilgisi cihazdan sorgulandı.');}
       else if(a==='vibrate'){const d=await p.titret();say(d.ok?'Titreşim isteği cihaza verildi.':'Titreşim donanımı kullanılamıyor.');}
       else if(a==='info'){const d=await p.bilgi();q('info').textContent=[d.model,'Android '+d.android,'İvme: '+(d.ivme?'var':'yok'),'Jiroskop: '+(d.jiroskop?'var':'yok'),'Manyetik: '+(d.manyetik?'var':'yok')].join(' · ');say('Cihaz bilgisi okundu.');}
@@ -74,5 +76,5 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   window.addEventListener('pagehide',stop);
-  clear();controls();return {element,stop,get cad(){return cad;}};
+  clear();blank();controls();return {element,stop,get cad(){return cad;}};
 }
