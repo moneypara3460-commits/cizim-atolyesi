@@ -43,7 +43,10 @@ export class OrientationEngine {
     const q=normalize(s.q);
     if(!q||this.t!==null&&s.t<=this.t)return null;
     const dt=this.t===null?0:s.t-this.t;
-    if(dt>400){this.reset();}
+    // A gap invalidates the old reference and any partial calibration window.
+    // If the user is still calibrating, start a NEW stationary window, never reuse old samples.
+    const interrupted=dt>400&&this.samples!==null;
+    if(dt>400){this.reset();if(interrupted)this.calibrate();}
     this.t=s.t;
     this.q=this.q?slerp(this.q,q,1-Math.exp(-dt/100)):q;
     let calibration=null;
@@ -58,7 +61,7 @@ export class OrientationEngine {
           let mean=a[0].q;
           for(let i=1;i<a.length;i++)mean=slerp(mean,a[i].q,1/(i+1));
           this.reference=mean;this.q=mean;this.samples=null;this.lastApplied=null;calibration='ok';
-        }else calibration='waiting';
+        }else calibration=interrupted?'restarted':'waiting';
       }
     }
     const stable=vec(s.acc,3)&&Math.abs(Math.hypot(...s.acc)-9.81)<=0.6&&vec(s.gyro,3)&&Math.hypot(...s.gyro)<=3;

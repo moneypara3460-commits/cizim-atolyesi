@@ -25,6 +25,17 @@ assert.equal(e.feed(sample(1500,rot,{acc:[0,0,20]})).stable,false);
 e.feed(sample(2200));assert.equal(e.reference,null);
 e.calibrate();assert.equal(e.feed(sample(2250,id,{gyro:[5,0,0]})).calibration,'moving');
 assert.equal(e.reference,null);
+// A polling gap must not silently discard a pending request or combine pre-gap and post-gap samples.
+const gap=new OrientationEngine('phone');
+gap.calibrate();
+for(let i=0;i<10;i++)assert.equal(gap.feed(sample(i*50)).calibration,'waiting');
+assert.equal(gap.feed(sample(1000)).calibration,'restarted');
+assert.equal(gap.reference,null);
+assert.equal(gap.samples.length,1);
+for(let i=1;i<19;i++)assert.equal(gap.feed(sample(1000+i*50)).calibration,'waiting');
+assert.equal(gap.feed(sample(1950)).calibration,'ok');
+assert.equal(gap.feed(sample(2500)).calibrated,false);
+assert.equal(gap.delta(),null);
 assert.equal(phoneSample({aktif:true,yonelimT:1000,ivmeT:0,jiroskopT:990}).acc,null);
 const w=new OrientationEngine('wear-sim');
 assert.equal(w.feed(wearSample({t:1,q:id})),null);

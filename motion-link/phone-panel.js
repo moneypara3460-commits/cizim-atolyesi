@@ -45,6 +45,7 @@ export function phonePanelKur({ onCad=()=>{}, canCad=()=>false, rotate=()=>false
     if(!result){if(performance.now()-lastGood>400){const was=cad||!!engine.samples;endCad();engine.reset();calibrationAt=0;blank();controls();if(was)say('Yönelim verisi kesildi; yeniden kalibre et.');}return;}
     lastGood=performance.now();
     if(result.calibration==='moving'){calibrationAt=0;say('Kalibrasyon reddedildi: cihazı sabit tut.');}
+    if(result.calibration==='restarted')say('Sensör örnekleri kesintili; sabit kal, kalibrasyon yeniden ölçülüyor.');
     if(result.calibration==='ok'){calibrationAt=0;say('Referans kalibrasyonu tamamlandı.');}
     if(calibrationAt&&performance.now()-calibrationAt>5000){engine.cancelCalibration();calibrationAt=0;say('Kalibrasyon zaman aşımı.');}
     const m=result.measure;
