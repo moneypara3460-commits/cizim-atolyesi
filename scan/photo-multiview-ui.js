@@ -40,7 +40,7 @@ export function openMultiViewPhotoModel(api) {
 <div class="r"><button data-a="close">✕ Kapat</button><div class="ttl">AI Fotoğraftan CAD · Çoklu Görünüş</div></div>
 <div class="card"><b>En az 4 farklı açı gerekli.</b><div class="muted">Aynı parçayı ön, üst, yan ve perspektif açılarından çek. Tek fotoğrafla analiz başlatılamaz.</div><div id="mv-slots"></div></div>
 <div class="card"><b>Referans ölçüsü (önerilir)</b><div class="r" style="padding:6px 0"><input id="mv-known" type="number" min="1" max="5000" step=".1" placeholder="Ölçü (mm)" style="width:130px"><select id="mv-axis" style="flex:1"><option value="x">X genişliği</option><option value="y">Y yüksekliği</option><option value="z">Z derinliği</option></select></div><div class="muted">Kumpasla bildiğin tek bir ölçüyü gir. Ölçü girilmezse model ölçeği tahminidir. Fotoğraftan görünmeyen iç detaylar kesin olarak çıkarılamaz.</div><input id="mv-hint" maxlength="300" placeholder="Parça hakkında not (isteğe bağlı)" style="width:100%;margin-top:8px"><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="mv-kirik" type="checkbox"> 🔧 Parça kırık / eksik: sağlam hâlini tamamla</label></div>
-<div class="r"><button data-a="analyze" class="on grow">Fotoğrafları analiz et</button></div>
+<div class="r"><button data-a="analyze" class="on grow">Fotoğrafları analiz et</button><button data-a="depth-local" class="grow" hidden>Yerel AI derinlik (deneysel)</button></div>
 <div class="card res" id="mv-result" style="display:none"></div>
 <div class="r" id="mv-add" style="display:none;padding-bottom:14px"><button data-a="add" class="ok grow">✓ Modeli CAD'e ekle</button></div>`;
   document.body.appendChild(root);
@@ -53,6 +53,11 @@ export function openMultiViewPhotoModel(api) {
     }).join('');
   };
   render();
+  // Only show the experimental module in builds that actually package its verified assets.
+  fetch(new URL('../vendor/depth-anything/manifest.json',import.meta.url),{cache:'no-store'})
+    .then(r=>r.ok?r.json():null).then(m=>{
+      if(m?.contract==='depth-anything-local/1'&&root.isConnected)root.querySelector('[data-a="depth-local"]').hidden=false;
+    }).catch(()=>{});
   let model=null,busy=false,kimlik=null,sonVeri=null,sonKnown=null,sonAxis='x';
   root.addEventListener('change',ev=>{
     const id=ev.target.dataset.view, file=ev.target.files?.[0];
@@ -66,6 +71,18 @@ export function openMultiViewPhotoModel(api) {
   root.addEventListener('click',async ev=>{
     const action=ev.target.closest('[data-a]')?.dataset.a;if(!action)return;
     if(action==='close'){for(const p of photos.values())URL.revokeObjectURL(p.preview);close();return;}
+    if(action==='depth-local'){
+      if(document.getElementById('depth-local-overlay'))return;
+      const overlay=document.createElement('div');overlay.id='depth-local-overlay';
+      overlay.style.cssText='position:fixed;inset:0;z-index:70;background:#0b1220;display:flex;flex-direction:column';
+      const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.textContent='✕ Derinlik analizini kapat';
+      closeBtn.style.cssText='padding:12px;background:#273449;color:white;border:0;font:600 15px system-ui';
+      const frame=document.createElement('iframe');frame.title='Yerel göreli derinlik analizi';
+      frame.src=new URL('./depth-local.html',import.meta.url).href;
+      frame.style.cssText='border:0;width:100%;flex:1;min-height:0';
+      closeBtn.onclick=()=>overlay.remove();overlay.append(closeBtn,frame);document.body.appendChild(overlay);
+      return;
+    }
     if(action==='analyze'&&!busy){
       const list=[...photos.values()],check=validatePhotoSet(list);
       if(!check.ok){$('mv-result').style.display='';$('mv-result').innerHTML='<span class="warn">'+check.errors.map(esc).join('\n')+'</span>';return;}

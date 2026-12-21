@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {inputSize,tensorFromRGBA,relativeMap} from '../scan/depth-local-core.js';
+assert.deepEqual(inputSize(1280,960),[518,392]);
+assert.deepEqual(inputSize(960,1280),[392,518]);
+assert.throws(()=>inputSize(0,1));
+const data=new Uint8ClampedArray(14*14*4).fill(255);
+const t=tensorFromRGBA(data,14,14);
+assert.equal(t.length,588);assert.ok(Math.abs(t[0]-(1-.485)/.229)<1e-6);
+const r=relativeMap(new Float32Array([1,2,3,4,5,6,7,8]),4,2);
+assert.equal(r.metric,false);assert.equal(r.rgba[0],0);assert.equal(r.rgba[28],255);
+assert.throws(()=>relativeMap(new Float32Array([1,1]),2,1));
+assert.throws(()=>relativeMap(new Float32Array([1,NaN]),2,1));
+console.log('ok Depth Anything: orientation/size, CHW normalization, relative map, invalid output');
