@@ -71,6 +71,7 @@ import org.json.JSONObject;
 
 public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer {
     private static final float MIN_GUVEN = 0.15f, EN_COK_DERINLIK = 1.5f;
+    private boolean fotoSiluetIstendi;
     private TaramaProfil temelProfil;
     private volatile TaramaProfil anlikProfil;
     private volatile int termalDurum = 0;
@@ -132,6 +133,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         temelProfil = TaramaProfil.sec(toplamMiB, cekirdek, am == null || am.isLowRamDevice(), android.os.Process.is64Bit());
         anlikProfil = temelProfil;
         profilGuncelle();
+        fotoSiluetIstendi = getIntent().getBooleanExtra("fotoSiluet", false);
         float k = getIntent().getFloatExtra("kenar", 0.3f);
         for (int i = 0; i < KENARLAR.length; i++) if (Math.abs(KENARLAR[i] - k) < 0.01f) kenarSec = i;
 
@@ -741,7 +743,15 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         fuzyon.execute(() -> {
             try {
                 final int ka = kareKaynasan;
-                YuzeyAgi a = YuzeyAgi.cikar(h, TsdfHacim.AG_MIN_AGIRLIK, true);
+                diskIs.shutdown();
+                boolean fotoHazir = diskIs.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS);
+                YerelFotoSiluet.Sonuc foto = new YerelFotoSiluet.Sonuc();
+                if (fotoSiluetIstendi && fotoHazir && !bellekBaskisi && termalDurum < 2) {
+                    runOnUiThread(() -> durumYazi.setText("Fotoğraflar ayrıştırılıyor, dış hacim hesaplanıyor…"));
+                    foto = YerelFotoSiluet.isle(kareKlasor, kareler, h, temelProfil, (android.os.PowerManager)getSystemService(POWER_SERVICE));
+                } else if (fotoSiluetIstendi) foto.neden = "fotoğraflar hazır değil veya ısı/bellek sınırı";
+                boolean fotoModel = foto.ag != null;
+                YuzeyAgi a = fotoModel ? foto.ag : YuzeyAgi.cikar(h, TsdfHacim.AG_MIN_AGIRLIK, true);
                 if (a.ucgenSayisi < 50) {
                     runOnUiThread(() -> hataylaBitir("Yeterli yüzey taranmadı (" + a.ucgenSayisi + " üçgen). Nesnenin çevresinde daha uzun dolaş; kutunun nesneyi içerdiğinden emin ol.", "AZ"));
                     return;
@@ -752,9 +762,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                     return;
                 }
                 File ply = new File(klasor, "tarama.ply");
-                try (FileOutputStream o = new FileOutputStream(ply)) { TaramaCikti.plyYaz(a, o); }
-                diskIs.shutdown();
-                diskIs.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS);
+                try (FileOutputStream o = new FileOutputStream(ply)) { TaramaCikti.plyYaz(a, o, fotoModel ? "ARCore poz + RGB siluet dis hacim" : "ARCore ham derinlik + TSDF"); }
                 try (FileOutputStream o = new FileOutputStream(new File(klasor, "kareler.json"))) {
                     JSONObject kj = new JSONObject();
                     kj.put("aciklama", "ARCore kamera konumları: kamera_dunya_gl = Pose.toMatrix (sütun düzeni, OpenGL: x sağ, y yukarı, -z ileri), dünya metre, Y yukarı. fx/fy/cx/cy piksel (CPU görüntüsü).");
@@ -766,9 +774,12 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 r.put("cihaz", Build.MANUFACTURER + " " + Build.MODEL);
                 r.put("tarama_profili", temelProfil.ad); r.put("son_profil", anlikProfil.ad);
                 r.put("ram_mib", toplamMiB); r.put("cekirdek", cekirdek); r.put("termal_bekletilen_kare", bekletilenKare);
-                r.put("yontem", "ARCore Raw Depth (16 bit mm) + güven, ARCore konum takibi (VIO), TSDF füzyonu, Surface Nets ağ");
+                r.put("yontem", fotoModel ? "ARCore poz + ML Kit RGB siluet dış hacmi + Surface Nets" : "ARCore Raw Depth (16 bit mm) + güven, ARCore konum takibi (VIO), TSDF füzyonu, Surface Nets ağ");
+                r.put("foto_siluet", fotoModel ? "TAMAM" : fotoSiluetIstendi ? "DERINLIGE_DONDU" : "ISTENMEDI");
+                r.put("foto_siluet_kabul", foto.kabul); r.put("foto_siluet_red", foto.red); r.put("foto_siluet_neden", foto.neden);
+                if (fotoModel) r.put("foto_siluet_uyari", "Dış hacim tahmini; delik ve oyuklar dolu çıkabilir. Flaş verisi kullanılmadı.");
                 r.put("birim", "mm");
-                r.put("voksel_mm", h.voksel * 1000);
+                r.put("voksel_mm", fotoModel ? h.nx*h.voksel*1000/(temelProfil.ad.equals("UST")?64:48) : h.voksel * 1000);
                 r.put("kesme_mm", h.kesme * 1000);
                 r.put("kutu_mm", h.nx * h.voksel * 1000);
                 r.put("min_guven", h.yuzeyHacimIcinde ? 0.35f : MIN_GUVEN);

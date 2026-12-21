@@ -16,8 +16,8 @@ export function openLumenTarama(api) {
       <li>Telefonu parçanın çevresinde yavaşça gezdir. Uygulama gerektiğinde ışığı kısa süre kendisi açıp kapatır; o an telefonu yarım saniye sabit tut.</li>
       <li><b>Bitir</b>: veriler pakete konur.</li></ol>
       <div style="color:#f0b35a;margin-top:8px;font-size:12px">Işık aralıklı yanıp söner. Işığa duyarlılığın (ör. epilepsi) varsa kullanma. Işığı istediğin an "Işık kapalı" ile durdurabilirsin; telefon ısınırsa ya da pil azalırsa kendiliğinden durur.</div>
-      <div style="color:#9fb3cf;margin-top:6px;font-size:12px"><b>Telefonda 3B:</b> ayrı ARCore taraması ile PLY açılır. Flaş ölçümleri bu modele birleşmez.<br><b>Optik ZIP:</b> LUMEN ışık verisini bilgisayarda işlemek için toplar.</div>`,
-    [['Vazgeç'], ['Optik ZIP çek', () => baslat(api, p)], ['Telefonda 3B (ARCore)', () => openCanliTarama(api, { kucuk: true }), true]]);
+      <div style="color:#9fb3cf;margin-top:6px;font-size:12px"><b>Telefonda 3B:</b> ayrı ARCore taraması ile PLY açılır. Flaş ölçümleri bu modele birleşmez. Fotoğraf destekli mod ARCore pozları ve RGB maskelerinden siluet dış hacmi oluşturmayı dener.<br><b>Optik ZIP:</b> LUMEN ışık verisini bilgisayarda işlemek için toplar.</div>`,
+    [['Vazgeç'], ['Optik ZIP çek', () => baslat(api, p)], ['Telefonda 3B (ARCore)', () => openCanliTarama(api, { kucuk: true })], ['Fotoğraf destekli 3B (deneysel)', () => openCanliTarama(api, { kucuk: true, fotoSiluet: true }), true]]);
 }
 
 async function baslat(api, p) {

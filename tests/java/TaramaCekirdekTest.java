@@ -203,6 +203,7 @@ public final class TaramaCekirdekTest {
             ok(TaramaProfil.beklet(3) && !TaramaProfil.beklet(2) && u.adim(640,480)==2, "termal durdurma ve piksel üst bütçesi", "");
         }
 
+        FotoSiluetTest.run();
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }
         ok(at, "200 vokselden büyük hacim reddedilir", "");

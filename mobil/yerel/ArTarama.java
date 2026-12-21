@@ -45,6 +45,7 @@ public class ArTarama extends Plugin {
     public void baslat(PluginCall call) {
         Intent i = new Intent(getContext(), ArTaramaActivity.class);
         i.putExtra("kenar", call.getFloat("kenar", 0.3f));
+        i.putExtra("fotoSiluet", Boolean.TRUE.equals(call.getBoolean("fotoSiluet", false)));
         startActivityForResult(call, i, "sonuc");
     }
 
