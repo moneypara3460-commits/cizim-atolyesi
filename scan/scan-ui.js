@@ -2,7 +2,8 @@
 // Kullanım: openScanImport({ addParts(parts, name), addMesh({ pos, x, y, z, h }, name), toast })
 // Telefonda internetsiz çalışır; dosya hiçbir yere gönderilmez.
 import { parseMesh, ACCEPT, MAX_BYTES } from './mesh-import.js?v=20261118b';
-import { prepare, measure, scaleToKnown, simplify, toTris } from './mesh-tools.js?v=20261118b';
+import { prepare, measure, scaleToKnown, toTris } from './mesh-tools.js?v=20261118b';
+import { projeAginiHafiflet } from './mesh-opt-client.js?v=20261221a';
 import { alignToAxes, fitCAD, describe } from './fit.js?v=20261118b';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
 import { openMultiViewPhotoModel } from './photo-multiview-ui.js?v=20261216j';
@@ -82,8 +83,9 @@ async function open(file, api, ek = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const S = { unit: 1, align: true, snap: 0.1 };
   let raw = null, mesh = null, fitR = null, fitMesh = null, olcumK = null, fmt = '';
+  let agKaydediliyor = false, agGorevi = null;
 
-  const close = () => root.remove();
+  const close = () => { if (agGorevi) agGorevi.iptal(); root.remove(); };
   const tick = () => new Promise((r) => setTimeout(r, 30));
   const nf = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('tr-TR');
 
@@ -170,8 +172,28 @@ async function open(file, api, ek = {}) {
       return;
     }
     if (a === 'mesh') {
+      if (agKaydediliyor || !mesh) return;
       let m = mesh, note = '';
-      if (m.F.length / 3 > MESH_MAX) { m = simplify(m, MESH_MAX).mesh; note = ' (kayıt için ' + MESH_MAX.toLocaleString('tr-TR') + ' üçgene sadeleştirildi)'; }
+      if (m.F.length / 3 > MESH_MAX) {
+        const kaynak = m, btn = root.querySelector('[data-a="mesh"]');
+        agKaydediliyor = true; if (btn) btn.disabled = true;
+        const eskiYazi = btn?.textContent; if (btn) btn.textContent = 'Ağ optimize ediliyor…';
+        try {
+          agGorevi = projeAginiHafiflet(kaynak, MESH_MAX);
+          const r = await agGorevi.sonuc;
+          if (!root.isConnected) return;
+          if (mesh !== kaynak) { api.toast('Tarama değişti; yeniden ekle.'); return; }
+          if (!r.ok) { api.toast('Ağ eklenmedi: ' + r.neden + ' Kaynak tarama korundu. CAD’e çevirme veya daha küçük tarama deneyebilirsin.'); return; }
+          m = r.mesh;
+          note = ' (Meshoptimizer: ' + (m.F.length / 3).toLocaleString('tr-TR') + ' üçgen; yaklaşık sadeleştirme, doğruluk ölçülmedi)';
+        } catch (e) {
+          if (root.isConnected) api.toast('Ağ optimizasyonu tamamlanamadı; kaynak tarama korundu.');
+          return;
+        } finally {
+          agKaydediliyor = false; agGorevi = null;
+          if (btn) { btn.disabled = false; btn.textContent = eskiYazi; }
+        }
+      }
       const ms = measure(m), pos = toTris(m), h = Math.max(ms.size[1], 1e-3);
       const cx = (ms.min[0] + ms.max[0]) / 2, cz = (ms.min[2] + ms.max[2]) / 2, my = (ms.min[1] + ms.max[1]) / 2;
       for (let i = 0; i < pos.length; i += 3) { pos[i] -= cx; pos[i + 1] -= my; pos[i + 2] -= cz; }

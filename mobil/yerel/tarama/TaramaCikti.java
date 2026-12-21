@@ -11,8 +11,10 @@ import java.nio.charset.StandardCharsets;
 public final class TaramaCikti {
     private TaramaCikti() {}
 
-    public static void plyYaz(YuzeyAgi a, OutputStream out) throws IOException {
-        String bas = "ply\nformat binary_little_endian 1.0\ncomment Cizim Atolyesi canli tarama (ARCore ham derinlik + TSDF), birim mm\n"
+    public static void plyYaz(YuzeyAgi a, OutputStream out) throws IOException { plyYaz(a,out,"ARCore ham derinlik + TSDF"); }
+    public static void plyYaz(YuzeyAgi a, OutputStream out, String yontem) throws IOException {
+        if (!yontem.equals("ARCore ham derinlik + TSDF") && !yontem.equals("ARCore poz + RGB siluet dis hacim")) throw new IllegalArgumentException("PLY yontem");
+        String bas = "ply\nformat binary_little_endian 1.0\ncomment Cizim Atolyesi canli tarama (" + yontem + "), birim mm\n"
             + "element vertex " + a.koseSayisi + "\nproperty float x\nproperty float y\nproperty float z\n"
             + "element face " + a.ucgenSayisi + "\nproperty list uchar int vertex_indices\nend_header\n";
         out.write(bas.getBytes(StandardCharsets.US_ASCII));

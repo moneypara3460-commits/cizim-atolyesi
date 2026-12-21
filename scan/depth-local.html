@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Yerel AI derinlik — Çizim Atölyesi</title>
+<link rel="stylesheet" href="depth-local.css">
+<script type="module" src="depth-local-ui.js"></script>
+</head><body><main>
+<h1>Yerel AI derinlik</h1><p>Depth Anything V2 Small · Deneysel · Birimsiz göreli derinlik. Fotoğrafınız bu ekrandan sunucuya gönderilmez.</p>
+<p class="warning">Açık/koyu bölgeler AI tahminidir. Milimetre, gerçek derinlik, 3B mesh veya üretim ölçüsü değildir. Parlak ve şeffaf nesneler hatalı sonuç verebilir.</p>
+<label>Fotoğraf seç <input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<div class="buttons"><button id="run" disabled>Derinlik analizini başlat</button><button id="cancel" disabled>İptal</button></div>
+<p id="status" role="status" aria-live="polite">Paket kontrol ediliyor…</p>
+<div class="images"><section><h2>Girdi</h2><canvas id="source"></canvas></section><section><h2>Göreli derinlik haritası</h2><canvas id="depth"></canvas></section></div>
+<p>Tek kare, CPU/WASM. Sonuç CAD modelini ve ölçüleri değiştirmez.</p>
+</main></body></html>

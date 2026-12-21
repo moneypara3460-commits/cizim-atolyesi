@@ -160,21 +160,26 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('calisma')
     ap.add_argument('--oran', type=float, default=0.9); ap.add_argument('--ince', type=int, default=160)
     ap.add_argument('--bilinen-mm', help='kart yoksa: uzunluk=68 (parçanın en uzun ölçüsü, mm)')
+    ap.add_argument('--model', help='seçilmiş kamera çözümü klasörü')
+    ap.add_argument('--kart-yok', action='store_true', help='otomatik kart tahmini yapma; yalnız açık referans ölçüsü kullan')
     a = ap.parse_args()
-    rec = pycolmap.Reconstruction(os.path.join(a.calisma, 'sfm', '0'))
+    if not 0.5 <= a.oran <= 1 or not 32 <= a.ince <= 160: ap.error('oran 0,5–1; ince 32–160 olmalı')
+    rec = pycolmap.Reconstruction(a.model or os.path.join(a.calisma, 'sfm', '0'))
     imgs = [im for im in rec.images.values() if im.has_pose]
     kams, adlar, maskeler = [], [], {}
     for im in imgs:
         ad = os.path.join(a.calisma, 'resim', im.name); mp = os.path.join(a.calisma, 'maske', im.name + '.png')
         if not os.path.exists(mp): continue
         kams.append(Kamera(rec, im)); adlar.append(ad); maskeler[ad] = cv2.imread(mp, cv2.IMREAD_GRAYSCALE)
+    if len(kams) < 8 or any(m is None for m in maskeler.values()): raise ValueError('en az 8 okunabilir kayıtlı maske gerekli')
     P = np.array([p.xyz for p in rec.points3D.values()])
+    if len(P) < 30 or not np.isfinite(P).all(): raise ValueError('zemin için yeterli seyrek nokta yok')
     olc = np.median(np.linalg.norm(P - np.median(P, 0), axis=1))
     n, d, ici = duzlem_ransac(P, 0.004 * olc)
     Cm = np.mean([k.C for k in kams], 0)
     if Cm @ n + d < 0: n, d = -n, -d                     # normal kameralara (yukarı) baksın
     r = {'sozlesme': 'siluet-kesisimi/1', 'foto': len(kams), 'zemin_nokta_orani': float(ici.mean())}
-    kart, adaylar = kart_bul(kams, adlar, maskeler, n, d)
+    kart, adaylar = (None, []) if a.kart_yok else kart_bul(kams, adlar, maskeler, n, d)
     r['kart'] = kart; r['kart_aday'] = len(adaylar)
     # parça konumu: maske tabanının (en alt piksellerin) zemine düştüğü yer, fotoğraflar üstünden ortanca
     yer = []
@@ -183,6 +188,7 @@ def main():
         if len(xs) < 50: continue
         X, t = duzleme(k, np.array([[xs.mean(), ys.mean()]]), n, d)
         if t[0] > 0: yer.append(X[0])
+    if len(yer) < 4: raise ValueError('zemine geçerli nesne izdüşümü yetersiz')
     merkez = np.median(np.array(yer), 0); merkez = merkez - (merkez @ n + d) * n
     # kaba oyma: geniş alan, sonra dolu bölgeye daralt
     R0 = 0.25 * np.median([np.linalg.norm(k.C - merkez) for k in kams])
@@ -190,7 +196,7 @@ def main():
     V, (o, e1, e2, nn, g, _) = oy(kams, maskeler, adlar, merkez, R0, n, d, 64, a.oran, en_az)
     ii = np.argwhere(V)
     if len(ii) == 0:
-        r['durum'] = 'HACIM_BOS'; print(json.dumps(r, ensure_ascii=False, indent=2)); return
+        raise ValueError('HACIM_BOS: maskeler ortak bir hacim oluşturmuyor')
     ad_ = (2 * R0) / 63
     lo, hi = ii.min(0), ii.max(0)
     pa = lambda i: -R0 + i * ad_
@@ -199,6 +205,7 @@ def main():
     m1 = merkez + cx * e1 + cy * e2
     N = a.ince
     V, _ = oy(kams, maskeler, adlar, m1, R1, n, d, N, a.oran, en_az)
+    if not V.any() or V.all(): raise ValueError('ince hacim boş veya bütünüyle dolu')
     vok = 2 * R1 / (N - 1)
     # zemine yapışık ilk katmanlar: zemin üstündeki gölge/maske taşmaları yerine parçanın tabanı — dokunma
     from skimage import measure
@@ -217,12 +224,14 @@ def main():
     boy = sorted([w1, w2], reverse=True) + [float(h.max())]
     if s is None and a.bilinen_mm:
         anahtar, deger = a.bilinen_mm.split('=')
+        if anahtar != 'uzunluk' or not math.isfinite(float(deger)) or float(deger) <= 0 or max(boy) <= 0: raise ValueError('geçerli uzunluk referansı gerekli')
         s = float(deger) / max(boy); birim = f'mm (bilinen ölçü: en uzun kenar = {deger} mm)'
     sk = s if s else 1.0
     r.update({'durum': 'TAMAM', 'birim': birim, 'voksel': vok * sk, 'voksel_sayisi': int(V.sum()),
               'boyut': {'uzunluk': boy[0] * sk, 'genislik': boy[1] * sk, 'yukseklik': boy[2] * sk},
               'ucgen': int(len(yuz)), 'oran_esigi': a.oran,
               'uyari': 'Siluet kesişimi dış hacimdir: delik, oyuk, cep gibi içbükey yerler DOLU çıkar. Doğruluk iddiası değildir.'})
+    r['model_donusumu'] = {'merkez': m1.tolist(), 'eksen': [e1.tolist(), n.tolist(), e2.tolist()], 'olcek': float(sk)}
     Xm = (X - m1) * sk
     ply = os.path.join(a.calisma, 'parca-siluet.ply')
     with open(ply, 'wb') as f:
