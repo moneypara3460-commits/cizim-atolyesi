@@ -46,38 +46,80 @@ def header_check(path):
     return counts
 
 
+def read_mesh(path):
+    """Small bounded reader for PCL polygon-mesh PLY; no GPL parser dependency."""
+    import numpy as np
+    counts=header_check(path)
+    scalar={"char":"i1","uchar":"u1","int8":"i1","uint8":"u1","short":"i2","ushort":"u2",
+            "int16":"i2","uint16":"u2","int":"i4","uint":"u4","int32":"i4","uint32":"u4",
+            "float":"f4","float32":"f4","double":"f8","float64":"f8"}
+    with path.open("rb") as f:
+        vp=[]; fp=[]; order=[]; el=None;fmt=None
+        while True:
+            line=f.readline(65536)
+            if not line: raise ValueError("PLY header incomplete")
+            parts=line.decode("ascii").split()
+            if not parts: continue
+            if parts[0]=="end_header": break
+            if parts[0]=="format":fmt=parts[1]
+            elif parts[0]=="element":el=parts[1];order.append(el)
+            elif parts[0]=="property":
+                if el=="vertex":vp.append(parts[1:])
+                elif el=="face":fp.append(parts[1:])
+        if order!=["vertex","face"] or len(vp)>32 or any(len(p)!=2 or p[0] not in scalar for p in vp):
+            raise ValueError("Desteklenmeyen PCL köşe şeması")
+        names=[p[1] for p in vp]
+        if len(names)!=len(set(names)) or not all(x in names for x in ("x","y","z")):
+            raise ValueError("XYZ şeması")
+        if len(fp)!=1 or len(fp[0])!=4 or fp[0][0]!="list" or fp[0][3] not in ("vertex_indices","vertex_index"):
+            raise ValueError("Desteklenmeyen yüz şeması")
+        _,ct,it,_=fp[0]
+        if ct not in scalar or it not in scalar or scalar[ct][0] not in "iu" or scalar[it][0] not in "iu":
+            raise ValueError("Yüz indis türü")
+        n,m=counts["vertex"],counts["face"]
+        if fmt=="ascii":
+            V=np.empty((n,3),dtype=np.float64);ix=[names.index(x) for x in ("x","y","z")]
+            for i in range(n):
+                row=f.readline(4096).split()
+                if len(row)!=len(vp):raise ValueError("Köşe satırı")
+                V[i]=[float(row[j]) for j in ix]
+            F=np.empty((m,3),dtype=np.int64)
+            for i in range(m):
+                row=f.readline(4096).split()
+                if len(row)!=4 or int(row[0])!=3:raise ValueError("Üçgen yüz gerekli")
+                F[i]=[int(x) for x in row[1:]]
+            if f.read().strip():raise ValueError("Beklenmeyen PLY verisi")
+        else:
+            endian="<" if fmt=="binary_little_endian" else ">"
+            vd=np.dtype([(p[1],endian+scalar[p[0]]) for p in vp])
+            fd=np.dtype([("n",endian+scalar[ct]),("i",endian+scalar[it],(3,))])
+            if path.stat().st_size-f.tell()!=n*vd.itemsize+m*fd.itemsize:
+                raise ValueError("PLY veri uzunluğu / üçgen şeması")
+            v=np.fromfile(f,dtype=vd,count=n); rows=np.fromfile(f,dtype=fd,count=m)
+            if len(v)!=n or len(rows)!=m or np.any(rows["n"]!=3):raise ValueError("Üçgen yüz gerekli")
+            V=np.column_stack([v[k] for k in ("x","y","z")]).astype(np.float64)
+            F=rows["i"].astype(np.int64)
+    return V,F
+
+
 def normalize_mesh(src, dst, up, max_faces=MAX_FACES):
     """Preserve triangles; explicitly convert metres to mm and optional Z-up to Y-up.
     Reject point-only meshes, n-gons, invalid indices/coordinates and degenerate triangles.
     No texture, no filling holes, no claim of measurement accuracy.
     """
     import numpy as np
-    from plyfile import PlyData
     src,dst=Path(src),Path(dst)
     if up not in ("y","z") or not 1 <= max_faces <= MAX_FACES:
         raise ValueError("eksen/yüz sınırı")
     counts=header_check(src)
     if counts["face"]>max_faces:
         raise ValueError("Ağ cihaz bütçesini aşıyor; RTAB-Map'te daha düşük poligon seç")
-    d=PlyData.read(str(src))
-    verts=d["vertex"].data
-    if not all(k in verts.dtype.names for k in ("x","y","z")):
-        raise ValueError("XYZ eksik")
-    V=np.column_stack([verts[k] for k in ("x","y","z")]).astype(np.float64)
+    V,F=read_mesh(src)
     if len(V)!=counts["vertex"] or not np.isfinite(V).all() or np.max(np.abs(V))>10000:
         raise ValueError("Geçersiz veya aşırı büyük koordinat")
     if up=="z":
         V=V[:,[0,2,1]]*np.array([1,1,-1])
     V*=1000
-    faces=d["face"].data
-    keys=[k for k in ("vertex_indices","vertex_index") if k in faces.dtype.names]
-    if len(keys)!=1 or len(faces)!=counts["face"]:
-        raise ValueError("Yüz indeksleri eksik")
-    F=np.empty((len(faces),3),dtype=np.int64)
-    for i,row in enumerate(faces[keys[0]]):
-        if len(row)!=3 or np.asarray(row).dtype.kind not in "iu":
-            raise ValueError("RTAB-Map üçgen ağ olarak dışa aktarılmalı")
-        F[i]=row
     if np.any(F<0) or np.any(F>=len(V)) or np.any(F[:,0]==F[:,1]) or np.any(F[:,1]==F[:,2]) or np.any(F[:,0]==F[:,2]):
         raise ValueError("Geçersiz yüz")
     # Compact unreferenced vertices, preserving original geometry for used vertices.

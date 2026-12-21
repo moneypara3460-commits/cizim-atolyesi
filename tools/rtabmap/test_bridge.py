@@ -2,8 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import numpy as np
-from plyfile import PlyData
-from rtabmap_bridge import normalize_mesh, header_check, export_db
+from rtabmap_bridge import normalize_mesh, header_check, export_db, read_mesh
 
 def sample(p,face="3 0 1 2",count=1):
     p.write_text("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n"
@@ -19,9 +18,10 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(r["dunya_konum_farki_mm"],[1000.,3000.,-2000.])
             self.assertEqual(r["dogruluk"],"DOGRULANMADI")
             self.assertEqual(header_check(p/"out.ply"),{"vertex":3,"face":1})
-            a=PlyData.read(str(p/"out.ply"))["vertex"].data
-            np.testing.assert_array_equal(a["x"],[0,1000,0])
-            np.testing.assert_array_equal(a["y"],[0,0,1000])
+            a,f=read_mesh(p/"out.ply")
+            np.testing.assert_array_equal(a[:,0],[0,1000,0])
+            np.testing.assert_array_equal(a[:,1],[0,0,1000])
+            np.testing.assert_array_equal(f,[[0,1,2]])
     def test_invalid(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)
