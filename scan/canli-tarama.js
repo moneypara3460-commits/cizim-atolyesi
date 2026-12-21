@@ -64,7 +64,7 @@ export async function openCanliTarama(api) {
   }
   pencere('Canlı 3B tarama', `<ol style="margin:0;padding-left:18px">
       <li>Nesneyi masaya koy, iyi aydınlat. Masa tek renkse altına gazete ya da desenli kâğıt koy. Parlak, saydam, beyaz ve küçük (10 cm altı) nesneler zor taranır.</li>
-      <li>Önce telefonu masanın üstünde sağa sola gezdir; "Masa algılandı" yazınca nesnenin üstüne dokun: kutu masaya oturur.</li>
+      <li>Önce telefonu masanın üstünde sağa sola gezdir; "Masa algılandı" yazınca nesnenin üstüne dokun. Küçük parçalar için alttan 10 veya 15 cm kutu seç (parçadan büyük olmalı). Bu modda güvenilir nesne derinliği yoksa kilit kurulmaz; başka açıdan tekrar dokun.</li>
       <li>Telefonu nesnenin çevresinde yavaşça gezdir; kırmızı noktalar az taranmış yerdir, yeşile dönene kadar o tarafa bak. Üstten de tara.</li>
       <li><b>Bitir</b>e bas: ağ, tarama penceresinde açılır.</li></ol>
       <div style="color:#9fb3cf;margin-top:8px;font-size:12px">Sonuç telefon derinliğiyle üretilir; ölçü hassasiyeti doğrulanmamıştır. Kesin ölçü için bilinen bir ölçüyle ölçekle, ölçüm kontrolü yap.</div>`,

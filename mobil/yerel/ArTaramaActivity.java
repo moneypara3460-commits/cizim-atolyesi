@@ -72,14 +72,14 @@ import org.json.JSONObject;
 public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer {
     private static final float MIN_GUVEN = 0.15f, EN_COK_DERINLIK = 1.5f;
     private static final int EN_COK_PIKSEL = 40000, EN_COK_ANA_KARE = 150;
-    private static final float[] KENARLAR = {0.2f, 0.3f, 0.5f, 0.8f};
+    private static final float[] KENARLAR = {0.10f, 0.15f, 0.20f, 0.30f, 0.50f, 0.80f};
 
     private GLSurfaceView gl;
     private TextView durumYazi, kapsamaYazi;
     private Button kutuBtn, bitirBtn, sifirlaBtn;
     private Session session;
     private boolean kurulumIstendi = false;
-    private int kenarSec = 1;
+    private volatile int kenarSec = 3; // mevcut 30 cm varsayılanı korunur
 
     // GL
     private int arkaTex = -1, arkaProg, nokProg;
@@ -361,9 +361,11 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
     // altında, nesne ortada; masa yüzeyi (zeminY = masa + 8 mm altı) taramaya girmez. Masa yoksa kutu noktanın çevresine konur.
     private void kutuKoy(Frame frame, Camera cam, float x, float y) {
         float k = KENARLAR[kenarSec];
-        float[] P = dokunulanDerinlik(frame, cam, x, y);
+        boolean kucuk = k < 0.20f;
+        float[] P = dokunulanDerinlik(frame, cam, x, y, kucuk);
+        if (kucuk && P == null) { sonTakipNot = "dokunulan nesnede güvenilir derinlik yok: nesneyi masada sabit tut, farklı açıdan yaklaş ve tekrar dokun"; return; }
         float zemin = Float.NaN;
-        for (HitResult h : frame.hitTest(x, y)) {
+        if (!kucuk) for (HitResult h : frame.hitTest(x, y)) {
             if (!(h.getTrackable() instanceof Plane)) continue;
             Plane pl = (Plane) h.getTrackable();
             if (pl.getType() != Plane.Type.HORIZONTAL_UPWARD_FACING || !pl.isPoseInPolygon(h.getHitPose())) continue;
@@ -374,14 +376,19 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         }
         if (P == null) { sonTakipNot = "dokunulan yerde derinlik yok: telefonu biraz sağa sola gezdir, sonra nesneye ya da yanındaki masaya dokun"; return; }
         if (Float.isNaN(zemin)) zemin = altindakiMasa(P, k);
+        if (kucuk && (Float.isNaN(zemin) || P[1] <= zemin + 0.008f)) {
+            sonTakipNot = "dokunulan nokta masadan güvenle ayrılamadı: nesneyi desenli zemine koy, önce masayı algılat, nesnenin üstüne tekrar dokun";
+            return;
+        }
         float[] z = cam.getPose().getZAxis();   // kamera +z geriye bakar; ileri = −z
         float ix = -z[0], iz = -z[2], in = (float) Math.hypot(ix, iz);
-        float kay = (in > 1e-3f && !Float.isNaN(zemin) && P[1] > zemin + 0.01f) ? Math.min(k / 6, 0.04f) / in : 0;   // nesnenin ön yüzünden merkezine
+        float kay = (in > 1e-3f && !Float.isNaN(zemin) && P[1] > zemin + 0.01f) ? Math.min(k / 6, kucuk ? 0.01f : 0.04f) / in : 0;   // nesnenin ön yüzünden merkezine
         float mx, my, mz;
         if (!Float.isNaN(zemin)) { mx = P[0] + ix * kay; mz = P[2] + iz * kay; my = zemin - 0.02f + k / 2; }
         else { mx = P[0] + z[0] * -k / 4; my = P[1] + z[1] * -k / 4; mz = P[2] + z[2] * -k / 4; }
         TsdfHacim h = TsdfHacim.telefon(mx, my, mz, k);
         if (!Float.isNaN(zemin)) h.zeminY = zemin + 0.008f;
+        h.yuzeyHacimIcinde = kucuk;
         masaY = zemin;
         sonTakipNot = "";
         hacim = h;
@@ -411,8 +418,8 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         return false;
     }
 
-    private float[] dokunulanDerinlik(Frame frame, Camera cam, float x, float y) {
-        Image d = null;
+    private float[] dokunulanDerinlik(Frame frame, Camera cam, float x, float y, boolean kucuk) {
+        Image d = null, gv = null;
         try {
             d = frame.acquireRawDepthImage16Bits();
             float[] tn = new float[2];
@@ -422,7 +429,25 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             Image.Plane p = d.getPlanes()[0];
             ByteBuffer b = p.getBuffer().order(ByteOrder.LITTLE_ENDIAN);
             int rs = p.getRowStride(), ps = p.getPixelStride();
+            if (u0 < 0 || v0 < 0 || u0 >= G || v0 >= Y) return null;
             ArrayList<Integer> dz = new ArrayList<>();
+            int secilenMm;
+            if (kucuk) {
+                gv = frame.acquireRawDepthConfidenceImage();
+                if (gv.getWidth() != G || gv.getHeight() != Y || gv.getTimestamp() != d.getTimestamp()) return null;
+                Image.Plane cp = gv.getPlanes()[0];
+                ByteBuffer cb = cp.getBuffer();
+                int cs = cp.getRowStride(), cps = cp.getPixelStride();
+                int[] mm = new int[9], guven = new int[9];
+                for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) {
+                    int xx = u0 + u, yy = v0 + v, i = (v + 1) * 3 + u + 1;
+                    if (xx < 0 || yy < 0 || xx >= G || yy >= Y) continue;
+                    mm[i] = b.getShort(yy * rs + xx * ps) & 0xffff;
+                    guven[i] = cb.get(yy * cs + xx * cps) & 0xff;
+                }
+                secilenMm = TsdfHacim.kucukNesneDerinligi(mm, guven);
+                if (secilenMm == 0) return null;
+            } else {
             for (int v = v0 - 4; v <= v0 + 4; v++) for (int u = u0 - 4; u <= u0 + 4; u++) {
                 if (u < 0 || v < 0 || u >= G || v >= Y) continue;
                 int mm = b.getShort(v * rs + u * ps) & 0xffff;
@@ -430,7 +455,9 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             }
             if (dz.size() < 3) return null;
             java.util.Collections.sort(dz);
-            float D = dz.get(dz.size() / 2) / 1000f;
+            secilenMm = dz.get(dz.size() / 2);
+            }
+            float D = secilenMm / 1000f;
             CameraIntrinsics ti = cam.getTextureIntrinsics();
             int[] boy = ti.getImageDimensions();
             float[] f = ti.getFocalLength(), pp = ti.getPrincipalPoint();
@@ -439,7 +466,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             return cam.getPose().transformPoint(kn);
         } catch (Throwable t) {
             return null;
-        } finally { if (d != null) d.close(); }
+        } finally { if (d != null) d.close(); if (gv != null) gv.close(); }
     }
 
     private void kutuCizgileri(TsdfHacim h) {
@@ -495,7 +522,8 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             fuzyon.execute(() -> {
                 try {
                     if (h != hacim) return;
-                    h.kaynastir(dm, gm, fg, fy2, fx, fy, cx, cy, kd, MIN_GUVEN, EN_COK_DERINLIK);
+                    int guncellenen = h.kaynastir(dm, gm, fg, fy2, fx, fy, cx, cy, kd, h.yuzeyHacimIcinde ? 0.35f : MIN_GUVEN, EN_COK_DERINLIK);
+                    if (guncellenen == 0) return; // boş kare kapsama veya başarı sayılmaz
                     kp.ekle(kd[12], kd[13], kd[14]);
                     kareKaynasan++;
                     long s = System.currentTimeMillis();
@@ -555,7 +583,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         StringBuilder s = new StringBuilder();
         if (!takip) s.append("⚠ Konum takibi yok: ").append(sonTakipNot).append(". Telefonu yavaşça gezdir.\n");
         if (hacim == null) {
-            s.append(masaVar ? "✓ Masa algılandı. Nesnenin üstüne DOKUN: kutu masaya oturur. Kutu boyunu alttan seç (nesneden büyük olsun)."
+            s.append(masaVar ? "✓ Masa algılandı. Nesnenin üstüne DOKUN: kutu masaya oturur. Kutu boyunu alttan seç (nesneden büyük olsun; küçük nesne 10/15 cm)."
                 : "Masa aranıyor: telefonu masanın üstünde yavaşça sağa sola gezdir. Desensiz masada altına gazete / desenli kâğıt koy.");
             if (takip && !sonTakipNot.isEmpty() && sonTakipNot.startsWith("dokunulan")) s.append("\n").append(sonTakipNot);
             kapsamaYazi.setText("");
@@ -695,7 +723,8 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 r.put("voksel_mm", h.voksel * 1000);
                 r.put("kesme_mm", h.kesme * 1000);
                 r.put("kutu_mm", h.nx * h.voksel * 1000);
-                r.put("min_guven", MIN_GUVEN);
+                r.put("min_guven", h.yuzeyHacimIcinde ? 0.35f : MIN_GUVEN);
+                r.put("kucuk_nesne_hacim_suzgeci", h.yuzeyHacimIcinde);
                 r.put("en_cok_derinlik_m", EN_COK_DERINLIK);
                 r.put("derinlik_cozunurluk", dg + "x" + dy);
                 r.put("piksel_toplam", h.pikselToplam);

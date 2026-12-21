@@ -151,6 +151,24 @@ public final class TaramaCekirdekTest {
                 String.format("3/12 mm: %d köşe RMS %.1f mm → telefon: %d köşe RMS %.1f mm", ai.koseSayisi, ei[2], at.koseSayisi, et[2]));
         }
 
+        // Küçük nesne: arka plan çoğunluğu merkezdeki nesnenin derinliğini değiştirmemeli.
+        int[] g = {255,255,255,255,255,255,255,255,255};
+        int[] ds = {600,600,600,401,400,399,600,600,600};
+        ok(TsdfHacim.kucukNesneDerinligi(ds, g) == 400, "küçük nesne: arka plan çoğunluğuna kilitlenmez", "");
+        g[4] = 0;
+        ok(TsdfHacim.kucukNesneDerinligi(ds, g) == 0, "küçük nesne: güvensiz merkez reddedilir", "");
+        g[4] = 255; ds[3] = ds[5] = 600;
+        ok(TsdfHacim.kucukNesneDerinligi(ds, g) == 0, "küçük nesne: tek başına derinlik pikseli reddedilir", "");
+        {
+            TsdfHacim kh = TsdfHacim.telefon(0, 0, -0.4f, 0.10f);
+            kh.yuzeyHacimIcinde = true;
+            float[] I = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+            int dis = kh.kaynastir(new short[]{460}, null, 1, 1, 1, 1, 0.5f, 0.5f, I, 0.35f, 1.5f);
+            ok(dis == 0 && kh.pikselKullanilan == 0 && kh.gozlenen(0.1f) == 0, "küçük nesne: kutu dışındaki ölçümün kesme bandı bile hacme girmez", "");
+            int ic = kh.kaynastir(new short[]{400}, null, 1, 1, 1, 1, 0.5f, 0.5f, I, 0.35f, 1.5f);
+            ok(ic > 0 && kh.pikselKullanilan == 1, "küçük nesne: kutu içindeki ölçüm kaynaşır", "");
+        }
+
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }
         ok(at, "200 vokselden büyük hacim reddedilir", "");

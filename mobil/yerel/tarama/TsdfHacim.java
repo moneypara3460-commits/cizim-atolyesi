@@ -20,6 +20,20 @@ public final class TsdfHacim {
     public static final float AGIRLIK_TAVAN = 64f;
     /** Bu dünya yüksekliğinin (m) altındaki vokseller güncellenmez: nesnenin durduğu masa / zemin taramaya girmez. */
     public float zeminY = Float.NEGATIVE_INFINITY;
+    /** Küçük nesne: yalnız ölçülen yüzeyi kutu içinde ve zeminin üstünde olan ışınları birleştir. */
+    public boolean yuzeyHacimIcinde = false;
+
+    /** 3×3 dokunma çevresi: güvenilir merkez, en az 3 tutarlı piksel; arka plan çoğunluğuna geçme. */
+    public static int kucukNesneDerinligi(int[] mm, int[] guven) {
+        if (mm.length != 9 || guven.length != 9) throw new IllegalArgumentException("3x3 pencere gerekli");
+        int merkez = mm[4];
+        if (merkez <= 0 || merkez >= 1500 || guven[4] < 90) return 0;
+        int[] uyum = new int[9]; int n = 0;
+        for (int i = 0; i < 9; i++) if (guven[i] >= 90 && mm[i] > 0 && mm[i] < 1500 && Math.abs(mm[i] - merkez) <= 15) uyum[n++] = mm[i];
+        if (n < 3) return 0;
+        java.util.Arrays.sort(uyum, 0, n);
+        return uyum[n / 2];
+    }
     /** Tanı sayaçları: toplam piksel, derinliği olan piksel, güven ve uzaklık süzgecinden geçen piksel. */
     public long pikselToplam, pikselGecerli, pikselKullanilan;
 
@@ -77,8 +91,14 @@ public final class TsdfHacim {
                 if (g < minGuven) continue;
                 float D = mm / 1000f;
                 if (D > enCokDerinlikM) continue;
-                pikselKullanilan++;
                 float rx = (u + 0.5f - cx) / fx, ry = (cy - v - 0.5f) / fy, rz = -1f;
+                if (yuzeyHacimIcinde) {
+                    float X = (kd[0] * rx + kd[4] * ry - kd[8]) * D + kd[12];
+                    float Y = (kd[1] * rx + kd[5] * ry - kd[9]) * D + kd[13];
+                    float Z = (kd[2] * rx + kd[6] * ry - kd[10]) * D + kd[14];
+                    if (X < ox || X >= ox + nx * voksel || Y < oy || Y < zeminY || Y >= oy + ny * voksel || Z < oz || Z >= oz + nz * voksel) continue;
+                }
+                pikselKullanilan++;
                 float rn = (float) Math.sqrt(rx * rx + ry * ry + 1);
                 // ışın boyunca: t = derinlik (−z), yüzeyin kesme bandı
                 float t0 = Math.max(0.05f, D - kesme / rn), t1 = D + kesme / rn;
