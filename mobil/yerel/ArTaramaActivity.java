@@ -389,6 +389,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         TsdfHacim h = TsdfHacim.telefon(mx, my, mz, k);
         if (!Float.isNaN(zemin)) h.zeminY = zemin + 0.008f;
         h.yuzeyHacimIcinde = kucuk;
+        if (kucuk) h.nesneHedefi = P.clone();
         masaY = zemin;
         sonTakipNot = "";
         hacim = h;
@@ -488,14 +489,17 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
 
     private void derinlikKaynastir(Frame frame, Camera cam) {
         Image d = null, gv = null;
+        boolean kuyrukSahibi = false, devredildi = false;
         try {
             d = frame.acquireRawDepthImage16Bits();
             if (d.getTimestamp() == sonDerinlikZaman) return;
             sonDerinlikZaman = d.getTimestamp();
             kareToplam++;
             if (!mesgul.compareAndSet(false, true)) { kareAtlanan++; return; }
+            kuyrukSahibi = true;
             gv = frame.acquireRawDepthConfidenceImage();
             int G = d.getWidth(), Y = d.getHeight();
+            if (gv.getWidth() != G || gv.getHeight() != Y || gv.getTimestamp() != d.getTimestamp()) return;
             derinlikG = G; derinlikY = Y;
             int adim = (int) Math.max(1, Math.ceil(Math.sqrt((double) G * Y / EN_COK_PIKSEL)));
             int g2 = G / adim, y2 = Y / adim;
@@ -522,6 +526,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             fuzyon.execute(() -> {
                 try {
                     if (h != hacim) return;
+                    if (h.nesneHedefi != null && h.nesneMaskesi(dm, gm, fg, fy2, fx, fy, cx, cy, kd) == 0) return;
                     int guncellenen = h.kaynastir(dm, gm, fg, fy2, fx, fy, cx, cy, kd, h.yuzeyHacimIcinde ? 0.35f : MIN_GUVEN, EN_COK_DERINLIK);
                     if (guncellenen == 0) return; // boş kare kapsama veya başarı sayılmaz
                     kp.ekle(kd[12], kd[13], kd[14]);
@@ -541,12 +546,13 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                     sonTakipNot = "füzyon hatası: " + t.getMessage();
                 } finally { mesgul.set(false); }
             });
+            devredildi = true;
         } catch (NotYetAvailableException e) {
-            // derinlik bu karede hazır değil (ilk saniyeler ya da hareket yetersiz)
+            // derinlik veya güven bu karede hazır değil; iş sahipliği finally ile bırakılır
         } catch (Throwable t) {
-            mesgul.set(false);
             sonTakipNot = "derinlik okunamadı: " + t.getMessage();
         } finally {
+            if (kuyrukSahibi && !devredildi) mesgul.set(false);
             if (d != null) d.close();
             if (gv != null) gv.close();
         }
@@ -595,6 +601,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             long gec = Math.round(100.0 * hh.pikselGecerli / pt), kul = Math.round(100.0 * hh.pikselKullanilan / pt);
             s.append(String.format(Locale.ROOT, "\nDerinlik: piksellerin %%%d'inde veri var, %%%d'i kullanılıyor", gec, kul));
             if (kareKaynasan > 20 && gec < 15) s.append(" ⚠ çok az: yüzey parlak/saydam/desensiz ya da ışık yetersiz");
+            if (hh.nesneHedefi != null) s.append(hh.maskePiksel > 0 ? "\nNesne maskesi: " + hh.maskePiksel + " derinlik pikseli" : "\nNesne maskesi yetersiz: bu kare birleştirilmiyor. Nesneyi sabit tut, açı değiştir.");
             s.append(Float.isNaN(masaY) ? "\n⚠ Masa algılanmadı: masa yüzeyi de taranır." : "\nMasa yüzeyi taramaya alınmıyor.");
             s.append("\nKırmızı: az taranmış · sarı: orta · yeşil: yeterli. Nesnenin çevresinde yavaşça dolaş, üstten de bak.");
             KapsamaHalkasi k = kapsama;
@@ -725,6 +732,8 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 r.put("kutu_mm", h.nx * h.voksel * 1000);
                 r.put("min_guven", h.yuzeyHacimIcinde ? 0.35f : MIN_GUVEN);
                 r.put("kucuk_nesne_hacim_suzgeci", h.yuzeyHacimIcinde);
+                r.put("nesne_maskesi", h.nesneHedefi != null ? "derinlik_bagli_bilesen/1" : "yok");
+                r.put("maske_kabul", h.maskeKabul); r.put("maske_red", h.maskeRed);
                 r.put("en_cok_derinlik_m", EN_COK_DERINLIK);
                 r.put("derinlik_cozunurluk", dg + "x" + dy);
                 r.put("piksel_toplam", h.pikselToplam);

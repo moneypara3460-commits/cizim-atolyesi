@@ -22,6 +22,59 @@ public final class TsdfHacim {
     public float zeminY = Float.NEGATIVE_INFINITY;
     /** Küçük nesne: yalnız ölçülen yüzeyi kutu içinde ve zeminin üstünde olan ışınları birleştir. */
     public boolean yuzeyHacimIcinde = false;
+    /** Dokunulan sabit dünya noktası; kamera hareket ettikçe yeniden izdüşürülür. */
+    public float[] nesneHedefi;
+    public volatile int maskePiksel, maskeKabul, maskeRed;
+
+    /** Ham derinlikte hedefe bağlı bileşen. RGB/semantik maske değildir. Başarısız kare tümüyle atılır.
+     * Maske, her yeni kamera pozunda dünya hedefinin izdüşümünden başlar; kutu/zemin ve güven süzgeci
+     * ardından komşu derinlik sürekliliği ile büyür. Nesne hareket ettirilmemelidir.
+     * @return maskede kalan piksel sayısı; seçilmeyen derinlikler sıfırlanır.
+     */
+    public int nesneMaskesi(short[] mm, byte[] guven, int G, int Y, float fx, float fy, float cx, float cy, float[] kd) {
+        if (nesneHedefi == null || nesneHedefi.length != 3 || G <= 0 || Y <= 0 || mm.length != G * Y || guven.length != mm.length || kd.length < 16 || !(fx > 0) || !(fy > 0)) throw new IllegalArgumentException("geçersiz maske girdisi");
+        float ax = nesneHedefi[0] - kd[12], ay = nesneHedefi[1] - kd[13], az = nesneHedefi[2] - kd[14];
+        float z = -(kd[8] * ax + kd[9] * ay + kd[10] * az);
+        if (!(z > 0.05f)) return maskeBitir(mm, null, 0);
+        float u0 = fx * (kd[0] * ax + kd[1] * ay + kd[2] * az) / z + cx - 0.5f;
+        float v0 = cy - fy * (kd[4] * ax + kd[5] * ay + kd[6] * az) / z - 0.5f;
+        if (!(u0 >= 0 && u0 <= G - 1 && v0 >= 0 && v0 <= Y - 1)) return maskeBitir(mm, null, 0);
+        byte[] durum = new byte[mm.length]; // 0 dışarıda, 1 aday, 2 seçilen
+        int tohum = -1; float en = 16.0001f; // en çok 4 piksel: belirsiz hedefe atlama yok
+        for (int v = 0; v < Y; v++) for (int u = 0; u < G; u++) {
+            int i = v * G + u, dmm = mm[i] & 0xffff;
+            if (dmm == 0 || dmm > 1500 || (guven[i] & 255) < 90) continue;
+            float D = dmm / 1000f, rx = (u + 0.5f - cx) / fx, ry = (cy - v - 0.5f) / fy;
+            float X = (kd[0] * rx + kd[4] * ry - kd[8]) * D + kd[12];
+            float H = (kd[1] * rx + kd[5] * ry - kd[9]) * D + kd[13];
+            float Z = (kd[2] * rx + kd[6] * ry - kd[10]) * D + kd[14];
+            if (X < ox || X >= ox + nx * voksel || H < oy || H < zeminY || H >= oy + ny * voksel || Z < oz || Z >= oz + nz * voksel) continue;
+            durum[i] = 1;
+            float du = u - u0, dv = v - v0, skor = du * du + dv * dv;
+            float tx = X - nesneHedefi[0], ty = H - nesneHedefi[1], tz = Z - nesneHedefi[2];
+            float r = Math.min(0.06f, nx * voksel / 2);
+            if (skor < en && tx * tx + ty * ty + tz * tz <= r * r) { tohum = i; en = skor; }
+        }
+        if (tohum < 0) return maskeBitir(mm, null, 0);
+        int[] kuyruk = new int[mm.length]; int bas = 0, son = 1; kuyruk[0] = tohum; durum[tohum] = 2;
+        while (bas < son) {
+            int i = kuyruk[bas++], u = i % G, v = i / G, d = mm[i] & 0xffff;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                int xx = u + dx, yy = v + dy;
+                if (xx < 0 || xx >= G || yy < 0 || yy >= Y) continue;
+                int j = yy * G + xx;
+                if (durum[j] != 1 || Math.abs((mm[j] & 0xffff) - d) > 25) continue;
+                durum[j] = 2; kuyruk[son++] = j;
+            }
+        }
+        return maskeBitir(mm, durum, son >= 4 ? son : 0);
+    }
+    private int maskeBitir(short[] mm, byte[] durum, int n) {
+        for (int i = 0; i < mm.length; i++) if (n == 0 || durum[i] != 2) mm[i] = 0;
+        maskePiksel = n;
+        if (n == 0) maskeRed++; else maskeKabul++;
+        return n;
+    }
 
     /** 3×3 dokunma çevresi: güvenilir merkez, en az 3 tutarlı piksel; arka plan çoğunluğuna geçme. */
     public static int kucukNesneDerinligi(int[] mm, int[] guven) {

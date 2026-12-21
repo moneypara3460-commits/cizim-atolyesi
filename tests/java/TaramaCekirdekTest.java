@@ -169,6 +169,29 @@ public final class TaramaCekirdekTest {
             ok(ic > 0 && kh.pikselKullanilan == 1, "küçük nesne: kutu içindeki ölçüm kaynaşır", "");
         }
 
+        // Derinlik maskesi: hedefe bağlı yüzey kalır, bağımsız parça ve derinlik sıçraması elenir.
+        {
+            TsdfHacim mh = TsdfHacim.telefon(0, 0, -0.4f, 0.15f);
+            mh.nesneHedefi = new float[]{0,0,-0.4f};
+            float[] I = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+            short[] dd = new short[45]; byte[] gg = new byte[45]; java.util.Arrays.fill(gg, (byte)255);
+            for (int i : new int[]{22,23,31,32,18,19,27,28}) dd[i] = 400;
+            dd[24] = 440;
+            int m = mh.nesneMaskesi(dd, gg, 9, 5, 100,100,4.5f,2.5f,I);
+            ok(m == 4 && dd[22] == 400 && dd[18] == 0 && dd[24] == 0 && mh.maskeKabul == 1, "nesne maskesi: bağlı hedef korunur, ayrı parça ve derinlik sıçraması elenir", "");
+            short[] bos = new short[45]; bos[22] = 400;
+            ok(mh.nesneMaskesi(bos, gg, 9,5,100,100,4.5f,2.5f,I) == 0 && bos[22] == 0 && mh.maskeRed == 1, "nesne maskesi: yetersiz bileşen tamamen reddedilir", "");
+            short[] yeni = new short[45]; for (int i : new int[]{21,22,30,31}) yeni[i] = 400;
+            float[] kaymis = I.clone(); kaymis[12] = 0.004f;
+            ok(mh.nesneMaskesi(yeni,gg,9,5,100,100,4.5f,2.5f,kaymis) == 4, "nesne maskesi: kamera konumuna göre hedef yeniden izdüşürülür", "");
+            short[] dusuk = new short[45]; for (int i : new int[]{22,23,31,32}) dusuk[i] = 400;
+            java.util.Arrays.fill(gg, (byte)20);
+            ok(mh.nesneMaskesi(dusuk,gg,9,5,100,100,4.5f,2.5f,I) == 0, "nesne maskesi: düşük güven reddedilir", "");
+            java.util.Arrays.fill(gg, (byte)255); short[] uzak = new short[45]; uzak[22] = uzak[23] = uzak[31] = uzak[32] = 400;
+            float[] dis = I.clone(); dis[12] = 0.2f;
+            ok(mh.nesneMaskesi(uzak,gg,9,5,100,100,4.5f,2.5f,dis) == 0 && uzak[22] == 0, "nesne maskesi: hedef kadraj dışındaysa füzyon yok", "");
+        }
+
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }
         ok(at, "200 vokselden büyük hacim reddedilir", "");
