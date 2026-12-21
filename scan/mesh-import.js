@@ -209,7 +209,9 @@ export function parsePLY(bytes) {
       out[w++] = V[i * 3]; out[w++] = V[i * 3 + 1]; out[w++] = V[i * 3 + 2];
     }
   }
-  return { tris: out, unit: null, note: 'PLY (' + (fmt === 'ascii' ? 'metin' : 'ikili') + ')' };
+  const ortam = lines.includes('comment cizim-atolyesi rtabmap-ortam/1 mm y-up dogrulanmadi');
+  return { tris: out, unit: null, note: 'PLY (' + (fmt === 'ascii' ? 'metin' : 'ikili') + ')' +
+    (ortam ? ' · RTAB-Map ortam ağı (mm olarak etiketli; kaynak ve ölçüler doğrulanmadı)' : '') };
 }
 
 /* ---------- GLB (glTF 2.0 ikili) ---------- */
