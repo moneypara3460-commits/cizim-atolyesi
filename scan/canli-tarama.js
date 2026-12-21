@@ -23,6 +23,7 @@ export function raporNotu(r) {
     r.takip_kaybi ? `${r.takip_kaybi} kez konum takibi koptu` : '',
     r.piksel_toplam ? `derinlik: piksellerin %${Math.round(100 * (r.piksel_derinlikli ?? r.piksel_kullanilan) / r.piksel_toplam)}'inde veri, %${Math.round(100 * r.piksel_kullanilan / r.piksel_toplam)}'i kullanıldı (${r.derinlik_cozunurluk})` : '',
     r.masa_suzgeci === true ? 'masa yüzeyi çıkarıldı' : r.masa_suzgeci === false ? 'masa algılanmadı, masa yüzeyi de ağda' : '',
+    r.tarama_profili ? `cihaz profili: ${r.tarama_profili}` : '',
     r.ana_kare ? `${r.ana_kare} ana kare telefonda saklandı` : '',
     r.nesne_maskesi === 'derinlik_bagli_bilesen/1' ? `nesne maskesi: ${r.maske_kabul ?? 0} kabul, ${r.maske_red ?? 0} red` : '',
   ].filter(Boolean).join(' · ');
@@ -49,7 +50,7 @@ export function pencere(baslik, html, dugmeler) {
   return d;
 }
 
-export async function openCanliTarama(api) {
+export async function openCanliTarama(api, secenek = {}) {
   const ar = window.__mobil && window.__mobil.arTarama;
   if (!ar) {
     pencere('Canlı 3B tarama', 'Canlı tarama telefonun ARCore derinlik özelliğini kullanır; yalnız <b>Çizim Atölyesi Android uygulamasında</b> çalışır. Tarayıcıda bu özellik yok.<br><br>Başka bir tarama uygulamasından aldığın STL / OBJ / PLY / GLB dosyasını içe aktarabilirsin.',
@@ -63,22 +64,23 @@ export async function openCanliTarama(api) {
       [['Kapat'], ['Dosyadan içe aktar', () => openScanImport(api), true]]);
     return;
   }
+  const kenar = secenek.kucuk === true ? 0.15 : 0.3;
   pencere('Canlı 3B tarama', `<ol style="margin:0;padding-left:18px">
       <li>Nesneyi masaya koy, iyi aydınlat. Masa tek renkse altına gazete ya da desenli kâğıt koy. Parlak, saydam, beyaz ve küçük (10 cm altı) nesneler zor taranır.</li>
       <li>Önce telefonu masanın üstünde sağa sola gezdir; "Masa algılandı" yazınca nesnenin üstüne dokun. Küçük parçalar için alttan 10 veya 15 cm kutu seç (parçadan büyük olmalı). Bu modda güvenilir nesne derinliği yoksa kilit kurulmaz; başka açıdan tekrar dokun. Nesneyi sabit tut; hedefe bağlı derinlik maskesi yetersiz kareleri atar (RGB nesne tanıma değildir).</li>
       <li>Telefonu nesnenin çevresinde yavaşça gezdir; kırmızı noktalar az taranmış yerdir, yeşile dönene kadar o tarafa bak. Üstten de tara.</li>
       <li><b>Bitir</b>e bas: ağ, tarama penceresinde açılır.</li></ol>
       <div style="color:#9fb3cf;margin-top:8px;font-size:12px">Sonuç telefon derinliğiyle üretilir; ölçü hassasiyeti doğrulanmamıştır. Kesin ölçü için bilinen bir ölçüyle ölçekle, ölçüm kontrolü yap.</div>`,
-    [['Vazgeç'], ['Kamerayı aç', () => baslat(api, ar), true]]);
+    [['Vazgeç'], ['Kamerayı aç', () => baslat(api, ar, kenar), true]]);
 }
 
-async function baslat(api, ar) {
+async function baslat(api, ar, kenar = 0.3) {
   let s;
-  try { s = await ar.baslat({ kenar: 0.3 }); }
+  try { s = await ar.baslat({ kenar }); }
   catch (e) {
     const kod = e && (e.code || (e.data && e.data.code));
     if (kod === 'IPTAL') { api.toast('Tarama iptal edildi'); return; }
-    pencere('Canlı tarama tamamlanamadı', esc((e && e.message) || String(e)), [['Kapat'], ['Yeniden dene', () => baslat(api, ar), true]]);
+    pencere('Canlı tarama tamamlanamadı', esc((e && e.message) || String(e)), [['Kapat'], ['Yeniden dene', () => baslat(api, ar, kenar), true]]);
     return;
   }
   let rapor = null;

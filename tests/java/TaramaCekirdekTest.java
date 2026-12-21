@@ -192,6 +192,17 @@ public final class TaramaCekirdekTest {
             ok(mh.nesneMaskesi(uzak,gg,9,5,100,100,4.5f,2.5f,dis) == 0 && uzak[22] == 0, "nesne maskesi: hedef kadraj dışındaysa füzyon yok", "");
         }
 
+        // Donanım profili: POCO X7 Pro sınıfı ve üstü; cihaz adı değil gerçek bellek ve CPU.
+        {
+            TaramaProfil p = TaramaProfil.sec(7300, 8, false, true);
+            ok(p.ad.equals("REFERANS") && p.adim(160,120)==1, "8 GB sınıfı: referans profili ve özgün küçük derinlik", "");
+            TaramaProfil u = TaramaProfil.sec(11500,8,false,true);
+            ok(u.ad.equals("UST") && u.piksel>=p.piksel, "12 GB sınıfı: üst işlem bütçesi", "");
+            ok(TaramaProfil.sec(4000,8,false,true).ad.equals("TEMKINLI") && TaramaProfil.sec(12000,8,true,true).ad.equals("TEMKINLI"), "bellek sınırında temkinli profil", "");
+            ok(u.anlik(2,false).ad.equals("TEMKINLI") && u.anlik(0,true).ad.equals("TEMKINLI") && u.anlik(0,false)==u, "ısı/bellek azaltma ve normale dönüş", "");
+            ok(TaramaProfil.beklet(3) && !TaramaProfil.beklet(2) && u.adim(640,480)==2, "termal durdurma ve piksel üst bütçesi", "");
+        }
+
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }
         ok(at, "200 vokselden büyük hacim reddedilir", "");

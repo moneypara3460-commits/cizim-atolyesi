@@ -71,7 +71,14 @@ import org.json.JSONObject;
 
 public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer {
     private static final float MIN_GUVEN = 0.15f, EN_COK_DERINLIK = 1.5f;
-    private static final int EN_COK_PIKSEL = 40000, EN_COK_ANA_KARE = 150;
+    private TaramaProfil temelProfil;
+    private volatile TaramaProfil anlikProfil;
+    private volatile int termalDurum = 0;
+    private volatile boolean bellekBaskisi = false;
+    private long profilKontrol = 0;
+    private volatile int bekletilenKare = 0;
+    private long toplamMiB;
+    private int cekirdek;
     private static final float[] KENARLAR = {0.10f, 0.15f, 0.20f, 0.30f, 0.50f, 0.80f};
 
     private GLSurfaceView gl;
@@ -117,6 +124,14 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        if (am != null) am.getMemoryInfo(mi);
+        toplamMiB = mi.totalMem / (1024L * 1024L);
+        cekirdek = Runtime.getRuntime().availableProcessors();
+        temelProfil = TaramaProfil.sec(toplamMiB, cekirdek, am == null || am.isLowRamDevice(), android.os.Process.is64Bit());
+        anlikProfil = temelProfil;
+        profilGuncelle();
         float k = getIntent().getFloatExtra("kenar", 0.3f);
         for (int i = 0; i < KENARLAR.length; i++) if (Math.abs(KENARLAR[i] - k) < 0.01f) kenarSec = i;
 
@@ -322,10 +337,10 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             float dx = dokunX, dy = dokunY;
             if (hacim == null) masaVar = masaVarMi();
             if (dx >= 0) { dokunX = dokunY = -1; if (hacim == null) kutuKoy(frame, cam, dx, dy); }
-            if (hacim != null) {
+            if (hacim != null && !TaramaProfil.beklet(termalDurum)) {
                 derinlikKaynastir(frame, cam);
                 anaKare(frame, cam);
-            }
+            } else if (hacim != null) bekletilenKare++;
             cam.getProjectionMatrix(proj, 0, 0.05f, 20f);
             cam.getViewMatrix(view, 0);
             Matrix.multiplyMM(mvp, 0, proj, 0, view, 0);
@@ -481,7 +496,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
 
     private void sifirla() {
         hacim = null; kapsama = null; yeniNoktalar = null; masaY = Float.NaN; nokSayi = 0; sonNoktaSayisi = 0;
-        kareKaynasan = 0; kareAtlanan = 0; kareToplam = 0; takipKaybi = 0;
+        kareKaynasan = 0; kareAtlanan = 0; kareToplam = 0; takipKaybi = 0; bekletilenKare = 0;
         anaKareSayi = 0; sonAnaKarePoz = null;
         while (kareler.length() > 0) kareler.remove(0);
         runOnUiThread(() -> { kutuBtn.setEnabled(true); bitirBtn.setEnabled(false); });
@@ -501,7 +516,8 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             int G = d.getWidth(), Y = d.getHeight();
             if (gv.getWidth() != G || gv.getHeight() != Y || gv.getTimestamp() != d.getTimestamp()) return;
             derinlikG = G; derinlikY = Y;
-            int adim = (int) Math.max(1, Math.ceil(Math.sqrt((double) G * Y / EN_COK_PIKSEL)));
+            final TaramaProfil profil = anlikProfil;
+            int adim = profil.adim(G, Y);
             int g2 = G / adim, y2 = Y / adim;
             short[] dm = new short[g2 * y2];
             byte[] gm = new byte[g2 * y2];
@@ -532,7 +548,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                     kp.ekle(kd[12], kd[13], kd[14]);
                     kareKaynasan++;
                     long s = System.currentTimeMillis();
-                    if (s - sonNoktaCikar > 400) {
+                    if (s - sonNoktaCikar > profil.onizlemeMs) {
                         sonNoktaCikar = s;
                         YuzeyAgi a = YuzeyAgi.cikar(h, 1f, false);
                         float[] p = new float[a.koseSayisi * 4];
@@ -585,8 +601,25 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
         GLES20.glDisableVertexAttribArray(a);
     }
 
+    private void profilGuncelle() {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        if (am != null) am.getMemoryInfo(mi);
+        bellekBaskisi = am == null || mi.lowMemory || mi.availMem < 512L * 1024 * 1024;
+        if (Build.VERSION.SDK_INT >= 29) {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) termalDurum = pm.getCurrentThermalStatus();
+        }
+        anlikProfil = temelProfil.anlik(termalDurum, bellekBaskisi);
+    }
+
     private void yaziGuncelle(boolean takip) {
+        long simdi = android.os.SystemClock.elapsedRealtime();
+        if (simdi - profilKontrol >= 1000) { profilKontrol = simdi; profilGuncelle(); }
         StringBuilder s = new StringBuilder();
+        s.append("Profil: ").append(anlikProfil.ad).append(" · ").append(toplamMiB).append(" MiB RAM\n");
+        if (TaramaProfil.beklet(termalDurum)) s.append("⚠ Isı yüksek: yeni veri geçici durduruldu. Soğuyunca devam eder.\n");
+        else if (anlikProfil != temelProfil) s.append("⚠ Isı/bellek: işlem yükü azaltıldı.\n");
         if (!takip) s.append("⚠ Konum takibi yok: ").append(sonTakipNot).append(". Telefonu yavaşça gezdir.\n");
         if (hacim == null) {
             s.append(masaVar ? "✓ Masa algılandı. Nesnenin üstüne DOKUN: kutu masaya oturur. Kutu boyunu alttan seç (nesneden büyük olsun; küçük nesne 10/15 cm)."
@@ -636,9 +669,10 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
     private static void sil(File f) { File[] c = f.listFiles(); if (c != null) for (File x : c) sil(x); f.delete(); }
 
     private void anaKare(Frame frame, Camera cam) {
-        if (anaKareSayi >= EN_COK_ANA_KARE || kareKlasor == null) return;
+        TaramaProfil profil = anlikProfil;
+        if (bellekBaskisi || anaKareSayi >= profil.anaKare || kareKlasor == null) return;
         long s = System.currentTimeMillis();
-        if (s - sonAnaKareZaman < 300) return;
+        if (s - sonAnaKareZaman < profil.fotoMs) return;
         float[] m = new float[16];
         cam.getPose().toMatrix(m, 0);
         if (sonAnaKarePoz != null) {
@@ -712,6 +746,11 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                     runOnUiThread(() -> hataylaBitir("Yeterli yüzey taranmadı (" + a.ucgenSayisi + " üçgen). Nesnenin çevresinde daha uzun dolaş; kutunun nesneyi içerdiğinden emin ol.", "AZ"));
                     return;
                 }
+                long plyTahmin = 2048L + 12L * a.koseSayisi + 13L * a.ucgenSayisi;
+                if (plyTahmin > temelProfil.ciktiMb * 1024L * 1024L) {
+                    runOnUiThread(() -> hataylaBitir("Model bu cihazın güvenli aktarım sınırını aştı. Daha küçük bir tarama hacmi seç.", "BUYUK"));
+                    return;
+                }
                 File ply = new File(klasor, "tarama.ply");
                 try (FileOutputStream o = new FileOutputStream(ply)) { TaramaCikti.plyYaz(a, o); }
                 diskIs.shutdown();
@@ -725,6 +764,8 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 JSONObject r = new JSONObject();
                 r.put("sozlesme", "canli-tarama/1");
                 r.put("cihaz", Build.MANUFACTURER + " " + Build.MODEL);
+                r.put("tarama_profili", temelProfil.ad); r.put("son_profil", anlikProfil.ad);
+                r.put("ram_mib", toplamMiB); r.put("cekirdek", cekirdek); r.put("termal_bekletilen_kare", bekletilenKare);
                 r.put("yontem", "ARCore Raw Depth (16 bit mm) + güven, ARCore konum takibi (VIO), TSDF füzyonu, Surface Nets ağ");
                 r.put("birim", "mm");
                 r.put("voksel_mm", h.voksel * 1000);
