@@ -92,7 +92,7 @@ def maskeleri_denetle(cikti, haz):
     return kabul
 
 
-def isle(cikti, uzunluk_mm=None):
+def isle(cikti, uzunluk_mm=None, motor='colmap', openmvg_bin=None, odak_px=None):
     """Sabit nesne + doğrulanmış maskeler → SIFT kamera konumu → siluet ağı."""
     cikti = Path(cikti).resolve()
     haz = json.loads((cikti / 'hazirlik.json').read_text(encoding='utf-8'))
@@ -102,14 +102,20 @@ def isle(cikti, uzunluk_mm=None):
         raise ValueError('referans 1–5000 mm olmalı')
     adlar = maskeleri_denetle(cikti, haz)
     if len(adlar) < EN_AZ_FOTO: raise ValueError('en az 12 uygun ve kontrol edilmiş maske gerekli')
-    cal = cikti / 'hesap'
+    if motor not in ('colmap','openmvg'): raise ValueError('geçersiz motor')
+    if motor == 'openmvg' and not openmvg_bin: raise ValueError('--openmvg-bin gerekli')
+    cal = cikti / ('hesap-openmvg' if motor == 'openmvg' else 'hesap')
     cal.mkdir(exist_ok=False)  # eski modelin yeni başarı gibi sunulmasını engeller
     r = {'sozlesme': 'lumen-fotogrametri/1', 'durum': 'HESAPLANIYOR', 'foto': len(adlar),
-         'dogruluk': 'DOGRULANMADI', 'birim': 'birimsiz'}
+         'dogruluk': 'DOGRULANMADI', 'birim': 'birimsiz', 'motor': motor}
     try:
         sys.path.insert(0, str(HERE.parent / 'fotogrametri'))
-        from isle import sfm
-        rec = sfm(str(cal), str(cikti / 'resim'), str(cikti / 'maske'), adlar, False, None, 'tek', False)
+        if motor == 'openmvg':
+            from openmvg_motor import sfm_openmvg
+            rec = sfm_openmvg(cal, cikti / 'resim', adlar, openmvg_bin, odak_px)
+        else:
+            from isle import sfm
+            rec = sfm(str(cal), str(cikti / 'resim'), str(cikti / 'maske'), adlar, False, None, 'tek', False)
         if rec is None: raise ValueError('kamera konumları çözülemedi')
         n = rec.num_reg_images()
         hata = float(rec.compute_mean_reprojection_error())
@@ -134,10 +140,11 @@ def isle(cikti, uzunluk_mm=None):
             try:
                 import optik_model
                 r['optik'] = optik_model.nokta_haritasi(rec, cikti, cal, sr['model_donusumu'])
+                if 'ply' in r['optik']: r['optik']['ply'] = cal.name + '/lumen-optik-noktalar.ply'
             except Exception as exc:
                 r['optik'] = {'durum':'BASARISIZ', 'sebep':str(exc), 'geometri_degisti':False}
         r.update(durum='AG_URETILDI', birim=sr['birim'], ucgen=sr['ucgen'], boyut=sr['boyut'],
-                 ply='hesap/parca-siluet.ply',
+                 ply=cal.name + '/parca-siluet.ply',
                  uyari='Siluet dış hacim tahminidir; oyuk/delikler dolu çıkabilir. Flaş verisi yalnız optik tanı noktalarıdır, geometriyi değiştirmez. Ölçü doğrulanmadı.')
     except Exception as e:
         r.update(durum='BASARISIZ', sebep=str(e))
@@ -153,8 +160,11 @@ def main():
     h = sub.add_parser('hazirla'); h.add_argument('paket'); h.add_argument('cikti'); h.add_argument('--optik', action='store_true')
     i = sub.add_parser('isle'); i.add_argument('cikti'); i.add_argument('--sabit-onay', action='store_true', required=True)
     i.add_argument('--maske-onay', action='store_true', required=True); i.add_argument('--uzunluk-mm', type=float)
+    i.add_argument('--motor', choices=['colmap','openmvg'], default='colmap')
+    i.add_argument('--openmvg-bin', help='OpenMVG v2.1 derlenmiş araçlarının dizini')
+    i.add_argument('--odak-px', type=float, help='OpenMVG başlangıç odak uzaklığı, piksel; yoksa tahmin')
     a = ap.parse_args()
-    r = hazirla(a.paket, a.cikti, a.optik) if a.komut == 'hazirla' else isle(a.cikti, a.uzunluk_mm)
+    r = hazirla(a.paket, a.cikti, a.optik) if a.komut == 'hazirla' else isle(a.cikti, a.uzunluk_mm, a.motor, a.openmvg_bin, a.odak_px)
     print(json.dumps(r, ensure_ascii=False, indent=2))
     if r['durum'] == 'YETERSIZ_FOTO': return 2
     return 0

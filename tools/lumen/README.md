@@ -16,3 +16,12 @@ Başarıda CALISMA/hesap/parca-siluet.ply ve lumen-rapor.json; başarısızlıkt
 
 ## Optik tanı (aşama 4)
 Hazırlık komutuna `--optik` ekle. Tam üçlülerde pozlama ve hizalama kontrol edilir, ilk flaşsız kare SfM girdisine eklenir. `optik/*.renk.png` renkli tanı haritasıdır (yeşil: güvenilir fark, beyaz: doygun, turuncu: parlama adayı, kırmızı: hareket, gri: bilinmiyor). Bu karelerin nesne maskeleri de elle kontrol edilmelidir. Pozlama metadata eksikse yalnız kayıtlı pozlama kilidi kullanılabilir ve raporda tahmini işaretlenir. Hesap sonrasında `hesap/lumen-optik-noktalar.ply` varsa, aynı model koordinatındaki seyrek tanı noktalarını gösterir; iki tutarlı gözlem olmadan sınıf kesinleştirilmez. Mesh geometrisi değişmez, yüzey normali/derinlik hesabı değildir. Telefon entegrasyonu yoktur.
+
+## OpenMVG v2.1 alternatif motor (deneysel)
+Kaynak: https://github.com/openMVG/openMVG/tree/v2.1 (MPL-2.0). Kurulum/derleme: https://github.com/openMVG/openMVG/blob/v2.1/BUILD.md. Ayrı kurulu masaüstü araçları gerekir; Android kütüphanesi henüz paketlenmez. Aynı hazırlanmış fotoğraflar ve kontrol edilmiş maskelerle:
+
+```sh
+python3 -I tools/lumen/fotogrametri.py isle CALISMA --sabit-onay --maske-onay --motor openmvg --openmvg-bin /path/to/bin
+```
+
+Varsayılan COLMAP motoru korunur; OpenMVG çıktıları `hesap-openmvg/` içinde ayrı tutulur. Başlangıç odak değeri tahmindir, `--odak-px` ile değiştirilebilir. Aynı boyut/yön ve sabit nesne gerekir. SIFT, eşleştirme, geometrik filtreleme, artımlı SfM, COLMAP biçimine dönüştürme ve iz bağlantıları düzeltmesi. OpenMVG dışa aktarıcısının sıfır hata alanı ölçüm sayılmaz: PyCOLMAP yeniden izdüşüm hatasını yeniden hesaplar. Aynı kalite eşiği, siluet ağı ve optik tanı kullanılır. Başarısızlıkta otomatik başka motora geçilmez; ayrı rapor ve adım günlükleri saklanır. Gerçek motor testi/Android NDK entegrasyonu henüz doğrulanmadı. MPL ve üçüncü taraf bildirimleri dağıtımdan önce incelenmelidir.
