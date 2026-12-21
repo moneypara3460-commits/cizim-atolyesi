@@ -231,6 +231,7 @@ def main():
               'boyut': {'uzunluk': boy[0] * sk, 'genislik': boy[1] * sk, 'yukseklik': boy[2] * sk},
               'ucgen': int(len(yuz)), 'oran_esigi': a.oran,
               'uyari': 'Siluet kesişimi dış hacimdir: delik, oyuk, cep gibi içbükey yerler DOLU çıkar. Doğruluk iddiası değildir.'})
+    r['model_donusumu'] = {'merkez': m1.tolist(), 'eksen': [e1.tolist(), n.tolist(), e2.tolist()], 'olcek': float(sk)}
     Xm = (X - m1) * sk
     ply = os.path.join(a.calisma, 'parca-siluet.ply')
     with open(ply, 'wb') as f:

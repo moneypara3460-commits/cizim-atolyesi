@@ -25,7 +25,7 @@ def yaz(yol, veri):
     yol.write_text(json.dumps(veri, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
 
 
-def hazirla(paket, cikti):
+def hazirla(paket, cikti, optik=False):
     """Yalnız flaşsız GEOMETRI kareleri, CameraX yön bilgisiyle dikleştirilir."""
     cikti = Path(cikti)
     cikti.mkdir(parents=True, exist_ok=False)
@@ -61,9 +61,13 @@ def hazirla(paket, cikti):
                     kabul.append({'ad': yeni, 'kaynak': ad, 'boyut': list(im.size)})
             except (OSError, ValueError, KeyError) as e:
                 red.append({'kaynak': ad, 'sebep': str(e)})
+        optik_sonuc = []
+        if optik:
+            import optik_model
+            optik_sonuc = optik_model.hazirla(z, b, cikti, kabul, GZ.ad_denetle, EN_COK_FOTO)
     r = {'sozlesme': 'lumen-fotogrametri-hazirlik/1', 'cihaz': b.get('cihaz'),
          'durum': 'MASKE_BEKLIYOR' if len(kabul) >= EN_AZ_FOTO else 'YETERSIZ_FOTO',
-         'geometri': len(gorulen), 'kabul': kabul, 'red': red,
+         'geometri': len(gorulen), 'kabul': kabul, 'red': red, 'optik': optik_sonuc,
          'uyari': 'Nesne sabit kalmalı. Sensör bakış yönü kamera konumu veya ölçek değildir.'}
     yaz(cikti / 'hazirlik.json', r)
     return r
@@ -125,9 +129,15 @@ def isle(cikti, uzunluk_mm=None):
         ply = cal / 'parca-siluet.ply'
         if sr.get('durum') != 'TAMAM' or sr.get('ucgen', 0) < 100 or not ply.is_file():
             raise ValueError('yeterli üçgen ağ üretilemedi')
+        if haz.get('optik'):
+            try:
+                import optik_model
+                r['optik'] = optik_model.nokta_haritasi(rec, cikti, cal, sr['model_donusumu'])
+            except Exception as exc:
+                r['optik'] = {'durum':'BASARISIZ', 'sebep':str(exc), 'geometri_degisti':False}
         r.update(durum='AG_URETILDI', birim=sr['birim'], ucgen=sr['ucgen'], boyut=sr['boyut'],
                  ply='hesap/parca-siluet.ply',
-                 uyari='Siluet dış hacim tahminidir; oyuk/delikler dolu çıkabilir. Flaş verisi henüz geometriye katılmaz. Ölçü doğrulanmadı.')
+                 uyari='Siluet dış hacim tahminidir; oyuk/delikler dolu çıkabilir. Flaş verisi yalnız optik tanı noktalarıdır, geometriyi değiştirmez. Ölçü doğrulanmadı.')
     except Exception as e:
         r.update(durum='BASARISIZ', sebep=str(e))
         yaz(cal / 'lumen-rapor.json', r)
@@ -139,11 +149,11 @@ def isle(cikti, uzunluk_mm=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest='komut', required=True)
-    h = sub.add_parser('hazirla'); h.add_argument('paket'); h.add_argument('cikti')
+    h = sub.add_parser('hazirla'); h.add_argument('paket'); h.add_argument('cikti'); h.add_argument('--optik', action='store_true')
     i = sub.add_parser('isle'); i.add_argument('cikti'); i.add_argument('--sabit-onay', action='store_true', required=True)
     i.add_argument('--maske-onay', action='store_true', required=True); i.add_argument('--uzunluk-mm', type=float)
     a = ap.parse_args()
-    r = hazirla(a.paket, a.cikti) if a.komut == 'hazirla' else isle(a.cikti, a.uzunluk_mm)
+    r = hazirla(a.paket, a.cikti, a.optik) if a.komut == 'hazirla' else isle(a.cikti, a.uzunluk_mm)
     print(json.dumps(r, ensure_ascii=False, indent=2))
     if r['durum'] == 'YETERSIZ_FOTO': return 2
     return 0
