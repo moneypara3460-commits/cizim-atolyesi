@@ -65,6 +65,9 @@ jobs:
           npx cap add android
           node hazirla.mjs android
           npx cap sync android
+      - name: MobileSAM doğrulanmış model çifti (yalnız PR deneme derlemesi)
+        if: github.event_name == 'pull_request' && env.KS_B64 == ''
+        run: python3 tools/lumen/mobilesam_assets.py mobil/android/app/src/main/assets/mobilesam
       - name: İmzalı AAB + APK
         if: env.KS_B64 != ''
         working-directory: mobil/android

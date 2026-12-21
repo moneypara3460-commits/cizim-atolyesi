@@ -10,3 +10,6 @@ mobil/www/
 mobil/android/
 mobil/node_modules/
 cikti/
+
+# Optional experimental depth runtime and model (prepared at build time)
+/vendor/depth-anything/

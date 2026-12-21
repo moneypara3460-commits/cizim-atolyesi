@@ -151,6 +151,60 @@ public final class TaramaCekirdekTest {
                 String.format("3/12 mm: %d köşe RMS %.1f mm → telefon: %d köşe RMS %.1f mm", ai.koseSayisi, ei[2], at.koseSayisi, et[2]));
         }
 
+        // Küçük nesne: arka plan çoğunluğu merkezdeki nesnenin derinliğini değiştirmemeli.
+        int[] merkezGuven = {255,255,255,255,255,255,255,255,255};
+        int[] ds = {600,600,600,401,400,399,600,600,600};
+        ok(TsdfHacim.kucukNesneDerinligi(ds, merkezGuven) == 400, "küçük nesne: arka plan çoğunluğuna kilitlenmez", "");
+        merkezGuven[4] = 0;
+        ok(TsdfHacim.kucukNesneDerinligi(ds, merkezGuven) == 0, "küçük nesne: güvensiz merkez reddedilir", "");
+        merkezGuven[4] = 255; ds[3] = ds[5] = 600;
+        ok(TsdfHacim.kucukNesneDerinligi(ds, merkezGuven) == 0, "küçük nesne: tek başına derinlik pikseli reddedilir", "");
+        {
+            TsdfHacim kh = TsdfHacim.telefon(0, 0, -0.4f, 0.10f);
+            kh.yuzeyHacimIcinde = true;
+            float[] I = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+            int dis = kh.kaynastir(new short[]{460}, null, 1, 1, 1, 1, 0.5f, 0.5f, I, 0.35f, 1.5f);
+            ok(dis == 0 && kh.pikselKullanilan == 0 && kh.gozlenen(0.1f) == 0, "küçük nesne: kutu dışındaki ölçümün kesme bandı bile hacme girmez", "");
+            int ic = kh.kaynastir(new short[]{400}, null, 1, 1, 1, 1, 0.5f, 0.5f, I, 0.35f, 1.5f);
+            ok(ic > 0 && kh.pikselKullanilan == 1, "küçük nesne: kutu içindeki ölçüm kaynaşır", "");
+        }
+
+        // Derinlik maskesi: hedefe bağlı yüzey kalır, bağımsız parça ve derinlik sıçraması elenir.
+        {
+            TsdfHacim mh = TsdfHacim.telefon(0, 0, -0.4f, 0.15f);
+            mh.nesneHedefi = new float[]{0,0,-0.4f};
+            float[] I = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+            short[] dd = new short[45]; byte[] gg = new byte[45]; java.util.Arrays.fill(gg, (byte)255);
+            for (int i : new int[]{22,23,31,32,18,19,27,28}) dd[i] = 400;
+            dd[24] = 440;
+            int m = mh.nesneMaskesi(dd, gg, 9, 5, 100,100,4.5f,2.5f,I);
+            ok(m == 4 && dd[22] == 400 && dd[18] == 0 && dd[24] == 0 && mh.maskeKabul == 1, "nesne maskesi: bağlı hedef korunur, ayrı parça ve derinlik sıçraması elenir", "");
+            short[] bos = new short[45]; bos[22] = 400;
+            ok(mh.nesneMaskesi(bos, gg, 9,5,100,100,4.5f,2.5f,I) == 0 && bos[22] == 0 && mh.maskeRed == 1, "nesne maskesi: yetersiz bileşen tamamen reddedilir", "");
+            short[] yeni = new short[45]; for (int i : new int[]{21,22,30,31}) yeni[i] = 400;
+            float[] kaymis = I.clone(); kaymis[12] = 0.004f;
+            ok(mh.nesneMaskesi(yeni,gg,9,5,100,100,4.5f,2.5f,kaymis) == 4, "nesne maskesi: kamera konumuna göre hedef yeniden izdüşürülür", "");
+            short[] dusukMaske = new short[45]; for (int i : new int[]{22,23,31,32}) dusukMaske[i] = 400;
+            java.util.Arrays.fill(gg, (byte)20);
+            ok(mh.nesneMaskesi(dusukMaske,gg,9,5,100,100,4.5f,2.5f,I) == 0, "nesne maskesi: düşük güven reddedilir", "");
+            java.util.Arrays.fill(gg, (byte)255); short[] uzak = new short[45]; uzak[22] = uzak[23] = uzak[31] = uzak[32] = 400;
+            float[] dis = I.clone(); dis[12] = 0.2f;
+            ok(mh.nesneMaskesi(uzak,gg,9,5,100,100,4.5f,2.5f,dis) == 0 && uzak[22] == 0, "nesne maskesi: hedef kadraj dışındaysa füzyon yok", "");
+        }
+
+        // Donanım profili: POCO X7 Pro sınıfı ve üstü; cihaz adı değil gerçek bellek ve CPU.
+        {
+            TaramaProfil p = TaramaProfil.sec(7300, 8, false, true);
+            ok(p.ad.equals("REFERANS") && p.adim(160,120)==1, "8 GB sınıfı: referans profili ve özgün küçük derinlik", "");
+            TaramaProfil u = TaramaProfil.sec(11500,8,false,true);
+            ok(u.ad.equals("UST") && u.piksel>=p.piksel, "12 GB sınıfı: üst işlem bütçesi", "");
+            ok(TaramaProfil.sec(4000,8,false,true).ad.equals("TEMKINLI") && TaramaProfil.sec(12000,8,true,true).ad.equals("TEMKINLI"), "bellek sınırında temkinli profil", "");
+            ok(u.anlik(2,false).ad.equals("TEMKINLI") && u.anlik(0,true).ad.equals("TEMKINLI") && u.anlik(0,false)==u, "ısı/bellek azaltma ve normale dönüş", "");
+            ok(TaramaProfil.beklet(3) && !TaramaProfil.beklet(2) && u.adim(640,480)==2, "termal durdurma ve piksel üst bütçesi", "");
+        }
+
+        FotoSiluetTest.run();
+        MobileSAMMaskeTest.run();
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }
         ok(at, "200 vokselden büyük hacim reddedilir", "");

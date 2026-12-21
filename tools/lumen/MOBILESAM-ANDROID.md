@@ -1,0 +1,6 @@
+# MobileSAM Android — experimental fallback
+Original: https://github.com/ChaoningZhang/MobileSAM (Apache-2.0).
+ONNX export and tensor contract: https://huggingface.co/comet3d/mobile-sam-onnx (third-party conversion of original weights, Apache-2.0).
+Runtime: https://onnxruntime.ai/docs/get-started/with-java.html (MIT).
+Two assets total 44,445,414 bytes before packaging. The build script pins both sizes and published SHA-256; runtime repeats verification. Only unsigned pull-request builds download assets automatically. Production release assets remain disabled pending validation, license notices, native ABI/16 KB compatibility and size review. No runtime download or image upload.
+CPU provider, two intra-op threads. Only reference/upper profiles, when ML Kit cannot select exactly one object; up to six attempts, thermal and time checks between frames. The model may take longer than the existing time budget for a single inference; actual POCO latency/memory unknown. Thresholds are initial experimental values, not accuracy guarantees. This is not tracking, flash fusion or a replacement for measured depth. The projection point may be incorrect if ARCore tracking is poor. Model absence or failed inference preserves existing pathway. Mask success is before subsequent OpenCV filtering.
