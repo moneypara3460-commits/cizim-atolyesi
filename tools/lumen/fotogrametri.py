@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))  # -I modunda yerel optik modülünü açıkça ekle
 import guvenli_zip as GZ
 
 EN_COK_FOTO = 150
