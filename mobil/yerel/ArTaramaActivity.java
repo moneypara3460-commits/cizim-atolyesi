@@ -777,6 +777,10 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 r.put("yontem", fotoModel ? "ARCore poz + ML Kit RGB siluet dış hacmi + Surface Nets" : "ARCore Raw Depth (16 bit mm) + güven, ARCore konum takibi (VIO), TSDF füzyonu, Surface Nets ağ");
                 r.put("foto_siluet", fotoModel ? "TAMAM" : fotoSiluetIstendi ? "DERINLIGE_DONDU" : "ISTENMEDI");
                 r.put("foto_siluet_kabul", foto.kabul); r.put("foto_siluet_red", foto.red); r.put("foto_siluet_neden", foto.neden);
+                if(fotoSiluetIstendi){
+                    r.put("opencv",foto.opencv);r.put("opencv_olculen",foto.cvOlculen);r.put("opencv_red",foto.cvRed);r.put("opencv_hata",foto.cvHata);
+                    if(foto.cvOlculen>0){r.put("opencv_ort_netlik",foto.cvNetlikToplam/foto.cvOlculen);r.put("opencv_ort_orb",(double)foto.cvOzellik/foto.cvOlculen);}
+                }
                 if (fotoModel) r.put("foto_siluet_uyari", "Dış hacim tahmini; delik ve oyuklar dolu çıkabilir. Flaş verisi kullanılmadı.");
                 r.put("birim", "mm");
                 r.put("voksel_mm", fotoModel ? h.nx*h.voksel*1000/(temelProfil.ad.equals("UST")?64:48) : h.voksel * 1000);

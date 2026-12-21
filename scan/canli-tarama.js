@@ -24,6 +24,7 @@ export function raporNotu(r) {
     r.piksel_toplam ? `derinlik: piksellerin %${Math.round(100 * (r.piksel_derinlikli ?? r.piksel_kullanilan) / r.piksel_toplam)}'inde veri, %${Math.round(100 * r.piksel_kullanilan / r.piksel_toplam)}'i kullanıldı (${r.derinlik_cozunurluk})` : '',
     r.masa_suzgeci === true ? 'masa yüzeyi çıkarıldı' : r.masa_suzgeci === false ? 'masa algılanmadı, masa yüzeyi de ağda' : '',
     r.foto_siluet === 'TAMAM' ? `RGB siluet dış hacmi (${r.foto_siluet_kabul} maske); delik/oyuklar dolu çıkabilir, flaş kullanılmadı` : r.foto_siluet === 'DERINLIGE_DONDU' ? `Fotoğraf modeli oluşmadı; ARCore derinlik sonucu (${r.foto_siluet_neden || 'yetersiz veri'})` : '',
+    r.opencv === true ? `OpenCV: ${r.opencv_olculen ?? 0} kalite ölçümü, ${r.opencv_red ?? 0} red${r.opencv_hata ? ', kalite denetimi kesildi' : ''}` : r.opencv === false ? 'OpenCV kalite denetimi kullanılamadı' : '',
     r.tarama_profili ? `cihaz profili: ${r.tarama_profili}` : '',
     r.ana_kare ? `${r.ana_kare} ana kare telefonda saklandı` : '',
     r.nesne_maskesi === 'derinlik_bagli_bilesen/1' ? `nesne maskesi: ${r.maske_kabul ?? 0} kabul, ${r.maske_red ?? 0} red` : '',

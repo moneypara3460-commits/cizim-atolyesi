@@ -16,13 +16,14 @@ import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 /** Local ML Kit masks from calibrated RGB frames. First model download may be required. */
 public final class YerelFotoSiluet {
-    public static final class Sonuc {public YuzeyAgi ag;public int kabul,red;public String neden="";}
+    public static final class Sonuc {public YuzeyAgi ag;public int kabul,red;public String neden=""; public boolean opencv;public int cvOlculen,cvRed,cvHata,cvOzellik;public double cvNetlikToplam;}
     public static Sonuc isle(File klasor,JSONArray kareler,TsdfHacim h,TaramaProfil profil,PowerManager pm){
         Sonuc r=new Sonuc();
         if(h.nesneHedefi==null){r.neden="10/15 cm hedef seçilmeli";return r;}
         ArrayList<FotoSiluet.Bakis> gorus=new ArrayList<>();int[] say=new int[16];
         long son=android.os.SystemClock.elapsedRealtime()+60000;
         SubjectSegmenter ayirici=null;
+        TaramaOpenCV cv=TaramaOpenCV.ac();r.opencv=cv!=null;
         try{
             ayirici=SubjectSegmentation.getClient(new SubjectSegmenterOptions.Builder().enableMultipleSubjects(new SubjectSegmenterOptions.SubjectResultOptions.Builder().enableConfidenceMask().build()).build());
             int sinir=profil.ad.equals("UST")?32:24;
@@ -63,12 +64,19 @@ public final class YerelFotoSiluet {
                     sec=m;eslesen++;
                 }
                 if(eslesen!=1){r.red++;continue;}
+                if(cv!=null){
+                    try {
+                        TaramaOpenCV.Olcum o2=cv.olc(bm,sec);
+                        r.cvOlculen++;r.cvOzellik+=o2.ozellik;r.cvNetlikToplam+=o2.netlik;
+                        if(o2.reddet()){r.cvRed++;r.red++;continue;}
+                    } catch(RuntimeException | LinkageError e){r.cvHata++;cv.close();cv=null;}
+                }
                 gorus.add(new FotoSiluet.Bakis(w,hg,fx,fy,cx,cy,kd,sec));say[dilim]++;r.kabul++;
             }
             if(android.os.Build.VERSION.SDK_INT>=29&&pm!=null&&pm.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_MODERATE)throw new IllegalStateException("ısı sınırı");
             r.ag=FotoSiluet.cikar(h,gorus,profil.ad.equals("UST")?64:48);
         }catch(Exception e){r.neden=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
-        finally{if(ayirici!=null)ayirici.close();}
+        finally{if(ayirici!=null)ayirici.close();if(cv!=null)cv.close();}
         return r;
     }
 }
