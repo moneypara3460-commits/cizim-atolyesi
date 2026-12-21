@@ -16,13 +16,14 @@ import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 /** Local ML Kit masks from calibrated RGB frames. First model download may be required. */
 public final class YerelFotoSiluet {
-    public static final class Sonuc {public YuzeyAgi ag;public int kabul,red;public String neden=""; public boolean opencv;public int cvOlculen,cvRed,cvHata,cvOzellik;public double cvNetlikToplam;}
-    public static Sonuc isle(File klasor,JSONArray kareler,TsdfHacim h,TaramaProfil profil,PowerManager pm){
+    public static final class Sonuc {public YuzeyAgi ag;public int kabul,red;public String neden=""; public boolean opencv;public int cvOlculen,cvRed,cvHata,cvOzellik;public int samDeneme,samKabul;public String samDurum="ISTENMEDI";public double cvNetlikToplam;}
+    public static Sonuc isle(android.content.Context ctx,File klasor,JSONArray kareler,TsdfHacim h,TaramaProfil profil,PowerManager pm){
         Sonuc r=new Sonuc();
         if(h.nesneHedefi==null){r.neden="10/15 cm hedef seçilmeli";return r;}
         ArrayList<FotoSiluet.Bakis> gorus=new ArrayList<>();int[] say=new int[16];
         long son=android.os.SystemClock.elapsedRealtime()+60000;
         SubjectSegmenter ayirici=null;
+        TaramaMobileSAM sam=null;boolean samAcildi=false;
         TaramaOpenCV cv=TaramaOpenCV.ac();r.opencv=cv!=null;
         try{
             ayirici=SubjectSegmentation.getClient(new SubjectSegmenterOptions.Builder().enableMultipleSubjects(new SubjectSegmenterOptions.SubjectResultOptions.Builder().enableConfidenceMask().build()).build());
@@ -49,7 +50,9 @@ public final class YerelFotoSiluet {
                 int hedef=bak.piksel(h.nesneHedefi[0],h.nesneHedefi[1],h.nesneHedefi[2]);
                 if(hedef<0){r.red++;continue;}
                 int tx=hedef%w,ty=hedef/w;
-                java.util.List<Subject> ss=Tasks.await(ayirici.process(InputImage.fromBitmap(bm,0)),Math.max(1,Math.min(6000,son-android.os.SystemClock.elapsedRealtime())),TimeUnit.MILLISECONDS).getSubjects();
+                java.util.List<Subject> ss=java.util.Collections.emptyList();
+                try{ss=Tasks.await(ayirici.process(InputImage.fromBitmap(bm,0)),Math.max(1,Math.min(6000,son-android.os.SystemClock.elapsedRealtime())),TimeUnit.MILLISECONDS).getSubjects();}
+                catch(java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ex){ /* optional MobileSAM path */ }
                 boolean[] sec=null;int eslesen=0;
                 for(Subject sb:ss){
                     FloatBuffer mask=sb.getConfidenceMask();int x0=sb.getStartX(),y0=sb.getStartY(),sw=sb.getWidth(),sh=sb.getHeight();
@@ -63,7 +66,17 @@ public final class YerelFotoSiluet {
                     if(kenar||adet<Math.max(40,w*hg/1000)||adet>w*hg*.6)continue;
                     sec=m;eslesen++;
                 }
-                if(eslesen!=1){r.red++;continue;}
+                if(eslesen!=1){
+                    sec=null;
+                    if((profil.ad.equals("REFERANS")||profil.ad.equals("UST")) && r.samDeneme<6 && android.os.SystemClock.elapsedRealtime()+5000<son){
+                        if(!samAcildi){samAcildi=true;sam=TaramaMobileSAM.ac(ctx);r.samDurum=sam==null?"MODEL_YOK_VEYA_ACILAMADI":"HAZIR";}
+                        if(sam!=null){r.samDeneme++;
+                            try{sec=sam.maske(bm,tx,ty);if(sec!=null)r.samKabul++;}
+                            catch(Exception | LinkageError ex){r.samDurum="HATA";sam.close();sam=null;}
+                        }
+                    }
+                    if(sec==null){r.red++;continue;}
+                }
                 if(cv!=null){
                     try {
                         TaramaOpenCV.Olcum o2=cv.olc(bm,sec);
@@ -76,7 +89,7 @@ public final class YerelFotoSiluet {
             if(android.os.Build.VERSION.SDK_INT>=29&&pm!=null&&pm.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_MODERATE)throw new IllegalStateException("ısı sınırı");
             r.ag=FotoSiluet.cikar(h,gorus,profil.ad.equals("UST")?64:48);
         }catch(Exception e){r.neden=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
-        finally{if(ayirici!=null)ayirici.close();if(cv!=null)cv.close();}
+        finally{if(ayirici!=null)ayirici.close();if(cv!=null)cv.close();if(sam!=null)sam.close();}
         return r;
     }
 }

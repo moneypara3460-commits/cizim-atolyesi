@@ -204,6 +204,7 @@ public final class TaramaCekirdekTest {
         }
 
         FotoSiluetTest.run();
+        MobileSAMMaskeTest.run();
         // 5. geçersiz girdiler
         boolean at = false; try { new TsdfHacim(0, 0, 0, 2f, 0.004f, 0.016f); } catch (IllegalArgumentException x) { at = true; }
         ok(at, "200 vokselden büyük hacim reddedilir", "");

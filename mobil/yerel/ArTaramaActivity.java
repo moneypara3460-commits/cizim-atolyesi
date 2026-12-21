@@ -748,7 +748,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 YerelFotoSiluet.Sonuc foto = new YerelFotoSiluet.Sonuc();
                 if (fotoSiluetIstendi && fotoHazir && !bellekBaskisi && termalDurum < 2) {
                     runOnUiThread(() -> durumYazi.setText("Fotoğraflar ayrıştırılıyor, dış hacim hesaplanıyor…"));
-                    foto = YerelFotoSiluet.isle(kareKlasor, kareler, h, temelProfil, (android.os.PowerManager)getSystemService(POWER_SERVICE));
+                    foto = YerelFotoSiluet.isle(this,kareKlasor, kareler, h, temelProfil, (android.os.PowerManager)getSystemService(POWER_SERVICE));
                 } else if (fotoSiluetIstendi) foto.neden = "fotoğraflar hazır değil veya ısı/bellek sınırı";
                 boolean fotoModel = foto.ag != null;
                 YuzeyAgi a = fotoModel ? foto.ag : YuzeyAgi.cikar(h, TsdfHacim.AG_MIN_AGIRLIK, true);
@@ -778,6 +778,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 r.put("foto_siluet", fotoModel ? "TAMAM" : fotoSiluetIstendi ? "DERINLIGE_DONDU" : "ISTENMEDI");
                 r.put("foto_siluet_kabul", foto.kabul); r.put("foto_siluet_red", foto.red); r.put("foto_siluet_neden", foto.neden);
                 if(fotoSiluetIstendi){
+                    r.put("mobilesam_durum",foto.samDurum);r.put("mobilesam_deneme",foto.samDeneme);r.put("mobilesam_kabul",foto.samKabul);
                     r.put("opencv",foto.opencv);r.put("opencv_olculen",foto.cvOlculen);r.put("opencv_red",foto.cvRed);r.put("opencv_hata",foto.cvHata);
                     if(foto.cvOlculen>0){r.put("opencv_ort_netlik",foto.cvNetlikToplam/foto.cvOlculen);r.put("opencv_ort_orb",(double)foto.cvOzellik/foto.cvOlculen);}
                 }

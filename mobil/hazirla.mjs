@@ -151,7 +151,7 @@ ${kayitlar}
   // Google Play abonelikleri (mobil/yerel/Odeme.java): Play Billing Library 8 (Google Play 2026 kuralı: en az 8. sürüm)
   if (!/^dependencies\s*\{/m.test(g)) throw new Error('build.gradle: dependencies bloğu yok');
   // Uygulama içi güncelleme (mobil/yerel/Guncelleme.java): Google Play In-App Updates
-  g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"\n    implementation "com.google.ar:core:1.50.0"\n    implementation "androidx.camera:camera-core:1.4.2"\n    implementation "androidx.camera:camera-camera2:1.4.2"\n    implementation "androidx.camera:camera-lifecycle:1.4.2"\n    implementation "androidx.camera:camera-view:1.4.2"\n    implementation "com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1"\n    implementation "org.opencv:opencv:4.14.0"');
+  g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"\n    implementation "com.google.ar:core:1.50.0"\n    implementation "androidx.camera:camera-core:1.4.2"\n    implementation "androidx.camera:camera-camera2:1.4.2"\n    implementation "androidx.camera:camera-lifecycle:1.4.2"\n    implementation "androidx.camera:camera-view:1.4.2"\n    implementation "com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1"\n    implementation "org.opencv:opencv:4.14.0"\n    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.23.1"');
   fs.writeFileSync(gradle, g);
 
   // Simgeler (mobil/ikon → res) ve açılış ekranı rengi (Capacitor logosu yerine düz uygulama rengi)
