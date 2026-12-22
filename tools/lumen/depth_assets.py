@@ -39,5 +39,7 @@ def main():
         for name in FILES:shutil.copyfile(tmp/pathlib.Path(name).name,dest/pathlib.Path(name).name)
         shutil.copyfile(tmp/"model_quantized.onnx",dest/"model_quantized.onnx")
         (dest/"manifest.json").write_text(json.dumps({"contract":"depth-anything-local/1","ort":VERSION,"sha256":SHA}),encoding="utf-8")
+        flag=pathlib.Path("scan/depth-local-paket.js")
+        flag.write_text(flag.read_text(encoding="utf-8").replace("DERINLIK_PAKETI = false","DERINLIK_PAKETI = true"),encoding="utf-8")
         print("Verified model and npm version; optional local assets prepared.")
 if __name__=="__main__":main()

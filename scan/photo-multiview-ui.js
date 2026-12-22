@@ -1,3 +1,4 @@
+import { DERINLIK_PAKETI } from './depth-local-paket.js?v=20261222a';
 import { PHOTO_VIEWS, OPTIONAL_VIEWS, MAX_PHOTOS, validatePhotoSet, imageFileToDataUrl, validateReferenceDimension } from './photo-multiview.js?v=20261202f';
 import { photoToParts, partsBounds } from './photo-parts.js?v=20261204a';
 import { aiHata, AG_HATASI } from '../ai-hata.js?v=20261202a';
@@ -54,7 +55,7 @@ export function openMultiViewPhotoModel(api) {
   };
   render();
   // Only show the experimental module in builds that actually package its verified assets.
-  fetch(new URL('../vendor/depth-anything/manifest.json',import.meta.url),{cache:'no-store'})
+  if(DERINLIK_PAKETI)fetch(new URL('../vendor/depth-anything/manifest.json',import.meta.url),{cache:'no-store'})
     .then(r=>r.ok?r.json():null).then(m=>{
       if(m?.contract==='depth-anything-local/1'&&root.isConnected)root.querySelector('[data-a="depth-local"]').hidden=false;
     }).catch(()=>{});

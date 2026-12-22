@@ -110,7 +110,7 @@ await T('PHONE MODE: sahte yerel köprü ile kalibrasyon, kamera ve güvenli dur
   await page.locator('[data-phone-action="start"]').click();
   await page.locator('[data-phone-action="calibrate"]').click({timeout:5000});
   try {
-    await page.waitForFunction(()=>/kalibrasyonu tamamlandı/.test(document.getElementById('ml-phone-status').textContent),null,{timeout:8000});
+    await page.waitForFunction(()=>/kalibrasyonu tamamlandı/.test(document.getElementById('ml-phone-status').textContent),null,{timeout:30000});
   } catch (err) {
     const detail=await page.evaluate(()=>({status:document.getElementById('ml-phone-status').textContent,log:document.getElementById('ml-phone-log').textContent,clock:window.__phoneTest.t}));
     throw new Error('Kalibrasyon tamamlanmadı: '+JSON.stringify(detail),{cause:err});

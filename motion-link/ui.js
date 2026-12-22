@@ -7,8 +7,8 @@ import { KURALLAR } from './haptik.js?v=20261219a';
 import { DURUM, DURUM_ADI } from './suruculer.js?v=20261219b';
 import { metinKodla } from './protokol.js?v=20261219b';
 
-import { wearPanelKur } from './wear-panel.js?v=20261220q';
-import { phonePanelKur } from './phone-panel.js?v=20261220q';
+import { wearPanelKur } from './wear-panel.js?v=20261222a';
+import { phonePanelKur } from './phone-panel.js?v=20261222a';
 import { cameraRotate } from './kamera.js?v=20261220q';
 
 const V = '20261220q';

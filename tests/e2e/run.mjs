@@ -989,7 +989,7 @@ await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; ek
   await page.locator('#ct button', { hasText: 'Paylaş' }).click();
   expect(JSON.stringify(await page.evaluate(() => window.__paylasilan)) === JSON.stringify(['file:///cache/parca-tarama-x.zip', 'parca-tarama-x.zip']), 'paket paylaşıldı');
   await tikla('lumen-tarama');
-  await page.locator('#ct button', { hasText: 'Başlat' }).click();
+  await page.locator('#ct button', { hasText: 'Optik ZIP çek' }).click();
   await waitText(page, '#ct', /12 ışıklı ölçüm/, 10000);
   await page.locator('#ct button', { hasText: 'Paylaş' }).click();
   expect((await page.evaluate(() => window.__paylasilan))[1] === 'lumen-x.zip', 'LUMEN paketi paylaşıldı');
@@ -1020,7 +1020,7 @@ await T('Canlı 3B tarama: web sitesinde "yalnız Android uygulaması" açıklam
   if (!JK || spawnSync('javac', ['-version']).status !== 0) { console.log('      (javac ya da Java kaynağı yok: eklenti benzetimi atlandı)'); return; }
   const sinif = fs.mkdtempSync(path.join(OUT, 'tmp_java'));
   const kaynak = fs.readdirSync(path.join(JK, 'mobil/yerel/tarama')).map((f) => path.join(JK, 'mobil/yerel/tarama', f));
-  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, path.join(JK, 'tests/java/TaramaCekirdekTest.java')]).status === 0, 'javac');
+  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, ...fs.readdirSync(path.join(JK, 'tests/java')).filter((f) => f.endsWith('.java')).map((f) => path.join(JK, 'tests/java', f))]).status === 0, 'javac');
   const ply = path.join(sinif, 'kure.ply');
   expect(spawnSync('java', ['-cp', sinif, 'com.cizimatolyesi.app.TaramaCekirdekTest', ply], { timeout: 240000 }).status === 0, 'Java çekirdek testleri');
   const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Benzetim', voksel_mm: 4, sure_sn: 30, kare_kaynasan: 36, kapsama_yon: 30, kapsama_toplam: 36, takip_kaybi: 0, ana_kare: 0, dogruluk: 'DOĞRULANMADI' };
@@ -5193,7 +5193,7 @@ const sum = R.summary();
 sum.perf = perf; sum.env = { node: process.version, chromium: 'Playwright Chromium / Chrome', webgl: 'SwiftShader (yazılımsal)', devices: 'emülasyon (gerçek cihaz değil)', libs: process.env.E2E_LIBS ? 'yerel kopya (E2E_LIBS)' : 'unpkg (internet)', at: new Date().toISOString() };
 sum.ui = UI_PATH ? 'yeni' : 'eski';
 fs.writeFileSync(path.join(OUT, UI_PATH ? 'e2e-yeni.json' : 'e2e.json'), JSON.stringify(sum, null, 1));
-for (const f of fs.readdirSync(OUT)) if (f.startsWith('tmp_')) fs.unlinkSync(path.join(OUT, f));
+for (const f of fs.readdirSync(OUT)) if (f.startsWith('tmp_')) fs.rmSync(path.join(OUT, f), { recursive: true, force: true });
 console.log('\nÖzet:', JSON.stringify(sum.counts));
 for (const [n, v, u] of perf) console.log('  ⏱ ' + n + ': ' + v + ' ' + u);
 process.exit(sum.counts['başarısız'] ? 1 : 0);

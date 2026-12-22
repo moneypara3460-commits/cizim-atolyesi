@@ -57,7 +57,7 @@ export class OrientationEngine {
         this.samples=null;calibration='moving';
       }else{
         a.push({q,t:s.t});
-        if(a.length>=20&&s.t-a[0].t>=900){
+        if(a.length>=8&&s.t-a[0].t>=950){ // süre esas; ağır modelde okuma seyrekleşse de tamamlanır
           let mean=a[0].q;
           for(let i=1;i<a.length;i++)mean=slerp(mean,a[i].q,1/(i+1));
           this.reference=mean;this.q=mean;this.samples=null;this.lastApplied=null;calibration='ok';
