@@ -158,12 +158,12 @@ export function openMuhendis(api) {
         const gorunen = metin.split('\n').filter((x) => !/^\[Ek (PDF|video):/.test(x)).map((x) => x.replace(/^\[Ek video: [^\]]*\]$/, '')).join('\n')
           .replace(/^\[Kullanıcı bir (fotoğraf|PDF|video) ekledi[^\]]*\]$/gm, (x) => x.slice(1, -1));
         const vidYazi = vid ? `<div class="muted" style="color:#c7d2fe">🎬 ${esc((m.content.find((b) => b.type === 'text' && /^\[Ek video/.test(b.text)) || {}).text || '').replace(/^\[Ek video: /, '').replace(/\. Videodan.*$/, '')}</div>` : '';
-        h += `<div class="m k"><div class="b">${belge ? '<div style="margin-bottom:4px">' + belge + '</div>' : ''}${vidYazi}${foto ? '<div>' + foto + '</div>' : ''}${esc(gorunen.trim())}</div></div>`;
+        h += `<div class="m k" data-dil="yok"><div class="b">${belge ? '<div style="margin-bottom:4px">' + belge + '</div>' : ''}${vidYazi}${foto ? '<div>' + foto + '</div>' : ''}${esc(gorunen.trim())}</div></div>`;
       } else {
         const cipler = m.content.filter((b) => b.type === 'tool_use').map((b) => `<span class="cip">${esc(ARAC_ADI[b.name] || b.name)}</span>`).join('');
         const metin = m.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
         const cagri = m.content.filter((b) => b.type === 'tool_use');
-        if (metin.trim()) h += `<div class="m y"><div class="b">${bicimle(metin)}</div></div>`;
+        if (metin.trim()) h += `<div class="m y" data-dil="yok"><div class="b">${bicimle(metin)}</div></div>`;
         if (cipler) h += `<div class="m">${cipler}</div>`;
         h += cagri.filter((b) => ['model_duzenleme_oner','hazir_eleman_oner'].includes(b.name)).map((b) => kartHtml(b.id)).join('');
         kisayol += cagri.filter((b) => !['model_duzenleme_oner','hazir_eleman_oner'].includes(b.name)).map((b) => kartHtml(b.id)).join('');
@@ -219,6 +219,7 @@ export function openMuhendis(api) {
     // önceki öneri kartlarında kullanıcının verdiği karar yapay zekâya not olarak gider
     // hazır komple makine istenince yapay zekâ kütüphanede olduğunu bilsin (yoksa kutulardan çizmeye kalkıyordu)
     if (api.hazirElemanEkle && /makin[ea]|konvey|ekstr[üu]der|flow/i.test(metin) && /ekle|getir|bul|koy|yükle|aç|hazır/i.test(metin)) S.bildirim.push('[Bilgi: uygulamada komple hazır makineler var. hazir_eleman_katalog ile makine adını ara; "makine" türündeki kaydı hazir_eleman_oner ile öner (olcu = kayıttaki anahtar, konum verme: modelin yanına eklenir). Makineyi parçalardan çizme.]');
+    if (window.__dil && window.__dil.dil !== 'tr') S.bildirim.push('[Bilgi: kullanıcının uygulama dili ' + window.__dil.diller[window.__dil.dil] + '. Answer in ' + window.__dil.diller[window.__dil.dil] + ' (card notes too), unless the user writes in another language. Tool results and the guide are Turkish; the menus on the user\'s screen are shown in English, so give the English menu names. Use international engineering terms.]');
     const not = S.bildirim.splice(0).join(' ');
     if (not) icerik.push({ type: 'text', text: not });
     icerik.push({ type: 'text', text: metin || (S.ekler.some((e) => e.tur === 'pdf') ? 'Bu PDF\'e bak.' : video ? 'Bu videoya bak.' : 'Bu fotoğrafa bak.') });

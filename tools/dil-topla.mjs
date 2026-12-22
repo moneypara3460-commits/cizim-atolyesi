@@ -1,0 +1,77 @@
+// Çeviri metinlerini kaynak koddan toplar (kod çalıştırılmaz, yalnız ayrıştırılır).
+//   node tools/dil-topla.mjs                 → her bölüm için kaç metin var, kaçı İngilizce sözlükte yok
+//   node tools/dil-topla.mjs --eksik ana     → "ana" bölümünde sözlükte olmayan metinler (JSON)
+// Metin = kullanıcının gördüğü parça: HTML etiketleri arasındaki yazı ya da title / placeholder / aria-label.
+// Değişken yerleri {0}, {1}… olur ("Kaydedildi: {0}"). Sözlük: dil/en*.js (anahtar: Türkçe metin).
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const req = (ad) => { for (const b of [process.env.BUILD_TOOLS, path.join(KOK, '.build-tools/node_modules')].filter(Boolean)) { try { return createRequire(path.join(b, 'x.js'))(ad); } catch { /* sıradaki */ } } return createRequire(import.meta.url)(ad); };
+import { motor } from '../dil/motor.js';
+const acorn = req('acorn');
+
+// 1. aşama: ana akış. Diğer bölümler sonraki aşamalarda eklenir.
+export const BOLUMLER = {
+  ana: ['index.html', 'acilis/acilis.js', 'mobil/sayfalar/giris.html', 'mobil/sayfalar/giris.js', 'yeni/index.html', 'yeni/shell.js', 'app.js', 'logic.js', 'examples.js', 'sketch.js', 'eleman-ui.js', 'delik.js', 'dis.js', 'stdparca.js', 'kanal.js', 'kayit-depo.js',
+    'hesap/index.html', 'hesap/hesap.js', 'hesap/guard.js', 'hesap/billing.js', 'hesap/plans.js', 'hesap/session.js', 'hesap/access.js', 'hesap/yetki.js', 'yedek/ui.js', 'yedek/yedek.js', 'yedek/cekirdek.js', 'yedek/oto.js',
+    'muhendis/ui.js', 'muhendis/ekler.js', 'muhendis/sohbet.js', 'muhendis/cevrimdisi.js', 'ai-hata.js', 'ai-onay.js', 'mobil/kopru.js', 'command-system/core.mjs', 'kb/ui.js', 'degisken.js', 'kisit.js',
+    'cad2d.js', 'cad2d-geom.js', 'cad2d-keys.js', 'weight-ui.js', 'weight.js', 'elemanlar.js', 'photoimport.js', 'katalog/ui.js', 'katalog/tum.js', 'katalog/ara.js', 'katalog/hirdavat.js', 'katalog/eleman.js', 'katalog/profil.js', 'katalog/rulman.js', 'katalog/tesisat.js', 'katalog/pnomatik.js'],
+};
+const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
+const HARF = /\p{L}{2,}/u;
+const duz = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const sirala = (s) => { let n = 0; const m = new Map(); return s.replace(/\{(\d+)\}/g, (_, k) => { if (!m.has(k)) m.set(k, n++); return '{' + m.get(k) + '}'; }); };
+// baştaki / sondaki simge, sayı ve değişken çevrilmez: motor da aynı kabuğu soyar
+export const KABUK = /^((?:[^\p{L}\p{N}{]|\p{N}+(?![\p{N}\p{L}])|\{\d+\}(?=[^\p{L}{]*$))*)([\s\S]*?)([^\p{L}}\p{N})%.!?…:]*)$/u;
+function parcala(metin, ekle) {
+  if (/<[a-z!/]/i.test(metin)) {
+    let m; ATTR.lastIndex = 0; while ((m = ATTR.exec(metin))) ekle(duz(m[1]));
+    for (const p of metin.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').split(/<[^<>]*>/)) ekle(duz(p.replace(/^[^<]*"\s*>|<[a-z][^>]*$/i, '')));
+  } else ekle(duz(metin));
+}
+function sablon(n, d) {   // ifade → "metin {0} metin"
+  if (n.type === 'Literal') return typeof n.value === 'string' ? n.value : typeof n.value === 'number' ? String(n.value) : null;
+  if (n.type === 'TemplateLiteral') { let s = ''; n.quasis.forEach((q, i) => { s += q.value.cooked; if (i < n.expressions.length) s += '{' + d.n++ + '}'; }); return s; }
+  const sayi = (q) => q.type === 'Literal' && typeof q.value === 'number';
+  const basit = (q) => !['TemplateLiteral', 'BinaryExpression'].includes(q.type) && !(q.type === 'Literal' && typeof q.value === 'string');
+  if (n.type === 'BinaryExpression' && n.operator === '+' && ((sayi(n.right) && basit(n.left)) || (sayi(n.left) && basit(n.right)))) return null;   // i + 1: toplama, metin değil
+  if (n.type === 'BinaryExpression' && n.operator === '+') { const a = sablon(n.left, d), b = sablon(n.right, d); if (a == null && b == null) return null; return (a ?? '{' + d.n++ + '}') + (b ?? '{' + d.n++ + '}'); }
+  return null;
+}
+export function topla(dosya) {
+  const kaynak = fs.readFileSync(path.join(KOK, dosya), 'utf8'), out = new Set();
+  const ekle = (s) => { s = sirala(s); if (HARF.test(s.replace(/\{\d+\}/g, '')) && s.length < 1500) out.add(s); };
+  if (dosya.endsWith('.html')) { parcala(kaynak, ekle); return [...out]; }
+  const ast = acorn.parse(kaynak, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true });
+  const gez = (n, ust) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach((x) => gez(x, ust)); return; }
+    if (/^(Import|Export(All|Named)).*/.test(n.type || '') && n.source) return;
+    if (['Literal', 'TemplateLiteral', 'BinaryExpression'].includes(n.type) && !(ust && ust.type === 'BinaryExpression' && ust.operator === '+' && n.type !== 'BinaryExpression') && !(ust && ust.type === 'BinaryExpression' && n.type === 'BinaryExpression' && n.operator === '+' && ust.operator === '+')) {
+      const s = sablon(n, { n: 0 }); if (s != null) parcala(s, (x) => { if (metinMi(x, n)) ekle(x); });
+    }
+    for (const k of Object.keys(n)) if (k !== 'type' && k !== 'start' && k !== 'end' && !(k === 'key' && !n.computed)) gez(n[k], n.type ? n : ust);
+  };
+  gez(ast, null);
+  return [...out];
+}
+// kod sabiti (sınıf adı, renk, seçici…) değil, okunacak metin mi
+function metinMi(s) {
+  if (/[çğıöşüÇĞİÖŞÜ]/.test(s) && !/^[#.\[]|^[\w-]+:[^ ]/.test(s)) return true;
+  if (/[{};=]|:\/\/|^[#.\[/]|^--|url\(|px\b|rgba?\(|^\w+[-_/]\w+|^[a-z]+[A-Z]/.test(s.replace(/\{\d+\}/g, ''))) return false;
+  return /^\P{L}*\p{Lu}[\p{L}\p{N}.,'’()/ +:·%°Ø×{}-]*$/u.test(s) && !/^[A-Z_\d ]{1,4}$/.test(s) || /^[\p{L}{} ,.'0-9]+ [\p{L}{} ,.'0-9]+$/u.test(s);
+}
+export const anahtar = (s) => { const m = KABUK.exec(s); return m ? m[2] : s; };
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const i = process.argv.indexOf('--eksik'), sec = i > 0 ? process.argv[i + 1] : null;
+  const { default: EN } = await import(pathToFileURL(path.join(KOK, 'dil/en.js')).href).catch(() => ({ default: {} }));
+  for (const [b, ds] of Object.entries(BOLUMLER)) {
+    if (sec && b !== sec) continue;
+    // Her metin çeviri motorundan geçirilir (değişken yerine örnek sayı): motor çeviremiyorsa ekranda Türkçe kalır
+    const cevir = motor(EN), hepsi = new Map(); for (const f of ds) if (fs.existsSync(path.join(KOK, f))) for (const x of topla(f)) if (!hepsi.has(x)) hepsi.set(x, f);
+    const eksik = [...hepsi].filter(([x]) => { const o = x.replace(/\{\d+\}/g, '7'); return cevir(o) === o && !(anahtar(x) in EN); }).map(([x, f]) => [anahtar(x), f, x]);
+    if (sec) console.log(JSON.stringify(eksik)); else console.log(`${b}: ${hepsi.size} metin, ${eksik.length} eksik`);
+  }
+}

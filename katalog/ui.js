@@ -8,7 +8,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const KAYIT = 'cizim:katalog';
 const oku = () => { try { const j = JSON.parse(localStorage.getItem(KAYIT) || '{}'); return { fav: Array.isArray(j.fav) ? j.fav.filter((x) => H.AILE[x]) : [], son: Array.isArray(j.son) ? j.son.filter((x) => x && H.AILE[x.aile]).slice(0, 12) : [] }; } catch (e) { return { fav: [], son: [] }; } };
 const yaz = (k) => { try { localStorage.setItem(KAYIT, JSON.stringify(k)); } catch (e) { /* */ } };
-const SIMGE = { civata: '🔩', somun: '⬡', pul: '◯', cubuk: '📏', rulman: '⚙️', profil: '🏗️', pnomatik: '💨', tesisat: '🔧' };
+const SIMGE = { civata: '🔩', somun: '⬡', pul: '◯', cubuk: '📏', rulman: '⚙️', profil: '🏗️', pnomatik: '💨', tesisat: '🔧', eleman: '🔗' };
 // Bölümler (katalog/tum.js): yalnız içi dolu olanlar gösterilir (bitmemiş bölüm "var" gibi gösterilmez)
 const BOLUMLER = H.BOLUMLER.map(([k, ad, M]) => [k, ad, M.GRUPLAR]);
 

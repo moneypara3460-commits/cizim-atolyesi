@@ -166,6 +166,12 @@ jobs:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
         run: node tests/e2e/hesap.mjs 2>&1 | tee reports-e2e-hesap.log
         shell: bash -o pipefail {0}
+      - name: E2E — çoklu dil (Türkçe değişmedi, İngilizce ana akış)
+        if: always()
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/.e2e-libs/node_modules/playwright
+        run: node tests/e2e/dil.mjs 2>&1 | tee reports-e2e-dil.log
+        shell: bash -o pipefail {0}
       - name: E2E — Ayakkabı kalıp ve model resmi
         if: always()
         env:
@@ -284,6 +290,7 @@ jobs:
           node tests/e2e/run.mjs
           E2E_UI=yeni node tests/e2e/run.mjs
           node tests/e2e/hesap.mjs
+          node tests/e2e/dil.mjs
           node tests/e2e/ayk-auto.mjs
           node tests/e2e/ayk-kalip.mjs
           node tests/e2e/ayk-3d.mjs

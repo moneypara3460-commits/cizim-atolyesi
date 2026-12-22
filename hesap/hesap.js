@@ -52,7 +52,7 @@ $('airizageri').addEventListener('click', async () => {
   } catch (e) { toast('Geri alınamadı: ' + e.message); }
   b.disabled = false; rizaDurum();
 });
-$('delok').addEventListener('input', (e) => { $('delacc').disabled = e.target.value.trim().toLocaleUpperCase('tr') !== 'SİL'; });
+$('delok').addEventListener('input', (e) => { $('delacc').disabled = !['SİL', 'DELETE'].includes(e.target.value.trim().toLocaleUpperCase('tr')); });
 $('delacc').addEventListener('click', async () => {
   const b = $('delacc'); b.disabled = true; b.textContent = 'Siliniyor…';
   try {

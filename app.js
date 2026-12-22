@@ -46,7 +46,7 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216j';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261222a';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261223a';
 // Motion Link (akıllı saat): mühendislik sonuçları saate titreşim + kısa yazı olarak gider (saat bağlı değilse hiçbir şey olmaz)
 import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
 import { disliUyumu, mekanizmaCarpismaOlayi } from './motion-link/kurallar.js?v=20261219a';
@@ -2753,12 +2753,14 @@ function saveBlob(blob, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+// liste dosyaları (CSV) uygulamanın diliyle yazılır: başlıklar çevrilir, İngilizcede ondalık nokta olur
+const csvDili = (rows) => (window.__dil && window.__dil.dil !== 'tr' ? rows.map((r) => r.map((v) => window.__dil.cevir(String(v)))) : rows);
 const fileBase = () => (projName || 'model').replace(/[^\w\-çğıöşüÇĞİÖŞÜ ]+/g, '_');
 function exportBom() {
   const fmt = (v) => fmtNum(toUnit(v, settings.unit), 2).replace('.', ',');
   const rows = bomRows(parts, fmt);
   rows[0][4] = 'Ölçü (' + settings.unit + ')';
-  saveBlob(new Blob([csvFromRows(rows)], { type: 'text/csv;charset=utf-8' }), fileBase() + '-parca-listesi.csv');
+  saveBlob(new Blob([csvFromRows(csvDili(rows))], { type: 'text/csv;charset=utf-8' }), fileBase() + '-parca-listesi.csv');
   toast('Parça listesi indirildi');
 }
 // serbest şase: çizimi aç, derinlik bağlantıları, uyarılar
@@ -4024,7 +4026,7 @@ function exportCutList(p) {
   const f = (v) => fmtNum(v, 1).replace('.', ',');
   const rows = [['Profil', 'Eleman', 'Adet', 'Boy (mm, uzun kenar)', 'Kesim', 'Toplam (mm)'], ...c.cut.map((g) => [(g.pr || c.pr).name, g.role, g.qty, f(g.len), g.cut, f(g.len * g.qty)]),
     ['', 'Toplam', c.members.length, '', '', f(c.totalLen)], ['', 'Ağırlık (kg, çelik)', '', '', '', f(c.kg)]];
-  saveBlob(new Blob([csvFromRows(rows)], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
+  saveBlob(new Blob([csvFromRows(csvDili(rows))], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
   toast('Kesim listesi indirildi');
 }
 function abkantHtml(p) {
@@ -6811,7 +6813,7 @@ function renderDialog() {
   const names = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
   $('pname').value = projName;
   $('plist').innerHTML = names.length
-    ? names.map((n) => `<div class="pi"><span>${esc(n)}<small>${new Date(all[n].at).toLocaleString('tr-TR')}</small></span>` +
+    ? names.map((n) => `<div class="pi"><span data-dil="yok">${esc(n)}<small>${new Date(all[n].at).toLocaleString('tr-TR')}</small></span>` +
         `<button data-open="${esc(n)}">Aç</button><button class="danger" data-delp="${esc(n)}">Sil</button></div>`).join('')
     : '<div class="small">Henüz kayıtlı proje yok.</div>';
 }
@@ -7586,7 +7588,10 @@ function holeRoom(p) {
 }
 
 let commandUiLanguage = 'tr';
-try { commandUiLanguage = localStorage.getItem('cizim:command-language') === 'en' ? 'en' : 'tr'; } catch (e) { /* varsayılan */ }
+// komut adlarının dili uygulamanın dilini izler; paletteki TR / EN düğmesiyle ayrıca seçilebilir
+const komutDili = () => { let k = null; try { k = localStorage.getItem('cizim:command-language'); } catch (e) { /* */ } return k === 'en' || k === 'tr' ? k : (window.__dil && window.__dil.dil) || 'tr'; };
+commandUiLanguage = komutDili();
+window.addEventListener('cizim:dil', () => { commandUiLanguage = komutDili(); });
 let commandPalette = null;
 let commandPaletteInput = null;
 let commandPaletteResults = null;

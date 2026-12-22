@@ -59,8 +59,9 @@ export async function launch(opt = {}) {
   // Bulut proje yedeği (yedek/oto.js) testlerde kapalı başlar: sahte oturumlu senaryolar gerçek sunucuya yedek / liste
   // isteği atmasın. Yedeği sınayan senaryo { yedek: true } verir ve sunucuyu kendisi taklit eder.
   b.newContext = async (o = {}) => {
-    const { yedek, ...r } = o;
+    const { yedek, dil = 'tr', ...r } = o;   // testler Türkçe koşar; dil: null → sistem dili algılanır
     const c = await nc({ bypassCSP: true, ...r });
+    if (dil) await c.addInitScript((d) => { try { if (!localStorage.getItem('cizim:dil')) localStorage.setItem('cizim:dil', d); } catch (e) { /* */ } }, dil);
     if (!yedek) await c.addInitScript(() => { try { if (!localStorage.getItem('cizim:yedek')) localStorage.setItem('cizim:yedek', '{"oto":false,"teklif":"test"}'); } catch (e) { /* */ } });
     return c;
   };
@@ -69,7 +70,7 @@ export async function launch(opt = {}) {
 
 // yeni bağlam + sayfa; konsol hataları ve sayfa hataları toplanır
 export async function openApp(browser, baseUrl, view = {}) {
-  const ctx = await browser.newContext({ viewport: view.viewport || { width: 1280, height: 860 }, deviceScaleFactor: view.dpr || 1, isMobile: !!view.isMobile, hasTouch: !!view.hasTouch, acceptDownloads: true, yedek: !!view.yedek });
+  const ctx = await browser.newContext({ viewport: view.viewport || { width: 1280, height: 860 }, deviceScaleFactor: view.dpr || 1, isMobile: !!view.isMobile, hasTouch: !!view.hasTouch, acceptDownloads: true, yedek: !!view.yedek, ...(view.dil !== undefined ? { dil: view.dil } : {}), ...(view.locale ? { locale: view.locale } : {}) });
   const libs = process.env.E2E_LIBS;
   const net = { unpkg: 0, local: 0, missing: [] };
   await ctx.route('https://unpkg.com/**', async (route) => {

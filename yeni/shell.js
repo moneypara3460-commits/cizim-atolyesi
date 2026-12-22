@@ -341,7 +341,8 @@ function renderPalette() {
   if (!q) list = DEFAULT.map((t) => CMDS.find((c) => c.title === t)).filter(Boolean);
   else {
     list = CMDS.map((c) => {
-      const t = norm(c.title), k = norm(c.kw + ' ' + c.sub);
+      const D = window.__dil, en = D && D.dil !== 'tr' ? D.cevir : null;
+      const t = norm(en ? en(c.title) : c.title), k = norm((en ? c.title + ' ' + en(c.sub) + ' ' : '') + c.kw + ' ' + c.sub);
       let s = 0;
       if (t.startsWith(q)) s = 4; else if (t.split(/\s+/).some((w) => w.startsWith(q))) s = 3; else if (t.includes(q)) s = 2;
       else if (k.split(/\s+/).some((w) => w.startsWith(q))) s = 1.5; else if (k.includes(q)) s = 1;
@@ -367,7 +368,7 @@ function renderPalette() {
     const idx = i++;
     const tag = c.tag || c.grp;
     return `<button class="ui pal-it" role="option" data-i="${idx}" aria-selected="${idx === 0}"><span class="pal-ic"><svg><use href="#i-${c.icon}"/></svg></span>` +
-      `<span class="pal-t"><b>${highlight(c.title, q)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</span>${tag ? `<span class="pal-tag">${esc(tag)}</span>` : ''}</button>`;
+      `<span class="pal-t"><b>${highlight(window.__dil && window.__dil.dil !== 'tr' ? window.__dil.cevir(c.title) : c.title, q)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</span>${tag ? `<span class="pal-tag">${esc(tag)}</span>` : ''}</button>`;
   }).join('')).join('');
 }
 function movePal(d) {

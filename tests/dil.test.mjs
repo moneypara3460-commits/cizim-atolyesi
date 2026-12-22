@@ -1,0 +1,63 @@
+// Çoklu dil: dil seçimi, çeviri motoru ve sözlük bütünlüğü (node tests/dil.test.mjs)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { motor, dilSec, DILLER } from '../dil/motor.js';
+let n = 0; const t = (ad, f) => { f(); n++; console.log('ok   ' + ad); };
+
+t('dil seçimi: kayıtlı seçim > sistem dili > İngilizce', () => {
+  assert.equal(dilSec({ secim: 'en', diller: ['tr-TR'] }), 'en');
+  assert.equal(dilSec({ secim: 'tr', diller: ['en-US'] }), 'tr');
+  assert.equal(dilSec({ diller: ['tr-TR', 'en-US'] }), 'tr');
+  assert.equal(dilSec({ diller: ['en-GB'] }), 'en');
+  assert.equal(dilSec({ diller: ['ja-JP'] }), 'en', 'desteklenmeyen dil İngilizce açılır');
+  assert.equal(dilSec({ diller: ['pl-PL', 'tr-TR'] }), 'tr', 'ikinci dil destekleniyorsa o');
+  assert.equal(dilSec({ diller: [] }), 'en');
+  assert.equal(dilSec({ secim: 'xx', diller: ['tr'] }), 'tr', 'geçersiz kayıt yok sayılır');
+  assert.equal(dilSec({ diller: ['en-US'], eskiTr: true }), 'tr', 'uygulamayı Türkçe kullanmış kişi Türkçe kalır');
+});
+const c = motor({ 'Kutu': 'Box', 'Silindir': 'Cylinder', 'Kaydedildi: {0}': 'Saved: {0}', '{0} parça': '{0} parts', 'Hata: {0}': 'Error: {0}', 'açık': 'on', 'Perspektif: {0}': 'Perspective: {0}', 'Genişlik': 'Width', '{0} içinde {1}': '{1} in {0}' });
+t('motor: tam metin, simge, sayı, birim, değişken, birleşik parça', () => {
+  assert.equal(c('Kutu'), 'Box');
+  assert.equal(c('  Kutu\n'), '  Box\n', 'boşluklar korunur');
+  assert.equal(c('⬛ Kutu'), '⬛ Box');
+  assert.equal(c('2. Silindir'), '2. Cylinder');
+  assert.equal(c('Genişlik (mm)'), 'Width (mm)');
+  assert.equal(c('Perspektif: açık'), 'Perspective: on');
+  assert.equal(c('3 parça · Kutu'), '3 parts · Box');
+  assert.equal(c('A içinde B'), 'B in A', 'yer tutucuların sırası değişebilir');
+});
+t('motor: bilinmeyen metin, sayı ve kod olduğu gibi kalır', () => {
+  for (const s of ['Bilinmeyen yazı', '12,5', 'G01 X10 Y20 F300', 'M8 × 1.25', '', '→', 'ISO 4762']) assert.equal(c(s), s);
+  assert.equal(c('Kaydedildi: benim özel parçam'), 'Saved: benim özel parçam', 'kullanıcının adı değişmez');
+});
+t('motor: ondalık virgül noktaya döner, koordinat ve kod bozulmaz', () => {
+  const e = motor({ 'Çap: {0}': 'Diameter: {0}', 'Nokta: X,Y (ör. @100,50)': 'Point: X,Y (e.g. @100,50)' }, { nokta: true });
+  assert.equal(e('12,85 kg'), '12.85 kg');
+  assert.equal(e('Çap: 12,5'), 'Diameter: 12.5');
+  assert.equal(e('Nokta: X,Y (ör. @100,50)'), 'Point: X,Y (e.g. @100,50)');
+  for (const s of ['@100,50', '1,2,3', '10, 20', 'X10.5']) assert.equal(e(s), s);
+  assert.equal(c('12,85 kg'), '12,85 kg', 'virgüllü dillerde değişmez');
+});
+t('motor: kalıp sözcüğü ortasından bölmez, yarı çevrilmiş cümle üretmez', () => {
+  const e = motor({ '{0} parça{1}': '{0} parts{1}' });
+  assert.equal(e('3 parça'), '3 parts');
+  assert.equal(e('3 parçanın malzemesi seçilmedi'), '3 parçanın malzemesi seçilmedi');
+});
+for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
+  const kaynak = fs.readFileSync(new URL(`../dil/${d}.js`, import.meta.url), 'utf8');
+  const S = (await import(`../dil/${d}.js`)).default;
+  t(`${d} sözlüğü: yer tutucular aynı, boş çeviri ve çift anahtar yok`, () => {
+    const yer = (s) => [...new Set(s.replace(/!\}/g, '}').match(/\{\d+\}/g) || [])].sort().join();
+    for (const [k, v] of Object.entries(S)) { assert.ok(v.trim(), 'boş: ' + k); assert.equal(yer(v), yer(k), k); }
+    assert.equal((kaynak.match(/^ {2}"/gm) || []).length, Object.keys(S).length, 'aynı anahtar iki kez yazılmış');
+  });
+  t(`${d} sözlüğü: çeviride Türkçe harf kalmamış`, () => {
+    const izin = /"[^"]*(?:"|$)|Çizim Atölyesi|Türkiye|Yılmaz Redüktör|yedek|Würth/g;
+    const kalan = Object.entries(S).filter(([, v]) => /[ğışĞİŞçöüÇÖÜ]/.test(v.replace(izin, '')));
+    assert.deepEqual(kalan, []);
+  });
+  t(`${d} sözlüğü: ölçü standartları ve kodlar korunmuş`, () => {
+    for (const [k, v] of Object.entries(S)) for (const x of k.match(/\b(?:ISO|DIN|EN) \d+(?:-\d+)?/g) || []) assert.ok(v.includes(x), `${x} kayıp: ${k}`);
+  });
+}
+console.log(`dil: ${n} test geçti`);
