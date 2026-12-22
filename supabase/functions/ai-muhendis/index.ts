@@ -46,10 +46,7 @@ Deno.serve(async (req) => {
   const sayi = (v: string | undefined, d: number) => (v && Number.isFinite(+v) && +v > 0 ? +v : d);
   const denemeSoru = sayi(Deno.env.get('AI_DENEME_GUNLUK_SORU'), 10), ucretliSoru = sayi(Deno.env.get('AI_UCRETLI_GUNLUK_SORU'), 40);
   const yonetici = (Deno.env.get('AI_YONETICI_UID') || '').split(',').map((x) => x.trim()).filter(Boolean).includes(uid);
-  const yeniSoru = soruBaslangici(mesajlar) === mesajlar.length - 1;
-  // cevap üretilemezse kullanıcının günlük soru hakkı geri verilir (başarısız istek haktan düşmez)
-  const hakIade = async () => { if (!yeniSoru) return; const { error } = await admin.rpc('ai_muhendis_iade', { p_uid: uid }); if (error) console.error('iade', error.message); };
-  const { data: hak, error: he } = await admin.rpc('ai_muhendis_hak', { p_uid: uid, p_yeni_soru: yeniSoru, p_deneme_soru: denemeSoru, p_ucretli_soru: ucretliSoru, p_sinirsiz: yonetici });
+  const { data: hak, error: he } = await admin.rpc('ai_muhendis_hak', { p_uid: uid, p_yeni_soru: soruBaslangici(mesajlar) === mesajlar.length - 1, p_deneme_soru: denemeSoru, p_ucretli_soru: ucretliSoru, p_sinirsiz: yonetici });
   if (he) { console.error(he); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
   if (!hak?.izin) {
     if (hak?.durum === 'kapali') return json(403, { error: 'AI Mühendis ücretli paketlerde ve deneme süresinde kullanılabilir. Deneme süren sona erdi; uygulamanın diğer bölümleri çalışmaya devam ediyor.', kod: 'ucretli' });
@@ -58,14 +55,13 @@ Deno.serve(async (req) => {
   }
 
   const { data: allowed, error: le } = await admin.rpc('ai_take_user', { p_uid: uid, p_kind: 'muhendis', p_paid_limit: 400, p_trial_limit: 400, p_new_limit: 40, p_global: 6000 });
-  if (le) { console.error(le); await hakIade(); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
-  if (!allowed) { await hakIade(); return json(429, { error: 'Bugünkü AI Mühendis kullanım sınırına ulaşıldı, yarın tekrar dene.' }); }
+  if (le) { console.error(le); return json(500, { error: 'Sınır kontrolü yapılamadı' }); }
+  if (!allowed) return json(429, { error: 'Bugünkü AI Mühendis kullanım sınırına ulaşıldı, yarın tekrar dene.' });
 
   // günlük dolar bütçesi (kişi ve herkes): kredi bir kişinin ya da bir günün yüzünden bitmesin. Yer kilitle ayrılır:
   // aynı anda gelen istekler kontrolü birlikte geçip bütçeyi aşamaz (uçuştakiler sayılır)
   const butce = await butceAyir(admin, uid, 'muhendis', !!hak.sinirsiz);
   if (butce.red) {
-    await hakIade();
     if (butce.red.status === 429) return json(429, { error: 'Bugünkü AI Mühendis kullanım hakkın doldu, yarın tekrar dene.' });
     if (butce.red.status === 503) return json(503, { error: 'Yapay zekâ bugün yoğunluk nedeniyle dinlenmede; yarın tekrar dene.' });
     return json(butce.red.status, butce.red.body);
@@ -86,7 +82,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ model, max_tokens: 4000, system, tools: araclarFor(bolum), messages }),
         signal: AbortSignal.timeout(140_000),
       });
-    } catch (e) { console.error('ag', String(e).slice(0, 120)); await butceBirak(admin, butce.id); await hakIade(); return json(504, { error: 'Yapay zekâ çok uzun sürdü ya da ulaşılamadı. Tekrar dene.' }); }
+    } catch (e) { console.error('ag', String(e).slice(0, 120)); await butceBirak(admin, butce.id); return json(504, { error: 'Yapay zekâ çok uzun sürdü ya da ulaşılamadı. Tekrar dene.' }); }
     out = await r.json().catch(() => ({}));
     kullanilan = model;
     if (r.status === 404 || out?.error?.type === 'not_found_error') { console.error('model yok', model); continue; }
@@ -95,7 +91,6 @@ Deno.serve(async (req) => {
   if (!r || !r.ok) {
     console.error('anthropic', r?.status, out?.error?.type, String(out?.error?.message || '').slice(0, 200));
     await aiSonrasi(admin, uid, 'muhendis', kullanilan, false, out, butce.id);   // ayrılan yer bırakılır; bakiye bittiyse olay
-    await hakIade();
     return json(502, { error: aiHataMesaji(r?.status || 502, out) });
   }
   await aiSonrasi(admin, uid, 'muhendis', kullanilan, true, out, butce.id, seviye);   // ayrılan satır gerçek maliyetle güncellenir
@@ -103,6 +98,6 @@ Deno.serve(async (req) => {
   // araç sonucundan sonra boş yanıt: yapay zekâ söyleyeceğini önceki turda söyledi (ör. son araç "parçayı göster" düğmesiydi); hata değil
   const sonMesaj = mesajlar[mesajlar.length - 1];
   const aracSonrasi = !!sonMesaj && sonMesaj.role === 'user' && Array.isArray(sonMesaj.content) && sonMesaj.content.some((b: { type?: string }) => b && b.type === 'tool_result');
-  if (!icerik.length && !aracSonrasi) { await hakIade(); return json(502, { error: 'Yapay zekâ boş yanıt verdi. Tekrar dene.' }); }
+  if (!icerik.length && !aracSonrasi) return json(502, { error: 'Yapay zekâ boş yanıt verdi. Tekrar dene.' });
   return json(200, { ok: true, icerik, bitis: String(out.stop_reason || '') });
 });

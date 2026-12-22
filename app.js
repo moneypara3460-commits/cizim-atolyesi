@@ -46,7 +46,7 @@ import * as DTR from './disliler.js?v=20261203a';
 import * as BORU from './boru.js?v=20261204a';
 import { gearOutline, gearDims, centerDistance, COUPLINGS, couplingK, couplingValid, propagate as mechPropagate, rpmToDegPerSec } from './mech.js?v=20261203a';
 import { Mesh as CMesh, interference as cInterference, holeAxis as cHoleAxis, analyzeModel as mfgAnalyze } from './mfgcheck.js?v=20261216j';
-import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261219m';
+import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20261222a';
 // Motion Link (akıllı saat): mühendislik sonuçları saate titreşim + kısa yazı olarak gider (saat bağlı değilse hiçbir şey olmaz)
 import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
 import { disliUyumu, mekanizmaCarpismaOlayi } from './motion-link/kurallar.js?v=20261219a';

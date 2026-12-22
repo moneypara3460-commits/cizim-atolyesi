@@ -217,6 +217,8 @@ export function openMuhendis(api) {
     if (otomatik || S.bekleyen === metin) { S.bekleyen = null; bekleyenYaz(); }
     const icerik = ekBloklari(S.ekler), video = S.ekler.some((e) => e.tur === 'video');
     // önceki öneri kartlarında kullanıcının verdiği karar yapay zekâya not olarak gider
+    // hazır komple makine istenince yapay zekâ kütüphanede olduğunu bilsin (yoksa kutulardan çizmeye kalkıyordu)
+    if (api.hazirElemanEkle && /makin[ea]|konvey|ekstr[üu]der|flow/i.test(metin) && /ekle|getir|bul|koy|yükle|aç|hazır/i.test(metin)) S.bildirim.push('[Bilgi: uygulamada komple hazır makineler var. hazir_eleman_katalog ile makine adını ara; "makine" türündeki kaydı hazir_eleman_oner ile öner (olcu = kayıttaki anahtar, konum verme: modelin yanına eklenir). Makineyi parçalardan çizme.]');
     const not = S.bildirim.splice(0).join(' ');
     if (not) icerik.push({ type: 'text', text: not });
     icerik.push({ type: 'text', text: metin || (S.ekler.some((e) => e.tur === 'pdf') ? 'Bu PDF\'e bak.' : video ? 'Bu videoya bak.' : 'Bu fotoğrafa bak.') });
