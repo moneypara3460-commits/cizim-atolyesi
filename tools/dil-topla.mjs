@@ -18,6 +18,10 @@ export const BOLUMLER = {
     'hesap/index.html', 'hesap/hesap.js', 'hesap/guard.js', 'hesap/billing.js', 'hesap/plans.js', 'hesap/session.js', 'hesap/access.js', 'hesap/yetki.js', 'yedek/ui.js', 'yedek/yedek.js', 'yedek/cekirdek.js', 'yedek/oto.js',
     'muhendis/ui.js', 'muhendis/ekler.js', 'muhendis/sohbet.js', 'muhendis/cevrimdisi.js', 'ai-hata.js', 'ai-onay.js', 'mobil/kopru.js', 'command-system/core.mjs', 'kb/ui.js', 'degisken.js', 'kisit.js',
     'cad2d.js', 'cad2d-geom.js', 'cad2d-keys.js', 'weight-ui.js', 'weight.js', 'elemanlar.js', 'photoimport.js', 'katalog/ui.js', 'katalog/tum.js', 'katalog/ara.js', 'katalog/hirdavat.js', 'katalog/eleman.js', 'katalog/profil.js', 'katalog/rulman.js', 'katalog/tesisat.js', 'katalog/pnomatik.js'],
+  // 2. aşama, 1. paket: makinenin Analiz ve Üretim sekmeleri
+  uretim: ['cam-ui.js', 'cam.js', 'cam5-ui.js', 'cam5.js', 'cam5-run.js', 'coll5.js', 'kin.js', 'post5.js', 'gcheck.js', 'guvenli5.js', 'lathe-ui.js', 'lathe.js', 'fem-ui.js', 'fem-run.js', 'fea.js', 'fea2.js', 'sim-ui.js',
+    'kalip-ui.js', 'kalip.js', 'kalip-csg.js', 'mfg-ui.js', 'mfgcheck.js', 'ustagozu.js', 'weld-ui.js', 'welds.js', 'cost-ui.js', 'cost.js', 'assembly-ui.js', 'assembly.js', 'kitapcik.js', 'pokayoke.js', 'isemri.js', 'cutopt-ui.js', 'cutopt.js',
+    'occt-ui.js', 'occt.js', 'occt-ops.js', 'dwg.js', 'sase-ui.js', 'sase.js', 'sac.js', 'sac-delik.js', 'abkant.js', 'boru.js', 'disli-hesap.js', 'disliler.js', 'mech.js', 'part2d.js', 'gozkontrol.js', 'ornek-paketleme.js', 'export3d.js', 'teknik.js'],
 };
 const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
 const HARF = /\p{L}{2,}/u;
@@ -71,7 +75,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     if (sec && b !== sec) continue;
     // Her metin çeviri motorundan geçirilir (değişken yerine örnek sayı): motor çeviremiyorsa ekranda Türkçe kalır
     const cevir = motor(EN), hepsi = new Map(); for (const f of ds) if (fs.existsSync(path.join(KOK, f))) for (const x of topla(f)) if (!hepsi.has(x)) hepsi.set(x, f);
-    const eksik = [...hepsi].filter(([x]) => { const o = x.replace(/\{\d+\}/g, '7'); return cevir(o) === o && !(anahtar(x) in EN); }).map(([x, f]) => [anahtar(x), f, x]);
+    const eksik = [...hepsi].filter(([x]) => { const o = x.replace(/\{\d+\}/g, '7'); if (anahtar(x) in EN || x in EN) return false; const y = cevir(o); return y === o || /[ğışĞİŞçöüÇÖÜ]/.test(y.replace(/Çizim Atölyesi/g, '')); }).map(([x, f]) => [anahtar(x), f, x]);
     if (sec) console.log(JSON.stringify(eksik)); else console.log(`${b}: ${hepsi.size} metin, ${eksik.length} eksik`);
   }
 }

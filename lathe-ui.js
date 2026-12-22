@@ -304,7 +304,7 @@ export function createLatheUI(api) {
     if (S.code) {
       const er = hasErr(), COL = ['transparent', 'rgba(234,179,8,.18)', 'rgba(239,68,68,.28)'], show = S.codeAll ? lines.length : Math.min(70, lines.length);
       if (er) h += `<div style="flex:1 0 100%;background:#3b0d0d;border-radius:10px;padding:8px 10px;font-size:13.5px">⛔ Hata var: G-kodu indirme kapalı. Aşağıdaki metin yalnız önizlemedir, üretimde kullanma.</div>`;
-      h += `<pre id="lz-code" style="flex:1 0 100%;max-height:${S.codeAll ? 520 : 240}px;overflow:auto;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:8px;font-size:11.5px;line-height:1.35;margin:0">${lines.slice(0, show).map((l, i) => (lv[i] ? `<span style="background:${COL[lv[i]]}">${esc(l)}</span>` : esc(l))).join('\n')}${!S.codeAll && lines.length > 70 ? '\n… (' + (lines.length - 70) + ' satır daha)' : ''}</pre>`;
+      h += `<pre id="lz-code" data-dil="yok" style="flex:1 0 100%;max-height:${S.codeAll ? 520 : 240}px;overflow:auto;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:8px;font-size:11.5px;line-height:1.35;margin:0">${lines.slice(0, show).map((l, i) => (lv[i] ? `<span style="background:${COL[lv[i]]}">${esc(l)}</span>` : esc(l))).join('\n')}${!S.codeAll && lines.length > 70 ? '\n… (' + (lines.length - 70) + ' satır daha)' : ''}</pre>`;
       h += btn(S.codeAll ? 'Kısalt' : 'Tamamını göster (' + lines.length + ' satır)', 'lz-call', false, 'flex:1 1 45%') + btn((job.lineNumbers ? '☑' : '☐') + ' Satır numarası (N)', 'lz-ln', !!job.lineNumbers, 'flex:1 1 45%');
       if (job.valuable) {
         h += '<div class="lbl h">Kesim öncesi kontrol (değerli parça)</div>';

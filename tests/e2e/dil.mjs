@@ -96,6 +96,22 @@ await R.test('İngilizce telefon ekranı (360 px): sekmelerde taşma yok, temel 
   await kapat(a);
 });
 
+await R.test('İngilizce Analiz ve Üretim: hesaplar çalışır, Türkçe kalmaz, taşma yok, G-kodu önizlemesi dosyayla aynı', async () => {
+  const a = await ac({ dil: 'en' }), p = a.page;
+  await p.evaluate(() => { document.querySelector('[data-act="add-box"]').click(); }); await p.waitForTimeout(500);
+  const bak = async (yer) => {
+    const kal = await p.evaluate(() => { const o = [], w = document.createTreeWalker(document.getElementById('tabbody'), 4); for (let n; (n = w.nextNode());) if (!n.parentElement.closest('[data-dil="yok"],style') && /[ğışİ]/.test(n.data)) o.push(n.data.trim()); return o; });
+    expect(!kal.length, yer + ' Türkçe: ' + kal[0]); const s = await tasma(p); expect(!s.length, yer + ' taşma: ' + s[0]);
+  };
+  const bas = async (yazi, sart) => { await p.evaluate((x) => [...document.querySelectorAll('#tabbody button')].find((b) => b.textContent.includes(x)).click(), yazi); await p.waitForFunction((r) => new RegExp(r).test(document.getElementById('tabbody').innerText), sart, { timeout: 90000 }); };
+  for (const k of ['cost', 'mfg', 'weld', 'kalip', 'asm', 'sim', 'fem', 'cam', 'occt']) { await sekme(p, k); await p.waitForTimeout(400); await bak(k); }
+  await sekme(p, 'mfg'); await bas('ANALYZE MANUFACTURING', 'Checks made'); await bak('üretilebilirlik sonucu');
+  await sekme(p, 'cam'); await bas('CALCULATE TOOLPATHS', 'Estimated machining time'); await bak('takım yolu sonucu');
+  const kod = await p.evaluate(() => { const x = document.querySelector('#tabbody pre'); return x ? x.textContent : ''; });
+  expect(/G21|G90|G54/.test(kod) && /CIZIM ATOLYESI CAM/.test(kod), 'G-kodu önizlemesi değişmiş: ' + kod.slice(0, 120));
+  await kapat(a);
+});
+
 await R.test('İngilizce: G-kodu, DXF ve proje verisi değişmez', async () => {
   const al = async (dil) => {
     const a = await ac({ dil }), p = a.page;
