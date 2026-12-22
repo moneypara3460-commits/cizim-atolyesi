@@ -170,12 +170,14 @@ await T('Saati seç ve bağlan: firmware servisi istenmez, batarya okunur, göst
 await T('Titreşim ve mesaj: saate doğrulanmış baytlar gider', async ({ page }) => {
   await baglan(page);
   await page.locator('[data-ml="titret"]').click();
-  await page.waitForFunction(() => window.__bt.yazilan.length === 1);
+  // titreşimden 2,5 sn sonra durdurma paketi (12 0B 00) da gider: yavaş makinede araya girebilir, sayım dışı tutulur
+  const DUR = 'CD000612010B000100';
+  await page.waitForFunction(() => window.__bt.yazilan.length >= 1);
   await page.locator('#ml-metin').fill('Merhaba');
   expect(/MERHABA/.test(await page.locator('#ml-onizleme').innerText()), 'önizleme büyük harf göstermeli');
   await page.locator('[data-ml="mesaj"]').click();
-  await page.waitForFunction(() => window.__bt.yazilan.length === 2);
-  const y = (await yazilan(page)).map(HEX);
+  await page.waitForFunction(() => window.__bt.yazilan.some((b) => b[5] === 0x12));
+  const y = (await yazilan(page)).map(HEX).filter((h) => h !== DUR);
   expect(y[0] === 'CD000612010B000101', 'titreşim baytları: ' + y[0]);
   expect(y[1] === 'CD000F120112000A0800004D455248414241', 'MERHABA baytları: ' + y[1]);
 });
