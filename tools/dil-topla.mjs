@@ -21,7 +21,7 @@ export const BOLUMLER = {
 };
 const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
 const HARF = /\p{L}{2,}/u;
-const duz = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const duz = (s) => s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const sirala = (s) => { let n = 0; const m = new Map(); return s.replace(/\{(\d+)\}/g, (_, k) => { if (!m.has(k)) m.set(k, n++); return '{' + m.get(k) + '}'; }); };
 // baştaki / sondaki simge, sayı ve değişken çevrilmez: motor da aynı kabuğu soyar
 export const KABUK = /^((?:[^\p{L}\p{N}{]|\p{N}+(?![\p{N}\p{L}])|\{\d+\}(?=[^\p{L}{]*$))*)([\s\S]*?)([^\p{L}}\p{N})%.!?…:]*)$/u;
