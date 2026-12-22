@@ -6,8 +6,12 @@ import { tesisatCoz, tesisatOlcuYazili } from './tesisat.js?v=20261216j';
 
 export const katla = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9.×x ]+/g, ' ');
 
+// İngilizce ürün adları da aranır ("m8 socket screw 30", "bearing 6204"); Türkçe aramayı değiştirmez
+const ING = [[/\bsocket head( cap)?( screws?)?\b|\bsocket screws?\b|\bhex socket\b/g, 'alyan vida'], [/\bcountersunk\b/g, 'havsa'], [/\bbutton head\b/g, 'bombe'], [/\bset screws?\b|\bgrub screws?\b/g, 'setskur'], [/\bthreaded rods?\b|\bstuds?\b/g, 'saplama'], [/\bhex(agon)?( head)? (bolt|screw)s?\b/g, 'altigen civata'], [/\bbolts?\b/g, 'civata'], [/\bscrews?\b/g, 'vida'],
+  [/\b(lock ?nuts?|nylon nuts?|nyloc)\b/g, 'fiberli somun'], [/\b(jam|thin) nuts?\b/g, 'kontra somun'], [/\bnuts?\b/g, 'somun'], [/\bspring washers?\b/g, 'yayli pul'], [/\b(large|wide|fender) washers?\b/g, 'genis pul'], [/\bwashers?\b/g, 'pul'], [/\bbearings?\b/g, 'rulman'], [/\b(hollow section|box section|square tube|rectangular tube)s?\b/g, 'kutu'], [/\bangles?\b/g, 'kosebent'], [/\bbeams?\b/g, 'kiris'],
+  [/\b(retaining|snap) rings?\b/g, 'segman'], [/\bdowel( pins?)?\b/g, 'pim'], [/\b(parallel )?keys?\b/g, 'kama'], [/\bo rings?\b/g, 'oring'], [/\bcylinders?\b/g, 'silindir'], [/\belbows?\b/g, 'dirsek'], [/\bvalves?\b/g, 'valf'], [/\bpneumatic\b/g, 'pnomatik']];
 export function cozumle(q) {
-  let t = katla(q).replace(/(\d)\s*[x×*]\s*(\d)/g, '$1 x $2');
+  let t = ING.reduce((a, [r, y]) => a.replace(r, y), katla(q)).replace(/(\d)\s*[x×*]\s*(\d)/g, '$1 x $2');
   let olcu = null, boy = null, stdNo = null, rulman = null;
   t = t.replace(/\bh\s?profil/g, ' hea profil ').replace(/\bi\s?profil/g, ' ipe profil ');
   // demir profil: "ipe 200", "IPE200", "hea 160", "he 160 a"

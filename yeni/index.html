@@ -217,6 +217,8 @@
     <button class="ui trow" data-act="projects"><svg><use href="#i-folder"/></svg><span class="tr-t">Projeler<small>Kaydet, aç, yeni proje</small></span></button>
     <button class="ui trow" data-act="yedek-ac"><svg><use href="#i-folder"/></svg><span class="tr-t">Bulut yedeği<small>Projeleri Google hesabına yedekle</small></span></button>
     <button class="ui trow" data-act="stl"><svg><use href="#i-download"/></svg><span class="tr-t">STL indir<small>3B yazıcı için</small></span></button>
+    <h3 class="m-h">AYARLAR</h3>
+    <button class="ui trow" data-dil-ac><svg><use href="#i-wave"/></svg><span class="tr-t">Dil / Language<small data-dil="yok" data-dil-ad>Türkçe</small></span></button>
     <h3 class="m-h">KONTROL</h3>
     <button class="ui trow" data-act="mic"><svg><use href="#i-mic"/></svg><span class="tr-t">Sesli komut</span></button>
     <h3 class="m-h">YARDIM</h3>
@@ -252,9 +254,10 @@
   </div>
 </div>
 
+<script type="module" src="../dil/dil.js?v=20261223a"></script>
 <script type="module" src="../hesap/guard.js?b=makine&v=20261210b"></script>
-<script type="module" src="./shell.js?v=20261218a"></script>
-<script type="module" src="../app.js?v=20261222a"></script>
+<script type="module" src="./shell.js?v=20261223a"></script>
+<script type="module" src="../app.js?v=20261223a"></script>
 <script type="module" src="../hand/ui.js?v=20261204a"></script>
 <script type="module" src="../motion-link/ui.js?v=20261222a"></script>
 <script type="module" src="../yedek/oto.js?v=20261222a"></script>
