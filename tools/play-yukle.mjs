@@ -29,7 +29,15 @@ async function main() {
     releases: [{ name: process.env.SURUM_ADI || String(paket.versionCode), versionCodes: [String(paket.versionCode)], status: 'completed', inAppUpdatePriority: oncelik,
       releaseNotes: [{ language: 'tr-TR', text: not }] }],
   });
-  await istek(anahtar, 'POST', `${API}/edits/${edit.id}:commit`);
+  // Google'ın varsayılanı (CANCEL_IN_REVIEW_AND_SUBMIT) süren incelemeyi İPTAL edip baştan gönderir. Dahili test yüklemesi
+  // kapalı testin incelemesini bozmasın: inceleme sürüyorsa bu sürüm yüklenmeden durulur (iş kırmızı olmaz, uyarı yazılır).
+  try { await istek(anahtar, 'POST', `${API}/edits/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`); }
+  catch (e) {
+    if (!/changes in review/i.test(e.message)) throw e;
+    await istek(anahtar, 'DELETE', `${API}/edits/${edit.id}`).catch(() => {});
+    console.log("::warning::Google incelemesi sürüyor: sürüm " + paket.versionCode + " Play'e gönderilmedi. İnceleme bitince Android işini yeniden çalıştır.");
+    return;
+  }
   console.log(`tamam: sürüm ${paket.versionCode} → ${kanal} kanalı`);
 }
 
