@@ -158,6 +158,10 @@ ${kayitlar}
   //  - Yerel kitaplık simgeleri: SYMBOL_TABLE. Kendi C/C++ kodumuz yok; hazır kitaplıkların (OpenCV, ONNX, ARCore) kalan simgeleri eklenir.
   if (!/minifyEnabled false/.test(g)) throw new Error('build.gradle: minifyEnabled satırı yok');
   g = g.replace('minifyEnabled false', "minifyEnabled true\n            ndk { debugSymbolLevel 'SYMBOL_TABLE' }");
+  // NDK (simge çıkarma aracı): Gradle eklentisinin varsayılan sürümü kurulu değilse makinedeki en yeni sürüm kullanılır
+  const ndk = process.env.ANDROID_HOME && path.join(process.env.ANDROID_HOME, 'ndk');
+  const surumler = ndk && fs.existsSync(ndk) ? fs.readdirSync(ndk).filter((x) => /^\d+\.\d+\.\d+$/.test(x)).sort((x, y) => x.localeCompare(y, 'en', { numeric: true })) : [];
+  if (surumler.length) g = g.replace(/^android\s*\{/m, (m) => m + `\n    ndkVersion "${surumler.at(-1)}"`);
   fs.writeFileSync(gradle, g);
   fs.copyFileSync(path.join(MOBIL, 'proguard-kurallari.pro'), path.join(AND, 'app/proguard-rules.pro'));
 
