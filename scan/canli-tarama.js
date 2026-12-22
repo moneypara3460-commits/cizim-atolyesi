@@ -2,7 +2,7 @@
 // TSDF hacminde kaynaşır (yerel ekran: mobil/yerel/ArTaramaActivity.java). Bitince üçgen ağ (PLY, mm) mevcut
 // tarama penceresinde açılır: ölçekleme, ölçüm kontrolü, ilkel/serbest yüzey uydurma, OCCT aynen çalışır.
 // Web sitesinde ARCore yoktur: kullanıcıya bunu açıkça söyler, dosyadan içe aktarmayı önerir.
-import { openScanImport, openScanFile } from './scan-ui.js?v=20261217d';
+import { openScanImport, openScanFile } from './scan-ui.js?v=20261222a';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

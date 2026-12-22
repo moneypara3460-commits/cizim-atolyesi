@@ -62,6 +62,7 @@ for (const file of ['yeni/index.html', 'klasik.html']) {
       await page.evaluate(() => document.querySelector('[data-act="guide"]').click());
       await page.waitForSelector('[data-ex="kutu"]', { state: 'attached' });
       await page.evaluate(() => document.querySelector('[data-ex="kutu"]').click());
+      await page.evaluate(() => { const b = document.querySelector('[data-os="ac"]'); if (b) b.click(); });
       await bekle(page, () => { try { return JSON.parse(JSON.parse(localStorage.getItem('cizim:auto')).snap).parts.length >= 2; } catch (e) { return false; } });
       await page.evaluate((P) => {
         const a = JSON.parse(localStorage.getItem('cizim:auto')), s = JSON.parse(a.snap);

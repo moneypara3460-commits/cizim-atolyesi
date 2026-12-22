@@ -36,6 +36,7 @@ function world() {
   const env = {
     pickAt: (x, y) => { const id = W.hitAt.get(x + ',' + y); return id ? { part: W.parts.find((p) => p.id === id) } : null; },
     renderPanel: () => W.calls.push('panel'), refreshOverlays: () => W.calls.push('ovl'),
+    kurulumTamam: () => {}, delikYer: null, delikYerTap: () => W.calls.push('delik'),
     measureTap: () => W.calls.push('measure'), faceTap: () => W.calls.push('face'), edgeTap: () => W.calls.push('edge'),
     mateTap: () => W.calls.push('mate'), linkTap: () => W.calls.push('link'), simTap: () => W.calls.push('sim'), asmTap: () => W.calls.push('asm'), femTap: () => W.calls.push('fem'),
     endDrag: () => {}, cur: () => W.parts.find((p) => p.id === W.sel) || W.parts[0],

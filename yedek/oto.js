@@ -12,7 +12,7 @@ let Y = null, C = null, kapali = false, sonDeneme = 0, teklifBekliyor = false;
 const durum = () => { try { return JSON.parse(localStorage.getItem('cizim:yedek')) || {}; } catch (e) { return {}; } };
 const oturumVar = () => { try { const s = JSON.parse(localStorage.getItem('cizim:oturum')); return !!(s && s.refresh_token); } catch (e) { return false; } };
 async function yukle() {
-  if (!Y) { [Y, C] = await Promise.all([import('./yedek.js?v=20261210b'), import('./cekirdek.js?v=20261210b')]); }
+  if (!Y) { [Y, C] = await Promise.all([import('./yedek.js?v=20261222a'), import('./cekirdek.js?v=20261210b')]); }
   return Y;
 }
 const pencere = (o) => import('./ui.js?v=20261210b').then((m) => m.openYedek(o));

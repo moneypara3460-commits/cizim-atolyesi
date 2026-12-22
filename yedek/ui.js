@@ -1,6 +1,6 @@
 // Bulut proje yedeği penceresi: durum, otomatik yedek anahtarı, "Şimdi yedekle", hesaptaki yedekler ve geri yükleme.
 // Bütün bölümlerde (makine, tekstil, ayakkabı) ve Hesabım sayfasında aynı pencere açılır.
-import * as Y from './yedek.js?v=20261210b';
+import * as Y from './yedek.js?v=20261222a';
 import * as C from './cekirdek.js?v=20261210b';
 
 const HESAP = new URL('../hesap/', import.meta.url).href;

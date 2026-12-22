@@ -50,7 +50,7 @@ import { openMuhendis, baglamIzni as muhBaglamIzni } from './muhendis/ui.js?v=20
 // Motion Link (akıllı saat): mühendislik sonuçları saate titreşim + kısa yazı olarak gider (saat bağlı değilse hiçbir şey olmaz)
 import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
 import { disliUyumu, mekanizmaCarpismaOlayi } from './motion-link/kurallar.js?v=20261219a';
-import { aracKatmani } from './muhendis/araclar.js?v=20261211f';
+import { aracKatmani } from './muhendis/araclar.js?v=20261222a';
 import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
@@ -72,7 +72,8 @@ import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
 import { createFemUI } from './fem-ui.js?v=20261204a';
-import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261217d';
+import * as KAYIT from './kayit-depo.js?v=20261222a';
+import { openScanImport, openPhotoModel } from './scan/scan-ui.js?v=20261222a';
 import { openCanliTarama } from './scan/canli-tarama.js?v=20261217d';
 import { openParcaTarama, openMalzemeAnalizi } from './scan/parca-tarama.js?v=20261217d';
 import { openLumenTarama } from './scan/lumen-tarama.js?v=20261217d';
@@ -183,7 +184,7 @@ function restore(s) {
   if (!Array.isArray(parts)) parts = [];
   if (!parts.find((p) => p.id === sel)) sel = parts.length ? parts[0].id : 0;
 }
-const commit = () => { if (muhOnizleme) { muhOnizlemeKapat(); toast('Önizleme kapatıldı'); } hist.push(snapshot()); };
+const commit = (sirali) => { if (!sirali) kurulumTamam(); if (muhOnizleme) { muhOnizlemeKapat(); toast('Önizleme kapatıldı'); } hist.push(snapshot()); };
 
 /* ================= 3D sahne ================= */
 const view = $('view');
@@ -730,7 +731,7 @@ function golgeCiz(geo) {
 let golgeHazir = false;
 // her karede: görünürlük (model gizliyse, kesit açıksa, kamera zeminin altındaysa yansıma yok)
 function zeminGuncelle() {
-  const v = !!(zemin && modelMesh && modelGroup.visible && !section.on);
+  const v = !!(zemin && modelMesh && modelGroup.visible && !section.on && !surukOnz);
   const sun = settings.gorunum === 'sunum';
   zeminGrp.visible = v;
   if (!v) return;
@@ -755,6 +756,7 @@ function sunumUygula() {
   edgeMat.uniforms.uColor.value.set(acik ? 0x1f2933 : 0xf1f5f9); edgeMat.uniforms.uAlpha.value = on ? 0.5 : acik ? 0.8 : 0.92;
   gridMesh.visible = !on && settings.izgara === true; gridMat.uniforms.uAcik.value = acik ? 1 : 0; golgeZemin.visible = on;
   selLineMat.color.set(acik ? 0x2563eb : 0xfacc15); selLineMat.depthTest = on; selLineMat.opacity = on ? 0.7 : acik ? 0.9 : 0.95; selLineMat.needsUpdate = true;
+  selAgMat.color.copy(selLineMat.color);
   selMat.color.set(acik ? 0x2563eb : 0xfacc15); selMat.opacity = on ? 0.07 : acik ? 0.14 : 0.12;
   document.body.classList.toggle('sunum', on);
   // malzemeler atılmaz: iki görünüşün anahtarları ayrı ('s|…'), geri dönüşte gölgelendiriciler yeniden derlenmez
@@ -801,7 +803,7 @@ function setDepthRange() {
   const bb = lastClean && lastClean.boundingBox;
   if (bb && !bb.isEmpty()) {
     const c = bb.getCenter(new THREE.Vector3());
-    const R = bb.getSize(new THREE.Vector3()).length() / 2 + 1;
+    const R = bb.getSize(new THREE.Vector3()).length() / 2 + 1 + (surukOnz ? surukOnz.d.length() : 0);
     const zc = -c.clone().applyMatrix4(camera.matrixWorldInverse).z;
     lo = Math.max(zc - R, camera.near * 0.5);
     hi = Math.max(zc + R, lo + 1);
@@ -963,12 +965,16 @@ const selMat = new THREE.MeshBasicMaterial({
 });
 const pickMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 const selLineMat = new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, opacity: 0.95 });
+// ağ parçaların seçim çerçevesi: gövdenin arkasında kalan kenar çizilmez; çizgi yüzeyin kıl payı önüne alınır
+const selAgMat = new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.6, depthWrite: false });
+selAgMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position.z -= 0.0006 * gl_Position.w;'); };
 const evaluator = new Evaluator();
 evaluator.useGroups = false;
 
 let modelMesh = null;
 const modelGroup = new THREE.Group();
 scene.add(modelGroup);
+let surukOnz = null, surukGizli = null;   // sürükleme önizlemesi (ağır model) — bkz. surukBasla
 let ovl = new THREE.Group();
 scene.add(ovl);
 let lastClean = null;
@@ -1359,7 +1365,7 @@ function applySection() {
   const s = sectionPlane(section.axis, section.pos, section.flip);
   secPlane = new THREE.Plane(new THREE.Vector3(...s.normal), s.constant);
   for (const m of matCache.values()) applySectionTo(m);
-  for (const m of [ghostMat, ghostSelMat, selMat, normalMat, kapakArkaMat, kapakOnMat, ...kapakRenkCache.values()]) applySectionTo(m);
+  for (const m of [ghostMat, ghostSelMat, selMat, selAgMat, normalMat, kapakArkaMat, kapakOnMat, ...kapakRenkCache.values()]) applySectionTo(m);
   normalMat.side = section.on ? THREE.DoubleSide : THREE.FrontSide;
   kapakYerlestir();
 }
@@ -1371,7 +1377,7 @@ function modelRange(axis) {
 
 /* ================= CSG + sahne kurma ================= */
 // modele katılan parçalar: gizli olmayanlar; geri sarılmışsa yalnız ilk rollTo adım
-const modelParts = () => parts.filter((p, i) => !p.hidden && (rollTo == null || i < rollTo));
+const modelParts = () => parts.filter((p, i) => !p.hidden && (rollTo == null || i < rollTo) && !(surukGizli && surukGizli.has(p.id)));
 // Model: parçalar sırayla birleşir / oyulur. Hız için (sonuç aynı):
 // - Birbirinin içine girmeyen parça grupları ayrı "ada" kalır; ekleme yalnız kutusu içine giren adalarla birleşir,
 //   oyma yalnız kutusu içine giren adalardan yapılır (A ∪ B − C = (A − C) ∪ (B − C)). Adalar sonda yan yana konur
@@ -1572,6 +1578,42 @@ function setMsg(text, err) {
 }
 
 let ownedGeos = [];
+/* ---- ağır modelde sürükleme: her parmak hareketinde bütün modeli yeniden kurmak yerine yalnız taşınan parça kaydırılır;
+   model parmak kalkınca bir kez kurulur. Hafif modelde eski canlı kurulum sürer (kesişim anında görünür). ---- */
+const SURUK_MS = 30, SURUK_NOKTA = 240000;
+const surukGrp = new THREE.Group(); scene.add(surukGrp);
+function surukBasla(p) {
+  if (sonKurulumMs < SURUK_MS && !(lastClean && lastClean.attributes.position.count > SURUK_NOKTA)) return;
+  if (section.on || !modelMesh || !modelGroup.visible || rollTo != null || parts.some((q) => q.mates && q.mates.length)) return;
+  const ids = new Set([p.id, ...descendantsOf(parts, p.id).map((q) => q.id)]);
+  const tasinan = lastBrushes.filter((b) => ids.has(b.p.id));
+  if (!tasinan.length) return;
+  const onz = { hepsi: tasinan.length === lastBrushes.length, d: new THREE.Vector3() };
+  if (!onz.hepsi) {
+    for (const b of tasinan) {
+      const m = new THREE.Mesh(b.geo.clone(), b.p.op === 'sub' ? ghostSelMat : matFor(b.p.color, b.p));
+      if (b.p.op === 'sub') m.layers.set(1);
+      surukGrp.add(m);
+    }
+    // eski yerinde ikinci kopya görünmesin: parçalar ayrı gövdeyse geri kalan model bir kez onsuz kurulur
+    const kalan = modelParts().filter((q) => !ids.has(q.id)), ms = sonKurulumMs;
+    if (ms < 600 && kalan.length && kalan[0].op !== 'sub' && tasinan.every((b) => b.p.op !== 'sub')) {
+      surukGizli = ids; rebuild(false); sonKurulumMs = Math.max(ms, sonKurulumMs);
+    }
+    ovl.visible = false;
+  }
+  surukOnz = onz;
+}
+function surukKaydir(p) {
+  surukOnz.d.set(pos(p.x) - drag.x0, pos(p.y) - drag.y0, pos(p.z) - drag.z0);
+  if (surukOnz.hepsi) { modelGroup.position.copy(surukOnz.d); ovl.position.copy(surukOnz.d); } else surukGrp.position.copy(surukOnz.d);
+  _yk.t = -1e9;
+}
+function surukTemizle() {
+  surukOnz = null; surukGizli = null;
+  modelGroup.position.set(0, 0, 0); ovl.position.set(0, 0, 0); ovl.visible = true; surukGrp.position.set(0, 0, 0);
+  surukGrp.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); surukGrp.clear();
+}
 // yazarken canlı yeniden çizim: hafif modelde hemen; ağır modelde (son kurulum uzun sürdüyse) yazma durunca bir kez
 // (her tuşta ağır kurulum telefonu kilitliyordu). Başka her yeniden çizim bekleyen işi iptal eder, sonuç hep en güncel veriyle.
 let sonKurulumMs = 0, canliZaman = null;
@@ -1580,12 +1622,25 @@ function rebuildCanli() {
   clearTimeout(canliZaman);
   canliZaman = setTimeout(() => { canliZaman = null; rebuild(false); }, 250);
 }
+// Art arda gelen işlemler (Geri / İleri, sil, ekle): ağır modelde her dokunuş ayrı kurulum yapıp telefonu kilitliyordu.
+// Dokunuşlar biter bitmez tek kurulum yapılır; modeli okuyan her iş önce kurulumTamam() ile güncel modeli alır.
+let siraliZaman = null, siraliRefit = false;
+function kurulumSirala(refit) {
+  if (sonKurulumMs < 120 && siraliZaman == null) { rebuild(refit); return; }
+  siraliRefit = siraliRefit || !!refit;
+  clearTimeout(siraliZaman);
+  siraliZaman = setTimeout(kurulumTamam, 90);
+}
+function kurulumTamam() { if (siraliZaman != null) { rebuild(siraliRefit); renderPanel(); } }
 function rebuild(refit) {
   clearTimeout(canliZaman); canliZaman = null;
+  clearTimeout(siraliZaman); siraliZaman = null; siraliRefit = false;
+  if (surukOnz) surukTemizle();
   const kurT0 = performance.now();
   try { return rebuild0(refit); } finally { sonKurulumMs = performance.now() - kurT0; }
 }
 function rebuild0(refit) {
+  _yk.t = -1e9;   // model yer değiştirdi: yakın kesme düzlemi eski kutuyla kalırsa modeli keser (içi / beyaz üçgenler görünür)
   const badBefore = mateErr > 1e-2;
   const moved = solveMates();
   if (tab === 'mate' && badBefore !== (mateErr > 1e-2) && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tabbody'))) setTimeout(renderPanel, 0);
@@ -1808,6 +1863,17 @@ function addDimLines(group, box) {
   }
 }
 
+const _secimKenar = new WeakMap();   // geometri → kenar geometrisi (büyük ağda hesap pahalı)
+function secimKenari(p, geo) {
+  let eg = _secimKenar.get(geo);
+  if (eg) return eg;
+  const og = p.type === 'tube' ? place(baseGeo(p), p, partHeight(p)) : geo;
+  eg = new THREE.EdgesGeometry(og, 30);
+  if (og !== geo) og.dispose();
+  _secimKenar.set(geo, eg);
+  geo.addEventListener('dispose', () => eg.dispose());
+  return eg;
+}
 function refreshOverlays() {
   disposeOverlay(ovl);
   labelSprites.length = 0;
@@ -1835,11 +1901,8 @@ function refreshOverlays() {
         ovl.add(hi);
       }
       // sarı çerçeve: CSG sonucu olan boru için ham dış silindiri kullan (temiz kenarlar)
-      const og = p.type === 'tube' ? place(baseGeo(p), p, partHeight(p)) : geo;
-      const eg = new THREE.EdgesGeometry(og, 30);
-      if (og !== geo) og.dispose();
-      const outline = new THREE.LineSegments(eg, selLineMat);
-      outline.userData.own = true;
+      // hazır eleman / ağ: yüzlerce iç kenar gövdenin içinden görünüp karmaşa yapıyordu → yalnız görünen kenarlar; kenarlar saklanır
+      const outline = new THREE.LineSegments(secimKenari(p, geo), p.type === 'mesh' ? selAgMat : selLineMat);
       outline.renderOrder = 500;
       outline.layers.set(1);
       ovl.add(outline);
@@ -2270,6 +2333,7 @@ function renderPanel() {
     if (p.type === 'mesh') body = '<div class="lbl" style="flex:1 0 100%">Tek parça: ölçüleri artık değişmez. Konum ve Döndür sekmeleri çalışır; yeni parça ekleyip birleştirebilir ya da oyabilirsin.</div>';
     hint = (p.type === 'frame' && p.fr === 'serbest' ? 'Kendin çizdiğin şase: çizgiler profilin orta ekseni. Bir düğümde tam boy giden çubuk önce içinden geçen, yoksa dikme, sonra yatay; diğerleri onun yüzüne alınla (çapraz açılı) kesilir, köşede dikme diğerlerini örtecek kadar uzar. Ağırlık çelik (7,85) içindir. ' : p.type === 'frame' ? 'Konstrüksiyon: ölçüler dış ölçüdür. Dikmeler tam boy, kuşaklar dikmelerin arasına alın (düz) kesimle oturur. Ağırlık çelik (7,85) içindir. ' : p.type === 'sheet' ? 'Sac: ölçüler dış ölçüdür (sanal keskin köşeye kadar). Açınım boyu = düz kısımlar + büküm payları, büküm payı = açı × (R + K × kalınlık). K faktörü malzemeye ve kalıba göre değişir (çelik için 0,3–0,5). ' : p.type === 'sweep' ? 'Süpürme: profil, yol boyunca sürülür (boru, dirsek, yay, vida). Yol Tür sekmesinden seçilir; çok noktalı yolda köşeler Köşe yarıçapı ile yuvarlanır. Eğri yarıçapı profilden küçük olamaz. ' : p.type === 'loft' ? 'Loft: alttaki şekilden üstteki şekle geçiş (kare tabandan yuvarlak ağza gibi). Burulma üst şekli döndürür. ' : '') + 'Ölçüler (' + settings.unit + ')' + (p.type === 'box' || p.type === 'cylinder' ? '. Yuvarlama ve pah birlikte kullanılırsa yuvarlama geçerli olur. Eğim: üst yüz, her yönden yükseklik × tan(eğim) kadar daralır (döküm eğimi).' : '');
   }
+  if (tab === 'face' && face && face.kon && face.kon.duz && cp.fmode !== 'kaburga') body = yuzKonumHtml(face.kon, 'yk') + btn('Yüzün ortasına al', 'yk-orta') + body;
   $('tabbody').innerHTML = body;
   $('tabbody').classList.add('grid'); // tüm sekmelerde düğmeler okunur boyutta, satıra en fazla 2 tane
   if (typeof weldGroup !== 'undefined') { weldGroup.visible = tab === 'weld'; if (tab === 'weld') drawWelds(); }
@@ -2298,8 +2362,13 @@ function otoKaydet() {
   saveT = 0;
   if (muhOnizleme) { scheduleSave(); return; }   // AI önizlemesi açıkken önizlenen model kaydedilmez
   if (window.__cizimYedekYukleme) return;   // buluttan geri yükleme sürüyor: geri gelen son çalışmanın üstüne yazılmaz
-  try { localStorage.setItem('cizim:auto', JSON.stringify({ snap: snapshotSave(), projName })); } catch (e) { /* dolu/engelli */ }
+  if (otoYukleniyor) return;   // büyük son çalışma depodan okunuyor: üstüne boş model yazılmaz
+  KAYIT.otoYaz(JSON.stringify({ snap: snapshotSave(), projName }), projName).then((ok) => {
+    if (!ok && !otoUyari) { otoUyari = true; toast('⚠ Otomatik kayıt yapılamadı: telefonda yer yok. Eski projeleri silip Projeler menüsünden kaydet.'); }
+    if (ok) otoUyari = false;
+  });
 }
+let otoYukleniyor = false, otoUyari = false;
 function scheduleSave() {
   clearTimeout(saveT);
   saveT = setTimeout(otoKaydet, 500);
@@ -2403,23 +2472,23 @@ function paramInfoUpdate(p) {
   }
 }
 
-function refreshAll(refit) {
+function refreshAll(refit, sirali) {
   renderPanel();
-  rebuild(!!refit);
+  if (sirali) kurulumSirala(!!refit); else rebuild(!!refit);
   updateToolbar();
   scheduleSave();
 }
 
 /* ================= İşlemler ================= */
 function addPart(type, op, dims) {
-  commit();
+  commit(true);
   rollTo = null;
   const p = newPart(nextId++, type, op, parts[0]);
   if (dims) Object.assign(p, dims);
   if (type === 'frame') p.y = 0;   // iskelet yere otursun
   parts.push(p);
   selOff = null; sel = p.id;
-  refreshAll(type === 'frame');
+  refreshAll(type === 'frame', true);
   return p;
 }
 
@@ -2549,7 +2618,7 @@ function needPart() { if (parts.length) return true; toast('Önce bir parça ekl
 function removeCur() {
   const i = parts.indexOf(cur());
   if (i < 0) return false;
-  commit();
+  commit(true);
   const gone = parts[i];
   parts.splice(i, 1);
   // parçaya bağlı yardımcı parçalar (delik sihirbazının kademe / havşa / uç kesicileri, kabuk boşluğu) onunla gider
@@ -2557,19 +2626,19 @@ function removeCur() {
   for (const q of aux) parts.splice(parts.indexOf(q), 1);
   cleanLinks(parts);
   selOff = null; sel = parts.length ? parts[0].id : 0;
-  refreshAll();
+  refreshAll(false, true);
   return true;
 }
 
 function doUndo() {
   const s = hist.undo(snapshot());
   if (!s) { toast('Geri alınacak bir şey yok'); return false; }
-  restore(s); refreshAll(); return true;
+  restore(s); refreshAll(false, true); return true;
 }
 function doRedo() {
   const s = hist.redo(snapshot());
   if (!s) { toast('İleri alınacak bir şey yok'); return false; }
-  restore(s); refreshAll(); return true;
+  restore(s); refreshAll(false, true); return true;
 }
 
 function exportSTL() {
@@ -3350,7 +3419,7 @@ function saseAyakBilgisi(p) {
 }
 function muhendisAc() {
   openMuhendis({
-    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer, yerler) => hazirCokluEkle(o, yer, yerler),
+    araclar: muhAraclar, parcalar: () => parts, parcaAdi: (p) => partName(p, parts.indexOf(p)), modelIzi: () => muhModelIzi(parts), hazirElemanEkle: (o, yer, yerler) => (o && o.tur === 'makine' ? ornekEkle(o.olcu) : hazirCokluEkle(o, yer, yerler)),
     bolum: 'makine', tuval: renderer.domElement,
     oneriUygula: aiOneriUygula, oneriOnizle: muhOnizle, onizlemeKapat: muhOnizlemeKapat, geriAl: doUndo, toast,
     sekmeAc: (k) => { gotoTab(k); renderPanel(); },
@@ -4156,11 +4225,13 @@ function startDrag(e, hit) {
     plane.set(new THREE.Vector3(0, 1, 0), -hit.point.y);
   }
   const p = hit.part;
+  kurulumTamam();
   drag = { id: p.id, plane, start: hit.point.clone(), x0: pos(p.x), y0: pos(p.y), z0: pos(p.z), started: false, pid: e.pointerId };
 }
 function endDrag() {
   controls.enabled = true;
   drag = null;
+  if (surukOnz) { cancelAnimationFrame(dragRaf); dragRaf = 0; rebuild(false); syncInputs(); scheduleSave(); }   // önizleme bitti: model bir kez kurulur
 }
 
 view.addEventListener('pointerdown', (e) => {
@@ -4191,6 +4262,7 @@ window.addEventListener('pointermove', (e) => {
     commit();
     drag.started = true;
     updateToolbar();
+    { const q = parts.find((x) => x.id === drag.id); if (q) surukBasla(q); }
   }
   const p = parts.find((q) => q.id === drag.id);
   if (!p) return;
@@ -4203,7 +4275,11 @@ window.addEventListener('pointermove', (e) => {
     if (settings.drag === 'wall' || settings.drag === 'up') p.y = snap(drag.y0 + d.y, settings.snap);
   });
   if (!dragRaf) {
-    dragRaf = requestAnimationFrame(() => { dragRaf = 0; rebuild(false); syncInputs(); scheduleSave(); });
+    dragRaf = requestAnimationFrame(() => {
+      dragRaf = 0;
+      if (surukOnz && drag) { const q = parts.find((x) => x.id === drag.id); if (q) surukKaydir(q); syncInputs(); return; }
+      rebuild(false); syncInputs(); scheduleSave();
+    });
   }
 });
 
@@ -4218,6 +4294,8 @@ window.addEventListener('pointerup', onPointerEnd);
 window.addEventListener('pointercancel', onPointerEnd);
 
 function onTap(cx, cy) {
+  kurulumTamam();
+  if (delikYer) { delikYerTap(cx, cy); return; }
   if (measure.on) { measureTap(cx, cy); return; }
   if (tab === 'face') { faceTap(cx, cy); return; }
   if (tab === 'edge') { edgeTap(cx, cy); return; }
@@ -4300,6 +4378,84 @@ function setMeasure(on) {
   if (on) toast('Ölçüm: iki noktaya dokun. Köşelere otomatik yapışır.');
 }
 
+/* ---- deliğin yeri: "Delik" düğmesinden sonra modele dokunulan yüzeye, o yüzeye dik ve boydan boya yerleşir;
+   kenarlardan uzaklık yazılarak tam koordinata alınır ---- */
+let delikYer = null;   // { id, kon: yuzKonumu | null }
+function delikYerAc(p) { delikYer = { id: p.id, kon: null }; delikYerCiz(); }
+function delikYerBitir() { delikYer = null; const el = $('delikyer'); if (el) el.remove(); }
+function delikYerAct(act) { if (act === 'dy-bitti') { delikYerBitir(); renderPanel(); } else if (act === 'dy-orta' && delikYer && delikYer.kon) delikKoy(yuzOrtasi(delikYer.kon), delikYer.kon); }
+function delikYerCiz() {
+  if (!delikYer) return;
+  let el = $('delikyer');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'delikyer';
+    el.style.cssText = 'position:absolute;left:68px;right:68px;top:8px;z-index:6;background:rgba(15,23,42,.95);border:1px solid #f0a43a;border-radius:12px;padding:9px 11px;font-size:13.5px;line-height:1.35;color:#e6ecf5';
+    view.appendChild(el);
+    el.addEventListener('input', (e) => { const i = e.target.dataset.dy; if (i !== undefined && delikYer && delikYer.kon) { const v = e.target.valueAsNumber; if (Number.isFinite(v)) delikKoy(yuzdeNokta(delikYer.kon, +i, fromUnit(v, settings.unit)), delikYer.kon, true); } });
+  }
+  const k = delikYer.kon, bs = 'flex:1;min-height:40px;border:0;border-radius:9px;font:600 13.5px system-ui,sans-serif;';
+  el.innerHTML = k ? '<b style="color:#f0a43a">◎ Delik yerleşti</b> · başka yere dokunursan oraya gider' + yuzKonumHtml(k, 'dy') +
+      '<div style="display:flex;gap:8px;margin-top:8px"><button data-act="dy-orta" style="' + bs + 'background:#273449;color:#e6ecf5">Yüzün ortası</button><button data-act="dy-bitti" style="' + bs + 'background:#f0a43a;color:#1b1304">✓ Tamam</button></div>'
+    : '<b style="color:#f0a43a">◎ Delik nerede olsun?</b><br>Modelde yüzeye dokun. <button data-act="dy-bitti" style="margin-top:6px;width:100%;' + bs + 'background:#273449;color:#e6ecf5">Böyle kalsın</button>';
+}
+function delikYerTap(cx, cy) {
+  if (!parts.some((q) => q.id === delikYer.id)) { delikYerBitir(); return; }
+  setRay(cx, cy);
+  // yerleştirilen delik kendi yerini kapatmasın: dokunuş dolu parçaların kendi yüzeyinde aranır
+  const dolu = pickMeshes.filter((m) => { const q = m.userData.part; return q && (q.op !== 'sub' || parts.indexOf(q) === 0); });
+  const h = raycaster.intersectObjects(dolu, false)[0];
+  if (!h) { toast('Modelin yüzeyine dokun'); return; }
+  const n = h.face.normal.clone().normalize();
+  if (n.dot(raycaster.ray.direction) > 0) n.negate();
+  delikKoy(h.point.clone(), yuzKonumu(h.point, n, h.object.geometry));
+}
+function delikKoy(nokta, kon, yaziyor) {
+  const p = parts.find((q) => q.id === delikYer.id);
+  if (!p) { delikYerBitir(); return; }
+  if (!yaziyor || !delikYer.yazildi) commit();
+  delikYer.yazildi = !!yaziyor;
+  const n = kon.n, eski = face;
+  face = { point: nokta, normal: n };
+  try {
+    const r = p.type === 'box' ? Math.max(clamp(p.w), clamp(p.l)) / 2 : clamp(p.d) / 2;
+    // derinlik: yerleşen deliğin kendisi değil, dolu gövde ölçülür (eski deliğin içinden geçen ışın boşa gitmesin)
+    const govde = lastBrushes.filter((b) => b.p.op !== 'sub' || parts.indexOf(b.p) === 0), rc = new THREE.Raycaster(), ic = n.clone().negate();
+    let en = 0;
+    for (const P of halka(0, 0, r)) { rc.set(P.clone().addScaledVector(ic, -0.5), ic); for (const b of govde) for (const h of rc.intersectObject(new THREE.Mesh(b.geo, _boydanMat), false)) en = Math.max(en, h.distance - 0.5); }
+    const der = en > 0.01 ? en + 1 : hwThrough();
+    Object.assign(p, { h: Math.round((der + 1) * 1e3) / 1e3, r: 0, c: 0, tp: 0 }, faceTransform(0, 0, der));
+  } finally { face = eski; }
+  kon.p = nokta; delikYer.kon = kon;
+  selOff = null; sel = p.id;
+  refreshAll();
+  if (!yaziyor) delikYerCiz();
+}
+// Yüz üstünde konum: yüzün düz bölgesinin sınırları ve dünya eksenine yatan iki yönü. geo: yüzün ait olduğu gövde
+function yuzKonumu(pt, n, geo) {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+  const eks = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)].map((v) => {
+    v.applyQuaternion(q);
+    const a = [v.x, v.y, v.z], i = a.reduce((m, x, j) => (Math.abs(x) > Math.abs(a[m]) ? j : m), 0);
+    if (a[i] < 0) v.negate();
+    return { v, ad: Math.abs(a[i]) > 0.999 ? 'XYZ'[i] : '', en: Infinity, son: -Infinity };
+  });
+  const P = geo.attributes.position, I = geo.index, N = I ? I.count : P.count, v = [0, 1, 2].map(() => new THREE.Vector3()), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), tn = new THREE.Vector3();
+  for (let i = 0; i + 2 < N; i += 3) {
+    for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k);
+    tn.crossVectors(e1.subVectors(v[1], v[0]), e2.subVectors(v[2], v[0]));
+    if (tn.lengthSq() < 1e-12 || Math.abs(tn.normalize().dot(n)) < 0.999 || Math.abs(e1.subVectors(v[0], pt).dot(n)) > 0.02) continue;
+    for (const x of v) for (const e of eks) { const t = x.dot(e.v); e.en = Math.min(e.en, t); e.son = Math.max(e.son, t); }
+  }
+  // eğri yüzeyde (silindir yanı) düz bölge ince bir şerittir: ölçülü konum yalnız gerçek düz yüzde
+  return { p: pt.clone(), n: n.clone(), eks, duz: eks.every((e) => e.son - e.en > 3) };
+}
+const yuzdeNokta = (k, i, mm) => k.p.clone().addScaledVector(k.eks[i].v, k.eks[i].en + mm - k.p.dot(k.eks[i].v));
+const yuzOrtasi = (k) => (k.duz ? k.eks.reduce((p, e) => p.addScaledVector(e.v, (e.en + e.son) / 2 - p.dot(e.v)), k.p.clone()) : k.p.clone());
+function yuzKonumHtml(k, anahtar) {
+  if (!k || !k.duz) return '';
+  return '<div style="flex:1 0 100%;display:flex;gap:8px;margin-top:7px">' + k.eks.map((e, i) => `<label style="flex:1;min-width:0;font-size:12px;color:#9fb3cf">${e.ad ? e.ad + ' yönünde kenardan' : (i ? '2. ' : '1. ') + 'kenardan'} (${settings.unit})<input type="number" step="any" inputmode="decimal" data-${anahtar}="${i}" value="${lenVal(k.p.dot(e.v) - e.en)}" style="width:100%;box-sizing:border-box;margin-top:3px;min-height:38px;padding:6px 8px;border-radius:8px;border:1px solid #33415d;background:#0b1220;color:#fff;font-size:15px"></label>`).join('') + '</div>';
+}
+
 /* ---- yüz seçimi: yüze delik / çıkıntı / kroki ---- */
 let face = null; // { point, normal }
 const faceGroup = new THREE.Group();
@@ -4362,10 +4518,8 @@ function faceTap(cx, cy) {
   faceGroup.add(regionMesh(reg.out, 0xfacc15, 0.55));
   face.merkez = yuzMerkezi(n, h.point, reg.center);
   if (cp.fmode === 'kaburga' && !kb.y1) { kb.y1 = { point: h.point.clone(), normal: n.clone() }; kb.y2 = null; }
-  const dot = new THREE.Points(new THREE.BufferGeometry().setFromPoints([h.point]),
-    new THREE.PointsMaterial({ color: 0xf43f5e, size: 11, sizeAttenuation: false, depthTest: false, transparent: true }));
-  dot.userData.own = true; dot.layers.set(1); dot.renderOrder = 997;
-  faceGroup.add(dot);
+  face.kon = yuzKonumu(h.point, n, modelMesh.geometry);
+  yuzIsaret();
   renderPanel();
 }
 const fmtNumG = (v, n) => fmtNum(v, n);
@@ -4426,6 +4580,15 @@ function kaburgaEkle() {
   selOff = null; sel = son.id; kb.y2 = null;
   refreshAll(true); scheduleSave(); toast(fmtNum(Math.round(+kb.n), 0) + ' kaburga eklendi');
 }
+// seçilen noktanın kırmızı işareti (konum yazılınca yer değiştirir)
+function yuzIsaret() {
+  if (face.isaret) { faceGroup.remove(face.isaret); face.isaret.geometry.dispose(); }
+  const dot = new THREE.Points(new THREE.BufferGeometry().setFromPoints([face.point]),
+    new THREE.PointsMaterial({ color: 0xf43f5e, size: 11, sizeAttenuation: false, depthTest: false, transparent: true }));
+  dot.userData.own = true; dot.layers.set(1); dot.renderOrder = 997;
+  faceGroup.add(dot); face.isaret = dot;
+}
+function yuzNoktaKoy(p) { face.point.copy(p); face.kon.p.copy(p); yuzIsaret(); }
 // yüze oturan parça: yerel Y ekseni yüzün dışa bakan normali; inward = yüzeyin içine doğru kayma (mm)
 function faceTransform(localX, localZ, inward) {
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), face.normal);
@@ -6626,12 +6789,22 @@ function loadProjects() {
 function storeProjects(all) {
   try { localStorage.setItem('cizim:projects', JSON.stringify(all)); return true; } catch (e) { toast('Kaydedilemedi (tarayıcı belleği dolu ya da kapalı)'); return false; }
 }
-function saveProject(name) {
+function projeAc(ad, pr) {
+  // bozuk kayıt (parça listesi yok / okunamıyor): açılmaz, ekrandaki model korunur (yarım yüklenip hata vermez)
+  let gecerli = false;
+  try { const o = JSON.parse(pr && pr.data); gecerli = !!(o && typeof o === 'object' && Array.isArray(o.parts)); } catch (e) { /* bozuk */ }
+  if (!pr) return;
+  if (!gecerli) { toast('Bu proje kaydı bozuk, açılamadı. Ekrandaki model korundu.'); return; }
+  commit(); mekaReset(); restore(pr.data); projName = ad; closeDialog(); refreshAll(true); toast('Açıldı: ' + projName);
+}
+async function saveProject(name) {
   const all = loadProjects();
   const yetki = window.__cizimYetki;   // ücretsiz sürümde yeni proje sınırı; var olan proje her zaman kaydedilir
   if (yetki && !yetki.izin('proje', { adet: Object.keys(all).length, yeni: !all[name] })) { yetki.yukselt('proje'); return; }
-  all[name] = { data: snapshotSave(), at: Date.now() };
-  if (storeProjects(all)) { projName = name; scheduleSave(); toast('Kaydedildi: ' + name); muhendislikOlayi('proje_kaydedildi', { ad: name, anahtar: name + ':' + all[name].at }); }
+  const at = Date.now(), data = snapshotSave(), eskiKayit = all[name];
+  if (data.length > KAYIT.ESIK) { const k = await KAYIT.projeKaydi(name, data, at); Object.assign(all, loadProjects()); all[name] = k; }   // büyük proje IndexedDB'ye
+  else all[name] = { data, at };
+  if (storeProjects(all)) { if (eskiKayit && eskiKayit.idb && !all[name].idb) KAYIT.projeSil(eskiKayit); projName = name; scheduleSave(); toast('Kaydedildi: ' + name); muhendislikOlayi('proje_kaydedildi', { ad: name, anahtar: name + ':' + all[name].at }); }
 }
 function renderDialog() {
   const all = loadProjects();
@@ -6653,6 +6826,7 @@ function afterSettings() {
   renderMeasure();
 }
 
+const SIRALI_ACT = /^(undo$|redo$|del$|add-(box|cylinder|sphere|cone|tube)|hole-)/;   // art arda basılabilen, modeli okumayan işler
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
@@ -6662,16 +6836,17 @@ document.addEventListener('click', (e) => {
   if (t.dataset.color !== undefined) { commit(); cur().color = t.dataset.color || undefined; refreshAll(); return; }
   if (t.dataset.saydam !== undefined) { commit(); const v = Number(t.dataset.saydam); cur().saydam = v < 1 ? v : undefined; refreshAll(); return; }
   if (t.dataset.open) {
-    const all = loadProjects(), pr = all[t.dataset.open];
-    // bozuk kayıt (parça listesi yok / okunamıyor): açılmaz, ekrandaki model korunur (yarım yüklenip hata vermez)
-    let gecerli = false;
-    try { const o = JSON.parse(pr && pr.data); gecerli = !!(o && typeof o === 'object' && Array.isArray(o.parts)); } catch (e) { /* bozuk */ }
-    if (pr && !gecerli) { toast('Bu proje kaydı bozuk, açılamadı. Ekrandaki model korundu.'); return; }
-    if (pr) { commit(); mekaReset(); restore(pr.data); projName = t.dataset.open; closeDialog(); refreshAll(true); toast('Açıldı: ' + projName); }
+    const all = loadProjects(), pr = all[t.dataset.open], ad = t.dataset.open;
+    if (pr && pr.idb) {   // büyük proje IndexedDB'de
+      KAYIT.projeOku(pr).then((data) => projeAc(ad, { data }), () => projeAc(ad, { data: null }));
+      return;
+    }
+    projeAc(ad, pr);
     return;
   }
   if (t.dataset.delp) {
     const all = loadProjects();
+    KAYIT.projeSil(all[t.dataset.delp]);
     delete all[t.dataset.delp];
     storeProjects(all);
     renderDialog();
@@ -6679,7 +6854,7 @@ document.addEventListener('click', (e) => {
   }
 
   const act = t.dataset.act;
-  if (act === 'yedek-ac') { closeDialog(); import('./yedek/ui.js?v=20261210b').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); return; }
+  if (act === 'yedek-ac') { closeDialog(); import('./yedek/ui.js?v=20261222a').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); return; }
   if (act === 'mfg-go') { tab = 'mfg'; renderPanel(); mfg.run(); return; }
   if (act && act.startsWith('mfg-') && mfg.act(act)) return;
   if (act && act.startsWith('wd-') && weldUI.act(act)) return;
@@ -6704,6 +6879,9 @@ document.addEventListener('click', (e) => {
   if (act && act.startsWith('as-') && asmUI.act(act)) return;
   if (act && act.startsWith('cs-') && costUI.act(act)) return;
   if (!act) return;
+  if (!SIRALI_ACT.test(act)) kurulumTamam();
+  if (delikYer && !act.startsWith('dy-')) delikYerBitir();
+  if (act.startsWith('dy-')) { delikYerAct(act); return; }
   const p = cur();
 
   if (act === 'add-sase') { const q = addPart('frame', 'add'); q.fr = 'serbest'; q.dg = []; q.ck = []; q.fd = 0; tab = 'type'; refreshAll(true); saseAc(q); return; }
@@ -6799,12 +6977,12 @@ document.addEventListener('click', (e) => {
   if (act === 'face-hw') { faceHoleWizard(); return; }
   if (act === 'hw-blind' || act === 'hw-thru') { cp.hwBoydan = act === 'hw-thru'; renderPanel(); return; }
   if (act === 'hw-uc') { cp.hwUc = !cp.hwUc; renderPanel(); return; }
+  if (act === 'yk-orta') { if (face && face.kon) { yuzNoktaKoy(yuzOrtasi(face.kon)); renderPanel(); } return; }
   if (act === 'face-hole') { faceFeature('sub'); return; }
   if (act === 'face-boss') { faceFeature('add'); return; }
   if (act === 'face-sk-cut') { faceSketch('sub'); return; }
   if (act === 'face-sk-boss') { faceSketch('add'); return; }
-  if (act === 'hole-round') { addPart('cylinder', 'sub'); return; }
-  if (act === 'hole-square') { addPart('box', 'sub'); return; }
+  if (act === 'hole-round' || act === 'hole-square') { const q = addPart(act === 'hole-round' ? 'cylinder' : 'box', 'sub'); if (parts.length > 1) delikYerAc(q); return; }
   if (act === 'sketch-new') { newSketch(); return; }
   if (act === 'cad2d') { open2D(); return; }
   if (act === 'sketch-edit') { editSketch(); return; }
@@ -6948,7 +7126,7 @@ document.addEventListener('click', (e) => {
   if (act === 'muhendis') { muhendisAc(); return; }
   if (act === 'tip-close') { const el = $('tipcard'); if (el) el.style.display = 'none'; return; }
   if (act === 'dlg-close') { closeDialog(); return; }
-  if (act === 'dlg-save') { saveProject(($('pname').value || '').trim() || 'model'); renderDialog(); return; }
+  if (act === 'dlg-save') { saveProject(($('pname').value || '').trim() || 'model').then(renderDialog); return; }
   if (act === 'dlg-new') {
     commit();
     parts = freshParts(); selOff = null; sel = 0; nextId = 1; projName = 'model'; weldPlan = null; asmAnswers = {}; simData = null; femData = null; mechData = { cs: [], motor: null };
@@ -7148,6 +7326,7 @@ document.addEventListener('input', (e) => {
     commit(); q.prof = 'tube'; q.d = D; q.di = r4g(D - 2 * s); refreshAll(true); scheduleSave(); return;
   }
   if (d.kb) { const v = parseFloat(String(el.value).replace(',', '.')); if (Number.isFinite(v) && v > 0) { kb[d.kb] = v; disposeOverlay(faceGroup); if (kb.y1 && kb.y2) { faceGroup.add(regionMesh(faceRegion(kb.y1.normal, kb.y1.point, null).out, 0xfacc15, 0.45)); kaburgaOnizle(); } } return; }
+  if (d.yk !== undefined) { const v = el.valueAsNumber; if (face && face.kon && Number.isFinite(v)) yuzNoktaKoy(yuzdeNokta(face.kon, +d.yk, fromUnit(v, settings.unit))); return; }
   if (d.an) {
     const [key, which] = d.an.split(','), st = anim.cfg[key], dd = animDrivers().find((x) => x.key === key);
     if (!st || !dd || !isFinite(el.valueAsNumber)) return;
@@ -7248,6 +7427,52 @@ function toggleMic() {
 }
 
 /* ================= Rehber ve örnek projeler ================= */
+// Hazır makineyi ekrandaki modelin yanına ekler (önceki model kalır). Dönüş: ana parça ya da null
+function ornekEkle(key) {
+  const ex = buildExample(key);
+  if (!ex) return null;
+  commit();
+  const dolu = parts.some((q) => !q.hidden) && lastClean ? lastClean.boundingBox.max.x : null, eskiN = parts.length;
+  const yeniId = new Map(ex.parts.map((q) => [q.id, nextId++]));
+  const cev = (id) => yeniId.get(id);
+  for (const q of ex.parts) {
+    const c = JSON.parse(JSON.stringify(q));
+    c.id = cev(q.id);
+    if (c.parent != null) c.parent = cev(c.parent);
+    if (c.mates) c.mates = c.mates.map((m) => ({ ...m, b: cev(m.b) }));
+    parts.push(c);
+  }
+  for (const { o, yer, ad } of ex.elemanlar || []) { const m = elemanEkle(o, yer, true); if (m && ad) m.name = ad; }
+  cleanLinks(parts);
+  const yeni = parts.slice(eskiN);
+  if (dolu != null) {
+    let mn = Infinity;
+    for (const q of yeni) if (q.op !== 'sub') { const g = makeBrush(q, pickMat).geometry; g.computeBoundingBox(); mn = Math.min(mn, g.boundingBox.min.x); g.dispose(); }
+    if (Number.isFinite(mn)) { const dx = Math.round(dolu + 50 - mn); for (const q of yeni) q.x = pos(q.x) + dx; }
+  } else projName = ex.name;
+  selOff = null; sel = (yeni.find((q) => q.id === cev(ex.sel)) || yeni[0]).id;
+  tab = 'dims';
+  refreshAll(true);
+  toast(ex.name + (dolu != null ? ' modelin yanına eklendi' : ' eklendi'));
+  return yeni[0];
+}
+// Ekranda model varken örnek seçilince: yanına mı, yeni proje olarak mı? (eskiden sormadan yerine geçiyordu)
+function ornekSor(key, is) {
+  if (!parts.length) { is(() => loadExample(key)); return; }
+  const ad = (EXAMPLES.find((e) => e.key === key) || {}).name || 'Örnek', d = document.createElement('div');
+  d.id = 'orneksor'; d.setAttribute('role', 'dialog');
+  d.style.cssText = 'position:fixed;inset:0;z-index:62;display:flex;align-items:flex-end;justify-content:center;background:rgba(3,8,18,.6);font-family:system-ui,sans-serif';
+  const bs = 'display:block;width:100%;min-height:50px;margin-top:9px;border:0;border-radius:13px;font:600 15px system-ui,sans-serif;';
+  d.innerHTML = '<div style="width:min(460px,100%);box-sizing:border-box;padding:18px 16px 22px;border-radius:20px 20px 0 0;background:#111a2c;color:#e6ecf5"><b style="font-size:16px">' + esc(ad) + '</b><div style="margin-top:4px;font-size:13.5px;color:#9aa8bc">Ekranda ' + parts.length + ' parça var.</div>' +
+    '<button data-os="ekle" style="' + bs + 'background:#f0a43a;color:#1b1304">Yanına ekle</button><button data-os="ac" style="' + bs + 'background:#273449;color:#e6ecf5">Ekrandakini kapat, bunu aç</button><button data-os="" style="' + bs + 'background:transparent;color:#9aa8bc">Vazgeç</button></div>';
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-os]');
+    if (!b && e.target !== d) return;
+    d.remove();
+    if (b && b.dataset.os) is(() => (b.dataset.os === 'ekle' ? ornekEkle(key) : loadExample(key)));
+  });
+  document.body.appendChild(d);
+}
 function loadExample(key) {
   const ex = buildExample(key);
   if (!ex) return;
@@ -7323,13 +7548,15 @@ function openGuide() {
     if (b.dataset.ex) {
       // büyük makinede kurulum telefonda birkaç saniye sürer: önce "kuruluyor" görünsün, iş bir kare sonra başlasın (ekran donmuş sanılmasın)
       o.remove();
+      ornekSor(b.dataset.ex, (yap) => {
       const ad = (EXAMPLES.find((e) => e.key === b.dataset.ex) || {}).name || 'Örnek';
       const k = document.createElement('div');
       k.id = 'kuruluyor'; k.setAttribute('role', 'status');
       k.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;padding:14px 18px;border-radius:14px;background:rgba(15,23,42,.94);color:#e6ecf5;border:1px solid #33415d;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)';
       k.textContent = '⏳ ' + ad + ' kuruluyor…';
       document.body.appendChild(k);
-      requestAnimationFrame(() => setTimeout(() => { try { loadExample(b.dataset.ex); } finally { k.remove(); } }, 0));
+      requestAnimationFrame(() => setTimeout(() => { try { yap(); } finally { k.remove(); } }, 0));
+      });
     }
   });
   document.body.appendChild(o);
@@ -7939,14 +8166,34 @@ window.__commandSystem = {
   toast: (m) => toast(m)
 };
 
+// Telefon ekran kartı belleğini geri alırsa (çok büyük model, arka plan) görüntü donar: çalışma hemen kaydedilir, görüntü kendiliğinden döner
+let baglamZaman = 0;
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); clearTimeout(saveT); otoKaydet();
+  setMsg('⏳ Görüntü yenileniyor… (çalışman kaydedildi)', false);
+  clearTimeout(baglamZaman);
+  baglamZaman = setTimeout(() => setMsg('Görüntü geri gelmedi. Çalışman kaydedildi: uygulamayı kapatıp yeniden aç.', true), 8000);
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(baglamZaman); golgeHazir = false; setTimeout(() => rebuild(false), 0); });
+
 /* ================= Başlangıç ================= */
 try {
   const a = JSON.parse(localStorage.getItem('cizim:auto') || 'null');
   if (a && a.snap) { mekaReset(); restore(a.snap); projName = a.projName || 'model'; }
+  else if (a && a.idb) {   // büyük proje: IndexedDB'den gelir
+    otoYukleniyor = true; projName = a.projName || 'model';
+    setTimeout(() => setMsg('⏳ Son çalışman açılıyor…', false), 0);
+    KAYIT.oku(a.idb).then((m) => {
+      const o = JSON.parse(m || 'null');
+      if (!o || !o.snap) throw new Error('kayıt boş');
+      if (parts.length) { otoYukleniyor = false; scheduleSave(); return; }   // kullanıcı bu arada çizmeye başladı
+      mekaReset(); restore(o.snap); otoYukleniyor = false; refreshAll(true);
+    }).catch(() => { otoYukleniyor = false; setMsg('', false); toast('Son çalışma açılamadı. Projeler menüsünden kayıtlı projeni açabilirsin.'); });
+  }
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => tarifEkle(t), get disKabuk() { return threadShells ? threadShells.children.length : 0; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { return lastClean; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => tarifEkle(t), get disKabuk() { return threadShells ? threadShells.children.length : 0; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { kurulumTamam(); return lastClean; }, get surukOnz() { return !!surukOnz; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 window.__app.ustaModel = () => ustaModel();

@@ -9,6 +9,7 @@
 //   saseBilgisi() → seçili konstrüksiyonun 3B düğüm ve profil özeti
 //   dugme(tur, veri, kimlik) arayüze düğme / kart ekler
 // }
+import { EXAMPLES } from '../examples.js?v=20261216j';
 const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
 const kisalt = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '…' : s);
 const IZIN_YOK = { izin: false, not: 'Kullanıcı proje bilgisinin paylaşılmasını kapattı. Proje hakkında bilgi verme; gerekirse kullanıcıdan AI Mühendis panelindeki "Projemi görsün" anahtarını açmasını iste.' };
@@ -34,6 +35,7 @@ export function aracKatmani(api) {
     hazir_eleman_katalog({ sorgu }) {
       if (!izin()) return IZIN_YOK;
       const katalog = [
+        ...EXAMPLES.map((e) => ({ tur:'makine', ad:'Hazır makine / örnek: '+e.name, olculer:[e.key], varyantlar:[], kaynak:'Uygulamanın hazır örnekleri', not:e.about })),
         { tur:'zincir', ad:'ISO 606 zincir dişlisi', olculer:['06B','08B','10B','12B','16B'], varyantlar:[], eksen:'Y', kaynak:'ISO 606 / DIN 8187 B serisi' },
         { tur:'motor', ad:'IEC asenkron motor', olculer:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], varyantlar:['b3','b5','b14','b35'], eksen:'X', kaynak:'IEC 60072-1 bağlantı ölçüleri; gövde ölçüleri tipik' },
         { tur:'nmrv', ad:'NMRV sonsuz vidalı redüktör', olculer:['040','050','063'], varyantlar:[], eksen:'Çıkış Z, motor girişi X', kaynak:'Motovario NMRV; gövde ayrıntısı temsilî' },
@@ -45,14 +47,25 @@ export function aracKatmani(api) {
         { tur:'ayak', ad:'Ayarlı makine ayağı', olculer:['M10','M12','M16'], varyantlar:[], eksen:'Y', kaynak:'Tipik katalog ölçüsü' },
         { tur:'teker', ad:'Endüstriyel tekerlek', olculer:['75','100','125'], varyantlar:['oynak','sabit'], eksen:'Y', kaynak:'EN 12532 sınıfı tipik ölçüler' }
       ];
-      const q = String(sorgu || '').toLocaleLowerCase('tr-TR');
-      const sonuc = q ? katalog.filter(x => (x.ad+' '+x.tur+' '+x.olculer.join(' ')).toLocaleLowerCase('tr-TR').includes(q)) : katalog;
+      // sözcük sözcük ara ("yatay paketleme makinesini ekle" → paketleme makinesi); ekler için ilk 5 harf yeter
+      const duz = (t) => String(t).toLocaleLowerCase('tr-TR');
+      const soz = duz(sorgu || '').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !/^(hazır|hazir|ekle|bir|bul|için|ve|ile|çalışma|alan)/.test(w));
+      const puan = (x) => { const m = duz(x.ad + ' ' + x.tur + ' ' + x.olculer.join(' ') + ' ' + (x.tur === 'makine' ? '' : x.kaynak)); return soz.filter((w) => m.includes(w) || (w.length > 5 && m.includes(w.slice(0, 5)))).length; };
+      const enIyi = Math.max(0, ...katalog.map(puan));
+      const sonuc = soz.length ? (enIyi ? katalog.filter((x) => puan(x) === enIyi) : []) : katalog;
+      if (!sonuc.length) return { sonuc: [], hepsi: katalog.map((x) => x.tur + ': ' + x.ad), not: 'Bu adla hazır ürün yok. Listede uygun olan varsa onu öner; yoksa olmadığını açıkça söyle, yerine kutu / silindir çizme.' };
       return { sonuc, not:'Bunlar yerel 3B hazır eleman üreticisinde desteklenen seçeneklerdir. Üreticiye özgü kesin gövde geometrisi yerine geçmeyen/temsilî ölçüler kaynak notunda belirtilmiştir. Zincir dişlisi artık ISO 606 B serisi standart çevresinden 3B ön model olarak üretilebilir; kama/göbek ve üreticiye özgü bağlantı geometrisi ayrıca tamamlanmalıdır.' };
     },
     hazir_eleman_oner(g, kimlik) {
       if (!izin()) return IZIN_YOK;
       const izinli = { zincir:['06B','08B','10B','12B','16B'], motor:['63M','71M','80M','90S','90L','100L','112M','132S','132M'], nmrv:['040','050','063'], ucp:['204','205','206','207','208'], ucf:['204','205','206','207','208'], sigma:['30x30','40x40','45x45'], kama:['4x4','5x5','6x6','8x7','10x8','12x8','14x9','16x10','18x11','20x12'], imbus:['M4','M5','M6','M8','M10','M12','M16'], ayak:['M10','M12','M16'], teker:['75','100','125'] };
       const tur=String(g.tur||''), olcu=String(g.olcu||'');
+      if (tur === 'makine') {   // komple hazır makine: ekrandaki modelin yanına eklenir, var olan silinmez
+        const e = EXAMPLES.find((x) => x.key === olcu);
+        if (!e) return { hata: 'Bu hazır makine yok. Anahtarı hazir_eleman_katalog aracından al.', makineler: EXAMPLES.map((x) => x.key + ': ' + x.name) };
+        api.dugme('hazir', { o: { tur, olcu }, yer: null, yerler: null, adet: 1, ad: e.name, not: e.about + ' Ekrandaki modelin yanına eklenir.' }, kimlik);
+        return { durum: 'Hazır makine onay kartı gösterildi. Kullanıcı Ekle düğmesine basmadan model değişmez.', makine: e.name };
+      }
       if (tur === 'zincir' && (!Number.isInteger(+g.dis) || +g.dis < 10 || +g.dis > 80 || !Number.isFinite(+g.delik) || +g.delik <= 0)) return { hata:'Zincir dişlisi için diş sayısı ve gerçek mil deliği çapı zorunludur; tahmin etme, kullanıcıdan iste.' };
       if (!izinli[tur] || !izinli[tur].includes(olcu)) return { hata:'Bu hazır eleman türü/ölçüsü kütüphanede desteklenmiyor. Önce hazir_eleman_katalog aracını kullan.' };
       const varyantlar={ motor:['b3','b5','b14','b35'], imbus:['pul','yok'], teker:['oynak','sabit'] };
