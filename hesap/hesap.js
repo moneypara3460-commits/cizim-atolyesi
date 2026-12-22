@@ -31,7 +31,7 @@ $('google').addEventListener('click', () => {
 });
 $('logout').addEventListener('click', () => { S.logout(); location.replace(location.pathname + location.search); });
 $('restore').addEventListener('click', () => restore(false));
-$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261210b').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
+$('yedekac').addEventListener('click', () => { import('../yedek/ui.js?v=20261222a').then((m) => m.openYedek()).catch(() => toast('Yedek penceresi açılamadı')); });
 // Yapay zekâ yurt dışı aktarım rızası (KVKK m.9/6-a): durum ve geri alma
 const AIO = '../ai-onay.js?v=20261210b';
 async function rizaDurum() {

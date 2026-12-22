@@ -49,6 +49,8 @@ const tab = async (page, k) => {
   const b = page.locator(`#tabs [data-act="tab-${k}"]`); await b.scrollIntoViewIfNeeded(); await b.click(); await page.waitForTimeout(150);
 };
 const body = (page) => page.locator('#tabbody').innerText();
+// ekranda model varken örnek seçilince sorulur (yanına ekle / yeni aç): eski testler yeni proje olarak açar
+const ornekAc = async (page) => { const b = page.locator('[data-os="ac"]'); if (await b.count()) await b.click(); };
 const chips = (page) => page.locator('#chips .chip').count();
 const selChips = (page) => page.locator('#chips .chip.on').count();
 async function setK(page, k, v) { const i = page.locator(`#tabbody [data-k="${k}"]`).first(); await i.fill(String(v)); await page.waitForTimeout(250); }
@@ -390,7 +392,7 @@ await T('Nasıl yaparım?: kullanıcı cümlesi doğru konuyu bulur, adımlar a�
 /* ---------- C-DaireDesen: flanşta dairesel delik dizisi (PCD), yan düzlem kroki ---------- */
 await T('Dairesel delik dizisi: flanş yüzüne dokun → merkez flanş ekseni (Ø120), 4 × M8 geçiş deliği PCD 80, 45° başlangıç; yan düzlem kroki X boyunca kalınlık alır', 'C-DaireDesen', async ({ page }) => {
   await act(page, 'guide'); await page.waitForTimeout(300);
-  await page.evaluate(() => document.querySelector('[data-ex="flans"]').click());
+  await page.evaluate(() => document.querySelector('[data-ex="flans"]').click()); await ornekAc(page);
   await page.waitForFunction(() => window.__app.parts.length >= 9, null, { timeout: 20000 });
   await page.evaluate(() => { const t = document.getElementById('tipcard'); if (t) t.style.display = 'none'; });
   await act(page, 'fit'); await page.waitForTimeout(400);
@@ -958,6 +960,72 @@ await T('Çoklu tarama: örtüşen ikinci tarama (döndürülmüş + kaydırılm
   expect(ucgen1 > ucgen0 * 1.8, 'birleşik üçgen ' + ucgen0 + ' → ' + ucgen1);
 });
 
+await T('Hazır makine önceki modelin yanına eklenir, önceki kaybolmaz; büyük proje kapanıp açılınca geri gelir (depo), art arda Geri / İleri tek kurulum', 'C-HazirMakine', async ({ page }) => {
+  const ac = async (k, sec) => { await act(page, 'guide'); await page.locator(`[data-ex="${k}"]`).click(); await page.locator(`[data-os="${sec}"]`).click(); await page.waitForFunction(() => !document.getElementById('kuruluyor'), null, { timeout: 120000 }); };
+  const kutu = await page.evaluate(() => JSON.stringify(window.__app.parts[0]));
+  await ac('konveyor', 'ekle');
+  const n1 = await page.evaluate(() => window.__app.parts.length);
+  expect(n1 > 100 && await page.evaluate(() => JSON.stringify(window.__app.parts[0])) === kutu, 'kutu yerinde, konveyör eklendi: ' + n1);
+  await ac('paketleme', 'ekle');
+  const d = await page.evaluate((n1) => { const P = window.__app.parts, ids = new Set(P.map((q) => q.id)); const x = (l) => l.filter((q) => q.op !== 'sub').map((q) => q.x); return { n: P.length, tek: ids.size === P.length, bag: P.every((q) => q.parent == null || ids.has(q.parent)), sol: Math.max(...x(P.slice(0, n1))), sag: Math.min(...x(P.slice(n1))) }; }, n1);
+  expect(d.n > n1 + 600 && d.tek && d.bag && d.sag > d.sol, 'iki makine yan yana, kimlikler ayrı: ' + JSON.stringify(d));
+  const r = await page.evaluate(async () => { const A = window.__app, r0 = A.rebuildCount; for (const a of ['undo', 'undo', 'redo', 'redo']) { const b = document.querySelector(`[data-act="${a}"]`); b.disabled = false; b.click(); } await new Promise((r) => setTimeout(r, 1500)); return { k: A.rebuildCount - r0, n: A.parts.length }; });
+  expect(r.n === d.n && r.k <= 2, 'art arda 4 işlem en çok 2 kurulum: ' + JSON.stringify(r));
+  await page.waitForFunction(() => { const o = JSON.parse(localStorage.getItem('cizim:auto') || '{}'); return o.idb === 'oto'; }, null, { timeout: 20000 });
+  await page.waitForTimeout(800);
+  await page.reload(); await waitReady(page);
+  await page.waitForFunction((n) => window.__app.parts.length === n, d.n, { timeout: 60000 });
+  expect(await page.evaluate(() => localStorage.getItem('cizim:auto').length) < 2000, 'localStorage şişmedi');
+});
+
+await T('Delik yeri seçilir: Delik → yüzeye dokun → o yüze dik, boydan boya; kenardan uzaklık yazılır; Tamam', 'C-DelikYer', async ({ page }) => {
+  await act(page, 'hole-round');
+  await page.waitForSelector('#delikyer');
+  const bx = await canvasBox(page);
+  await page.evaluate(() => { const A = window.__app; A.camera.position.set(0, 400, 0.01); A.camera.lookAt(0, 0, 0); A.controls.target.set(0, 0, 0); A.controls.update(); });
+  await page.waitForTimeout(400);
+  await page.mouse.click(bx.x + bx.width / 2 + 25, bx.y + bx.height / 2 + 12);
+  await page.waitForSelector('#delikyer input[data-dy="0"]');
+  await page.locator('#delikyer input[data-dy="0"]').fill('15');
+  await page.locator('#delikyer input[data-dy="1"]').fill('20');
+  const p = await page.evaluate(() => { const q = window.__app.parts[1]; return { x: q.x, y: q.y, z: q.z, h: q.h, op: q.op }; });
+  // kutu 80 × 60, merkezde: X −40 + 15 = −25, Z −30 + 20 = −10; 40 mm kalınlığı deler
+  expect(Math.abs(p.x + 25) < 0.01 && Math.abs(p.z + 10) < 0.01 && p.h >= 41 && p.y < 0.01, 'konum: ' + JSON.stringify(p));
+  await page.locator('#delikyer [data-act="dy-bitti"]').click();
+  expect(await page.locator('#delikyer').count() === 0, 'pencere kapandı');
+});
+
+await T('Ağır modelde sürükleme: taşırken model yeniden kurulmaz, bırakınca bir kez kurulur ve parça yeni yerindedir; yakın kesme düzlemi modeli kesmez', 'C-AgirSurukle', async ({ page }) => {
+  await act(page, 'guide'); await page.locator('[data-ex="paketleme"]').click(); await ornekAc(page);
+  await page.waitForFunction(() => !document.getElementById('kuruluyor') && window.__app.parts.length > 600, null, { timeout: 120000 });
+  await page.evaluate(() => { document.getElementById('tipcard')?.remove(); window.__app.settings.move = true; window.__app.settings.drag = 'wall'; });
+  await page.waitForTimeout(800);
+  const bul = () => page.evaluate(() => {
+    const A = window.__app, T = A.THREE, r = document.querySelector('#view canvas').getBoundingClientRect(), rc = new T.Raycaster();
+    for (let i = 0; i < 400; i++) { const u = 0.3 + 0.4 * ((i * 0.618) % 1), v = 0.35 + 0.35 * ((i * 0.382) % 1); rc.setFromCamera(new T.Vector2(u * 2 - 1, 1 - v * 2), A.camera); if (rc.intersectObject(A.modelMesh, false).length) return { x: r.left + u * r.width, y: r.top + v * r.height }; }
+    return null;
+  });
+  // ilk seçim paneli açıp tuvali kaydırabilir: nokta yerleşim oturunca yeniden bulunur
+  let nokta = null;
+  for (let i = 0; i < 2; i++) { nokta = await bul(); expect(nokta, 'model ekranda'); await page.mouse.click(nokta.x, nokta.y); await page.waitForTimeout(700); }
+  const o = await page.evaluate(() => { const A = window.__app, p = A.parts.find((q) => q.id === A.sel); return { id: p.id, x: p.x, y: p.y, z: p.z, r: A.rebuildCount }; });
+  await page.mouse.move(nokta.x, nokta.y); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(nokta.x + i * 5, nokta.y - i * 3);
+  await page.waitForTimeout(300);
+  const m = await page.evaluate(() => { const A = window.__app; return { onz: A.surukOnz, r: A.rebuildCount }; });
+  await page.mouse.up(); await page.waitForTimeout(600);
+  const s = await page.evaluate((id) => { const A = window.__app, p = A.parts.find((q) => q.id === id); return { onz: A.surukOnz, r: A.rebuildCount, x: p.x, y: p.y, z: p.z }; }, o.id);
+  expect(m.onz && m.r - o.r <= 1, 'taşırken en çok bir kurulum: ' + JSON.stringify([o, m]));
+  expect(!s.onz && s.r === m.r + 1 && Math.hypot(s.x - o.x, s.y - o.y, s.z - o.z) > 10, 'bırakınca kuruldu ve taşındı: ' + JSON.stringify(s));
+});
+
+await T('Ekran kartı bağlamı kaybolursa çalışma kaydedilir, görüntü kendiliğinden döner', 'C-Baglam', async ({ page }) => {
+  await page.evaluate(() => { window.__k = document.querySelector('#view canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); window.__k.loseContext(); });
+  await waitText(page, '#msg', /Görüntü yenileniyor/, 5000);
+  const r0 = await page.evaluate(() => { const r = window.__app.rebuildCount; window.__k.restoreContext(); return r; });
+  await page.waitForFunction((r) => window.__app.rebuildCount > r && !document.getElementById('msg').textContent, r0, { timeout: 15000 });
+}, { allowErr: /context|WebGL/i });
+
 await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; eklenti benzetimiyle çekim sonucu paylaşılır; mıknatıs + yoğunluk → çelik / alüminyum', 'C-CanliTarama', async ({ page }) => {
   const tikla = (a) => page.evaluate((a) => { const b = document.createElement('button'); b.dataset.act = a; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, a);
   expect(await page.locator('[data-act="parca-tarama"]').count() >= 1 && await page.locator('[data-act="malzeme-analizi"]').count() >= 1 && await page.locator('[data-act="lumen-tarama"]').count() >= 1, 'menü düğmeleri');
@@ -989,7 +1057,7 @@ await T('Parça tarama + malzeme analizi: menüde; web\'de "yalnız Android"; ek
   await page.locator('#ct button', { hasText: 'Paylaş' }).click();
   expect(JSON.stringify(await page.evaluate(() => window.__paylasilan)) === JSON.stringify(['file:///cache/parca-tarama-x.zip', 'parca-tarama-x.zip']), 'paket paylaşıldı');
   await tikla('lumen-tarama');
-  await page.locator('#ct button', { hasText: 'Başlat' }).click();
+  await page.locator('#ct button', { hasText: 'Optik ZIP çek' }).click();
   await waitText(page, '#ct', /12 ışıklı ölçüm/, 10000);
   await page.locator('#ct button', { hasText: 'Paylaş' }).click();
   expect((await page.evaluate(() => window.__paylasilan))[1] === 'lumen-x.zip', 'LUMEN paketi paylaşıldı');
@@ -1020,7 +1088,7 @@ await T('Canlı 3B tarama: web sitesinde "yalnız Android uygulaması" açıklam
   if (!JK || spawnSync('javac', ['-version']).status !== 0) { console.log('      (javac ya da Java kaynağı yok: eklenti benzetimi atlandı)'); return; }
   const sinif = fs.mkdtempSync(path.join(OUT, 'tmp_java'));
   const kaynak = fs.readdirSync(path.join(JK, 'mobil/yerel/tarama')).map((f) => path.join(JK, 'mobil/yerel/tarama', f));
-  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, path.join(JK, 'tests/java/TaramaCekirdekTest.java')]).status === 0, 'javac');
+  expect(spawnSync('javac', ['-encoding', 'UTF-8', '-d', sinif, ...kaynak, ...fs.readdirSync(path.join(JK, 'tests/java')).filter((f) => f.endsWith('.java')).map((f) => path.join(JK, 'tests/java', f))]).status === 0, 'javac');
   const ply = path.join(sinif, 'kure.ply');
   expect(spawnSync('java', ['-cp', sinif, 'com.cizimatolyesi.app.TaramaCekirdekTest', ply], { timeout: 240000 }).status === 0, 'Java çekirdek testleri');
   const rapor = { sozlesme: 'canli-tarama/1', cihaz: 'Benzetim', voksel_mm: 4, sure_sn: 30, kare_kaynasan: 36, kapsama_yon: 30, kapsama_toplam: 36, takip_kaybi: 0, ana_kare: 0, dogruluk: 'DOĞRULANMADI' };
@@ -1903,7 +1971,7 @@ await T('Makine elemanları → üreticinin STEP modeli: dosya seçilir, parça 
 await T('Örnek plastik ekstrüder: hazır motorlar ve ayaklar yerinde, vida kovanın içinde, sunum görünümünde hatasız çizilir, usta gözünde kritik yok', 'V-Ekstruder', async (a) => {
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);
-  await page.evaluate(() => document.querySelector('[data-ex="ekstruder"]').click());
+  await page.evaluate(() => document.querySelector('[data-ex="ekstruder"]').click()); await ornekAc(page);
   await page.waitForFunction(() => window.__app.parts.length > 150 && window.__app.lastClean, null, { timeout: 180000 });
   await page.waitForTimeout(1000);
   const r = await page.evaluate(() => {
@@ -1951,7 +2019,7 @@ await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redü
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);
   expect(await page.locator('[data-ex="paketleme"]').count() === 1, 'örnek listede');
-  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click());
+  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click()); await ornekAc(page);
   await page.waitForFunction(() => window.__app.parts.length > 300 && window.__app.lastClean, null, { timeout: 240000 });
   await page.waitForTimeout(1500);
   const r = await page.evaluate(() => {
@@ -1969,7 +2037,7 @@ await T('Örnek yatay paketleme makinesi: yüklenir ve çizilir; motorlar, redü
 
 await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince parça geometrileri baştan kurulmaz; tek parça düzenlenince yalnız o kurulur; sunum ön hazırlığı görünüşü değiştirmez', 'V-Hiz', async ({ page }) => {
   await act(page, 'guide');
-  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click());
+  await page.evaluate(() => document.querySelector('[data-ex="paketleme"]').click()); await ornekAc(page);
   await page.waitForFunction(() => window.__app.parts.length > 300 && window.__app.lastClean, null, { timeout: 240000 });
   await page.waitForTimeout(800);
   const ilk = await page.evaluate(() => ({ n: window.__app.fircaKurulan(), v: window.__app.lastClean.attributes.position.count }));
@@ -2012,7 +2080,7 @@ await T('Hız: büyük makinede (paketleme, 644 parça) görünüş değişince 
 await T('Örnek bantlı konveyör: gerçek elemanlar yerinde (motor mili NMRV sonsuz vidası ekseninde, UCF yatak eksenleri tambur ekseninde), model çizilir', 'V-Konveyor', async (a) => {
   const { page } = a;
   await act(page, 'guide'); await page.waitForTimeout(300);
-  await page.evaluate(() => document.querySelector('[data-ex="konveyor"]').click());
+  await page.evaluate(() => document.querySelector('[data-ex="konveyor"]').click()); await ornekAc(page);
   await page.waitForFunction(() => window.__app.parts.length > 50 && window.__app.lastClean, null, { timeout: 120000 });
   await page.waitForTimeout(1000);
   const r = await page.evaluate(() => {
@@ -3428,7 +3496,7 @@ await T('Mekatronik 8. aşama izlenebilirlik: gereksinimler benzetim ve kart son
 
 await T('Sac açınımına delik: U kanalın tabanındaki Ø8 delik ve yan kanattaki Ø6 delik DXF\'te CIRCLE (doğru yerde), büküme yakın delik uyarısı', 'E-SacDelik', async (a) => {
   const { page } = a;
-  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await ornekAc(page); await page.waitForTimeout(800);
   // iki silindir oyuk: tabanda dik (Y ekseni) ve sol kanatta yatay (X ekseni, büküme yakın)
   await page.evaluate(() => { const A = window.__app; for (let i = 0; i < 3; i++) document.querySelector('[data-act="add-cylinder"]').click();
     const [h1, h2, h3] = A.parts.slice(-3);
@@ -3455,7 +3523,7 @@ await T('Sac açınımına delik: U kanalın tabanındaki Ø8 delik ve yan kanat
 
 await T('Abkant: U kanalda V16 otomatik (8 × T), iç yarıçap ~2,5, büküm kuvveti ton; V8 seçilince yarıçap uyarısı; Rm elle', 'E-Abkant', async (a) => {
   const { page } = a;
-  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await ornekAc(page); await page.waitForTimeout(800);
   await tab(page, 'type');
   let tx = await body(page);
   const ton = 1.42 * 510 * 4 * 120 / (1000 * 16) / 9.807;
@@ -3512,7 +3580,7 @@ await T('Kalıp: cepli kutu → çıkma açısı yetersiz, ters açı yok, izdü
   await tab(page, 'view'); await page.waitForTimeout(200);
   expect(await page.evaluate(() => !window.__app.kalipGroup.visible), 'başka sekmede kalıp katmanı gizli');
   // gerçek örnek: flanşa oturan göbek (değen gövdeler, 6 cıvata deliği): temas yüzü ters açı sayılmaz, kalıp tutarlı ayrılır
-  await act(page, 'guide'); await page.locator('[data-ex="flans"]').click(); await page.waitForTimeout(1200);
+  await act(page, 'guide'); await page.locator('[data-ex="flans"]').click(); await ornekAc(page); await page.waitForTimeout(1200);
   await tab(page, 'kalip'); await page.waitForTimeout(400);
   tx = await body(page);
   expect(!/Ters açı var/.test(tx) && /Tersaçı\(kırmızı\)%0·/.test(tx.replace(/\s+/g, '')), 'flanş: ters açı yok');
@@ -3524,7 +3592,7 @@ await T('Kalıp: cepli kutu → çıkma açısı yetersiz, ters açı yok, izdü
 
 /* ---------- D. Montaj ---------- */
 await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası planı, kaydet / aç', 'D-Montaj', async ({ page }) => {
-  await act(page, 'guide'); await page.locator('[data-ex="mil"]').click(); await page.waitForTimeout(800);
+  await act(page, 'guide'); await page.locator('[data-ex="mil"]').click(); await ornekAc(page); await page.waitForTimeout(800);
   expect(await chips(page) >= 2, 'montaj parçaları');
   await tab(page, 'mate'); const m = await body(page); expect(/eş merkez|Eş merkez|eksen|Eşleşme|eşleşme/i.test(m), 'eşleşme paneli');
   await tab(page, 'asm'); await page.waitForTimeout(300);
@@ -3558,7 +3626,7 @@ await T('Montaj: örnek "Mil ve burç" eşleşmeli montaj, montaj sırası plan�
 
 /* ---------- E. Sac metal ---------- */
 await T('Sac: U kanal örneği, açınım boyu panelde, açınım DXF boyu açınım boyuna eşit', 'E-Sac', async ({ page }) => {
-  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await page.waitForTimeout(800);
+  await act(page, 'guide'); await page.locator('[data-ex="sac"]').click(); await ornekAc(page); await page.waitForTimeout(800);
   await tab(page, 'dims');
   const tx = await body(page), m = tx.match(/Açınım boyu: ([\d.,]+) mm × ([\d.,]+) mm/);
   expect(m, 'açınım boyu yazısı: ' + tx.slice(0, 300));
@@ -3867,7 +3935,7 @@ await T('Üretim: 100 mm çelik küp ağırlığı ρV = 7,85 kg; masa iskeleti 
   expect(kg, 'kg yazısı: ' + w.slice(0, 200));
   const v = parseFloat(kg[1].replace(',', '.'));
   expect(Math.abs(v - 7.85) / 7.85 < 0.01, 'ağırlık ' + v + ' kg (beklenen 7,85)');
-  await act(page, 'guide'); await page.locator('[data-ex="masa"]').click(); await page.waitForTimeout(1000);
+  await act(page, 'guide'); await page.locator('[data-ex="masa"]').click(); await ornekAc(page); await page.waitForTimeout(1000);
   await tab(page, 'type');
   const csv = await download(page, () => act(page, 'fr-csv'));
   expect(csv.text.split('\n').length > 3, 'kesim listesi CSV');
@@ -5193,7 +5261,7 @@ const sum = R.summary();
 sum.perf = perf; sum.env = { node: process.version, chromium: 'Playwright Chromium / Chrome', webgl: 'SwiftShader (yazılımsal)', devices: 'emülasyon (gerçek cihaz değil)', libs: process.env.E2E_LIBS ? 'yerel kopya (E2E_LIBS)' : 'unpkg (internet)', at: new Date().toISOString() };
 sum.ui = UI_PATH ? 'yeni' : 'eski';
 fs.writeFileSync(path.join(OUT, UI_PATH ? 'e2e-yeni.json' : 'e2e.json'), JSON.stringify(sum, null, 1));
-for (const f of fs.readdirSync(OUT)) if (f.startsWith('tmp_')) fs.unlinkSync(path.join(OUT, f));
+for (const f of fs.readdirSync(OUT)) if (f.startsWith('tmp_')) fs.rmSync(path.join(OUT, f), { recursive: true, force: true });
 console.log('\nÖzet:', JSON.stringify(sum.counts));
 for (const [n, v, u] of perf) console.log('  ⏱ ' + n + ': ' + v + ' ' + u);
 process.exit(sum.counts['başarısız'] ? 1 : 0);

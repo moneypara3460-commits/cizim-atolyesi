@@ -36,6 +36,10 @@ for(let i=1;i<19;i++)assert.equal(gap.feed(sample(1000+i*50)).calibration,'waiti
 assert.equal(gap.feed(sample(1950)).calibration,'ok');
 assert.equal(gap.feed(sample(2500)).calibrated,false);
 assert.equal(gap.delta(),null);
+// Ağır modelde okuma 250 ms'ye seyrekleşse de kalibrasyon süreyle tamamlanır; az örnekle erken bitmez.
+const seyrek=new OrientationEngine('phone');seyrek.calibrate();
+for(let i=0;i<7;i++)assert.equal(seyrek.feed(sample(i*250)).calibration,'waiting');
+assert.equal(seyrek.feed(sample(1750)).calibration,'ok');
 assert.equal(phoneSample({aktif:true,yonelimT:1000,ivmeT:0,jiroskopT:990}).acc,null);
 const w=new OrientationEngine('wear-sim');
 assert.equal(w.feed(wearSample({t:1,q:id})),null);

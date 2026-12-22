@@ -3,6 +3,7 @@
 import { SUPABASE_URL as U, SUPABASE_KEY as K } from '../hesap/config.js';
 import { validSession, getUser } from '../hesap/session.js';
 import * as C from './cekirdek.js?v=20261210b';
+import { acikDepo } from '../kayit-depo.js?v=20261222a';
 
 const DURUM = 'cizim:yedek';
 export const durumOku = () => { try { return JSON.parse(localStorage.getItem(DURUM)) || {}; } catch (e) { return {}; } };
@@ -52,7 +53,7 @@ async function kapat(idb) { for (const d of Object.values(idb)) if (d.kapat) awa
 
 export async function yerelPaket() {
   const idb = idbDepolari();
-  try { return await C.topla({ ls: lsDepo, idb, cihaz: cihazKimligi() }); } finally { await kapat(idb); }
+  try { return await C.topla({ ls: await acikDepo(lsDepo), idb, cihaz: cihazKimligi() }); } finally { await kapat(idb); }
 }
 
 // ---------- Sunucu ----------
@@ -150,7 +151,9 @@ export function yedekle({ zorla = false } = {}) {
 export async function geriYukle(paket) {
   const idb = idbDepolari();
   try {
-    const r = await C.birlestir(paket, { ls: lsDepo, idb });
+    const ls = await acikDepo(lsDepo);   // büyük projeler IndexedDB'de durur
+    const r = await C.birlestir(paket, { ls, idb });
+    await ls.bitir();
     durumYaz({ iz: null, teklif: 'yuklendi' });   // birleşen veri bir sonraki yedekte hesaba da gider
     return r;
   } finally { await kapat(idb); }

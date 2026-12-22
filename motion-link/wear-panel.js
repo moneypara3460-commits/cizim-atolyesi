@@ -1,6 +1,6 @@
 // MOTION LINK Samsung: UI-only preview. No BLE, native calls, timers or network.
 // Existing CELLY panel remains the default; Samsung preview never routes commands to it.
-import { OrientationEngine, wearSample } from './yonelim.js?v=20261220q';
+import { OrientationEngine, wearSample } from './yonelim.js?v=20261222a';
 export function wearPanelKur(root, celly, phone) {
   root.innerHTML = `
     <div class="ml-wear-tabs" role="group" aria-label="Kontrol cihazı">

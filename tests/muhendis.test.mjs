@@ -118,6 +118,12 @@ t('araç katmanı: izin kapalıysa proje okunmaz; düğme / öneri girdileri do�
   assert.deepEqual(zincir.parca, { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 });
   assert.deepEqual(dugmeler.at(-1)[1].o, { tur: 'zincir', olcu: '08B', dis: 23, delik: 31.5 });
   assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'motor', olcu: '999' }, 'k6')).hata, 'katalog dışı varyant reddedilir');
+  // komple hazır makine: atölye cümlesiyle bulunur, onay kartıyla eklenir (CAD-004)
+  for (const q of ['hazır yatay paketleme makinesini bul ekle', 'paketleme makinası', 'paketleme']) assert.equal((await A.calistir('hazir_eleman_katalog', { sorgu: q })).sonuc[0].olculer[0], 'paketleme', q);
+  assert.equal((await A.calistir('hazir_eleman_katalog', { sorgu: 'konveyör' })).sonuc[0].tur, 'makine');
+  assert.equal((await A.calistir('hazir_eleman_katalog', { sorgu: 'helikopter' })).sonuc.length, 0);
+  assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'makine', olcu: 'paketleme' }, 'k-mak')).durum.includes('onay'));
+  assert.ok((await A.calistir('hazir_eleman_oner', { tur: 'makine', olcu: 'yok' }, 'k-mak2')).hata);
   assert.ok((await A.calistir('model_duzenleme_oner', { notes: 'x', ops: [] }, 'k3')).hata, 'boş öneri reddedilir');
   assert.ok((await A.calistir('parca_bilgisi', { id: 42 })).hata, 'olmayan parça');
 });
