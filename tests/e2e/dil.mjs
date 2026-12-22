@@ -109,12 +109,19 @@ await R.test('İngilizce: G-kodu, DXF ve proje verisi değişmez', async () => {
 });
 
 await R.test('AI Mühendis: İngilizcede yanıt dili notu gider, kullanıcı ve AI metni çevrilmez', async () => {
-  const kaynak = fs.readFileSync(path.join(ROOT, 'muhendis/ui.js'), 'utf8');
-  expect(/Answer in/.test(kaynak) && /class="m k" data-dil="yok"/.test(kaynak) && /class="m y" data-dil="yok"/.test(kaynak), 'AI dil notu ya da çeviri dışı işareti yok');
-  const a = await ac({ dil: 'en' }), p = a.page;
-  const r = await p.evaluate(async () => { const d = document.createElement('div'); d.innerHTML = '<p data-dil="yok">Kutu</p><p>Kutu</p>'; document.body.appendChild(d); await new Promise((x) => setTimeout(x, 50)); const o = d.innerText; d.remove(); return o; });
-  expect(/Kutu/.test(r) && /Box/.test(r), 'çeviri dışı alan: ' + r);
-  await kapat(a);
+  const sor = async (dil) => {
+    const a = await ac({ dil }), p = a.page, istek = [];
+    await p.route('**/functions/v1/ai-muhendis', async (r) => { istek.push(JSON.parse(r.request().postData() || '{}')); await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, icerik: [{ type: 'text', text: 'Kutu' }], bitis: 'end_turn' }) }); });
+    await p.evaluate(() => { localStorage.setItem('cizim:oturum', JSON.stringify({ access_token: 'test', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 })); localStorage.setItem('cizim:ai-onay', '2026-12-10'); document.querySelector('[data-act="muhendis"]').click(); });
+    await p.waitForSelector('#muh textarea'); await p.fill('#muh-k', 'Silindir'); await p.locator('#muh [data-a="gonder"]').click();
+    await p.waitForSelector('#muh .m.y[data-dil="yok"] .b', { timeout: 20000 });
+    const ekran = await p.locator('#muh').innerText(); await kapat(a);
+    return { istek: JSON.stringify(istek[0] || null), ekran };
+  };
+  const e = await sor('en'), t = await sor('tr');
+  expect(/Answer in English/.test(e.istek), 'İngilizcede dil notu gitmedi: ' + e.istek.slice(0, 200));
+  expect(!/Answer in/.test(t.istek) && /Silindir/.test(t.istek), 'Türkçede istek değişmiş');
+  expect(/Silindir/.test(e.ekran) && /Kutu/.test(e.ekran) && !/Answer in/.test(e.ekran), 'sohbet metni çevrilmiş ya da not görünüyor: ' + e.ekran.replace(/\n/g, ' / ').slice(0, 300));
 });
 
 await b.close(); srv.close();

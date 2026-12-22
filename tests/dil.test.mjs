@@ -49,7 +49,8 @@ for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
   t(`${d} sözlüğü: yer tutucular aynı, boş çeviri ve çift anahtar yok`, () => {
     const yer = (s) => [...new Set(s.replace(/!\}/g, '}').match(/\{\d+\}/g) || [])].sort().join();
     for (const [k, v] of Object.entries(S)) { assert.ok(v.trim(), 'boş: ' + k); assert.equal(yer(v), yer(k), k); }
-    assert.equal((kaynak.match(/^ {2}"/gm) || []).length, Object.keys(S).length, 'aynı anahtar iki kez yazılmış');
+    const satir = (kaynak.match(/^ {2}"/gm) || []).length;   // derlenmiş (tek satırlık) kodda sayılamaz
+    if (satir) assert.equal(satir, Object.keys(S).length, 'aynı anahtar iki kez yazılmış');
   });
   t(`${d} sözlüğü: çeviride Türkçe harf kalmamış`, () => {
     const izin = /"[^"]*(?:"|$)|Çizim Atölyesi|Türkiye|Yılmaz Redüktör|yedek|Würth/g;
