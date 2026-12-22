@@ -152,7 +152,18 @@ ${kayitlar}
   if (!/^dependencies\s*\{/m.test(g)) throw new Error('build.gradle: dependencies bloğu yok');
   // Uygulama içi güncelleme (mobil/yerel/Guncelleme.java): Google Play In-App Updates
   g = g.replace(/^dependencies\s*\{/m, 'dependencies {\n    implementation "com.android.billingclient:billing:8.3.0"\n    implementation "com.google.android.play:app-update:2.1.0"\n    implementation "com.google.ar:core:1.50.0"\n    implementation "androidx.camera:camera-core:1.4.2"\n    implementation "androidx.camera:camera-camera2:1.4.2"\n    implementation "androidx.camera:camera-lifecycle:1.4.2"\n    implementation "androidx.camera:camera-view:1.4.2"\n    implementation "com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1"\n    implementation "org.opencv:opencv:4.14.0"\n    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.23.1"');
+  // Google Play "çökme çözümleme" uyarıları:
+  //  - R8: kullanılmayan kütüphane kodu atılır, eşleme dosyası (mapping) AAB'nin içine kendiliğinden girer.
+  //    Adıyla ya da JNI ile çağrılan sınıflar mobil/proguard-kurallari.pro ile korunur.
+  //  - Yerel kitaplık simgeleri: SYMBOL_TABLE. Kendi C/C++ kodumuz yok; hazır kitaplıkların (OpenCV, ONNX, ARCore) kalan simgeleri eklenir.
+  if (!/minifyEnabled false/.test(g)) throw new Error('build.gradle: minifyEnabled satırı yok');
+  g = g.replace('minifyEnabled false', "minifyEnabled true\n            ndk { debugSymbolLevel 'SYMBOL_TABLE' }");
+  // NDK (simge çıkarma aracı): Gradle eklentisinin varsayılan sürümü kurulu değilse makinedeki en yeni sürüm kullanılır
+  const ndk = process.env.ANDROID_HOME && path.join(process.env.ANDROID_HOME, 'ndk');
+  const surumler = ndk && fs.existsSync(ndk) ? fs.readdirSync(ndk).filter((x) => /^\d+\.\d+\.\d+$/.test(x)).sort((x, y) => x.localeCompare(y, 'en', { numeric: true })) : [];
+  if (surumler.length) g = g.replace(/^android\s*\{/m, (m) => m + `\n    ndkVersion "${surumler.at(-1)}"`);
   fs.writeFileSync(gradle, g);
+  fs.copyFileSync(path.join(MOBIL, 'proguard-kurallari.pro'), path.join(AND, 'app/proguard-rules.pro'));
 
   // Simgeler (mobil/ikon → res) ve açılış ekranı rengi (Capacitor logosu yerine düz uygulama rengi)
   const res = path.join(AND, 'app/src/main/res');
