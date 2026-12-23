@@ -339,7 +339,7 @@ export function createFemUI(api) {
     if ((m = a.match(/^fm-mode-(\d+)$/))) { S.mode = +m[1]; draw(); render(); return true; }
     if ((m = a.match(/^fm-defo-(\w+)$/))) { S.defo = m[1]; draw(); render(); return true; }
     if (a === 'fm-rep') { S.showRep = !S.showRep; render(); return true; }
-    if (a === 'fm-repdl') { const rec = D().results.find((r) => r.id === S.sel); if (rec) api.saveText(report(rec), api.name() + '_' + rec.type + '_rapor.txt'); return true; }
+    if (a === 'fm-repdl') { const rec = D().results.find((r) => r.id === S.sel); if (rec) api.saveText(window.__dil && window.__dil.dil !== 'tr' ? report(rec).split('\n').map(window.__dil.cevir).join('\n') : report(rec), api.name() + '_' + rec.type + '_rapor.txt'); return true; }
     if (a === 'fm-rdel') { const o = D(); o.results = o.results.filter((r) => r.id !== S.sel); S.live.delete(S.sel); S.sel = null; save(); render(); return true; }
     if (a === 'fm-resolve') { const rec = D().results.find((r) => r.id === S.sel); if (rec) { D().type = rec.type; solve(rec.type); } return true; }
     if (a === 'fm-matnew') { S.matEdit = { name: 'Özel malzeme' }; render(); return true; }

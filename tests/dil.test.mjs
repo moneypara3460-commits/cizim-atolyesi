@@ -43,6 +43,17 @@ t('motor: kalıp sözcüğü ortasından bölmez, yarı çevrilmiş cümle üret
   assert.equal(e('3 parça'), '3 parts');
   assert.equal(e('3 parçanın malzemesi seçilmedi'), '3 parçanın malzemesi seçilmedi');
 });
+t('motor: birleşik metin, takım numarası, yüzde, kullanıcı adı', () => {
+  const e = motor({ 'Kaynak: {0}': 'Source: {0}', 'Kaynak': 'Weld', 'Düz freze': 'Flat end mill', 'Yük yok.': 'No load.', 'Mesnet yok.': 'No support.', 'Kaydedildi: {0}': 'Saved: {0!}', 'Kapak': 'Lid', '{0} ekle': 'Add {0}', 'Takım': 'Tool' }, { nokta: true });
+  assert.equal(e('Kaynak: ASM tablosu'), 'Source: ASM tablosu');
+  assert.equal(e('T1 Düz freze'), 'T1 Flat end mill');
+  assert.equal(e('Yük yok. Mesnet yok.'), 'No load. No support.');
+  assert.equal(e('ilerleme %50'), 'ilerleme 50%');
+  assert.equal(e('Kaydedildi: Kapak'), 'Saved: Kapak');
+  assert.equal(e('+ Takım ekle'), '+ Add Tool');
+  const t1 = motor({ '{0} parça': '{0} parts' }, { nokta: true, tekil: true });
+  assert.equal(t1('1 parça'), '1 part'); assert.equal(t1('11 parça'), '11 parts'); assert.equal(t1('2 parça'), '2 parts');
+});
 for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
   const kaynak = fs.readFileSync(new URL(`../dil/${d}.js`, import.meta.url), 'utf8');
   const S = (await import(`../dil/${d}.js`)).default;

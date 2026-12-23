@@ -301,7 +301,7 @@ export function createCamUI(api) {
     // G-kodu
     h += '<div class="lbl h">G-kodu</div>';
     const COL = ['transparent', 'rgba(234,179,8,.18)', 'rgba(239,68,68,.28)'];
-    h += `<pre style="flex:1 0 100%;max-height:220px;overflow:auto;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:8px;font-size:11.5px;line-height:1.35;margin:0">${lines.slice(0, 60).map((l, i) => (lv[i] ? `<span style="background:${COL[lv[i]]}">${esc(l)}</span>` : esc(l))).join('\n')}${lines.length > 60 ? '\n…' : ''}</pre>`;
+    h += `<pre data-dil="yok" style="flex:1 0 100%;max-height:220px;overflow:auto;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:8px;font-size:11.5px;line-height:1.35;margin:0">${lines.slice(0, 60).map((l, i) => (lv[i] ? `<span style="background:${COL[lv[i]]}">${esc(l)}</span>` : esc(l))).join('\n')}${lines.length > 60 ? '\n…' : ''}</pre>`;
     if (cfg.valuable) {
       h += '<div class="lbl h">Kesim öncesi kontrol (değerli parça)</div>';
       h += CHECKS.map(([k, t]) => btn((S.checks[k] ? '☑ ' : '☐ ') + t, 'cn-chk-' + k, !!S.checks[k], 'flex:1 0 100%;text-align:left;font-size:13.5px')).join('');
