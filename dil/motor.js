@@ -94,6 +94,7 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
     const pt = /^\(([^()]+)\)$/u.exec(s); if (pt) { const x = cekirdek(pt[1], d + 1); if (x != null) return sar(`(${x})`); }
     const so = /^(.+) \(([^()]*)\)$/u.exec(s);   // "Kama yuvası (parmak freze) (Kt 2,14)": yalnız kod / sayı taşıyan son ayraç
     if (so && (NOTR(so[2]) || /^[A-Z]\w{0,2} [\d.,]+$/.test(so[2]))) { const x = cekirdek(so[1], d + 1); if (x != null) return sar(`${x} (${say(so[2])})`); }
+    if (so && so[1].endsWith(')')) { const x = cekirdek(so[1], d + 1), y = cekirdek(so[2], d + 1); if (x != null && y != null) return sar(`${x} (${y})`); }   // "Orta çizgi (eksen) (128 mm, Pay yok)"
     for (const a of ['\n', ' · ', ' → ', ' — ']) {
       if (!ham.includes(a)) continue;
       let var_ = false; const L = ham.split(a).map((x) => { const y = cekirdek(x, d + 1); if (y != null) var_ = true; return y ?? say(x); });

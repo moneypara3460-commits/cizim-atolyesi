@@ -1,8 +1,8 @@
 // Örgü şeması editörü (tam ekran). Fırça: dokun / sürükle ile ilmek ve renk boyar; "Kaydır" ile gezinilir; iki parmak yakınlaştırır.
-import { satirDil, dilKodu } from '../../dil/cikti.js?v=20261224c';
+import { satirDil, dilKodu } from '../../dil/cikti.js?v=20261225a';
 import * as K from './chart.js?v=20261112u';
 import { saveBlob } from '../download.js?v=20261112u';
-import { drawChartCanvas, chartPDF } from './chart-export.js?v=20261224c';
+import { drawChartCanvas, chartPDF } from './chart-export.js?v=20261225a';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 // Renk yalnız #rrggbb biçiminde sayfaya yazılır; başka her değer gri olur.

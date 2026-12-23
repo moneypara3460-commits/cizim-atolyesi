@@ -5,9 +5,9 @@ import * as G from './geom.js?v=20261119c';
 import * as M from './model.js?v=20261127a';
 import { measure, checkPiece, fmt, netPolygon } from './build.js?v=20261119c';
 import * as X from './match.js?v=20261119c';
-import * as E from './export.js?v=20261224c';
+import * as E from './export.js?v=20261225a';
 import { openStore, idbBackend, memoryBackend } from './store.js?v=20261119c';
-import { createEditor } from './editor.js?v=20261119c';
+import { createEditor } from './editor.js?v=20261225a';
 import { addSample } from './sample.js?v=20261119c';
 import * as LST from './last.js?v=20261119c';
 import * as AUTO from './auto.js?v=20261127a';
@@ -17,6 +17,7 @@ import * as AI from './ai.js?v=20261210b';
 import * as AIP from './aiparts.js?v=20261119c';
 import * as L3 from './last3d.js?v=20261119c';
 import { run as l3run } from './last3d-worker.js?v=20261119c';
+import { svgDil } from '../dil/cikti.js?v=20261225a';
 import { saveBlob } from '../tx/download.js?v=20261112u';
 import { installKeys, findBtn, press } from '../kb/keys.js?v=20261123a';
 import { installHelpKey, sectionsFromContexts } from '../kb/help.js?v=20261123a';
@@ -986,7 +987,7 @@ main.addEventListener('click', async (e) => {
     const L = S.nk.out?.L; if (!L) return;
     const base = `${p.name}${p.code ? '-' + p.code : ''}-kesim`;
     if (a === 'nkdxf') saveBlob(new Blob([NE.nestDXF(L)], { type: 'application/dxf' }), base + '.dxf');
-    else saveBlob(new Blob([NE.nestSVG(L)], { type: 'image/svg+xml' }), base + '.svg');
+    else saveBlob(new Blob([svgDil(NE.nestSVG(L))], { type: 'image/svg+xml' }), base + '.svg');
     return toast(a === 'nkdxf' ? 'Kesim DXF hazır (mm)' : 'Kesim SVG hazır (mm, 1:1)');
   }
   if (a === 'pdf' || a === 'svg' || a === 'dxf') {
@@ -994,7 +995,7 @@ main.addEventListener('click', async (e) => {
     const base = `${p.name}${p.code ? '-' + p.code : ''}-No${p.size}`;
     try {
       if (a === 'pdf') { const r = E.toPDF(p, { ...o, pieces }); saveBlob(new Blob([r.bytes], { type: 'application/pdf' }), base + '.pdf'); toast(`PDF hazır: ${r.pages} sayfa, ölçek 1:1`); }
-      if (a === 'svg') { saveBlob(new Blob([E.toSVG(p, { pieces, sketch: o.sketch })], { type: 'image/svg+xml' }), base + '.svg'); toast('SVG hazır (mm, 1:1)'); }
+      if (a === 'svg') { saveBlob(new Blob([svgDil(E.toSVG(p, { pieces, sketch: o.sketch }))], { type: 'image/svg+xml' }), base + '.svg'); toast('SVG hazır (mm, 1:1)'); }
       if (a === 'dxf') { saveBlob(new Blob([E.toDXF(p, { pieces, sketch: o.sketch })], { type: 'application/dxf' }), base + '.dxf'); toast('DXF hazır (R12, mm, katmanlı)'); }
     } catch (err) { toast('Dışa aktarılamadı: ' + err.message); }
   }
@@ -1025,7 +1026,7 @@ async function mainChange(e) {
     if (v === null || v < def.min || v > def.max) { el.classList.add('bad'); return toast(`${def.name}: ${def.min}–${def.max} arası olmalı`); }
     return edit((q) => { q.modelRef.auto.params[d.aup] = v; });
   }
-  if (d.n !== undefined) { if (d.n === 'sample') S.newSample = el.checked; else S.newDraft[d.n] = el.value; return; }
+  if (d.n !== undefined) { if (d.n === 'sample') S.newSample = el.checked; else if (S.newDraft) S.newDraft[d.n] = el.value; return; }
   if (d.pf !== undefined) {
     const k = d.pf; if (k === 'name' && !el.value.trim()) return bad('Model adı boş olamaz');
     return edit((q) => {

@@ -1,9 +1,9 @@
 // Mekatronik Mühendisliği — makine çevrim (zamanlama) diyagramı görünümü. Hesap meka/cevrim.js'te.
 // h: { api, getP() → proje (P.cevrim, P.kam), changed(), esc, pdfText, toKam() → eksantrik sekmesini aç }
-import { csvDil, metinDil } from '../dil/cikti.js?v=20261224c';
-import { cevrimSanitize, cevrimHesap, cevrimCSV, cevrimRapor, oneriYazi, CEVRIM_ORNEK, ADIM } from './cevrim.js?v=20261224c';
-import { YASALAR, kamSanitize } from './kam.js?v=20261224c';
-import { pdfDoc } from '../tx/pdf.js?v=20261224c';
+import { csvDil, metinDil } from '../dil/cikti.js?v=20261225a';
+import { cevrimSanitize, cevrimHesap, cevrimCSV, cevrimRapor, oneriYazi, CEVRIM_ORNEK, ADIM } from './cevrim.js?v=20261225a';
+import { YASALAR, kamSanitize } from './kam.js?v=20261225a';
+import { pdfDoc } from '../tx/pdf.js?v=20261225a';
 
 const RENK = ['#38bdf8', '#f472b6', '#a3e635', '#fbbf24', '#c084fc', '#34d399', '#fb923c', '#60a5fa', '#f87171', '#e879f9', '#2dd4bf', '#facc15'];
 const RGB = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

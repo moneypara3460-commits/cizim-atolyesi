@@ -9,7 +9,7 @@
 //   Sabit hızda |T| = |T_yük|; hareketsizken |T| = |T_tutma|
 //   T_rms = √( Σ T²·Δt / t_çevrim ), tüm çevrim boyunca (bekleme dahil)
 // Kısa harekette (v·ta ≥ s) profil üçgendir: ulaşılan hız v' = s / ta.
-import { metinDil } from '../dil/cikti.js?v=20261224c';
+import { metinDil } from '../dil/cikti.js?v=20261225a';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const PI = Math.PI;

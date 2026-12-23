@@ -191,6 +191,21 @@ await R.test('İngilizce Tekstil: proje, ürün, kalıp, beden, föy; bölüm s�
   }
 });
 
+await R.test('İngilizce Ayakkabı: proje, stampa, parçalar, kesim yerleşimi, çıktılar; bölüm sözlüğü; Türkçede Türkçe', async () => {
+  for (const dil of ['en', 'tr']) {
+    const a = await openApp(b, url, { ...TEL, path: 'ayakkabi.html', dil, init: INIT }), p = a.page, en = dil === 'en'; await p.waitForSelector('[data-page="yeni"]'); await p.waitForTimeout(400);
+    const tik = async (q, ms = 400) => { await p.evaluate((x) => document.querySelector(x).click(), q); await p.waitForTimeout(ms); };
+    const bak = async (yer) => {
+      const k = await p.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), o = []; let n; while ((n = w.nextNode())) if (!n.parentElement.closest('script,style,noscript,[data-dil="yok"]') && /[ğışĞİŞçöüÇÖÜ]/.test(n.data.replace(/Çizim Atölyesi/g, ''))) o.push(n.data.trim()); return o; });
+      if (en) { expect(!k.length, yer + ' Türkçe kaldı: ' + k[0]); expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), yer + ' taşma'); } else expect(k.length > 2, yer + ' Türkçe değil');
+    };
+    await tik('[data-page="yeni"]'); await bak('yeni proje'); await p.fill('[data-n="name"]', 'Deneme'); await p.evaluate(() => { const c = document.querySelector('[data-n="sample"]'); if (!c.checked) c.click(); }); await tik('[data-act="create"]', 900); await bak('stampa');
+    for (const s of ['parcalar', 'malzeme', 'dosyalar', 'numara', 'aktar', 'ayarlar', 'projeler']) { await tik(`[data-page="${s}"]`); await bak(s); }
+    await tik('[data-page="aktar"]'); const [d] = await Promise.all([p.waitForEvent('download'), tik('[data-act="svg"]')]); expect(/>#1 Vamp</.test(fs.readFileSync(await d.path(), 'utf8')) === en, 'SVG dili');
+    await kapat(a);
+  }
+});
+
 await b.close(); srv.close();
 const s = R.summary(); fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'reports/e2e-dil.json'), JSON.stringify(s, null, 1));
 console.log('dil e2e:', JSON.stringify(s.counts)); process.exit(s.counts['başarısız'] ? 1 : 0);
