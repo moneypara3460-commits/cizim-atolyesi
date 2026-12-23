@@ -1,6 +1,7 @@
 // Üretim föyü PDF'i (A4 dikey, çok sayfa): başlık, renk, ölçü tablosu (kaynaklı), malzeme ve tüketim (varsayımlı),
 // kesim planı, operasyon listesi, maliyet (bedene göre), sipariş ve malzeme ihtiyacı, doğrulanmamış / eksik kalemler.
-import { pdfDoc, textWidth } from './pdf.js?v=20261112u';
+import { metinDil } from '../dil/cikti.js?v=20261224c';
+import { pdfDoc, textWidth } from './pdf.js?v=20261224c';
 import * as M from './model.js?v=20261112u';
 import { OP_MACHINES, opsSummary } from './production.js?v=20261112u';
 import { machineStatus } from './knit/machine.js?v=20261112u';
@@ -13,12 +14,12 @@ export function productionPDF(p, productId, { date = new Date() } = {}) {
   const doc = pdfDoc(), W = 210, Hh = 297, X = 14, R = W - 14; let pg, y, pageNo = 0;
   const newPage = () => { pg = doc.page(W, Hh); pageNo++; y = Hh - 14; pg.text(X, 8, 7, `${H.project} · ${H.product}${H.modelCode ? ' · ' + H.modelCode : ''} · rev ${H.rev} · sayfa ${pageNo}`); };
   const need = (h) => { if (y - h < 16) newPage(); };
-  const wrap = (str, size, width) => { const out = []; let line = ''; for (const w of String(str).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (textWidth(t, size) > width && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; };
+  const wrap = (str, size, width) => { const out = []; let line = ''; for (const w of String(metinDil(str)).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (textWidth(t, size) > width && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; };
   const para = (str, size = 8, indent = 0) => { for (const l of wrap(str, size, R - X - indent)) { need(size * 0.45); pg.text(X + indent, y, size, l); y -= size * 0.45; } y -= 1; };
   const head = (t) => { need(14); y -= 2; pg.fillRect(X, y - 1.5, R - X, 6, 0.9, 0.93, 0.97); pg.text(X + 1.5, y, 10, t); y -= 8; };
   const table = (cols, rows, size = 7.5) => {
     const tw = R - X, ws = cols.map((c) => c.w * tw), rh = size * 0.5;
-    const row = (cells, bold) => { need(rh + 1); let x = X; cells.forEach((c, k) => { const t = String(c ?? ''), cut = (() => { let u = t; while (u.length > 1 && textWidth(u, size) > ws[k] - 1.5) u = u.slice(0, -1); return u === t ? t : u.slice(0, -1) + '…'; })(); pg.text(cols[k].right ? x + ws[k] - 1 - textWidth(cut, size) : x + 0.8, y, size, cut); x += ws[k]; }); if (bold) { pg.lineWidth(0.2); pg.line(X, y - 1.3, R, y - 1.3); } y -= rh + 0.6; };
+    const row = (cells, bold) => { need(rh + 1); let x = X; cells.forEach((c, k) => { const t = String(metinDil(String(c ?? ''))), cut = (() => { let u = t; while (u.length > 1 && textWidth(u, size) > ws[k] - 1.5) u = u.slice(0, -1); return u === t ? t : u.slice(0, -1) + '…'; })(); pg.text(cols[k].right ? x + ws[k] - 1 - textWidth(cut, size) : x + 0.8, y, size, cut); x += ws[k]; }); if (bold) { pg.lineWidth(0.2); pg.line(X, y - 1.3, R, y - 1.3); } y -= rh + 0.6; };
     row(cols.map((c) => c.label), true); rows.forEach((r) => row(r)); y -= 2;
   };
   newPage();

@@ -1,9 +1,10 @@
 // Kalıp editörü (dokuma / konfeksiyon). Tam ekran; bir ürün + beden grubunun parçalarını gösterir.
 // Geometri tx/woven/pattern.js'te; burada yalnız etkileşim.
+import { svgDil } from '../../dil/cikti.js?v=20261224c';
 import * as C from '../curve.js?v=20261112u';
 import { saveBlob } from '../download.js?v=20261112u';
 import * as P from './pattern.js?v=20261112u';
-import * as X from './pattern-export.js?v=20261126u';
+import * as X from './pattern-export.js?v=20261224c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cm = (mm, d = 1) => (Math.round(mm * 10 ** d / 10) / 10 ** d).toFixed(d).replace('.', ',');
@@ -269,7 +270,7 @@ export function openPatternEditor(project, { product = null, size = '', title = 
           const r = X.toTiledPDF(group(), { paper: k === 'pdf3' ? [297, 420] : [210, 297], title, meta: { ...meta, date: new Date().toLocaleDateString('tr-TR') } });
           dl(new Blob([r.bytes], { type: 'application/pdf' }), fname('pdf')); toast(`${r.pages} sayfa (${r.grid[0]} satır × ${r.grid[1]} sütun, boşlar atlandı)`); return;
         }
-        case 'svg': dl(new Blob([X.toSVG(group(), { title })], { type: 'image/svg+xml' }), fname('svg')); return;
+        case 'svg': dl(new Blob([svgDil(X.toSVG(group(), { title }))], { type: 'image/svg+xml' }), fname('svg')); return;
         default: return;
       }
     } catch (er) { toast('⚠ ' + er.message); }

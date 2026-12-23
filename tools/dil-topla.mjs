@@ -1,5 +1,6 @@
 // Çeviri metinlerini kaynak koddan toplar (kod çalıştırılmaz, yalnız ayrıştırılır).
 //   node tools/dil-topla.mjs                 → her bölüm için kaç metin var, kaçı İngilizce sözlükte yok
+//   node tools/dil-topla.mjs --hepsi ana     → bölümdeki bütün metinler (JSON)
 //   node tools/dil-topla.mjs --eksik ana     → "ana" bölümünde sözlükte olmayan metinler (JSON)
 // Metin = kullanıcının gördüğü parça: HTML etiketleri arasındaki yazı ya da title / placeholder / aria-label.
 // Değişken yerleri {0}, {1}… olur ("Kaydedildi: {0}"). Sözlük: dil/en*.js (anahtar: Türkçe metin).
@@ -26,6 +27,8 @@ export const BOLUMLER = {
   meka: ['meka/aktarim.js', 'meka/bakim-ui.js', 'meka/bakim.js', 'meka/calc.js', 'meka/ce.js', 'meka/cekmeyay.js', 'meka/cevrim-ui.js', 'meka/cevrim.js', 'meka/civata.js', 'meka/dfa-ui.js', 'meka/dfa.js', 'meka/disli.js', 'meka/dortcubuk.js', 'meka/elec-ui.js', 'meka/elec.js', 'meka/gecme.js', 'meka/guv-ui.js', 'meka/guv.js', 'meka/hareket-ui.js', 'meka/hareket.js', 'meka/iz-ui.js', 'meka/iz.js', 'meka/kam-ui.js', 'meka/kam.js', 'meka/kama.js', 'meka/kasnak.js', 'meka/kaynak.js', 'meka/konveyor.js', 'meka/krank.js', 'meka/malta.js', 'meka/mek-ui.js', 'meka/plc-ui.js', 'meka/plc.js', 'meka/pnodevre.js', 'meka/proje-rapor.js', 'meka/satinalma.js', 'meka/sim-ui.js', 'meka/sim.js', 'meka/teklif-ui.js', 'meka/teklif.js', 'meka/tolerans.js', 'meka/tree.js', 'meka/ui.js', 'meka/yay.js'],
   // 2. aşama, 3. paket: yardım merkezi ve kullanım kılavuzu
   yardim: ['yardim/konular.js', 'yardim/konular-makine.js', 'yardim/konular-meka.js', 'yardim/konular-tekstil.js', 'yardim/ui.js', 'yardim/sayfa.js', 'yardim/kilavuz-pdf.js', 'yardim/ara.js', 'kb/help.js', 'kb/keys.js', 'kilavuz/index.html', 'kilavuz/kilavuz.js'],
+  // 2. aşama, 4. paket: Tekstil ve Moda
+  tekstil: ['tekstil.html', 'tx/app.js', 'tx/curve.js', 'tx/download.js', 'tx/drawing.js', 'tx/export2d.js', 'tx/knit/chart-export.js', 'tx/knit/chart-ui.js', 'tx/knit/chart.js', 'tx/knit/machine.js', 'tx/knit/shape.js', 'tx/materials.js', 'tx/model.js', 'tx/pdf.js', 'tx/production-pdf.js', 'tx/production.js', 'tx/sim3d/drape.js', 'tx/sim3d/fit.js', 'tx/sim3d/view3d.js', 'tx/sketch-ui.js', 'tx/store.js', 'tx/woven/blocks.js', 'tx/woven/dxf-aama.js', 'tx/woven/grade.js', 'tx/woven/marker-ui.js', 'tx/woven/marker.js', 'tx/woven/pattern-export.js', 'tx/woven/pattern-ui.js', 'tx/woven/pattern.js'],
 };
 const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
 const HARF = /\p{L}{2,}/u;
@@ -73,13 +76,14 @@ function metinMi(s) {
 }
 export const anahtar = (s) => { const m = KABUK.exec(s); return m ? m[2] : s; };
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  const i = process.argv.indexOf('--eksik'), sec = i > 0 ? process.argv[i + 1] : null;
+  const h = process.argv.indexOf('--hepsi'), i = Math.max(process.argv.indexOf('--eksik'), h), sec = i > 0 ? process.argv[i + 1] : null;
   const { default: EN } = await import(pathToFileURL(path.join(KOK, 'dil/en.js')).href).catch(() => ({ default: {} }));
   for (const [b, ds] of Object.entries(BOLUMLER)) {
     if (sec && b !== sec) continue;
     // Her metin çeviri motorundan geçirilir (değişken yerine örnek sayı): motor çeviremiyorsa ekranda Türkçe kalır
     const cevir = motor(EN), hepsi = new Map(); for (const f of ds) if (fs.existsSync(path.join(KOK, f))) for (const x of topla(f)) if (!hepsi.has(x)) hepsi.set(x, f);
     const eksik = [...hepsi].filter(([x]) => { const o = x.replace(/\{\d+\}/g, '7'); if (anahtar(x) in EN || x in EN) return false; const y = cevir(o); return y === o || /[ğışĞİŞçöüÇÖÜ]/.test(y.replace(/Çizim Atölyesi/g, '')); }).map(([x, f]) => [anahtar(x), f, x]);
-    if (sec) console.log(JSON.stringify(eksik)); else console.log(`${b}: ${hepsi.size} metin, ${eksik.length} eksik`);
+    if (h > 0) console.log(JSON.stringify([...hepsi].map(([x, f]) => [anahtar(x), f, x])));   // başka bölümden çevrilmiş eş sesli sözcükleri gözden geçirmek için
+    else if (sec) console.log(JSON.stringify(eksik)); else console.log(`${b}: ${hepsi.size} metin, ${eksik.length} eksik`);
   }
 }

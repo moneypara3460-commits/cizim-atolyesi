@@ -174,6 +174,23 @@ await R.test('İngilizce yardım: arama, konu adımları, PDF kılavuz, komut k�
   }
 });
 
+await R.test('İngilizce Tekstil: proje, ürün, kalıp, beden, föy; bölüm sözlüğü (Kalıp = Pattern), föy PDF iner; Türkçede Türkçe', async () => {
+  for (const dil of ['en', 'tr']) {
+    const a = await openApp(b, url, { ...TEL, path: 'tekstil.html', dil, init: INIT }), p = a.page, en = dil === 'en'; await p.waitForSelector('[data-a="create"]'); await p.waitForTimeout(400);
+    const tik = async (q, ms = 350) => { await p.evaluate((x) => document.querySelector(x).click(), q); await p.waitForTimeout(ms); };
+    const metinler = () => p.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), o = []; let n; while ((n = w.nextNode())) if (!n.parentElement.closest('script,style,noscript,[data-dil="yok"]') && n.data.trim()) o.push(n.data.trim()); return o; });
+    const bak = async (yer) => { const k = (await metinler()).filter((x) => /[ğışĞİŞçöüÇÖÜ]/.test(x.replace(/Çizim Atölyesi/g, ''))); if (en) { expect(!k.length, yer + ' Türkçe kaldı: ' + k[0]); expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), yer + ' taşma'); } else expect(k.length > 2, yer + ' Türkçe değil'); };
+    await bak('giriş'); await p.fill('#np-name', 'Deneme'); await tik('[data-a="create"]', 700);
+    const sekme2 = (v) => tik(`[data-a="tab"][data-v="${v}"]`, 400);
+    expect((en ? /Pattern/ : /Kalıp/).test(await metin(p, '[data-a="tab"][data-v="pat"]')), 'Kalıp sekmesinin adı');
+    await sekme2('col'); await tik('[data-a="add-prod"]'); await bak('koleksiyon'); await sekme2('sizes'); await tik('[data-a="add-size-ex"]'); await bak('bedenler');
+    await sekme2('pat'); await tik('[data-a="add-pattern"]', 900); if (await p.locator('[data-a="tab"][data-v="pat"]').isVisible()) await bak('kalıp');
+    await p.reload(); await p.waitForTimeout(900); await tik('[data-a="open"]', 700); await sekme2('tp'); await bak('föy');
+    const [d] = await Promise.all([p.waitForEvent('download'), tik('[data-a="prod-pdf"]')]); const pdf = fs.readFileSync(await d.path(), 'latin1'); expect(/Production tech pack/.test(pdf) === en, 'föy PDF dili');
+    await kapat(a);
+  }
+});
+
 await b.close(); srv.close();
 const s = R.summary(); fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'reports/e2e-dil.json'), JSON.stringify(s, null, 1));
 console.log('dil e2e:', JSON.stringify(s.counts)); process.exit(s.counts['başarısız'] ? 1 : 0);

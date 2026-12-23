@@ -1,6 +1,6 @@
 // Mekatronik Mühendisliği — tek dosyada proje hesap raporu: kapak, içindekiler, seçilen hesapların raporları, sayfa numarası.
 // Sayfalama saf (tests/meka-proje-rapor.test.mjs); PDF çizimi tx/pdf.js ile.
-import { metinDil } from '../dil/cikti.js?v=20261224a';
+import { metinDil } from '../dil/cikti.js?v=20261224c';
 export const SATIR = 56, GEN = 112, ICINDEKILER_SATIR = 40;
 export function sar(s, gen = GEN) {   // uzun satırı kelime sınırında böl; devam satırları girintili
   const out = []; let cur = String(s ?? '');

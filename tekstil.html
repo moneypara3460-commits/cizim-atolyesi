@@ -48,6 +48,11 @@
   .home-big { display: flex; gap: 8px; flex-wrap: wrap; }
   #toast { position: fixed; left: 10px; right: 10px; bottom: 12px; padding: 10px 12px; background: rgba(15,23,42,.95); border: 1px solid #334155; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
   #saved { font-size: 11px; color: #64748b; white-space: nowrap; }
+  @media (max-width: 600px) {   /* dar ekran: kayıt yazısı kısalır, düğmeler taşmaz */
+    #top { gap: 4px; }
+    #saved { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #top .btn, #top button { padding: 8px 7px; white-space: nowrap; }
+  }
   @media print {
     #top, .tabs, .noprint, #toast { display: none !important; }
     html, body { background: #fff; color: #000; }
@@ -71,9 +76,9 @@
   "three/addons/": "./vendor/three@0.160.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="./dil/dil.js?v=20261224b"></script>
+<script type="module" src="./dil/dil.js?v=20261224c"></script>
 <script type="module" src="./hesap/guard.js?b=tekstil&v=20261210b"></script>
-<script type="module" src="./tx/app.js?v=20261210b"></script>
+<script type="module" src="./tx/app.js?v=20261224c"></script>
 <script type="module" src="./hand/ui.js?v=20261204a"></script>
 <script type="module" src="./yedek/oto.js?v=20261222a"></script>
 <script type="module" src="./yardim/sayfa.js?b=tekstil&v=20261210c"></script>

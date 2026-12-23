@@ -1,9 +1,10 @@
 // Teknik moda çizimi editörü (tam ekran). Telefon önce: tek parmak kaydırır / seçer, iki parmak yakınlaştırır.
 // Bütün geometri tx/drawing.js ve tx/curve.js'te; burada yalnız etkileşim ve gösterim.
+import { svgDil } from '../dil/cikti.js?v=20261224c';
 import * as C from './curve.js?v=20261112u';
 import { saveBlob } from './download.js?v=20261112u';
 import * as D from './drawing.js?v=20261112u';
-import * as X from './export2d.js?v=20261112u';
+import * as X from './export2d.js?v=20261224c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cm = (mm) => (Math.round(mm) / 10).toString().replace('.', ',');
@@ -270,7 +271,7 @@ export function openSketchEditor(sk, { onChange, toast, meta = {}, sizeTables = 
           X.drawCanvas(g, sk, S.view, { k: kk, ox: bb.x0 - m, oy: bb.y0 - m });
           c2.toBlob((bl) => download(bl, fname('png')), 'image/png'); return;
         }
-        case 'svg': if (!D.viewBBox(sk, S.view)) { toast('Görünüş boş'); return; } download(new Blob([X.toSVG(sk, S.view, { meta })], { type: 'image/svg+xml' }), fname('svg')); return;
+        case 'svg': if (!D.viewBBox(sk, S.view)) { toast('Görünüş boş'); return; } download(new Blob([svgDil(X.toSVG(sk, S.view, { meta }))], { type: 'image/svg+xml' }), fname('svg')); return;
         case 'pdf': {
           const views = Object.keys(D.VIEWS).filter((vv) => D.viewBBox(sk, vv));
           if (!views.length) { toast('Çizim boş'); return; }

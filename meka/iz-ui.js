@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — 8. aşama izlenebilirlik görünümü. Hesap meka/iz.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → Mekatronik projesi, changed(), esc, pdfText, kaynak() → { sim, kart(k), elek, plc, guv }, kartlar: [[k, ad]] }
-import { csvDil } from '../dil/cikti.js?v=20261224a';
+import { csvDil } from '../dil/cikti.js?v=20261224c';
 import { izSanitize, gereksinimEkle, matris, matrisCSV, revizyonAc, revizyonOnayla, revizyonSil, revizyonDurum, sonrakiRev, stepBaslik, izRapor, KAYNAK, ONCELIK, OLCUT, DURUM } from './iz.js?v=20261119c';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 export function createIzUI(h) {
   const { api, esc } = h;

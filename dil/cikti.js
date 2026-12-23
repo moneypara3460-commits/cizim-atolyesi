@@ -21,3 +21,13 @@ export function gkodDil(kod, dil = dilKodu()) {
 const DXF = [[/\bDISK ([12]) 0 DERECE$/gm, 'DISC $1 0 DEG'], [/\b0 DERECE\b/g, '0 DEG'], [/TAMBUR ACINIMI - DIS CAP/g, 'BARREL UNROLLED - OUTER DIA'], [/SOL ALIN Y=0/g, 'LEFT FACE Y=0'], [/MALTA HACI Z(?=\d)/g, 'GENEVA DRIVE Z'], [/MERKEZLER ARASI (?=\d)/g, 'CENTER DISTANCE ']];
 /** DXF: yalnız yazı satırları; katman adları ve geometri aynı */
 export const dxfDil = (s, dil = dilKodu()) => (dil === 'en' ? DXF.reduce((a, [r, y]) => a.replace(r, y), String(s)) : s);
+/** SVG: yalnız etiketler arasındaki yazı (<text>, <tspan>, <title>); çizim ve ölçüler aynı */
+export function svgDil(svg) {
+  const d = D(); if (!d) return svg;
+  const ac = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' }, kap = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+  return String(svg).replace(/(<(?:text|tspan|title)\b[^>]*>)([^<]+)/g, (m, e, t) => e + d.cevir(t.replace(/&(?:lt|gt|quot|#39|amp);/g, (x) => ac[x])).replace(/[&<>]/g, (x) => kap[x]));
+}
+/** Satır satır okunan düz metin (yazılı örgü talimatı, operatör programı) */
+export const satirDil = (L) => { const d = D(); return d ? L.map((s) => d.cevir(s)) : L; };
+/** knitout: yalnız serbest açıklama satırı (";metin"); başlıklar (";!", ";;") ve komutlar aynı */
+export const knitoutDil = (t) => { const d = D(); return d ? String(t).replace(/^;(?![!;])(\s*)(.+)$/gm, (m, b, x) => ';' + b + d.cevir(x)) : t; };

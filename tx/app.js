@@ -1,25 +1,26 @@
 // Tekstil ve Moda çalışma alanı — arayüz (Aşama 1: ortak proje altyapısı).
 // Hesap ve doğrulama tx/model.js'te; burada yalnız gösterim ve düzenleme.
 // Makine ve Mühendislik alanının hiçbir dosyasını içe aktarmaz.
+import { satirDil, svgDil, knitoutDil } from '../dil/cikti.js?v=20261224c';
 import * as M from './model.js?v=20261112u';
 import { openStore, idbBackend, memoryBackend } from './store.js?v=20261112u';
 import { TEMPLATES, VIEWS } from './drawing.js?v=20261112u';
-import { openSketchEditor } from './sketch-ui.js?v=20261112u';
+import { openSketchEditor } from './sketch-ui.js?v=20261224c';
 import { SETS, defaultParams } from './woven/blocks.js?v=20261112u';
-import { openPatternEditor } from './woven/pattern-ui.js?v=20261126u';
+import { openPatternEditor } from './woven/pattern-ui.js?v=20261224c';
 import { validatePiece, seamCheck, measure } from './woven/pattern.js?v=20261112u';
 import { sizeTable as gradeTable } from './woven/grade.js?v=20261112u';
 import { TEMPLATES as KTPL, validateChart } from './knit/chart.js?v=20261112u';
 import { KNIT_PIECES, gradeKnit, widthOf } from './knit/shape.js?v=20261112u';
-import { openChartEditor } from './knit/chart-ui.js?v=20261119b';
+import { openChartEditor } from './knit/chart-ui.js?v=20261224c';
 import { PRESETS, allCounts } from './materials.js?v=20261112u';
-import { openMarkerEditor } from './woven/marker-ui.js?v=20261112u';
+import { openMarkerEditor } from './woven/marker-ui.js?v=20261224c';
 import * as MC from './knit/machine.js?v=20261112u';
 import * as FIT from './sim3d/fit.js?v=20261112u';
 import * as DR from './sim3d/drape.js?v=20261112u';
 import { open3D, fitScene, drapeScene } from './sim3d/view3d.js?v=20261112u';
 import { OP_MACHINES, OP_TEMPLATES, opsSummary } from './production.js?v=20261112u';
-import { productionPDF } from './production-pdf.js?v=20261112u';
+import { productionPDF } from './production-pdf.js?v=20261224c';
 import { writeAAMA } from './woven/dxf-aama.js?v=20261112u';
 import { saveBlob, safeName } from './download.js?v=20261112u';
 import { installKeys, press, findBtn, escChain } from '../kb/keys.js?v=20261123a';
@@ -670,12 +671,12 @@ document.addEventListener('click', async (e) => {
       case 'mc-verify': MC.verifyMachine(p.knit.machines[i], { note: $('mv-note-' + i).value }); toast('Profil doğrulandı olarak işaretlendi'); break;
       case 'mo-check': { const q = moSel(); if (!q.m) throw new Error('Makine seç'); S.mo.html = `<div class="small"><b>${esc(q.m.name)}</b>: ${esc(MC.machineStatus(q.m).text)}</div>` + issuesHTML(MC.checkCompat(q.m, { chart: q.ch, piece: q.piece, swatch: q.swatch })); return render(); }
       case 'mo-prog': { const q = moSel(); if (!q.piece) throw new Error('Triko parçası seç'); const pcx = p.knit.pieces.find((x) => x.id === S.mo.pc); const r = MC.operatorProgram(q.m, { piece: q.piece, chart: q.ch, swatch: q.swatch, name: pcx.name + (pcx.size ? ' · ' + pcx.size : ''), rib: pcx.rib });
-        S.mo.html = `<pre class="small" style="white-space:pre-wrap">${esc(r.lines.join('\n'))}</pre>`; saveText(r.lines.join('\n') + '\n', `program-${pcx.name}-${pcx.size || ''}.txt`); if (!r.ok) toast('⚠ Uyumsuzluk var: program üretilmedi, nedenler dosyada'); return render(); }
-      case 'mo-card': { const q = moSel(); if (!q.ch) throw new Error('Desen seç'); const c = MC.punchCard(q.m, q.ch); S.mo.html = c.notes.map((n) => `<div class="small">• ${esc(n)}</div>`).join('') + `<div class="issue ${c.status.ready ? '' : 'uyarı'}">${esc(c.status.text)}</div>`; saveText(cardSVG(c), `kart-${q.ch.name}.svg`, 'image/svg+xml'); return render(); }
+        S.mo.html = `<pre class="small" style="white-space:pre-wrap">${esc(satirDil(r.lines).join('\n'))}</pre>`; saveText(satirDil(r.lines).join('\n') + '\n', `program-${pcx.name}-${pcx.size || ''}.txt`); if (!r.ok) toast('⚠ Uyumsuzluk var: program üretilmedi, nedenler dosyada'); return render(); }
+      case 'mo-card': { const q = moSel(); if (!q.ch) throw new Error('Desen seç'); const c = MC.punchCard(q.m, q.ch); S.mo.html = c.notes.map((n) => `<div class="small">• ${esc(n)}</div>`).join('') + `<div class="issue ${c.status.ready ? '' : 'uyarı'}">${esc(c.status.text)}</div>`; saveText(svgDil(cardSVG(c)), `kart-${q.ch.name}.svg`, 'image/svg+xml'); return render(); }
       case 'mo-knitout': { const q = moSel(); if (!q.ch) throw new Error('Desen seç'); const w = parseInt($('mo-w').value, 10) || null, hh = parseInt($('mo-h').value, 10) || null;
         const k = MC.knitout(q.m, q.ch, { width: w, rows: hh, name: q.ch.name }), sim = MC.simulateKnitout(k.text, q.m);
         S.mo.html = `<div class="${sim.ok ? 'small' : 'issue hata'}">${sim.ok ? '✅' : '⛔'} Yapısal benzetim: ${k.width} iğne × ${k.rows} sıra, ${sim.ops} komut, besleyici ${k.carriers.join(', ')}${sim.ok ? '; aktarma hizası, kaydırma sınırı, ilmek kaybı denetlendi' : ': ' + esc(sim.errors.slice(0, 3).join('; '))}</div>${sim.warnings.map((x) => `<div class="issue uyarı">⚠ ${esc(x)}</div>`).join('')}<div class="small">Yapısal benzetim komut dizisinin tutarlılığını denetler; iplik gerilimi, ilmek çekme, makinenin kendi kuralları denetlenmez. Makinede denenmeden üretime alma.</div><div class="issue ${k.status.ready ? '' : 'uyarı'}">${esc(k.status.text)}</div>`;
-        if (sim.ok) saveText(k.text, `${q.ch.name}.k`); return render(); }
+        if (sim.ok) saveText(knitoutDil(k.text), `${q.ch.name}.k`); return render(); }
       case 'add-swatch': M.addSwatch(p, { name: $('ns-name').value, st10: parseNum($('ns-st').value), row10: parseNum($('ns-row').value) }); break;
       case 'sw-wash': p.knit.swatches[i].washed = b.checked; dirty(); return;
       case 'add-chart': { const ch = M.addChart(p, $('nk-tpl').value, $('nk-name').value); dirty(); render(); openChart(p.knit.charts.indexOf(ch)); return; }

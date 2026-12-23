@@ -10,7 +10,7 @@
 // 4) Seçilen aday 3B taslak olarak çizilir (tarif biçimi katalogla aynı) ya da ayrıntılı hesap ekranına aktarılır.
 // Kurallar "genel kural"dır: kesin seçim üreticinin kataloğu ve yetkili mühendis onayıyla yapılır. Fiyat yazılmaz;
 // maliyet yalnız göreli (düşük / orta / yüksek) söylenir.
-import { kamHesap } from './kam.js?v=20261127c';
+import { kamHesap } from './kam.js?v=20261224c';
 import { krankHesap, stroktanR } from './krank.js?v=20261128a';
 import { pickCylinder, pneumatic, screwAxis, rotaryTable, G } from './calc.js?v=20261129b';
 import { maltaHesap } from './malta.js?v=20261128a';

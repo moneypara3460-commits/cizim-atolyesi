@@ -1,14 +1,16 @@
 // Bağımlılıksız küçük vektör PDF yazıcı. Koordinatlar mm (içeride pt'ye çevrilir: 1 mm = 72 / 25,4 pt).
 // Yazı tipi: PDF'in yerleşik Helvetica'sı; Türkçe harfler (ğ Ğ ş Ş ı İ) özel kodlamayla (Differences) eşlenir.
+import { metinDil } from '../dil/cikti.js?v=20261224c';
 import * as C from './curve.js?v=20261112u';
 
 export const PT = 72 / 25.4;
 // WinAnsi dışındaki Türkçe glifler → kullanılmayan kodlar
 const TR = { 'ğ': [0x80, 'gbreve'], 'Ğ': [0x81, 'Gbreve'], 'ş': [0x82, 'scedilla'], 'Ş': [0x83, 'Scedilla'], 'ı': [0x84, 'dotlessi'], 'İ': [0x85, 'Idotaccent'] };
 // WinAnsi'de olan Latin-1 harfleri doğrudan; diğerleri '?'
+const YERINE = { '⚠': '!', '•': '-', '−': '-', '↔': '<->', '→': '->', '←': '<-', '≈': '~', '≤': '<=', '≥': '>=', '′': "'" };   // yazı tipinde olmayan işaretler '?' çıkmasın
 function encode(s) {
   let out = '';
-  for (const ch of String(s)) {
+  for (const ch of String(s).replace(/[⚠•−↔→←≈≤≥′₀-₉]/g, (c) => YERINE[c] ?? String.fromCharCode(c.charCodeAt(0) - 0x2080 + 48))) {
     let c;
     if (TR[ch]) c = TR[ch][0];
     else if (ch === '…') c = 0x86;
@@ -61,7 +63,8 @@ export function pdfDoc() {
         },
         xobj: [],
         // x, y mm; size pt
-        text(x, y, size, str, ang = 0, center = false) {
+        text(x, y, size, ham, ang = 0, center = false) {
+          const str = metinDil(ham);   // İngilizcede sözlükten; Türkçede aynen
           const w = center ? textWidth(str, size) : 0;
           const c = Math.cos(ang), s = Math.sin(ang);
           const x0 = x - (w / 2) * c, y0 = y - (w / 2) * s;

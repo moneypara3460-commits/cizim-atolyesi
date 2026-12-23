@@ -1,9 +1,10 @@
 // Kumaş yerleşimi (kesim planı) editörü. Otomatik yerleştirme + elle sürükleme / 180° çevirme; canlı verim ve kontrol.
+import { svgDil } from '../../dil/cikti.js?v=20261224c';
 import * as C from '../curve.js?v=20261112u';
 import { saveBlob } from '../download.js?v=20261112u';
 import * as P from './pattern.js?v=20261112u';
 import * as MK from './marker.js?v=20261112u';
-import { pdfDoc } from '../pdf.js?v=20261112u';
+import { pdfDoc } from '../pdf.js?v=20261224c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
@@ -140,7 +141,7 @@ export function openMarkerEditor(project, { product = null, size = '', fabrics, 
       case 'rot': { if (!S.m || !S.sel) { toast('Önce parçaya dokun'); return; } if (S.m.nap) { toast('Havlı / yönlü kumaşta parça çevrilemez'); return; } const pl = S.m.placements.find((x) => x.key === S.sel); pl.rot = pl.rot ? 0 : 180; draw(); renderPane(); return; }
       case 'save': { if (!S.m) { toast('Önce yerleştir'); return; } const ev2 = MK.evaluate(pieces, S.m); S.m.length = ev2.length; S.m.efficiency = ev2.efficiency; S.m.at = Date.now(); onSave({ ...S.m, product, size }); toast(`Kaydedildi${ev2.issues.some((x) => x.level === 'hata') ? ' (hatalı plan!)' : ''}`); return; }
       case 'pdf': { const r = markerPDF(pieces, S.m, { meta: { ...meta, size, fabric: fab()?.name } }); dl(new Blob([r.bytes], { type: 'application/pdf' }), fname('pdf')); return; }
-      case 'svg': dl(new Blob([markerSVG(pieces, S.m)], { type: 'image/svg+xml' }), fname('svg')); return;
+      case 'svg': dl(new Blob([svgDil(markerSVG(pieces, S.m))], { type: 'image/svg+xml' }), fname('svg')); return;
       default:
     }
   });

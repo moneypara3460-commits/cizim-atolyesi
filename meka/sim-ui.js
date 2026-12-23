@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — 7. aşama benzetim görünümü. Hesap meka/sim.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.sim, P.calc), changed(), esc, pdfText, kart(k) → eksen kartı hesap sonucu }
-import { csvDil } from '../dil/cikti.js?v=20261224a';
-import { simSanitize, simule, tahrikEkle, hareketEkle, karttanTahrik, cizelge, seriCSV, simRapor, simOrnek, TAHRIK_TUR, BASLA } from './sim.js?v=20261224a';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { csvDil } from '../dil/cikti.js?v=20261224c';
+import { simSanitize, simule, tahrikEkle, hareketEkle, karttanTahrik, cizelge, seriCSV, simRapor, simOrnek, TAHRIK_TUR, BASLA } from './sim.js?v=20261224c';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 const KARTLAR = [['vida', 'Vidalı eksen'], ['kayis', 'Kayışlı eksen'], ['kremayer', 'Kremayer'], ['tabla', 'Döner tabla']];
 

@@ -1,6 +1,6 @@
 // Mekatronik Mühendisliği — Mekanizmalar sekmesi: Malta haçı, krank–biyel, dört çubuk, dişli mukavemeti, basma yayı; makine elemanları: kayış–kasnak, kama, cıvata. Hesaplar meka/*.js.
 // h: { api, getP() → proje (P.mek), changed(), esc, pdfText }
-import { csvDil, dxfDil, metinDil } from '../dil/cikti.js?v=20261224a';
+import { csvDil, dxfDil, metinDil } from '../dil/cikti.js?v=20261224c';
 import { maltaSanitize, maltaHesap, maltaDXF, maltaCSV, maltaRapor, MALTA_ORNEK, beta } from './malta.js?v=20261128a';
 import { krankSanitize, krankHesap, krankCSV, krankRapor, KRANK_ORNEK, konum, stroktanR } from './krank.js?v=20261128a';
 import { dortSanitize, dortHesap, dortCSV, dortRapor, DORT_ORNEK, salinimdanTasarla } from './dortcubuk.js?v=20261128a';
@@ -18,9 +18,9 @@ import { kasnaktanMile, dislidenMile, konveyordenMile, uygula, valflerdenYukler,
 import { konvSanitize, konvHesap, konvRapor, KONV_ORNEK, TABLA } from './konveyor.js?v=20261128a';
 import { cyaySanitize, cyayHesap, cyayRapor, CYAY_ORNEK } from './cekmeyay.js?v=20261129a';
 import { gecmeSanitize, gecmeHesap, gecmeRapor, GECME_ORNEK, durumEkle, MALZ_SEC as GECME_MALZ, MIL_SEC, DELIK_SEC, TUR_AD } from './gecme.js?v=20261210a';
-import { yukEkle, elekSanitize } from './elec.js?v=20261224a';
+import { yukEkle, elekSanitize } from './elec.js?v=20261224c';
 import { gearOutline } from '../mech.js?v=20261112u';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 const PI = Math.PI;
 export function mekSanitize(o) { const x = o && typeof o === 'object' ? o : {}; return { tur: ['krank', 'dort', 'disli', 'yay', 'kasnak', 'kama', 'civata', 'tol', 'kaynak', 'pno', 'konv', 'cyay', 'gecme'].includes(x.tur) ? x.tur : 'malta', malta: maltaSanitize(x.malta), krank: krankSanitize(x.krank), dort: dortSanitize(x.dort), disli: disliSanitize(x.disli), yay: yaySanitize(x.yay), kasnak: kasnakSanitize(x.kasnak), kama: kamaSanitize(x.kama), civata: civataSanitize(x.civata), tol: tolSanitize(x.tol), kaynak: kaynakSanitize(x.kaynak), pno: pnoSanitize(x.pno), konv: konvSanitize(x.konv), cyay: cyaySanitize(x.cyay), gecme: gecmeSanitize(x.gecme) }; }

@@ -21,7 +21,7 @@
 // Kanallı kam (biçimle kapalı): makara bir oluk içinde; iç yanak P − Rr·n, dış yanak P + Rr·n. Yay gerekmez, kol diskten
 // kalkamaz; temas kuvveti işaret değiştirince makara öbür yanağa geçer (boşluk kadar vuruntu). Dış yanak, makara merkezi
 // yolunun içbükey kısmında eğrilik yarıçapı < Rr ise alttan kesilir.
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 export const YASALAR = {
   mods: { ad: 'Normal (modifiye sinüs)', Ca: 5.528 },

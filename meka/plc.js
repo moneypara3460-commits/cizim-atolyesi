@@ -9,7 +9,7 @@
 //   [IEC 60848]    GRAFCET: adım – geçiş – eylem; buradaki eylemler "N" (adım etkinken açık) niteleyicisiyle çalışır.
 //   [PLCopen TC6]  XML biçimi v2.01 (resmî şemayla doğrulandı: tests/meka-plc.test.mjs, şema yerelde varsa).
 // Güvenlik: acil durdurma ve koruyucu kilitleme bu standart PLC programına bırakılmaz (güvenlik rölesi / güvenlik PLC'si,
-import { metinDil } from '../dil/cikti.js?v=20261224a';
+import { metinDil } from '../dil/cikti.js?v=20261224c';
 // 6. aşama). Program bir iskelettir; devreye almadan önce yetkili otomasyon mühendisi tarafından denetlenmeli ve sınanmalıdır.
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
