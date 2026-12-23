@@ -1,5 +1,6 @@
 // Çalıştır: node tests/cam5.test.mjs
 // 4 / 5 eksen CAM: kinematik, takım yolu stratejileri, çarpışma, talaş simülasyonu, post-processor ve tutarlılık.
+import { karsilastir } from './gkod-dil-yardim.mjs';
 import assert from 'node:assert/strict';
 import * as K from '../kin.js';
 import * as C5 from '../cam5.js';
@@ -186,6 +187,10 @@ t('9) makine bileşeni ve bağlama çarpışması: büyük ayna / yüksek mengen
   const r2 = C5.plan5(j2), s2 = CO.checkCollisions(r2, j2);
   assert.ok(s2.hits.some((h) => /Mengene/.test(h.obj)), JSON.stringify(s2.hits.slice(0, 2)));
   assert.ok(CO.COVERAGE.notChecked.length >= 3, 'kapsam dışı bileşenler açıkça listelenir');
+});
+
+t('9b) İngilizce açıklama: 4 / 5 eksen programında yalnız açıklama değişir', () => {
+  for (const [A, j, posts] of [[A4, job4idx, ['fanuc4']], [A4r, job4rot, ['mach3', 'linuxcnc']], [A5, job5, ['linuxcnc', 'fanuc_tcp', 'siemens']]]) for (const p of posts) for (const o of [{}, { valuable: true, firstPass: 0.5 }]) karsilastir(PO.gcode5(A.R, j, p, A.safety, o), PO.gcode5(A.R, j, p, A.safety, { ...o, dil: 'en' }), p);
 });
 
 t('10) post-processor: eksen kelimeleri, açı birimi, G93, TCP komutları; desteklenmeyen kontrolcü reddedilir', () => {

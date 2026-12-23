@@ -4,6 +4,8 @@
 // (drop-cutter), delik delme (G81 / G83). Malzeme kaldırma simülasyonu, kalan malzeme ve dalma kontrolü, G-kodu (Fanuc, Mach3/LinuxCNC, GRBL).
 // Makine ekseni: X sağa (dünya X), Y ileri (dünya −Z), Z yukarı (dünya Y). Birim mm, mm/dk.
 
+import { gkodAciklama } from './dil/gkod.js?v=20261223c';
+
 /* ---------- kesme değerleri (karbür parmak freze, başlangıç değeri) ---------- */
 // Vc: kesme hızı (m/dk), fz: diş başı ilerleme (Ø10 için, mm/diş), ap: paso derinliği oranı (× çap) — tipik katalog değerleri
 export const CUT_DATA = {
@@ -639,7 +641,7 @@ export function gcode(R, job, postKey, opt = {}) {
   const post = postKey, Z0 = R.P.zero, L = [], mazak = post === 'mazak', fanuc = post === 'fanuc' || mazak, grbl = post === 'grbl';
   const dry = opt.dryRun ? dryRunShift(R, opt.dryRun.clear) : 0;
   const X = (x) => fmt(x - Z0[0]), Y = (y) => fmt(y - Z0[1]), Zf = (z) => fmt(z + dry - Z0[2]);
-  const c = (t) => '(' + ascii(t).slice(0, 70) + ')';
+  const c = (t) => '(' + gkodAciklama(ascii(t), opt.dil).slice(0, 70) + ')';
   // opt.trace: her çıktı satırı için kaynağı ([işlem, hareket], ['tc', işlem] ya da null) — risk haritası satırları boyar
   // opt.slow: { map: riskMap(R), f: 0,5 } — "slow" işaretli kesme / dalma hareketlerinde ilerleme f katına iner
   let nline = 0, cur = null; const out = (s) => { if (opt.trace) opt.trace.push(cur); if (opt.lineNumbers && fanuc && s && !s.startsWith('%') && !s.startsWith('(') && !s.startsWith('O')) { nline += 10; L.push('N' + nline + ' ' + s); } else L.push(s); };
@@ -740,7 +742,7 @@ export function klartext(R, job, opt = {}) {
   const hr = opt.hhRetract || {}, hmode = ['max', 'deger', 'eski'].includes(hr.mode) ? hr.mode : 'max', hmm = Math.max(1, +hr.mm || 50);
   let n = 0, cur = null;
   const out = (s) => { if (opt.trace) opt.trace.push(cur); L.push(n++ + ' ' + s); };
-  const c = (t) => out('; ' + ascii(t).slice(0, 70));
+  const c = (t) => out('; ' + gkodAciklama(ascii(t), opt.dil).slice(0, 70));
   const slowF = (oi, mi, f) => { const r = opt.slow && opt.slow.map.ops[oi] && opt.slow.map.ops[oi][mi]; return r && r.slow ? Math.max(1, f * (opt.slow.f || 0.5)) : f; };
   const firstSeg = R.ops.map((op) => { const a = op.moves.findIndex((m) => m.k === 'f' || m.k === 'p' || m.k === 'd'); if (a < 0) return [0, -1]; let b = op.moves.findIndex((m, i) => i > a && m.k === 'r'); if (b < 0) b = op.moves.length; return [a, b - 1]; });
   const passF = (oi, mi, f) => (opt.firstPass > 0 && mi >= firstSeg[oi][0] && mi <= firstSeg[oi][1] ? Math.max(1, f * opt.firstPass) : f);

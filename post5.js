@@ -2,7 +2,8 @@
 // Her post'un yetenekleri açıkça tanımlıdır; desteklenmeyen işlem (ör. TCP'siz kontrolcüye eş zamanlı 5 eksen) ve
 // çarpışma / limit ihlali olan yol için G-kodu ÜRETİLMEZ (hata fırlatılır).
 // Hiçbir post belirli bir makinede doğrulanmamıştır: program başlığında yazar.
-import { fmt, ascii } from './cam.js?v=20261128a';
+import { gkodAciklama } from './dil/gkod.js?v=20261223c';
+import { fmt, ascii } from './cam.js?v=20261223c';
 import { norm, sub } from './kin.js?v=20261112u';
 
 export const POSTS5 = {
@@ -59,7 +60,7 @@ export function gcode5(R, job, postKey, safety, opt = {}) {
     if (opt.firstPass > 0 && firstSet.has(R.cl[i].op)) k = Math.min(k, opt.firstPass);
     return k;
   };
-  const c = (t) => (P.cm === ';' ? '; ' + ascii(t).slice(0, 76) : '(' + ascii(t).slice(0, 70) + ')');
+  const c = (t) => (P.cm === ';' ? '; ' + gkodAciklama(ascii(t), opt.dil).slice(0, 76) : '(' + gkodAciklama(ascii(t), opt.dil).slice(0, 70) + ')');
   const rn = ROT(R), tools = new Map(job.tools.map((t) => [t.id, t]));
   const rapidF = opt.rapidFeed || 5000, rotSp = opt.maxRotSpeed || 3600;
   const A = (v) => fmt(v);

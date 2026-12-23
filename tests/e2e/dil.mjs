@@ -108,7 +108,7 @@ await R.test('İngilizce Analiz ve Üretim: hesaplar çalışır, Türkçe kalma
   await sekme(p, 'mfg'); await bas('ANALYZE MANUFACTURING', 'Checks made'); await bak('üretilebilirlik sonucu');
   await sekme(p, 'cam'); await bas('CALCULATE TOOLPATHS', 'Estimated machining time'); await bak('takım yolu sonucu');
   const kod = await p.evaluate(() => { const x = document.querySelector('#tabbody pre'); return x ? x.textContent : ''; });
-  expect(/G21|G90|G54/.test(kod) && /CIZIM ATOLYESI CAM/.test(kod), 'G-kodu önizlemesi değişmiş: ' + kod.slice(0, 120));
+  expect(/G21|G90|G54/.test(kod) && /CIZIM ATOLYESI CAM/.test(kod) && /ZERO: /.test(kod) && !/SIFIR|STOK/.test(kod), 'G-kodu açıklamaları İngilizce değil: ' + kod.slice(0, 160));
   await kapat(a);
 });
 
