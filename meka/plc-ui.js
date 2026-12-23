@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — 5. aşama PLC görünümü. Hesap / üretim meka/plc.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.plc, P.items), changed(), esc, pdfText }
-import { csvDil, stDil } from '../dil/cikti.js?v=20261225a';
-import { plcSanitize, plcCheck, sinyalEkle, adimEkle, agactanSinyaller, adresAta, tagHata, stKod, plcopenXml, gcListesi, gcCSV, adimSemasi, plcRapor, plcOrnek, SINYAL_TUR, KART_SEC } from './plc.js?v=20261225a';
-import { pdfDoc } from '../tx/pdf.js?v=20261225a';
+import { csvDil, stDil } from '../dil/cikti.js?v=20261226a';
+import { plcSanitize, plcCheck, sinyalEkle, adimEkle, agactanSinyaller, adresAta, tagHata, stKod, plcopenXml, gcListesi, gcCSV, adimSemasi, plcRapor, plcOrnek, SINYAL_TUR, KART_SEC } from './plc.js?v=20261226a';
+import { pdfDoc } from '../tx/pdf.js?v=20261226a';
 
 export function createPlcUI(h) {
   const { api, esc } = h;

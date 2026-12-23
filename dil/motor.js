@@ -9,6 +9,7 @@ const NOTR = (s) => /\p{N}/u.test(s) && !HARF.test(s.replace(/(\p{N})(?=\p{L})/g
 // formül: yalnız kısa simgeler ("tc = (s − v·ta) / v", "σ = M / Wb")
 const FORMUL = (s) => /[=·√^≈]/.test(s) && !/[ğışçöüĞİŞÇÖÜ]/.test(s) && !(s.match(/(?<![\p{L}_])\p{L}{4,}/gu) || []).length;
 const kacis = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const IS_SINIRI = 1e7;   // tek metin için iş birimi
 const EN_COK = 4000;   // önbellek boyu
 
 // İngilizce sayı yazımı: %50 → 50%, ondalık virgül nokta olur ("12,5 mm" → "12.5 mm"). Koordinat yazımına ("@100,50", "1,2,3") dokunmaz.
@@ -35,9 +36,11 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
     if (soz) { if (!dizin.has(soz)) dizin.set(soz, []); dizin.get(soz).push(kalip); } else if (HARF.test(k.replace(/\{\d+\}/g, ''))) genel.push(kalip);
   }
   const onb = new Map();
+  // İş sınırı: dosyadan gelen, özel hazırlanmış uzun bir ad kalıpları milyonlarca kez denetip ekranı kilitleyemez. Sınır aşılırsa metin çevrilmeden kalır.
+  let is = 0; const ara = new Map();   // ara: tek çağrı içinde aynı parça ikinci kez çözülmez (üstel tekrar olmaz)
   function kalipla(s, d, enaz = 0) {
     let en = null;
-    const bak = (L) => { for (const k of L) if (!en || k.sabit > en.k.sabit) { const m = k.re.exec(s); if (m) en = { k, m }; } };
+    const bak = (L) => { for (const k of L) if (!en || k.sabit > en.k.sabit) { if ((is -= s.length * (k.sira.length > 2 ? k.sira.length : 1)) < 0) return; const m = k.re.exec(s); if (m) en = { k, m }; } };
     for (const w of new Set(s.match(/\p{L}{2,}/gu) || [])) { const L = dizin.get(w); if (L) bak(L); }
     if (!en) bak(genel);
     if (!en || en.k.sabit < enaz) return null;
@@ -57,7 +60,12 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
     return null;
   }
   function cekirdek(ham, d) {   // null: çeviri yok
-    if (d > 10 || !ham || !HARF.test(ham)) return null;
+    if (ara.has(ham)) return ara.get(ham);
+    const y = coz(ham, d); if (is >= 0 && (y != null || d < 7)) ara.set(ham, y);
+    return y;
+  }
+  function coz(ham, d) {
+    if (d > 10 || !ham || (is -= ham.length + 20) < 0 || !HARF.test(ham)) return null;
     const bas = /^\s*/.exec(ham)[0], son = /\s*$/.exec(ham)[0], s = ham.trim().replace(/\s+/g, ' ');
     const sar = (x) => bas + x + (x && son);
     if (tam.has(s)) return sar(tam.get(s));
@@ -105,6 +113,7 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
   return function cevir(ham) {
     if (typeof ham !== 'string' || ham.length > 3000) return ham;
     if (onb.has(ham)) return onb.get(ham);
+    is = IS_SINIRI; ara.clear();
     let r = cekirdek(ham, 0) ?? say(ham);
     if (tekil && r !== ham) r = r.replace(TEKIL, '$1');   // "1 parts" → "1 part"
     if (onb.size >= EN_COK) onb.clear();
@@ -118,7 +127,7 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
 export const DILLER = { tr: 'Türkçe', en: 'English' };
 export const NOKTALI = new Set(['en']);   // ondalık ayırıcısı nokta olan diller
 export function dilSec({ secim, diller = [], eskiTr = false }) {
-  if (DILLER[secim]) return secim;
+  if (Object.hasOwn(DILLER, String(secim))) return secim;
   for (const d of diller) { const k = String(d).toLowerCase().split(/[-_]/)[0]; if (DILLER[k]) return k === 'en' && eskiTr ? 'tr' : k; }
   return eskiTr ? 'tr' : 'en';
 }

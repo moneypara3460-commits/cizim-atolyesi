@@ -20,8 +20,9 @@ const BUTCE_RED: Record<string, Red> = {
 // Veritabanında ai_butce_ayir henüz yoksa (fonksiyon migration'dan önce dağıtıldıysa) eski kontrolle devam eder.
 // deno-lint-ignore no-explicit-any
 export async function butceAyir(admin: any, uid: string, tur: string, kisiSinirsiz: boolean): Promise<{ red?: Red; id?: number | null }> {
-  const p_kisi_usd = kisiSinirsiz ? 1e6 : sayi(Deno.env.get('AI_KISI_GUNLUK_USD'), 1.5);
   const p_toplam_usd = sayi(Deno.env.get('AI_GUNLUK_USD'), 10);
+  // Kişi sınırı toplamın yarısını geçemez: tek hesap günlük bütçenin tamamını bitirip herkesin yapay zekâsını kapatamasın
+  const p_kisi_usd = kisiSinirsiz ? 1e6 : Math.min(sayi(Deno.env.get('AI_KISI_GUNLUK_USD'), 1.5), p_toplam_usd * 0.5);
   const { data, error } = await admin.rpc('ai_butce_ayir', { p_uid: uid, p_kisi_usd, p_toplam_usd, p_tahmin_usd: sayi(Deno.env.get('AI_TAHMIN_USD'), TAHMIN_USD[tur] || 0.05), p_tur: tur });
   if (error && /ai_butce_ayir|PGRST202|42883/.test(String(error.code || '') + ' ' + String(error.message || ''))) {
     const { data: butce, error: be } = await admin.rpc('ai_butce_kontrol', { p_uid: uid, p_kisi_usd, p_toplam_usd });

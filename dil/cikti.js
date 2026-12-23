@@ -4,9 +4,11 @@ import { gkodAciklama } from './gkod.js?v=20261224a';
 const D = () => { const d = globalThis.__dil; return d && d.dil !== 'tr' ? d : null; };
 export const dilKodu = () => { const d = D(); return d ? d.dil : 'tr'; };
 export const metinDil = (s) => { const d = D(); return d ? d.cevir(String(s)) : s; };
+/** CSV formül koruması: "=", "@" ya da sayı olmayan "+" / "-" ile başlayan hücre Excel'de formül olarak çalışmasın (başına ' konur) */
+export const csvKoru = (csv) => String(csv).replace(/(^|[;\r\n\uFEFF])("?)(?=[=@\t]|[+-](?![\d.,]*(?:[;"\r\n]|$)))(?=[^;"\r\n])/g, "$1$2'");
 /** Noktalı virgül ayırıcılı CSV: her hücre ayrı çevrilir */
 export function csvDil(csv) {
-  const d = D(); if (!d) return csv;
+  const d = D(); csv = csvKoru(csv); if (!d) return csv;
   return String(csv).replace(/"((?:[^"]|"")*)"|[^;"\r\n\uFEFF]+/g, (m, q) => (q === undefined ? d.cevir(m) : '"' + d.cevir(q.replace(/""/g, '"')).replace(/"/g, '""') + '"'));
 }
 /** IEC 61131-3 ST: yalnız (* açıklama *) metni çevrilir */

@@ -1,7 +1,7 @@
 // Üretim föyü PDF'i (A4 dikey, çok sayfa): başlık, renk, ölçü tablosu (kaynaklı), malzeme ve tüketim (varsayımlı),
 // kesim planı, operasyon listesi, maliyet (bedene göre), sipariş ve malzeme ihtiyacı, doğrulanmamış / eksik kalemler.
-import { metinDil } from '../dil/cikti.js?v=20261225a';
-import { pdfDoc, textWidth } from './pdf.js?v=20261225a';
+import { metinDil } from '../dil/cikti.js?v=20261226a';
+import { pdfDoc, textWidth } from './pdf.js?v=20261226a';
 import * as M from './model.js?v=20261112u';
 import { OP_MACHINES, opsSummary } from './production.js?v=20261112u';
 import { machineStatus } from './knit/machine.js?v=20261112u';

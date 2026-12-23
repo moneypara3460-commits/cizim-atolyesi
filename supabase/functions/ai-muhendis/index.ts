@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ model, max_tokens: 4000, system, tools: araclarFor(bolum), messages }),
         signal: AbortSignal.timeout(140_000),
       });
-    } catch (e) { console.error('ag', String(e).slice(0, 120)); await butceBirak(admin, butce.id); return json(504, { error: 'Yapay zekâ çok uzun sürdü ya da ulaşılamadı. Tekrar dene.' }); }
+    } catch (e) { console.error('ag', String(e).slice(0, 120)); if ((e as Error)?.name !== 'TimeoutError') await butceBirak(admin, butce.id);   /* süre aşımında Anthropic ücret yazmış olabilir: ayrılan tahmini tutar bütçede kalır */ return json(504, { error: 'Yapay zekâ çok uzun sürdü ya da ulaşılamadı. Tekrar dene.' }); }
     out = await r.json().catch(() => ({}));
     kullanilan = model;
     if (r.status === 404 || out?.error?.type === 'not_found_error') { console.error('model yok', model); continue; }

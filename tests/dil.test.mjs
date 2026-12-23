@@ -1,4 +1,5 @@
 // Çoklu dil: dil seçimi, çeviri motoru ve sözlük bütünlüğü (node tests/dil.test.mjs)
+import { csvKoru } from '../dil/cikti.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { motor, dilSec, DILLER } from '../dil/motor.js';
@@ -76,5 +77,12 @@ for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
 for (const ek of ['tekstil', 'ayakkabi']) t(`en-${ek}: bölüm sözlüğü yer tutucuları aynı, Türkçe harf yok`, () => {
   const S = EK[ek], en = EK.en, yer = (s) => [...new Set(s.match(/\{\d+\}/g) || [])].sort().join();
   for (const [k, v] of Object.entries(S)) { assert.equal(yer(v), yer(k), k); assert.ok(!/[ğışĞİŞçöüÇÖÜ]/.test(v), v); }
+});
+t('güvenlik: özel hazırlanmış uzun metin çeviri motorunu kilitleyemez', () => {
+  const c = motor(EK.en, { nokta: true, tekil: true }), W = Object.keys(EK.en).filter((k) => k.length < 60).slice(0, 400);
+  for (const s of ['a = parça '.repeat(290), W.join(' ').slice(0, 2990), W.join(' · ').slice(0, 2990), W.join(': ').slice(0, 2990), '(parça) '.repeat(370), 'a → parça — b '.repeat(210)]) { const b = performance.now(); c(s); const g = performance.now() - b; assert.ok(g < 3000, g.toFixed(0) + ' ms: ' + s.slice(0, 40)); }
+});
+t('güvenlik: CSV hücresi Excel formülü olarak çalışmaz, sayılar değişmez', () => {
+  assert.equal(csvKoru('\uFEFFAd;Boy\r\n=HYPERLINK("x");-5,2\r\n@a;+3\r\n"=1+1;x";-\r\n-cmd|a;Parça = 3'), '\uFEFFAd;Boy\r\n\'=HYPERLINK("x");-5,2\r\n\'@a;+3\r\n"\'=1+1;x";-\r\n\'-cmd|a;Parça = 3');
 });
 console.log(`dil: ${n} test geçti`);

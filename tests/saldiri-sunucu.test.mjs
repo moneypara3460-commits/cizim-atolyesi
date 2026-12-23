@@ -81,6 +81,19 @@ t('istemciye sunucu anahtarı sızmaz: uygulama dosyalarında yalnız yayınlana
   assert.match(fs.readFileSync(path.join(ROOT, 'hesap', 'config.js'), 'utf8'), /SUPABASE_KEY = 'sb_publishable_/);
 });
 
+t('tek hesap ortak yapay zekâ bütçesini bitiremez: kişi sınırı günlük toplamın yarısını geçmez', async () => {
+  const { butceAyir } = await import('../supabase/functions/_shared/ai-ortak.ts'); const eski = globalThis.Deno; let p;
+  const admin = { rpc: async (ad, x) => { p = x; return { data: { durum: 'tamam', id: 1 } }; } };
+  try {
+    for (const [ort, kisi, top] of [[{ AI_GUNLUK_USD: '1' }, 0.5, 1], [{ AI_GUNLUK_USD: '1', AI_KISI_GUNLUK_USD: '0.2' }, 0.2, 1], [{}, 1.5, 10]]) {
+      globalThis.Deno = { env: { get: (k) => ort[k] } }; await butceAyir(admin, 'u', 'muhendis', false); assert.deepEqual([p.p_kisi_usd, p.p_toplam_usd], [kisi, top]);
+    }
+  } finally { globalThis.Deno = eski; }
+});
+t('hesap silmede ilk kayıt e-postası da denemesi kullanıldı diye yazılır; süre aşımında ayrılan bütçe geri verilmez', () => {
+  assert.match(oku('hesap-sil'), /pr\?\.email[\s\S]*identities/); assert.match(oku('ai-muhendis'), /TimeoutError'\) await butceBirak/);
+});
+
 let fail = 0;
 for (const [ad, f] of tests) {
   try { await f(); console.log('ok    ' + ad); } catch (e) { fail++; console.log('FAIL  ' + ad + '\n      ' + e.message); }

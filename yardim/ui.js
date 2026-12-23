@@ -1,7 +1,7 @@
 // "🔎 Nasıl yaparım?" — tam ekran yardım: kullanıcı ne yapmak istediğini kendi cümlesiyle yazar, ilgili konular adım adım açılır.
 // openYardim({ bolum: 'makine' | 'tekstil' | 'ayakkabi' | null, sorgu?, git?: (konu.git) => void })
 import { ara, dizinle } from './ara.js?v=20261224b';
-import { metinDil, dilKodu } from '../dil/cikti.js?v=20261225a';
+import { metinDil, dilKodu } from '../dil/cikti.js?v=20261226a';
 import { KONULAR } from './konular.js?v=20261218a';
 
 // renkler yeni arayüzün değişkenlerinden (yoksa aynı değerler): uygulamanın geri kalanıyla tek görsel dil
@@ -76,7 +76,7 @@ export function openYardim(o = {}) {
     if (b.dataset.y === 'kapat') { root.remove(); return; }
     if (b.dataset.y === 'pdf') {
       b.disabled = true; b.textContent = "⏳";
-      import('./kilavuz-pdf.js?v=20261225a').then(({ kilavuzPDF }) => kilavuzPDF(KONULAR)).then((blob) => {
+      import('./kilavuz-pdf.js?v=20261226a').then(({ kilavuzPDF }) => kilavuzPDF(KONULAR)).then((blob) => {
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cizim-atolyesi-kullanim-kilavuzu.pdf';
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         b.textContent = "✓ İndi";

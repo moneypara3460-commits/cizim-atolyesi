@@ -31,8 +31,11 @@ Deno.serve(async (req) => {
   if (g.body?.onay !== 'SİL') return json(400, { error: 'Onay eksik.' });
   const uid = ud.user.id;
   // aynı Google hesabıyla yeniden girişte deneme tekrar başlamasın: e-postanın yalnız özeti saklanır
-  const mail = (ud.user.email || '').toLowerCase();
-  if (mail) {
+  // (e-posta sonradan değiştirilmişse ilk kayıttaki adres de yazılır: değiştir → sil → yeniden gir ile deneme tazelenemez)
+  const { data: pr, error: ep } = await admin.from('profiles').select('email').eq('id', uid).maybeSingle();
+  if (ep) { console.error(ep); return json(500, { error: 'Silme yapılamadı, tekrar dene.' }); }
+  const adresler = [ud.user.email, pr?.email, ...(ud.user.identities || []).map((i) => i.identity_data?.email)];
+  for (const mail of new Set(adresler.map((a) => String(a || '').toLowerCase()).filter(Boolean))) {
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mail));
     const h = [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
     const { error: e0 } = await admin.from('deneme_kullanildi').upsert({ email_hash: h }, { onConflict: 'email_hash' });

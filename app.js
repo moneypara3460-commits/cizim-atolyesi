@@ -1,3 +1,4 @@
+import { csvKoru } from './dil/cikti.js?v=20261226a';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -22,10 +23,10 @@ import { EXAMPLES, buildExample, GUIDE } from './examples.js?v=20261216j';
 import { openCad2D } from './cad2d.js?v=20261204c';
 import { COMMANDS as CAD2D_COMMANDS } from './cad2d-keys.js?v=20261123a';
 import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
-import { openCutOpt } from './cutopt-ui.js?v=20261204a';
+import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261225a';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261226a';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -79,7 +80,7 @@ import { openParcaTarama, openMalzemeAnalizi } from './scan/parca-tarama.js?v=20
 import { openLumenTarama } from './scan/lumen-tarama.js?v=20261217d';
 import { openAiDuzenle } from './scan/ai-duzenle-ui.js?v=20261210b';
 import { modelOzeti, duzenUygula, duzenOzeti } from './scan/ai-duzenle.js?v=20261209a';
-import { createMekaUI } from './meka/ui.js?v=20261225a';
+import { createMekaUI } from './meka/ui.js?v=20261226a';
 import * as ELM from './elemanlar.js?v=20261213c';
 import { openElemanlar } from './eleman-ui.js?v=20261213c';
 import { pokaYoke } from './pokayoke.js?v=20261210a';
@@ -2760,7 +2761,7 @@ function exportBom() {
   const fmt = (v) => fmtNum(toUnit(v, settings.unit), 2).replace('.', ',');
   const rows = bomRows(parts, fmt);
   rows[0][4] = 'Ölçü (' + settings.unit + ')';
-  saveBlob(new Blob([csvFromRows(csvDili(rows))], { type: 'text/csv;charset=utf-8' }), fileBase() + '-parca-listesi.csv');
+  saveBlob(new Blob([csvKoru(csvFromRows(csvDili(rows)))], { type: 'text/csv;charset=utf-8' }), fileBase() + '-parca-listesi.csv');
   toast('Parça listesi indirildi');
 }
 // serbest şase: çizimi aç, derinlik bağlantıları, uyarılar
@@ -4026,7 +4027,7 @@ function exportCutList(p) {
   const f = (v) => fmtNum(v, 1).replace('.', ',');
   const rows = [['Profil', 'Eleman', 'Adet', 'Boy (mm, uzun kenar)', 'Kesim', 'Toplam (mm)'], ...c.cut.map((g) => [(g.pr || c.pr).name, g.role, g.qty, f(g.len), g.cut, f(g.len * g.qty)]),
     ['', 'Toplam', c.members.length, '', '', f(c.totalLen)], ['', 'Ağırlık (kg, çelik)', '', '', '', f(c.kg)]];
-  saveBlob(new Blob([csvFromRows(csvDili(rows))], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
+  saveBlob(new Blob([csvKoru(csvFromRows(csvDili(rows)))], { type: 'text/csv;charset=utf-8' }), fileBase() + '-kesim-listesi.csv');
   toast('Kesim listesi indirildi');
 }
 function abkantHtml(p) {
@@ -6890,7 +6891,7 @@ document.addEventListener('click', (e) => {
   if (act === 'fmode-kaburga') { cp.fmode = 'kaburga'; kb.y1 = face ? { point: face.point.clone(), normal: face.normal.clone() } : null; kb.y2 = null; renderPanel(); return; }
   if (act === 'kb-sifir') { kb.y1 = null; kb.y2 = null; face = null; disposeOverlay(faceGroup); renderPanel(); return; }
   if (act === 'kb-ekle') { kaburgaEkle(); return; }
-  if (act === 'boru-csv' && hasSel() && cur().type === 'sweep') { const q = cur(), t = BORU.bukmeTablosu(q.pts || [], pos(q.br)); saveBlob(new Blob(['\ufeff' + BORU.bukmeCsv(t, pos(q.br), q.name || 'Boru')], { type: 'text/csv;charset=utf-8' }), (q.name || 'boru').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_') + '-bukme.csv'); return; }
+  if (act === 'boru-csv' && hasSel() && cur().type === 'sweep') { const q = cur(), t = BORU.bukmeTablosu(q.pts || [], pos(q.br)); saveBlob(new Blob(['\ufeff' + csvKoru(BORU.bukmeCsv(t, pos(q.br), q.name || 'Boru'))], { type: 'text/csv;charset=utf-8' }), (q.name || 'boru').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_') + '-bukme.csv'); return; }
   if (act === 'add-boru') { addPart('sweep', 'add'); const q = cur(); if (q && q.type === 'sweep') { Object.assign(q, { path: 'poly', prof: 'tube', d: 21.3, di: 16.1, br: 64, pts: [[0, 0, 0], [300, 0, 0], [300, 200, 0], [300, 200, 200]], name: 'Boru hattı' }); tab = 'dims'; refreshAll(true); scheduleSave(); } return; }
   if (act === 'tr-bul') { tirasBul(); return; }
   if (act === 'tr-kes-hep' && tiras.liste) { tirasKes(tiras.liste.map((x) => x.id)); return; }

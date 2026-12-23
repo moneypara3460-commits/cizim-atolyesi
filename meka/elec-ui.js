@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — 4. aşama elektrik görünümü. Hesaplar meka/elec.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.elek, P.items), changed(), esc, nf, pdfText }
-import { csvDil } from '../dil/cikti.js?v=20261225a';
-import { elekSystem, elekSanitize, yukEkle, agactanYukler, bagliDeger, kabloListesi, klemensPlani, kabloCSV, klemensCSV, kabloTip, tekHat, elekRapor, YONTEMLER, TURLER, EGRI } from './elec.js?v=20261225a';
-import { pdfDoc } from '../tx/pdf.js?v=20261225a';
+import { csvDil } from '../dil/cikti.js?v=20261226a';
+import { elekSystem, elekSanitize, yukEkle, agactanYukler, bagliDeger, kabloListesi, klemensPlani, kabloCSV, klemensCSV, kabloTip, tekHat, elekRapor, YONTEMLER, TURLER, EGRI } from './elec.js?v=20261226a';
+import { pdfDoc } from '../tx/pdf.js?v=20261226a';
 
 const AYAR_ALAN = [
   ['Şebeke', [['U3', 'Faz arası gerilim', 'V', 1], ['U1', 'Faz – nötr gerilimi', 'V', 1], ['Udc', 'Kumanda gerilimi (DC)', 'V', 1], ['Ze', 'Kaynak çevrim empedansı Ze (şebeke / trafo verisi)', 'Ω', 0.01], ['Lana', 'Ana besleme kablosu boyu', 'm', 1], ['anaEgri', 'Ana koruma eğrisi']]],
