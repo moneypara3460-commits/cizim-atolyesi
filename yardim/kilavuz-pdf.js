@@ -1,5 +1,6 @@
 // "Nasıl yaparım?" konularından indirilebilir kullanım kılavuzu (PDF). Bölümleme saf (tests/yardim.test.mjs);
 // PDF çizimi Mekatronik proje raporunun sayfalayıcısıyla (meka/proje-rapor.js + tx/pdf.js), yalnız düğmeye basınca yüklenir.
+import { metinDil, dilKodu } from '../dil/cikti.js?v=20261224a';
 const BOLUMLER = [
   ['m-', 'Makine ve Mühendislik: 3B çizim, resim, üretim'],
   ['k-', 'Mekatronik hesaplar'],
@@ -20,20 +21,20 @@ export function pdfYazi(s) {
 export function kilavuzBolumleri(konular) {
   return BOLUMLER.map(([on, ad]) => {
     const K = konular.filter((k) => k.id.startsWith(on));
-    const satirlar = [];
+    const satirlar = [], Y = (s) => pdfYazi(metinDil(s)), yerel = dilKodu() === 'tr' ? 'tr-TR' : 'en-US';   // önce çevir (sözlük anahtarı simgeli metindir), sonra yazı tipine uydur
     for (const k of K) {
-      satirlar.push(pdfYazi(k.baslik).toLocaleUpperCase('tr-TR'), pdfYazi(k.ozet));
-      (k.adimlar || []).forEach((a, i) => satirlar.push(`  ${i + 1}. ${pdfYazi(a)}`));
-      for (const i of k.ipucu || []) satirlar.push('  İpucu: ' + pdfYazi(i));
+      satirlar.push(Y(k.baslik).toLocaleUpperCase(yerel), Y(k.ozet));
+      (k.adimlar || []).forEach((a, i) => satirlar.push(`  ${i + 1}. ${Y(a)}`));
+      for (const i of k.ipucu || []) satirlar.push(`  ${metinDil('İpucu')}: ` + Y(i));
       satirlar.push('');
     }
-    return { ad, grup: '', satirlar };
+    return { ad: metinDil(ad), grup: '', satirlar };
   }).filter((b) => b.satirlar.length);
 }
 export async function kilavuzPDF(konular) {
-  const [{ pdfDoc }, { raporPDF }] = await Promise.all([import('../tx/pdf.js?v=20261129a'), import('../meka/proje-rapor.js?v=20261129a')]);
+  const [{ pdfDoc }, { raporPDF }] = await Promise.all([import('../tx/pdf.js?v=20261129a'), import('../meka/proje-rapor.js?v=20261224b')]);
   return raporPDF(kilavuzBolumleri(konular), {
-    pdfDoc, pdfText: pdfYazi, proje: 'Kullanım kılavuzu', baslik: 'KULLANIM KILAVUZU', altBaslik: 'Kullanım kılavuzu',
+    pdfDoc, pdfText: (s) => pdfYazi(metinDil(s)), proje: 'Kullanım kılavuzu', baslik: 'KULLANIM KILAVUZU', altBaslik: 'Kullanım kılavuzu',
     uyari: ['Bu kılavuz uygulamadaki "Nasıl yaparım?" konularından otomatik derlenmiştir; uygulama güncellendikçe yenisini indir.', 'Ekrandaki düğme adları yeni arayüze göredir; eski arayüzde aynı düğmeler üst çubuktadır.'],
   });
 }

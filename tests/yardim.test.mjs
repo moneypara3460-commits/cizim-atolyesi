@@ -67,5 +67,26 @@ t('PDF kılavuz: her konu bir bölümde, emojiler atılır, Türkçe harfler kal
   for (const b of B) for (const x of b.satirlar) assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(x), 'emoji kaldı: ' + x);
 });
 
+{
+  const { motor } = await import('../dil/motor.js'), en = (await import('../dil/en.js')).default, { EN_ARAMA } = await import('../yardim/en-arama.js');
+  const cevir = motor(en, { nokta: true, tekil: true }), DE = KONULAR.map((k) => dizinle(k, { dil: 'en', cevir, ek: EN_ARAMA }));
+  t('İngilizce: her konu tam çevrilmiş, ek arama sözcüğü var', () => {
+    const TR = /[ğışĞİŞçöüÇÖÜ]|(?<![\p{L}"])(?:ve|ya da|ile|için|sekmesi|sekmesinde)(?!\p{L})/u;
+    for (const k of KONULAR) { assert.ok(EN_ARAMA[k.id], 'ek yok ' + k.id); for (const x of [k.baslik, k.ozet, ...k.adimlar, ...(k.ipucu || [])]) assert.ok(!TR.test(cevir(x).replace(/"[^"]*"?/g, '')), k.id + ': ' + cevir(x)); }
+    for (const id of Object.keys(EN_ARAMA)) assert.ok(KONULAR.some((k) => k.id === id), 'fazla ' + id);
+  });
+  t('İngilizce sorular doğru konuyu ilk sıraya getirir', () => {
+    for (const [q, id] of [['how do i cut a keyway in a shaft', 'm-kama-kanali'], ['cut a slot', 'm-kanal'], ['tap an M8 thread', 'm-delik-sihirbazi'], ['draw a welded frame', 'm-sase'], ['how much does this part weigh', 'm-agirlik'], ['save my drawing', 'm-proje-kaydet'],
+      ['export step for solidworks', 'm-disa-aktar'], ['technical drawing pdf', 'm-teknik-resim'], ['part cost', 'm-maliyet'], ['round the edges', 'm-kenar'], ['6 holes in a flange', 'm-desen'], ['undo', 'm-geri'], ['choose a servo motor', 'k-motor-sec'], ['cable size', 'k-elektrik'],
+      ['download g-code', 'c-cnc3'], ['5 axis', 'c-cnc5'], ['extension spring', 'k-yay'], ['bolt tightening torque', 'k-elemanlar'], ['knitting chart', 't-triko']]) {
+      const r = ara(q, DE, { bolum: 'makine', dil: 'en' }); assert.equal(r[0]?.k.id, id, q + ' → ' + r.slice(0, 3).map((x) => x.k.id));
+    }
+    assert.deepEqual(ara('how do i', DE, { dil: 'en' }), []);
+  });
+  t('İngilizce PDF kılavuz: başlık ve adımlar İngilizce', () => {
+    globalThis.__dil = { dil: 'en', cevir }; const B = kilavuzBolumleri(KONULAR); delete globalThis.__dil;
+    const L = B.flatMap((b) => [b.ad, ...b.satirlar]); assert.ok(L.length > 500); const k = L.filter((x) => /[ğışĞİŞçöüÇÖÜ]/.test(x.replace(/"[^"]*"?/g, ''))); assert.deepEqual(k, []);
+  });
+}
 if (fail) { console.log(fail + ' test başarısız'); process.exit(1); }
 console.log('Tüm testler geçti');
