@@ -4,7 +4,7 @@
 // Çevrilmeyen: yazı kutularının içi, [data-dil="yok"] alanlar, dosya içerikleri (DXF, STEP, G-kodu), kayıtlı proje verisi.
 // Çeviri için internete ya da yapay zekâya istek atılmaz. Yeni dil: dil/xx.js sözlüğü + motor.js'teki DILLER.
 import { motor, dilSec, DILLER, NOKTALI } from './motor.js?v=20261224a';
-const ANAHTAR = 'cizim:dil', SURUM = '20261224a';
+const ANAHTAR = 'cizim:dil', SURUM = '20261224b';
 const NIT = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
 const oku = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 // Bu güncellemeden önce uygulamayı Türkçe kullanmış kişi (telefonu İngilizce olabilir): ilk açılışta bir kez belirlenir
@@ -57,12 +57,14 @@ for (const ad of ['alert', 'confirm', 'prompt']) { const o = window[ad]; if (typ
   }
 }
 
+// kılavuz sayfası (bağımsız betik) hangi dilde açılacağını buradan okur
+const sonYaz = () => { try { localStorage.setItem('cizim:dil-son', dil); } catch (e) { /* bellek kapalı */ } };
 async function uygula(yeni) {
   if (gozcu) { gozcu.disconnect(); gozcu = null; gez(document, geriYaz, geriNit); }
   let s = null;
   if (yeni !== 'tr') s = (await import(`./${yeni}.js?v=${SURUM}`)).default;
   dil = api.dil = yeni;
-  document.documentElement.lang = yeni;
+  document.documentElement.lang = yeni; sonYaz();
   if (!s) { cevir = (x) => x; return; }
   cevir = motor(s, { nokta: NOKTALI.has(yeni), tekil: yeni === 'en' });
   gez(document, yaziCevir, nitCevir);
@@ -111,7 +113,7 @@ function pencere() {   // biçim CSSOM ile verilir: giriş sayfasının güvenli
 }
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-dil-ac]'); if (b) { e.preventDefault(); e.stopPropagation(); pencere(); } }, true);
 
-document.documentElement.lang = dil;
+document.documentElement.lang = dil; sonYaz();
 dugmeler();
 if (dil !== 'tr') {
   // sözlük gelene kadar (yerel dosya, çok kısa) Türkçe yazı görünüp değişmesin

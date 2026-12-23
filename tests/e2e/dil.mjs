@@ -158,6 +158,22 @@ await R.test('İngilizce Mekatronik: hesap, hareket anlatımı, Malta haçı, PL
   }
 });
 
+await R.test('İngilizce yardım: arama, konu adımları, PDF kılavuz, komut kılavuzu İngilizce; Türkçede Türkçe', async () => {
+  for (const dil of ['en', 'tr']) {
+    const a = await ac({ dil }), p = a.page, en = dil === 'en';
+    await p.evaluate(() => document.querySelector('[data-act="yardim"]').click()); await p.waitForSelector('#yardim .cip'); await p.waitForTimeout(500);
+    await p.fill('#yardim input', en ? 'how much does it weigh' : 'kaç kilo gelir'); await p.waitForTimeout(500);
+    const ilk = p.locator('#yardim .kart').first(); await ilk.click(); await p.waitForTimeout(250);
+    const m = await p.locator('#yardim .kart.acik').innerText(); expect((en ? /Weight tab/ : /Ağırlık sekmesi/).test(m), 'konu: ' + m.slice(0, 200));
+    const hep = await p.locator('#yardim').innerText(); if (en) { expect(!/[ğışĞİŞçöüÇÖÜ]/.test(hep), 'yardımda Türkçe: ' + (hep.match(/.*[ğışĞİŞçöüÇÖÜ].*/) || [])[0]); const t = await tasma(p); expect(!t.length, 'yardım taşma: ' + t[0]); }
+    const [d] = await Promise.all([p.waitForEvent('download'), p.locator('#yardim [data-y="pdf"]').click()]); expect(fs.statSync(await d.path()).size > 20000, 'PDF kılavuz boş');
+    await p.goto(url + 'kilavuz/index.html#4-tekstil-ve-moda'); await p.waitForTimeout(500);
+    expect(/en\.html/.test(p.url()) === en, 'kılavuz adresi ' + p.url()); expect((en ? /Command guide/ : /Komut kılavuzu/).test(await p.locator('h1').innerText()), 'kılavuz başlığı');
+    await p.fill('#ara', en ? 'chamfer' : 'pah'); await p.waitForTimeout(200); expect(await p.locator('tbody tr:visible').count() > 0, 'kılavuz araması'); expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kılavuz taşma');
+    await kapat(a);
+  }
+});
+
 await b.close(); srv.close();
 const s = R.summary(); fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'reports/e2e-dil.json'), JSON.stringify(s, null, 1));
 console.log('dil e2e:', JSON.stringify(s.counts)); process.exit(s.counts['başarısız'] ? 1 : 0);

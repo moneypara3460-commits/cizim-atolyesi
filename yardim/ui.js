@@ -1,6 +1,7 @@
 // "🔎 Nasıl yaparım?" — tam ekran yardım: kullanıcı ne yapmak istediğini kendi cümlesiyle yazar, ilgili konular adım adım açılır.
 // openYardim({ bolum: 'makine' | 'tekstil' | 'ayakkabi' | null, sorgu?, git?: (konu.git) => void })
-import { ara, dizinle } from './ara.js?v=20261129a';
+import { ara, dizinle } from './ara.js?v=20261224b';
+import { metinDil, dilKodu } from '../dil/cikti.js?v=20261224a';
 import { KONULAR } from './konular.js?v=20261218a';
 
 // renkler yeni arayüzün değişkenlerinden (yoksa aynı değerler): uygulamanın geri kalanıyla tek görsel dil
@@ -23,7 +24,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const BOLUM_AD = { makine: 'Makine ve Mühendislik', tekstil: 'Tekstil ve Moda', ayakkabi: 'Ayakkabı Modelhanesi', genel: 'Genel' };
 // bölüm sayfaları (bu dosyaya göre); başka bölümün konusu "…bölümünü aç" ile o sayfada yardım açık gelir
 const SAYFA = { makine: '../yeni/', tekstil: '../tekstil.html', ayakkabi: '../ayakkabi.html' };
-const dizin = () => DIZIN || (DIZIN = KONULAR.map(dizinle));
+let DIL = null, EK = null;
+const dizin = () => {
+  const dil = dilKodu(); if (DIZIN && DIL === dil) return DIZIN;
+  DIL = dil; return (DIZIN = KONULAR.map((k) => dizinle(k, { dil, cevir: metinDil, ek: EK })));
+};
 const konuBul = (id) => KONULAR.find((k) => k.id === id);
 
 export function openYardim(o = {}) {
@@ -59,7 +64,7 @@ export function openYardim(o = {}) {
         bas.map((k) => `<span class="cip" data-k="${esc(k.id)}">${esc(k.baslik)}</span>`).join('') + (acik ? kart(konuBul(acik), true) : '');
       return;
     }
-    const R = ara(q, dizin(), { en: 8, bolum: o.bolum });
+    const R = ara(q, dizin(), { en: 8, bolum: o.bolum, dil: dilKodu() });
     if (!R.length) { liste.innerHTML = `<div class="not">"${esc(q)}" için bir konu bulamadım. Daha kısa yaz (ör. "delik", "kanal", "kaydet") ya da başka kelime dene.</div>`; return; }
     liste.innerHTML = `<div class="not">${R.length} konu bulundu. Dokununca adımlar açılır.</div>` + R.map(({ k }) => kart(k, k.id === acik || (R.length === 1))).join('');
   }
@@ -71,7 +76,7 @@ export function openYardim(o = {}) {
     if (b.dataset.y === 'kapat') { root.remove(); return; }
     if (b.dataset.y === 'pdf') {
       b.disabled = true; b.textContent = "⏳";
-      import('./kilavuz-pdf.js?v=20261129a').then(({ kilavuzPDF }) => kilavuzPDF(KONULAR)).then((blob) => {
+      import('./kilavuz-pdf.js?v=20261224b').then(({ kilavuzPDF }) => kilavuzPDF(KONULAR)).then((blob) => {
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cizim-atolyesi-kullanim-kilavuzu.pdf';
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         b.textContent = "✓ İndi";
@@ -88,6 +93,7 @@ export function openYardim(o = {}) {
   if (o.sorgu) inp.value = o.sorgu;
   if (o.konu && konuBul(o.konu)) acik = o.konu;
   yaz();
+  if (dilKodu() !== 'tr' && !EK) import('./en-arama.js?v=20261224b').then((m) => { EK = m.EN_ARAMA; DIZIN = null; yaz(); }).catch(() => { /* çevrilmiş başlıklarla arar */ });
   setTimeout(() => inp.focus(), 50);
   return root;
 }

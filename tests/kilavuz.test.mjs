@@ -5,12 +5,18 @@ import fs from 'node:fs';
 // Üretici (tools/) ve kaynak belgeler (docs/) yalnız kaynak ağaçta var; derlenmiş kopyada (dist/) bu testler atlanır.
 const URETICI = new URL('../tools/kilavuz.mjs', import.meta.url);
 const kaynakAgac = fs.existsSync(URETICI);
-const { uret, mdHtml, kimlik } = kaynakAgac ? await import(URETICI.href) : {};
+const { uret, uretEn, mdHtml, kimlik } = kaynakAgac ? await import(URETICI.href) : {};
 const t = kaynakAgac ? test : test.skip;
 
 t('kilavuz/index.html, docs kaynaklarından üretilenle aynı (güncel)', () => {
   const dosya = fs.readFileSync(new URL('../kilavuz/index.html', import.meta.url), 'utf8');
   assert.equal(dosya, uret(), 'docs/KISAYOLLAR.md ya da docs/KILAVUZ-GIRIS.md değişmiş: node tools/kilavuz.mjs');
+});
+
+t('kilavuz/en.html güncel; Türkçe kılavuzla aynı bölümler, yalnız sesli komut örnekleri Türkçe', () => {
+  assert.equal(fs.readFileSync(new URL('../kilavuz/en.html', import.meta.url), 'utf8'), uretEn(), 'node tools/kilavuz.mjs');
+  const say = (h) => (h.match(/<h2 /g) || []).length; assert.equal(say(uretEn()), say(uret()));
+  const metin = uretEn().replace(/<!--[\s\S]*?-->/g, '').replace(/&quot;[^&]*&quot;/g, '').replace(/Çizim Atölyesi/g, ''); assert.ok(!/[ğışĞİŞçöüÇÖÜ]/.test(metin), metin.match(/.{30}[ğışĞİŞçöüÇÖÜ].{30}/)?.[0]);
 });
 
 t('kılavuz bölümleri ve menü bağlantılarının hedefleri var', () => {

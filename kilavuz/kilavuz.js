@@ -1,6 +1,10 @@
 // Komut kılavuzu: arama süzgeci ve geri düğmesi. İnternetsiz çalışır.
 (function () {
   'use strict';
+  // uygulamanın dili (dil/dil.js yazar): Türkçe dışındaki dillerde İngilizce kılavuz, Türkçede bu sayfa
+  var enSayfa = /\/en\.html$/.test(location.pathname), son = null;
+  try { son = localStorage.getItem('cizim:dil-son'); } catch (e) { /* bellek kapalı */ }
+  if (son && (son !== 'tr') !== enSayfa) { location.replace((enSayfa ? 'index.html' : 'en.html') + location.hash); return; }
   var fold = function (s) {
     return String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
   };
@@ -34,6 +38,9 @@
     });
     yok.hidden = gorunen > 0;
   }
+  // başka dilin bağlantısı (#4-tekstil-ve-moda): aynı numaralı bölüme git
+  var no = /^#(\d)-/.exec(location.hash);
+  if (no && !document.getElementById(location.hash.slice(1))) { var hd = icerik.querySelector('h2[id^="' + no[1] + '-"]'); if (hd) hd.scrollIntoView(); }
   ara.addEventListener('input', suz);
 
   document.getElementById('geri').addEventListener('click', function () {

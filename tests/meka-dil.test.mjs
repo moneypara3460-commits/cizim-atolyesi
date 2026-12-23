@@ -32,6 +32,7 @@ import { ceGiris, ceKontrol, ceSanitize, beyanTaslak, standartlar } from '../mek
 import { bakimPlan, bakimRapor } from '../meka/bakim.js';
 import * as CALC from '../meka/calc.js';
 import { emptyProject } from '../meka/tree.js';
+import { sayfala } from '../meka/proje-rapor.js';
 import { pdfText } from '../meka/ui.js';
 let n = 0; const t = (ad, f) => { f(); n++; console.log('ok   ' + ad); };
 const cevir = motor(en, { nokta: true, tekil: true });
@@ -88,5 +89,10 @@ t('hareket anlatımı: İngilizce cümle Türkçesiyle aynı hesaba gider', () =
   assert.deepEqual(oz('push 2 inches, hold for 300 ms, return, wait 1 second, 12 strokes/min').slice(1, 6), [50.8, null, 12, 0.3, 1]);
   assert.deepEqual(oz('Rotate 60 deg, once every 3 seconds').slice(0, 4), ['doner', null, 60, 20]);
   assert.ok(!plan(cozumle(ORNEKLER_EN[0])).hata);
+});
+t('birleşik proje raporu: uzun satır bölünmeden önce çevrilir', () => {
+  const B = Object.entries(raporlar).map(([ad, satirlar]) => ({ ad, grup: '', satirlar })), S = ingilizce(() => sayfala(B)), k = [];
+  for (const s of S.sayfalar) for (const x of s.satirlar) { const c = ingilizce(() => pdfText(x)); if (TR.test(temiz(c)) && !/Tür|TL/.test(c)) k.push(c); }
+  assert.deepEqual(k, []); assert.ok(sayfala(B).sayfalar.length > 5);
 });
 console.log(`meka-dil: ${n} test geçti`);

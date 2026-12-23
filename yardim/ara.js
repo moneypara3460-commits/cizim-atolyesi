@@ -44,7 +44,14 @@ const ESMAP = new Map();
 for (const g of ES) { const k = kok(g[0]); for (const w of g) ESMAP.set(kok(katla(w)), k); }
 const es = (k) => ESMAP.get(k) || k;
 
-export function kelimeler(s) {
+// İngilizce arama: dolgu sözcükleri ve hafif ek kırpma; Türkçe kurallar uygulanmaz
+const EN_DOLGU = new Set('a an the to of in on at for from with and or is are be do does did how what where when which why can could i you my me it its this that want need make get put use using please will would should have has am there way part parts much many long two'.split(' '));
+const EN_ES = { slots: 'slot', groove: 'slot', bolt: 'bolt', screw: 'bolt', edges: 'edge', aluminum: 'aluminium', mould: 'mold', gcode: 'gcode', radius: 'fillet', bevel: 'chamfer', kilo: 'weight', kg: 'weight', weigh: 'weight', heavy: 'weight', mass: 'weight', price: 'cost', reducer: 'gearbox', pipe: 'tube' };
+const enKok = (w) => { let x = w; if (x.length > 5 && x.endsWith('ing')) x = x.slice(0, -3).replace(/(.)\1$/, '$1'); else if (x.length > 4 && x.endsWith('ed')) x = x.slice(0, -2).replace(/(.)\1$/, '$1'); else if (x.length > 3 && x.endsWith('s') && !x.endsWith('ss')) x = x.slice(0, -1); return (EN_ES[w] || EN_ES[x] || x).replace(/e$/, ''); };
+const enKelimeler = (s) => { const L = String(s || '').toLowerCase().replace(/g-code/g, 'gcode').replace(/[^a-z0-9ø]+/g, ' ').split(' ').filter(Boolean), A = L.filter((w) => !EN_DOLGU.has(w)); return (A.length ? A : L.length === 1 ? L : []).map(enKok); };
+
+export function kelimeler(s, dil = 'tr') {
+  if (dil !== 'tr') return enKelimeler(s);
   return katla(s).split(' ').filter((w) => w && !DOLGU.has(w)).map((w) => es(kok(w)));
 }
 
@@ -69,7 +76,11 @@ function eslesme(q, w) {
 }
 
 // konuyu bir kez dizinle
-export function dizinle(k) {
+export function dizinle(k, { dil = 'tr', cevir = null, ek = null } = {}) {
+  if (dil !== 'tr') {   // çevrilmiş başlık ve adımlar + ek İngilizce sözcükler
+    const al = (s) => kelimeler(s, dil);
+    return { k, baslik: al(cevir(k.baslik)), sor: al((ek && ek[k.id]) || ''), anahtar: [], metin: al([k.ozet, ...(k.adimlar || []), ...(k.ipucu || [])].map(cevir).join(' ')) };
+  }
   const al = (s) => kelimeler(s);
   return {
     k,
@@ -81,8 +92,8 @@ export function dizinle(k) {
 }
 const AGIRLIK = { baslik: 4, sor: 3, anahtar: 3, metin: 1 };
 
-export function ara(sorgu, dizin, { en = 8, bolum = null } = {}) {
-  const Q = [...new Set(kelimeler(sorgu))];
+export function ara(sorgu, dizin, { en = 8, bolum = null, dil = 'tr' } = {}) {
+  const Q = [...new Set(kelimeler(sorgu, dil))];
   if (!Q.length) return [];
   const out = [];
   for (const D of dizin) {

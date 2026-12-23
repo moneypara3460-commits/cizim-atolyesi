@@ -24,6 +24,8 @@ export const BOLUMLER = {
     'occt-ui.js', 'occt.js', 'occt-ops.js', 'dwg.js', 'sase-ui.js', 'sase.js', 'sac.js', 'sac-delik.js', 'abkant.js', 'boru.js', 'disli-hesap.js', 'disliler.js', 'mech.js', 'part2d.js', 'gozkontrol.js', 'ornek-paketleme.js', 'export3d.js', 'teknik.js'],
   // 2. aşama, 2. paket: mekatronik
   meka: ['meka/aktarim.js', 'meka/bakim-ui.js', 'meka/bakim.js', 'meka/calc.js', 'meka/ce.js', 'meka/cekmeyay.js', 'meka/cevrim-ui.js', 'meka/cevrim.js', 'meka/civata.js', 'meka/dfa-ui.js', 'meka/dfa.js', 'meka/disli.js', 'meka/dortcubuk.js', 'meka/elec-ui.js', 'meka/elec.js', 'meka/gecme.js', 'meka/guv-ui.js', 'meka/guv.js', 'meka/hareket-ui.js', 'meka/hareket.js', 'meka/iz-ui.js', 'meka/iz.js', 'meka/kam-ui.js', 'meka/kam.js', 'meka/kama.js', 'meka/kasnak.js', 'meka/kaynak.js', 'meka/konveyor.js', 'meka/krank.js', 'meka/malta.js', 'meka/mek-ui.js', 'meka/plc-ui.js', 'meka/plc.js', 'meka/pnodevre.js', 'meka/proje-rapor.js', 'meka/satinalma.js', 'meka/sim-ui.js', 'meka/sim.js', 'meka/teklif-ui.js', 'meka/teklif.js', 'meka/tolerans.js', 'meka/tree.js', 'meka/ui.js', 'meka/yay.js'],
+  // 2. aşama, 3. paket: yardım merkezi ve kullanım kılavuzu
+  yardim: ['yardim/konular.js', 'yardim/konular-makine.js', 'yardim/konular-meka.js', 'yardim/konular-tekstil.js', 'yardim/ui.js', 'yardim/sayfa.js', 'yardim/kilavuz-pdf.js', 'yardim/ara.js', 'kb/help.js', 'kb/keys.js', 'kilavuz/index.html', 'kilavuz/kilavuz.js'],
 };
 const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
 const HARF = /\p{L}{2,}/u;
