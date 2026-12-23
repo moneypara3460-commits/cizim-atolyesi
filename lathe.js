@@ -8,7 +8,8 @@
 // Bütün hareketler takımın REFERANS noktası (kumandada ofseti ölçülen sanal uç / köşe) için hesaplanır;
 // simülasyon ve G-kodu aynı hareket listesini kullanır.
 // İlk sürüm: C ekseni, Y ekseni, canlı takım, punta, karşı iş mili YOK (yetenek bayrakları false; arayüz açıkça yazar).
-import { matKeyFor, ascii, fmt } from './cam.js?v=20261128a';
+import { gkodAciklama } from './dil/gkod.js?v=20261223c';
+import { matKeyFor, ascii, fmt } from './cam.js?v=20261223c';
 
 const EPS = 1e-9, D2R = Math.PI / 180;
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -803,7 +804,7 @@ export const LATHE_POSTS = {
 export function postLathe(R, opt = {}) {
   const job = R.job, M = LATHE_MACHINES[job.mk], P = LATHE_POSTS[opt.post || M.post] || LATHE_POSTS.fanuc_t, radius = job.xMode === 'radius';
   if (radius && !M.caps.radiusMode) throw new Error('Bu kumandada yarıçap programlama yok');
-  const L = [], c = (t) => '(' + ascii(t).slice(0, 72) + ')';
+  const L = [], c = (t) => '(' + gkodAciklama(ascii(t), opt.dil).slice(0, 72) + ')';
   // opt.dryRun: { clear } — kuru çalıştırma (bütün Z'ler latheDryShift kadar ileri); opt.trace: her çıktı satırının hareketi (risk boyama)
   // opt.slow: { risk: latheRisk(...), f: 0,5 } — "slow" işaretli kesme hareketleri; opt.firstPass: her operasyonun ilk kesme geçişi
   // (ilk kesmeden sonraki ilk hızlı harekete kadar) bu katla yavaş. Diş (G32 / G76) ilerlemesi hatvedir, hiç değiştirilmez.

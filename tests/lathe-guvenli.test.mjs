@@ -1,6 +1,7 @@
 // Çalıştır: node tests/lathe-guvenli.test.mjs
 // CNC torna Güvenli Kesim: risk haritası (simülasyondan, hareket başına), kuru çalıştırma (havada deneme), riskli satır ve
 // ilk geçiş yavaşlatma, satır ↔ hareket izi. Kuru çalıştırmanın hiçbir yere değmediği simülasyonu yeniden koşarak sınanır.
+import { karsilastir } from './gkod-dil-yardim.mjs';
 import assert from 'node:assert/strict';
 import * as L from '../lathe.js';
 
@@ -11,6 +12,12 @@ const run = (job) => { const R = L.planLathe(job); assert.ok(R.ok, JSON.stringif
 const job = L.exampleJob(), M = L.LATHE_MACHINES[job.mk];
 const home = { homeR: M.xMax / 2, homeZ: M.zMax };
 
+t('İngilizce açıklama: torna programında yalnız açıklama değişir, uyarılar çevrilir', () => {
+  const { R } = run(job);
+  for (const post of ['fanuc_t', 'iso_t']) for (const o of [{}, { dryRun: { clear: 10 } }, { dryRun: { clear: 2000 } }, { valuable: true, firstPass: 0.5 }]) karsilastir(L.postLathe(R, { post, ...o }).text, L.postLathe(R, { post, ...o, dil: 'en' }).text, post);
+  const a = L.parseLatheGcode(L.postLathe(R).text, home).moves, b = L.parseLatheGcode(L.postLathe(R, { dil: 'en' }).text, home).moves; assert.deepEqual(b, a);
+  assert.ok(/EXCEEDS MACHINE Z STROKE BY/.test(L.postLathe(R, { dryRun: { clear: 2000 }, dil: 'en' }).text));
+});
 t('Örnek mil: risk haritasında kırmızı yok; her operasyonun ilk yaklaşması sarı (takım ofseti); satır izi programla aynı uzunlukta', () => {
   const { R, sim } = run(job), rk = L.latheRisk(R, sim);
   assert.equal(rk.count.red, 0, JSON.stringify(rk.moves.filter((r) => r.lvl === 2).slice(0, 2)));

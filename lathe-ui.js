@@ -2,7 +2,7 @@
 // takım yolu (2B X-Z ve 3B), malzeme kaldırma simülasyonu, G-kodu, hata / güvenlik uyarıları, OCCT doğrulaması.
 // Hesap: lathe.js (saf). Simülasyon ve G-kodu aynı hareket listesini kullanır.
 // api: { THREE, group, hideModel(on), fit(box), render(), toast(m), saveBlob(b, n), name(), parts() → parça listesi, occt(op, args) }
-import * as L from './lathe.js?v=20261127m';
+import * as L from './lathe.js?v=20261223c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -52,7 +52,7 @@ export function createLatheUI(api) {
   function recode() {
     if (!S.R) return;
     try {
-      const trace = [], g = L.postLathe(S.R, { date: new Date().toLocaleDateString('tr-TR'), lineNumbers: !!job.lineNumbers, trace, slow: (job.slowRisk || job.valuable) && S.risk ? { risk: S.risk, f: VAL.f } : null, ...(job.valuable ? { valuable: true, firstPass: VAL.f } : {}) });
+      const trace = [], g = L.postLathe(S.R, { ...(window.__dil && window.__dil.dil !== 'tr' ? { dil: window.__dil.dil } : {}), date: new Date().toLocaleDateString('tr-TR'), lineNumbers: !!job.lineNumbers, trace, slow: (job.slowRisk || job.valuable) && S.risk ? { risk: S.risk, f: VAL.f } : null, ...(job.valuable ? { valuable: true, firstPass: VAL.f } : {}) });
       S.code = g.text; S.trace = trace;
       const b = L.parseLatheGcode(g.text, { radius: job.xMode === 'radius', homeR: M().xMax / 2, homeZ: M().zMax });
       const ctl = job.ops.some((o) => o.on !== false && o.comp === 'control' && (o.type === 'finish' || o.type === 'profile'));
@@ -379,7 +379,7 @@ export function createLatheUI(api) {
       if (!S.R) return true;
       if (hasErr()) { api.toast('Önce hataları düzelt'); return true; }
       const d = L.latheDryShift(S.R, dryClear());
-      const txt2 = L.postLathe(S.R, { date: new Date().toLocaleDateString('tr-TR'), lineNumbers: !!job.lineNumbers, dryRun: { clear: dryClear() }, program: 1002 }).text;
+      const txt2 = L.postLathe(S.R, { ...(window.__dil && window.__dil.dil !== 'tr' ? { dil: window.__dil.dil } : {}), date: new Date().toLocaleDateString('tr-TR'), lineNumbers: !!job.lineNumbers, dryRun: { clear: dryClear() }, program: 1002 }).text;
       const name = (String(api.name() || 'torna').replace(/[^\w\-]+/g, '_').slice(0, 40) || 'torna') + '_torna_KURU';
       api.saveBlob(new Blob([txt2.replace(/\n/g, '\r\n')], { type: 'text/plain' }), name + '.nc');
       api.toast('Kuru çalıştırma programı indirildi (O1002): Z ' + nf(d.dz, 1) + ' mm ileri kaydırıldı' + (d.over > 0 ? ' — Z stroğu aşılıyor!' : ''));

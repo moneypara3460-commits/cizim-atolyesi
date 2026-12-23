@@ -1,6 +1,6 @@
 // CNC sekmesi: takımlar, işlemler, takım yolu hesabı, malzeme kaldırma simülasyonu, G-kodu ve iş kartı.
 // api: { model() → { tris, holes, matId, name }, draw(spec), clear(), enter(), leave(), render(), toast(m), name(), saveBlob(b, n), snapshot(), date() }
-import * as C from './cam.js?v=20261128a';
+import * as C from './cam.js?v=20261223c';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
 import * as GC from './gcheck.js?v=20261127d';
 import * as GK from './gozkontrol.js?v=20261127z';
@@ -48,7 +48,7 @@ export function createCamUI(api) {
   const invalidate = () => { S.R = null; S.code = null; S.sim = null; S.simPlay = false; S.res = null; S.risk = null; S.trace = null; S.checks = {}; api.clear(); };
   // G-kodu: risk haritası izi her zaman alınır; "riskli satırlarda yavaşla" açıksa ilerleme yarıya iner
   const progNo = () => Math.min(9999, Math.max(1, Math.round(+cfg.progNo || 1001)));
-  const genCode = (extra = {}) => { const trace = []; const code = C.gcode(S.R, { ...S.job, zero: cfg.zero }, cfg.post, { date: api.date(), program: progNo(), hhRetract: { mode: cfg.hhRet, mm: +cfg.hhMB || 50 }, noPct: cfg.mzPct === '0', lineNumbers: (cfg.post === 'fanuc' || cfg.post === 'mazak') && cfg.lineNumbers, trace, slow: (cfg.slowRisk || cfg.valuable) && S.risk ? { map: S.risk, f: 0.5 } : null, ...(cfg.valuable ? { valuable: true, firstPass: VAL.f } : {}), ...extra }); return { code, trace }; };
+  const genCode = (extra = {}) => { const trace = []; const code = C.gcode(S.R, { ...S.job, zero: cfg.zero }, cfg.post, { ...(window.__dil && window.__dil.dil !== 'tr' ? { dil: window.__dil.dil } : {}), date: api.date(), program: progNo(), hhRetract: { mode: cfg.hhRet, mm: +cfg.hhMB || 50 }, noPct: cfg.mzPct === '0', lineNumbers: (cfg.post === 'fanuc' || cfg.post === 'mazak') && cfg.lineNumbers, trace, slow: (cfg.slowRisk || cfg.valuable) && S.risk ? { map: S.risk, f: 0.5 } : null, ...(cfg.valuable ? { valuable: true, firstPass: VAL.f } : {}), ...extra }); return { code, trace }; };
   const dryClear = () => (cfg.valuable ? Math.max(cfg.dryClear || 5, VAL.dry) : cfg.dryClear || 5);
   // indirmeye engel: değerli parça modunda kırmızı satır ya da işaretlenmemiş kontrol
   const blockReason = () => {

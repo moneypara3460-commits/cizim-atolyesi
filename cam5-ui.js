@@ -3,12 +3,12 @@
 // api: { model() → { tris }, draw(spec), clear(), render(), toast(m), name(), saveBlob(b, n), changed() }
 import { MACHINES, DEFAULT_LIN, validateMachine } from './kin.js?v=20261112u';
 import { STRATS, STRAT_LIMITS } from './cam5.js?v=20261127a';
-import { POSTS5 } from './post5.js?v=20261127m';
+import { POSTS5 } from './post5.js?v=20261223c';
 import { COVERAGE } from './coll5.js?v=20261127a';
 import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
 import { cam5Olaylari } from './motion-link/kurallar.js?v=20261219a';
 
-const V = '20261127a';
+const V = '20261223c';
 // Güvenli Kesim — değerli parça modu: güvenli mesafe en az 15 mm, kuru çalıştırma payı en az 10 mm, ilk geçişler ve riskli satırlar %50
 const VAL = { safe: 15, dry: 10, f: 0.5 };
 const CHECKS = [['zero', 'İş sıfırını (G54) ve döner eksenlerin 0° konumunu makinede kontrol ettim'], ['tool', 'Her takımın boyunu ölçüp boy tablosuna girdim; taşma boyları programdakiyle aynı'], ['clamp', 'Parça sağlam bağlı; bağlama döner eksenler dönerken hiçbir yere değmiyor'], ['dry', 'Kuru çalıştırma programını havada çalıştırdım, sorun görmedim']];
@@ -67,7 +67,7 @@ export function createCam5UI(api) {
   const S = { R: null, busy: null, err: null, view: 'path', i: 0, play: false, raf: 0, code: null, codeLv: null, stale: false, checks: {} };
   const dryClear = () => Math.max(cfg.dryClear || 10, cfg.valuable ? VAL.dry : 1);
   const blockReason = () => { if (!cfg.valuable || !S.R) return ''; const miss = CHECKS.filter(([k]) => !S.checks[k]); return miss.length ? 'Değerli parça modu: indirmeden önce kesim öncesi kontrol listesini işaretle (' + miss.length + ' eksik).' : ''; };
-  const gopt = () => ({ date: new Date().toLocaleDateString('tr-TR'), slowRisk: !!cfg.slowRisk, ...(cfg.valuable ? { valuable: true, firstPass: VAL.f } : {}) });
+  const gopt = () => ({ ...(window.__dil && window.__dil.dil !== 'tr' ? { dil: window.__dil.dil } : {}), date: new Date().toLocaleDateString('tr-TR'), slowRisk: !!cfg.slowRisk, ...(cfg.valuable ? { valuable: true, firstPass: VAL.f } : {}) });
   const changed = () => { S.R = null; S.code = null; S.codeLv = null; S.checks = {}; S.stale = true; api.clear(); api.changed && api.changed(); };
   const render = () => api.render();
 
@@ -240,7 +240,7 @@ export function createCam5UI(api) {
       const pe = S.R ? S.R.posts[cfg.post] : ['Önce hesapla'];
       if (pe && pe.length) { api.toast('Kuru çalıştırma engellendi: ' + pe[0]); return true; }
       S.busy = 'Kuru çalıştırma yolu denetleniyor'; render();
-      client.call('gcode', { post: cfg.post, opt: { date: new Date().toLocaleDateString('tr-TR'), dryRun: { clear: dryClear() }, program: 5002 } }).then((r) => {
+      client.call('gcode', { post: cfg.post, opt: { ...(window.__dil && window.__dil.dil !== 'tr' ? { dil: window.__dil.dil } : {}), date: new Date().toLocaleDateString('tr-TR'), dryRun: { clear: dryClear() }, program: 5002 } }).then((r) => {
         api.saveBlob(new Blob([r.text], { type: 'text/plain' }), api.name() + '_' + cfg.post + '_KURU.' + POSTS5[cfg.post].ext);
         api.toast('Kuru çalıştırma programı indirildi: yol takım ekseni boyunca ' + nf(r.dry.d, 1) + ' mm geri çekildi');
       }).catch((e) => { S.err = e.message; api.toast(e.message); }).finally(() => { S.busy = null; render(); });
