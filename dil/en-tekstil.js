@@ -1,6 +1,7 @@
 // Yalnız Tekstil ve Moda sayfasında en.js'in üstüne yazılan karşılıklar: aynı Türkçe sözcük makine bölümünde başka anlama gelir
 // (Kalıp = Mold / Pattern, Kol = Arm / Sleeve, Kaynak = Weld / Source, Yay = Arc / Grade). dil/dil.js sayfaya göre birleştirir.
 export default {
+  "Ana ekran": "Home",
   "Kalıp": "Pattern",
   "Ana": "Main",
   "Takım": "Set",
