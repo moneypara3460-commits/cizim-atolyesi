@@ -83,6 +83,6 @@ t('güvenlik: özel hazırlanmış uzun metin çeviri motorunu kilitleyemez', ()
   for (const s of ['a = parça '.repeat(290), W.join(' ').slice(0, 2990), W.join(' · ').slice(0, 2990), W.join(': ').slice(0, 2990), '(parça) '.repeat(370), 'a → parça — b '.repeat(210)]) { const b = performance.now(); c(s); const g = performance.now() - b; assert.ok(g < 3000, g.toFixed(0) + ' ms: ' + s.slice(0, 40)); }
 });
 t('güvenlik: CSV hücresi Excel formülü olarak çalışmaz, sayılar değişmez', () => {
-  assert.equal(csvKoru('\uFEFFAd;Boy\r\n=HYPERLINK("x");-5,2\r\n@a;+3\r\n"=1+1;x";-\r\n-cmd|a;Parça = 3'), '\uFEFFAd;Boy\r\n\'=HYPERLINK("x");-5,2\r\n\'@a;+3\r\n"\'=1+1;x";-\r\n\'-cmd|a;Parça = 3');
+  assert.equal(csvKoru('\uFEFFAd;Boy\r\n=HYPERLINK("x");-5,2\r\n@a;+3\r\n"=1+1;x";-\r\n-cmd|a;Parça = 3;-K1;+24 V;-X1:2'), '\uFEFFAd;Boy\r\n\'=HYPERLINK("x");-5,2\r\n\'@a;+3\r\n"\'=1+1;x";-\r\n\'-cmd|a;Parça = 3;-K1;+24 V;-X1:2');
 });
 console.log(`dil: ${n} test geçti`);
