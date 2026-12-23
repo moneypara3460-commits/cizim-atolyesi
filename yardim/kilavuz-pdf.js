@@ -1,6 +1,6 @@
 // "Nasıl yaparım?" konularından indirilebilir kullanım kılavuzu (PDF). Bölümleme saf (tests/yardim.test.mjs);
 // PDF çizimi Mekatronik proje raporunun sayfalayıcısıyla (meka/proje-rapor.js + tx/pdf.js), yalnız düğmeye basınca yüklenir.
-import { metinDil, dilKodu } from '../dil/cikti.js?v=20261225a';
+import { metinDil, dilKodu } from '../dil/cikti.js?v=20261226a';
 const BOLUMLER = [
   ['m-', 'Makine ve Mühendislik: 3B çizim, resim, üretim'],
   ['k-', 'Mekatronik hesaplar'],
@@ -32,7 +32,7 @@ export function kilavuzBolumleri(konular) {
   }).filter((b) => b.satirlar.length);
 }
 export async function kilavuzPDF(konular) {
-  const [{ pdfDoc }, { raporPDF }] = await Promise.all([import('../tx/pdf.js?v=20261225a'), import('../meka/proje-rapor.js?v=20261225a')]);
+  const [{ pdfDoc }, { raporPDF }] = await Promise.all([import('../tx/pdf.js?v=20261226a'), import('../meka/proje-rapor.js?v=20261226a')]);
   return raporPDF(kilavuzBolumleri(konular), {
     pdfDoc, pdfText: (s) => pdfYazi(metinDil(s)), proje: 'Kullanım kılavuzu', baslik: 'KULLANIM KILAVUZU', altBaslik: 'Kullanım kılavuzu',
     uyari: ['Bu kılavuz uygulamadaki "Nasıl yaparım?" konularından otomatik derlenmiştir; uygulama güncellendikçe yenisini indir.', 'Ekrandaki düğme adları yeni arayüze göredir; eski arayüzde aynı düğmeler üst çubuktadır.'],

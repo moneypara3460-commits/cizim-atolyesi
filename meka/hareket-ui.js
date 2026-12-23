@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — "Hareketi anlat" görünümü. Hesap meka/hareket.js'te; bu dosya yalnız gösterir.
 // h: { api (ekle(tarif) varsa 3B taslak çizilir), getP() → proje (P.hareket), changed(), esc, pdfText, aktar(yer, deger) }
-import { dilKodu } from '../dil/cikti.js?v=20261225a';
-import { cozumle, oner, taslak, hareketRapor, ORNEKLER as ORN_TR, ORNEKLER_EN } from './hareket.js?v=20261225a';
-import { pdfDoc } from '../tx/pdf.js?v=20261225a';
+import { dilKodu } from '../dil/cikti.js?v=20261226a';
+import { cozumle, oner, taslak, hareketRapor, ORNEKLER as ORN_TR, ORNEKLER_EN } from './hareket.js?v=20261226a';
+import { pdfDoc } from '../tx/pdf.js?v=20261226a';
 const orn = () => (dilKodu() === 'tr' ? ORN_TR : ORNEKLER_EN);
 
 const ALANLAR = ['tip', 'H', 'aci', 'n', 'tUst', 'tAlt', 'F', 'm', 'Dt', 'dikey', 'esnek', 'beklemeVar'];

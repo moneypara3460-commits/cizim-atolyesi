@@ -61,7 +61,7 @@ jobs:
       - name: Capacitor ve Android projesi
         working-directory: mobil
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund --ignore-scripts   # sürümler package-lock.json'da sabit; paketlerin kurulum betiği çalışmaz
           npx cap add android
           node hazirla.mjs android
           npx cap sync android

@@ -1,26 +1,26 @@
 // Tekstil ve Moda çalışma alanı — arayüz (Aşama 1: ortak proje altyapısı).
 // Hesap ve doğrulama tx/model.js'te; burada yalnız gösterim ve düzenleme.
 // Makine ve Mühendislik alanının hiçbir dosyasını içe aktarmaz.
-import { satirDil, svgDil, knitoutDil } from '../dil/cikti.js?v=20261225a';
+import { satirDil, svgDil, knitoutDil } from '../dil/cikti.js?v=20261226a';
 import * as M from './model.js?v=20261112u';
 import { openStore, idbBackend, memoryBackend } from './store.js?v=20261112u';
 import { TEMPLATES, VIEWS } from './drawing.js?v=20261112u';
-import { openSketchEditor } from './sketch-ui.js?v=20261225a';
+import { openSketchEditor } from './sketch-ui.js?v=20261226a';
 import { SETS, defaultParams } from './woven/blocks.js?v=20261112u';
-import { openPatternEditor } from './woven/pattern-ui.js?v=20261225a';
+import { openPatternEditor } from './woven/pattern-ui.js?v=20261226a';
 import { validatePiece, seamCheck, measure } from './woven/pattern.js?v=20261112u';
 import { sizeTable as gradeTable } from './woven/grade.js?v=20261112u';
 import { TEMPLATES as KTPL, validateChart } from './knit/chart.js?v=20261112u';
 import { KNIT_PIECES, gradeKnit, widthOf } from './knit/shape.js?v=20261112u';
-import { openChartEditor } from './knit/chart-ui.js?v=20261225a';
+import { openChartEditor } from './knit/chart-ui.js?v=20261226a';
 import { PRESETS, allCounts } from './materials.js?v=20261112u';
-import { openMarkerEditor } from './woven/marker-ui.js?v=20261225a';
+import { openMarkerEditor } from './woven/marker-ui.js?v=20261226a';
 import * as MC from './knit/machine.js?v=20261112u';
 import * as FIT from './sim3d/fit.js?v=20261112u';
 import * as DR from './sim3d/drape.js?v=20261112u';
 import { open3D, fitScene, drapeScene } from './sim3d/view3d.js?v=20261112u';
 import { OP_MACHINES, OP_TEMPLATES, opsSummary } from './production.js?v=20261112u';
-import { productionPDF } from './production-pdf.js?v=20261225a';
+import { productionPDF } from './production-pdf.js?v=20261226a';
 import { writeAAMA } from './woven/dxf-aama.js?v=20261112u';
 import { saveBlob, safeName } from './download.js?v=20261112u';
 import { installKeys, press, findBtn, escChain } from '../kb/keys.js?v=20261123a';

@@ -1,5 +1,6 @@
 // Akıllı kesim optimizasyonu ekranı (tam ekran). Kullanım: openCutOpt({ fromCad: () => parçalar, name, onClose })
 // fromCad dönüşü: [{ profile, material, t, label, len, qty }]  (iskelet parçalarının kesim listesi)
+import { csvKoru } from './dil/cikti.js?v=20261226a';
 import { PROFILES } from './logic.js?v=20261204a';
 import { optimizeCuts, groupKey, remnantChanges, cutPlanRows, pdfFromJpegs, EXTRA_PROFILES, CUT_DEFAULTS } from './cutopt.js?v=20261112u';
 
@@ -276,7 +277,7 @@ export function openCutOpt(opts = {}) {
   function exportCSV() {
     const rows = cutPlanRows(result);
     const csv = '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
-    download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), base() + '-kesim-plani.csv');
+    download(new Blob([csvKoru(csv)], { type: 'text/csv;charset=utf-8' }), base() + '-kesim-plani.csv');
     toast('CSV kesim listesi indirildi.');
   }
   async function exportPDF() {
