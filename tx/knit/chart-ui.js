@@ -1,7 +1,8 @@
 // Örgü şeması editörü (tam ekran). Fırça: dokun / sürükle ile ilmek ve renk boyar; "Kaydır" ile gezinilir; iki parmak yakınlaştırır.
+import { satirDil, dilKodu } from '../../dil/cikti.js?v=20261224c';
 import * as K from './chart.js?v=20261112u';
 import { saveBlob } from '../download.js?v=20261112u';
-import { drawChartCanvas, chartPDF } from './chart-export.js?v=20261112u';
+import { drawChartCanvas, chartPDF } from './chart-export.js?v=20261224c';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 // Renk yalnız #rrggbb biçiminde sayfaya yazılır; başka her değer gri olur.
@@ -132,8 +133,8 @@ export function openChartEditor(ch, { onChange, toast, meta = {} }) {
       case 'redo': if (redo.length) { undo.push(snap()); restoreFrom(redo.pop()); changed(); } return;
       case 'pdf': { const r = chartPDF(ch, { meta }); dl(new Blob([r.bytes], { type: 'application/pdf' }), fname('pdf')); toast(r.pages + ' sayfa'); return; }
       case 'png': { const c2 = document.createElement('canvas'), cs = Math.max(8, Math.min(24, Math.floor(2400 / Math.max(ch.w, ch.h)))); c2.width = ch.w * cs + 3 * cs; c2.height = ch.h * cs + 3 * cs; const g2 = c2.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c2.width, c2.height); drawChartCanvas(g2, ch, { c: cs, ox: cs, oy: cs }); c2.toBlob((bl) => dl(bl, fname('png')), 'image/png'); return; }
-      case 'csv': dl(new Blob([K.toCSV(ch)], { type: 'text/csv' }), fname('csv')); return;
-      case 'txt': dl(new Blob([K.instructions(ch).join('\n') + '\n'], { type: 'text/plain' }), fname('txt')); return;
+      case 'csv': dl(new Blob([dilKodu() === 'tr' ? K.toCSV(ch) : K.toCSV(ch).replace(/^sira;/, 'row;')], { type: 'text/csv' }), fname('csv')); return;
+      case 'txt': dl(new Blob([satirDil(K.instructions(ch)).join('\n') + '\n'], { type: 'text/plain' }), fname('txt')); return;
       default: return;
     }
     renderPane(); draw();

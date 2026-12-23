@@ -1,7 +1,7 @@
 // Mekatronik Mühendisliği — Bakım planı sekmesi (hesap: meka/bakim.js). Veri: P.bakim; giriş data-mkh, eylem mk-h-*.
 // h.kanit() → projeden tahmin edilen bileşen bayrakları ve rulman ömrü: { var: {rulman, vida, reduktor, motor, kasnak, pno, konv, elek}, rulmanSaat, guvFonk }
 import { bakimSanitize, bakimPlan, bakimRapor, aralikYazi, BIRIM } from './bakim.js?v=20261128a';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 export const VAR_AD = [['rulman', 'Rulmanlar'], ['vida', 'Bilyalı vida'], ['reduktor', 'Redüktör'], ['motor', 'Motor / sürücü'], ['kasnak', 'Kayış–kasnak'], ['pno', 'Pnömatik'], ['konv', 'Konveyör bandı'], ['elek', 'Elektrik panosu'], ['guv', 'Güvenlik işlevleri']];
 export function createBakimUI(h) {

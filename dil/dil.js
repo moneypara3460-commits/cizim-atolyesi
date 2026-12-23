@@ -4,8 +4,9 @@
 // Çevrilmeyen: yazı kutularının içi, [data-dil="yok"] alanlar, dosya içerikleri (DXF, STEP, G-kodu), kayıtlı proje verisi.
 // Çeviri için internete ya da yapay zekâya istek atılmaz. Yeni dil: dil/xx.js sözlüğü + motor.js'teki DILLER.
 import { motor, dilSec, DILLER, NOKTALI } from './motor.js?v=20261224a';
-const ANAHTAR = 'cizim:dil', SURUM = '20261224b';
+const ANAHTAR = 'cizim:dil', SURUM = '20261224c';
 const NIT = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
+const SAYFA_SOZLUK = { en: ['tekstil'] };   // dil/en-tekstil.js
 const oku = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 // Bu güncellemeden önce uygulamayı Türkçe kullanmış kişi (telefonu İngilizce olabilir): ilk açılışta bir kez belirlenir
 const eskiTr = () => { try { let k = oku('cizim:dil-eski'); if (k == null) { k = (oku('cizim:workspace') || oku('cizim:auto')) && Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Istanbul' ? '1' : '0'; localStorage.setItem('cizim:dil-eski', k); } return k === '1'; } catch (e) { return false; } };
@@ -62,7 +63,11 @@ const sonYaz = () => { try { localStorage.setItem('cizim:dil-son', dil); } catch
 async function uygula(yeni) {
   if (gozcu) { gozcu.disconnect(); gozcu = null; gez(document, geriYaz, geriNit); }
   let s = null;
-  if (yeni !== 'tr') s = (await import(`./${yeni}.js?v=${SURUM}`)).default;
+  if (yeni !== 'tr') {
+    s = (await import(`./${yeni}.js?v=${SURUM}`)).default;
+    const e = SAYFA_SOZLUK[yeni]?.find((x) => location.pathname.endsWith(x + '.html'));   // bölüme özgü karşılıklar
+    if (e) s = { ...s, ...(await import(`./${yeni}-${e}.js?v=${SURUM}`)).default };
+  }
   dil = api.dil = yeni;
   document.documentElement.lang = yeni; sonYaz();
   if (!s) { cevir = (x) => x; return; }

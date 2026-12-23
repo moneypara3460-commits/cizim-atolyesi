@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — 6. aşama güvenlik görünümü. Değerlendirme meka/guv.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.guv), changed(), esc, pdfText }
-import { csvDil } from '../dil/cikti.js?v=20261224a';
+import { csvDil } from '../dil/cikti.js?v=20261224c';
 import { guvSanitize, guvOzet, tehlikeEkle, fonkEkle, altEkle, plr, fOner, mttfd, riskCSV, guvRapor, guvOrnek, TEHLIKE_TUR, YASAM_FAZ, S_AD, F_AD, P_AD, ROL, DURDURMA, KONTROL, KONTROL_DURUM, PL_SIRA, PL_ARALIK } from './guv.js?v=20261119a';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 export function createGuvUI(h) {
   const { api, esc } = h;

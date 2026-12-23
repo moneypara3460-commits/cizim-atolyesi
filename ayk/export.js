@@ -1,7 +1,7 @@
 // Ayakkabı Modelhanesi — dışa aktarma: PDF (1:1, sayfalama), SVG (mm), DXF (R12, katmanlı). Saf modül (DOM yok).
 // Hepsi build.js çizim listesinden üretilir; yalnız görünür katmanlar yazılır.
 import * as G from './geom.js?v=20261119c';
-import { pdfDoc, textWidth } from '../tx/pdf.js?v=20261112u';
+import { pdfDoc, textWidth } from '../tx/pdf.js?v=20261224c';
 import { LAYER, LAYERS, LINE_TYPES, SIDES } from './model.js?v=20261127a';
 import { pieceItems, sketchItems, itemsBox, measure, fmt } from './build.js?v=20261119c';
 

@@ -1,8 +1,8 @@
 // Mekatronik Mühendisliği — Eksantrik (kam) tasarımı görünümü. Hesap meka/kam.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.kam), changed(), esc, pdfText }
-import { csvDil, dxfDil, gkodDil } from '../dil/cikti.js?v=20261224a';
-import { kamSanitize, kamHesap, kamDXF, kamCSV, kamGcode, kamRapor, KAM_ORNEK, KAM_ORNEK2, KAM_ORNEK3, KAM_ORNEK4, YASALAR, delikPts, kamaOlcu } from './kam.js?v=20261127c';
-import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+import { csvDil, dxfDil, gkodDil } from '../dil/cikti.js?v=20261224c';
+import { kamSanitize, kamHesap, kamDXF, kamCSV, kamGcode, kamRapor, KAM_ORNEK, KAM_ORNEK2, KAM_ORNEK3, KAM_ORNEK4, YASALAR, delikPts, kamaOlcu } from './kam.js?v=20261224c';
+import { pdfDoc } from '../tx/pdf.js?v=20261224c';
 
 const SABLON = [['mk-qornek', 'Poşet kaynak çenesi', KAM_ORNEK], ['mk-qornek2', 'Kesme bıçağı kolu (kanallı)', KAM_ORNEK2], ['mk-qornek3', 'Hızlı transfer itici (çift disk)', KAM_ORNEK3], ['mk-qornek4', 'Dolum başlığı iniş (tambur)', KAM_ORNEK4]];
 const TIP_ACIK = {
