@@ -2,8 +2,8 @@
 // Her post'un yetenekleri açıkça tanımlıdır; desteklenmeyen işlem (ör. TCP'siz kontrolcüye eş zamanlı 5 eksen) ve
 // çarpışma / limit ihlali olan yol için G-kodu ÜRETİLMEZ (hata fırlatılır).
 // Hiçbir post belirli bir makinede doğrulanmamıştır: program başlığında yazar.
-import { gkodAciklama } from './dil/gkod.js?v=20261223c';
-import { fmt, ascii } from './cam.js?v=20261223c';
+import { gkodAciklama } from './dil/gkod.js?v=20261224a';
+import { fmt, ascii } from './cam.js?v=20261224a';
 import { norm, sub } from './kin.js?v=20261112u';
 
 export const POSTS5 = {

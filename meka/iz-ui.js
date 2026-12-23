@@ -1,5 +1,6 @@
 // Mekatronik Mühendisliği — 8. aşama izlenebilirlik görünümü. Hesap meka/iz.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → Mekatronik projesi, changed(), esc, pdfText, kaynak() → { sim, kart(k), elek, plc, guv }, kartlar: [[k, ad]] }
+import { csvDil } from '../dil/cikti.js?v=20261224a';
 import { izSanitize, gereksinimEkle, matris, matrisCSV, revizyonAc, revizyonOnayla, revizyonSil, revizyonDurum, sonrakiRev, stepBaslik, izRapor, KAYNAK, ONCELIK, OLCUT, DURUM } from './iz.js?v=20261119c';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -118,7 +119,7 @@ export function createIzUI(h) {
     if (a === 'mk-zrev') { dene(() => { const M = matris(z, h.kaynak()); revizyonAc(z, h.getP(), M, yeni); yeni = { aciklama: '', hazirlayan: yeni.hazirlayan }; }, 'Revizyon açıldı (taslak)'); return true; }
     if (a === 'mk-zonay') { dene(() => { const M = matris(z, h.kaynak()); revizyonOnayla(z, h.getP(), M, onay); onay = { kontrol: '', onay: '' }; }, 'Revizyon onaylandı'); return true; }
     if (a === 'mk-zrevsil') { dene(() => revizyonSil(z), 'Taslak silindi'); return true; }
-    if (a === 'mk-zcsv') { api.saveBlob(new Blob([matrisCSV(matris(z, h.kaynak()))], { type: 'text/csv;charset=utf-8' }), ad() + '_izlenebilirlik.csv'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-zcsv') { api.saveBlob(new Blob([csvDil(matrisCSV(matris(z, h.kaynak())))], { type: 'text/csv;charset=utf-8' }), ad() + '_izlenebilirlik.csv'); api.toast('İndirildi'); return true; }
     if (a === 'mk-zpdf') { api.saveBlob(pdf(), ad() + '_izlenebilirlik.pdf'); api.toast('İndirildi'); return true; }
     if (a === 'mk-zstep') { if (!stepBusy) step(); return true; }
     return false;

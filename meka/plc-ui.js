@@ -1,6 +1,7 @@
 // Mekatronik Mühendisliği — 5. aşama PLC görünümü. Hesap / üretim meka/plc.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.plc, P.items), changed(), esc, pdfText }
-import { plcSanitize, plcCheck, sinyalEkle, adimEkle, agactanSinyaller, adresAta, tagHata, stKod, plcopenXml, gcListesi, gcCSV, adimSemasi, plcRapor, plcOrnek, SINYAL_TUR, KART_SEC } from './plc.js?v=20261118g';
+import { csvDil, stDil } from '../dil/cikti.js?v=20261224a';
+import { plcSanitize, plcCheck, sinyalEkle, adimEkle, agactanSinyaller, adresAta, tagHata, stKod, plcopenXml, gcListesi, gcCSV, adimSemasi, plcRapor, plcOrnek, SINYAL_TUR, KART_SEC } from './plc.js?v=20261224a';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 export function createPlcUI(h) {
@@ -69,7 +70,7 @@ export function createPlcUI(h) {
     let s = `<div class="mk-card"><div class="mk-v ${ch.uygun ? 'ok' : 'bad'}">${ch.uygun ? '✓ UYGUN — kod üretilebilir' : '✗ HATALAR VAR — önce düzelt'}</div>${kontrolHtml(ch.kontroller)}</div>`;
     if (P.adimlar.length) s += '<div class="mk-g">Adım şeması</div>' + svg(adimSemasi(P));
     s += '<div class="mk-btns" style="margin-top:8px"><button data-act="mk-pcsv">⬇ G/Ç listesi (CSV)</button>' + (ch.uygun ? '<button data-act="mk-pst">⬇ ST kodu (.st)</button><button data-act="mk-pxml">⬇ PLCopen XML</button>' : '') + '<button data-act="mk-ppdf">⬇ PLC raporu (PDF)</button></div>';
-    if (ch.uygun) { try { s += '<div class="mk-g">ST kodu önizleme</div><pre class="mk-pre">' + esc(stKod(P, api.name())) + '</pre>'; } catch (e) { s += `<div class="mk-c hata">${esc(e.message)}</div>`; } }
+    if (ch.uygun) { try { s += '<div class="mk-g">ST kodu önizleme</div><pre class="mk-pre" data-dil="yok">' + esc(stDil(stKod(P, api.name()))) + '</pre>'; } catch (e) { s += `<div class="mk-c hata">${esc(e.message)}</div>`; } }
     return s;
   }
   function html() {
@@ -142,11 +143,11 @@ export function createPlcUI(h) {
     if ((m = /^mk-p(up|down)-(\d+)$/.exec(a))) { const i = P.adimlar.findIndex((x) => x.id === Number(m[2])), j = m[1] === 'up' ? i - 1 : i + 1; if (i >= 0 && j >= 0 && j < P.adimlar.length) { [P.adimlar[i], P.adimlar[j]] = [P.adimlar[j], P.adimlar[i]]; h.changed(); } return true; }
     if (a === 'mk-pkadd') { const x = Number(kilA), y = Number(kilB); if (!x || !y || x === y) { api.toast('İki farklı çıkış seç'); return true; } if (!P.kilitler.some(([p, q]) => (p === x && q === y) || (p === y && q === x))) P.kilitler.push([x, y]); kilA = kilB = ''; h.changed(); return true; }
     if ((m = /^mk-pkdel-(\d+)$/.exec(a))) { P.kilitler.splice(Number(m[1]), 1); h.changed(); return true; }
-    if (a === 'mk-pcsv') { api.saveBlob(new Blob([gcCSV(gcListesi(P))], { type: 'text/csv;charset=utf-8' }), ad() + '_gc_listesi.csv'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-pcsv') { api.saveBlob(new Blob([csvDil(gcCSV(gcListesi(P)))], { type: 'text/csv;charset=utf-8' }), ad() + '_gc_listesi.csv'); api.toast('İndirildi'); return true; }
     if (a === 'mk-pst' || a === 'mk-pxml') {
       try {
-        if (a === 'mk-pst') api.saveBlob(new Blob([stKod(P, api.name())], { type: 'text/plain;charset=utf-8' }), ad() + '_plc.st');
-        else api.saveBlob(new Blob([plcopenXml(P, api.name())], { type: 'application/xml' }), ad() + '_plcopen.xml');
+        if (a === 'mk-pst') api.saveBlob(new Blob([stDil(stKod(P, api.name()))], { type: 'text/plain;charset=utf-8' }), ad() + '_plc.st');
+        else api.saveBlob(new Blob([stDil(plcopenXml(P, api.name()))], { type: 'application/xml' }), ad() + '_plcopen.xml');
         api.toast('İndirildi');
       } catch (e) { api.toast(e.message); }
       return true;

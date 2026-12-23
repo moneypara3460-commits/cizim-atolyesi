@@ -3,6 +3,11 @@
 // {0!}: kullanıcının verdiği ad, çevrilmeden konur. 4) " · " ile birleşmiş parçalar ayrı ayrı. Bulunamazsa metin olduğu gibi (Türkçe) kalır.
 const HARF = /\p{L}/u;
 const KABUK = /^((?:[^\p{L}\p{N}{]|\p{N}+(?![\p{N}\p{L}]))*)([\s\S]*?)([^\p{L}}\p{N})%.!?…:]*)$/u;
+// yalnız sayı ve uluslararası birim: çevrilecek bir şey yok ("244 mm", "0,35 → 1,2 s (0,85 s)")
+const BIRIM = /(?<![\p{L}\p{N}_])(?:[mckn]?m|µm|μm|mm[²³]|cm[²³]|m[²³]|k?g|[km]?N|[mk]?W|[mk]?V|m?A|[MG]?Pa|bar|[mk]?Hz|m?s|rad|s²|°C|k?J|[km]?Ω|dB|NL|[A-Z]{1,2}\d+)(?![\p{L}\p{N}_])/gu;
+const NOTR = (s) => /\p{N}/u.test(s) && !HARF.test(s.replace(/(\p{N})(?=\p{L})/gu, '$1 ').replace(BIRIM, ''));
+// formül: yalnız kısa simgeler ("tc = (s − v·ta) / v", "σ = M / Wb")
+const FORMUL = (s) => /[=·√^≈]/.test(s) && !/[ğışçöüĞİŞÇÖÜ]/.test(s) && !(s.match(/(?<![\p{L}_])\p{L}{4,}/gu) || []).length;
 const kacis = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const EN_COK = 4000;   // önbellek boyu
 
@@ -30,31 +35,33 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
     if (soz) { if (!dizin.has(soz)) dizin.set(soz, []); dizin.get(soz).push(kalip); } else if (HARF.test(k.replace(/\{\d+\}/g, ''))) genel.push(kalip);
   }
   const onb = new Map();
-  function kalipla(s, d) {
+  function kalipla(s, d, enaz = 0) {
     let en = null;
     const bak = (L) => { for (const k of L) if (!en || k.sabit > en.k.sabit) { const m = k.re.exec(s); if (m) en = { k, m }; } };
     for (const w of new Set(s.match(/\p{L}{2,}/gu) || [])) { const L = dizin.get(w); if (L) bak(L); }
     if (!en) bak(genel);
-    if (!en) return null;
+    if (!en || en.k.sabit < enaz) return null;
     let yari = false;
     const y = en.k.v.replace(/\{(\d+)(!?)\}/g, (_, n, ham) => { const x = en.m[en.k.sira.indexOf(+n) + 1] || ''; if (ham) return x; const c = cekirdek(x, d + 1); if (c == null && en.k.sabit < 14 && HARF.test(x) && (x.length > 30 || (!en.k.v.includes(':') && /(^|[^\p{L}\p{N}-])\p{Ll}{3,}/u.test(x)))) yari = true; return c ?? say(x); });
     return yari ? null : y;   // kısa kalıp uzun bir cümlenin ortasına denk gelmiş: yarı çevrilmiş cümle yerine olduğu gibi bırak
   }
   // Birleşik metin: bütün parçaları çevrilebiliyorsa ayrı ayrı çevrilir ("Punta, Y ekseni", iki cümle)
-  function hepsi(s, d, ayir = [' · ', '. ', ', ', ' — ', ' + ', ' / ']) {
+  function hepsi(s, d, ayir = [' · ', '. ', '; ', ', ', ' — ', ' + ', ' / ', ' ⟂ ', ' ↔ ']) {
     for (const a of ayir) {
       if (!s.includes(a)) continue;
       const P = a === ': ' ? [s.slice(0, s.indexOf(a)), s.slice(s.indexOf(a) + 2)] : s.split(a); let n = 0;
-      const L = P.map((x, i) => { const g = a === '. ' && i < P.length - 1 ? x + '.' : x; if (!HARF.test(g)) return say(x); let y = cekirdek(g, d + 1); if (y == null && g !== x) y = cekirdek(x, d + 1); if (y == null) return null; n++; return g !== x && y.endsWith('.') ? y.slice(0, -1) : y; });
+      if (P.some((x) => x.split('(').length !== x.split(')').length)) continue;   // parantezin içinden bölme
+      const L = P.map((x, i) => { const g = a === '. ' && i < P.length - 1 ? x + '.' : x; if (!HARF.test(g) || NOTR(g) || FORMUL(g)) return say(x); let y = cekirdek(g, d + 1); if (y == null && g !== x) y = cekirdek(x, d + 1); if (y == null) return null; n++; return g !== x && y.endsWith('.') ? y.slice(0, -1) : y; });
       if (n && !L.includes(null)) return L.join(a);
     }
     return null;
   }
   function cekirdek(ham, d) {   // null: çeviri yok
-    if (d > 4 || !ham || !HARF.test(ham)) return null;
+    if (d > 10 || !ham || !HARF.test(ham)) return null;
     const bas = /^\s*/.exec(ham)[0], son = /\s*$/.exec(ham)[0], s = ham.trim().replace(/\s+/g, ' ');
     const sar = (x) => bas + x + (x && son);
     if (tam.has(s)) return sar(tam.get(s));
+    if (/[.:]$/.test(s) && tam.has(s.slice(0, -1))) return sar(tam.get(s.slice(0, -1)) + s.slice(-1));
     const m = KABUK.exec(s);
     if (/^[^\p{L}]*\d\s\p{L}/u.test(s)) { const x = kalipla(s, d); if (x != null) return sar(x); }   // "2 parça" → çoğul kalıp önce
     if (m && m[2] !== s && tam.has(m[2])) return sar(say(m[1]) + tam.get(m[2]) + say(m[3]));
@@ -62,14 +69,31 @@ export function motor(sozluk, { nokta = false, tekil = false } = {}) {
     const b = /^(.+?)(\s\((?:mm|cm|in|inç|m|kg|g|N|kN|MPa|°|%)\))$/u.exec(s);
     if (b) { const x = cekirdek(b[1], d + 1); if (x != null) return sar(x + b[2].replace('inç', 'in')); }
     // başta simge: "ℹ 3 parçanın…" → simge kalıbın içine karışmasın
-    const g = /^((?:[\p{So}\p{Sk}\uFE0F\u200D]+\s*|[+＋]\s)+)(\S[\s\S]*)$/u.exec(s);
+    const g = /^((?:i (?=\p{Lu}\S)|[\p{So}\p{Sk}\u2139\uFE0F\u200D]+\s*|[+＋]\s)+)(\S[\s\S]*)$/u.exec(s);
     if (g) { const x = cekirdek(g[2], d + 1); if (x != null) return sar(g[1] + x); }
     const tk = /^(T\d{1,2}(?: ·)? (?:Ø[\d.,]+ )?)(\S.*)$/u.exec(s);   // takım numarası: "T1 Düz parmak freze"
     if (tk) { const x = cekirdek(tk[2], d + 1); if (x != null) return sar(tk[1] + x); }
+    const kp = /^\[([^\]]+)\] (\S.*)$/u.exec(s);   // "[Uygun] 5.3 Madde metni"
+    if (kp) { const x = cekirdek(kp[1], d + 1), y = cekirdek(kp[2], d + 1); if (y != null) return sar(`[${x ?? kp[1]}] ${y}`); }
+    // rapor satırı parçaları: "metin  [kaynak]", "ad ×4", "UYARI metin", "formül = değer birim" (son eşitlikten ayrılır)
+    const sk = /^(.*[^\s[])\s+\[([^[\]]+)\]$/u.exec(s);
+    if (sk) { const x = cekirdek(sk[1], d + 1), y = cekirdek(sk[2], d + 1); if (x != null || (y != null && (NOTR(sk[1]) || FORMUL(sk[1])))) return sar(`${x ?? say(sk[1])}  [${y ?? sk[2]}]`); }
+    const cr = /^(.+?)(\s×\s?\d+)$/u.exec(s); if (cr) { const x = cekirdek(cr[1], d + 1); if (x != null) return sar(x + cr[2]); }
+    const uy = /^(UYARI|HATA) (\S.*)$/u.exec(s); if (uy) { const x = cekirdek(uy[2], d + 1); if (x != null) return sar((tam.get(uy[1]) || uy[1]) + ' ' + x); }
+    const es = s.lastIndexOf(' = ');
+    if (es > 0) { const r0 = kalipla(s, d); if (r0 != null) return sar(r0); const a = s.slice(0, es), b2 = s.slice(es + 3), x = cekirdek(a, d + 1), y = cekirdek(b2, d + 1), n = (v) => !HARF.test(v) || NOTR(v) || FORMUL(v); if ((x != null || y != null) && (x != null || n(a)) && (y != null || n(b2))) return sar((x ?? say(a)) + ' = ' + (y ?? say(b2))); }
+    const gk = kalipla(s, d, 30); if (gk != null) return sar(gk);   // uzun ve belirgin kalıp, parçalara bölmekten güvenilir
     const h = hepsi(s, d); if (h != null) return sar(h);
+    // sözlükteki çok cümleli metin + ardından gelen başka cümle
+    for (let i = s.lastIndexOf('. '); i > 20; i = s.lastIndexOf('. ', i - 1)) if (tam.has(s.slice(0, i + 1))) { const x = cekirdek(s.slice(i + 2), d + 1); if (x != null) return sar(tam.get(s.slice(0, i + 1)) + ' ' + x); break; }
     let r = kalipla(s, d); if (r != null) return sar(r);
     if (m && m[2] && m[2] !== s) { r = kalipla(m[2], d); if (r != null) return sar(say(m[1]) + r + say(m[3])); }
     const ik = hepsi(s, d, [': ']); if (ik != null) return sar(ik);   // "2. Silindir: açıklama" (kalıplardan sonra: "Kaynak: …" = Source)
+    const pr = /^([^()]*[^()\s]) \((.+)\)$/u.exec(s);   // "Ad (açıklama)"
+    if (pr) { const x = cekirdek(pr[1], d + 1), y = cekirdek(pr[2], d + 1); if (y != null && (x != null || NOTR(pr[1])) || (x != null && NOTR(pr[2]))) return sar(`${x ?? say(pr[1])} (${y ?? say(pr[2])})`); }
+    const pt = /^\(([^()]+)\)$/u.exec(s); if (pt) { const x = cekirdek(pt[1], d + 1); if (x != null) return sar(`(${x})`); }
+    const so = /^(.+) \(([^()]*)\)$/u.exec(s);   // "Kama yuvası (parmak freze) (Kt 2,14)": yalnız kod / sayı taşıyan son ayraç
+    if (so && (NOTR(so[2]) || /^[A-Z]\w{0,2} [\d.,]+$/.test(so[2]))) { const x = cekirdek(so[1], d + 1); if (x != null) return sar(`${x} (${say(so[2])})`); }
     for (const a of ['\n', ' · ', ' → ', ' — ']) {
       if (!ham.includes(a)) continue;
       let var_ = false; const L = ham.split(a).map((x) => { const y = cekirdek(x, d + 1); if (y != null) var_ = true; return y ?? say(x); });

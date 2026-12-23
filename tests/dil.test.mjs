@@ -64,7 +64,7 @@ for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
     if (satir) assert.equal(satir, Object.keys(S).length, 'aynı anahtar iki kez yazılmış');
   });
   t(`${d} sözlüğü: çeviride Türkçe harf kalmamış`, () => {
-    const izin = /"[^"]*(?:"|$)|Çizim Atölyesi|Türkiye|Yılmaz Redüktör|yedek|Würth/g;
+    const izin = /"[^"]*(?:"|$)|Çizim Atölyesi|Türkiye|Yılmaz Redüktör|yedek|Würth|Makine Emniyeti Yönetmeliği/g;
     const kalan = Object.entries(S).filter(([, v]) => /[ğışĞİŞçöüÇÖÜ]/.test(v.replace(izin, '')));
     assert.deepEqual(kalan, []);
   });

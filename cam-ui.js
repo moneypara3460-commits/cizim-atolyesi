@@ -1,9 +1,9 @@
 // CNC sekmesi: takımlar, işlemler, takım yolu hesabı, malzeme kaldırma simülasyonu, G-kodu ve iş kartı.
 // api: { model() → { tris, holes, matId, name }, draw(spec), clear(), enter(), leave(), render(), toast(m), name(), saveBlob(b, n), snapshot(), date() }
-import * as C from './cam.js?v=20261223c';
+import * as C from './cam.js?v=20261224a';
 import { pdfFromJpegs } from './cutopt.js?v=20261112u';
-import * as GC from './gcheck.js?v=20261127d';
-import * as GK from './gozkontrol.js?v=20261127z';
+import * as GC from './gcheck.js?v=20261224a';
+import * as GK from './gozkontrol.js?v=20261224a';
 import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
 import { camSimBittiOlayi } from './motion-link/kurallar.js?v=20261219a';
 

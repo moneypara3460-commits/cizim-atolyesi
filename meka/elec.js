@@ -19,6 +19,7 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const SQ3 = Math.sqrt(3);
 const tf = (v, d = 2) => v.toFixed(d).replace('.', ',');   // metinde Türkçe ondalık
 
+import { metinDil } from '../dil/cikti.js?v=20261224a';
 // [S mm², B1, B2, C, E] — A
 export const IZ_TABLO = [
   [0.75, 8.6, 8.5, 9.8, 10.4], [1, 10.3, 10.1, 11.7, 12.4], [1.5, 13.5, 13.1, 15.2, 16.1], [2.5, 18.3, 17.4, 21, 22],
@@ -232,7 +233,7 @@ export function klemensCSV(rows) {
 // Tek hat şeması: çizim ilkelleri (mm, y aşağı). { t:'l', x1,y1,x2,y2 } | { t:'r', x,y,w,h } | { t:'s', x,y,size,str,center }
 export function tekHat(sys) {
   const P = [], L = (x1, y1, x2, y2) => P.push({ t: 'l', x1, y1, x2, y2 }), Rc = (x, y, w, h) => P.push({ t: 'r', x, y, w, h }), S = (x, y, size, str, center = true) => P.push({ t: 's', x, y, size, str: String(str), center });
-  const kisa = (s, n = 16) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  const kisa = (s0, n = 16, s = metinDil(s0)) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
   const ac = sys.devreler.filter((d) => d.r && d.c.tur !== 'dc'), dc = sys.devreler.filter((d) => d.r && d.c.tur === 'dc');
   const dx = 34, x0 = 30, W = Math.max(x0 + Math.max(ac.length, dc.length, 1) * dx + 10, 120);
   const g = sys.ayar;

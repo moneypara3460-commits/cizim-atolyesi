@@ -1,0 +1,23 @@
+// İndirilen dosyaların dili (CSV hücreleri, PLC ST açıklamaları, DXF yazıları, PDF satırları). Türkçede metin birebir aynı kalır.
+// Biçim (ayırıcı, tırnak, sütun sırası), komutlar, katman adları ve değişken adları değişmez.
+import { gkodAciklama } from './gkod.js?v=20261224a';
+const D = () => { const d = globalThis.__dil; return d && d.dil !== 'tr' ? d : null; };
+export const dilKodu = () => { const d = D(); return d ? d.dil : 'tr'; };
+export const metinDil = (s) => { const d = D(); return d ? d.cevir(String(s)) : s; };
+/** Noktalı virgül ayırıcılı CSV: her hücre ayrı çevrilir */
+export function csvDil(csv) {
+  const d = D(); if (!d) return csv;
+  return String(csv).replace(/"((?:[^"]|"")*)"|[^;"\r\n\uFEFF]+/g, (m, q) => (q === undefined ? d.cevir(m) : '"' + d.cevir(q.replace(/""/g, '"')).replace(/"/g, '""') + '"'));
+}
+/** IEC 61131-3 ST: yalnız (* açıklama *) metni çevrilir */
+export function stDil(kod) {
+  const d = D(); if (!d) return kod;
+  return String(kod).replace(/\(\*([\s\S]*?)\*\)/g, (m, ic) => { const h = ic.trim(); let c = d.cevir(h + ' *)').replace(/\s*\*\)$/, ''); if (c === h) c = d.cevir(h); return '(* ' + c.replace(/\(\*|\*\)/g, '') + ' *)'; });
+}
+/** ISO G-kodu: yalnız parantez içi açıklama çevrilir, hareket satırları aynı kalır */
+export function gkodDil(kod, dil = dilKodu()) {
+  return dil === 'tr' ? kod : String(kod).replace(/\(([^()\n]*)\)/g, (m, ic) => '(' + gkodAciklama(ic, dil) + ')');
+}
+const DXF = [[/\bDISK ([12]) 0 DERECE$/gm, 'DISC $1 0 DEG'], [/\b0 DERECE\b/g, '0 DEG'], [/TAMBUR ACINIMI - DIS CAP/g, 'BARREL UNROLLED - OUTER DIA'], [/SOL ALIN Y=0/g, 'LEFT FACE Y=0'], [/MALTA HACI Z(?=\d)/g, 'GENEVA DRIVE Z'], [/MERKEZLER ARASI (?=\d)/g, 'CENTER DISTANCE ']];
+/** DXF: yalnız yazı satırları; katman adları ve geometri aynı */
+export const dxfDil = (s, dil = dilKodu()) => (dil === 'en' ? DXF.reduce((a, [r, y]) => a.replace(r, y), String(s)) : s);

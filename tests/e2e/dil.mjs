@@ -140,6 +140,24 @@ await R.test('AI Mühendis: İngilizcede yanıt dili notu gider, kullanıcı ve 
   expect(/Silindir/.test(e.ekran) && /Kutu/.test(e.ekran) && !/Answer in/.test(e.ekran), 'sohbet metni çevrilmiş ya da not görünüyor: ' + e.ekran.replace(/\n/g, ' / ').slice(0, 300));
 });
 
+await R.test('İngilizce Mekatronik: hesap, hareket anlatımı, Malta haçı, PLC kodu ve indirilen dosyalar; Türkçede değişmez', async () => {
+  const TR = /[ğışĞİŞçöüÇÖÜ]/, izin = /Çizim Atölyesi|Türkiye: Makine Emniyeti Yönetmeliği/g;
+  for (const dil of ['en', 'tr']) {
+    const a = await ac({ dil }), p = a.page, bas = async (x) => { await p.evaluate((k) => document.querySelector(`#tabbody [data-act="${k}"]`).click(), x); await p.waitForTimeout(350); };
+    await sekme(p, 'meka'); await p.waitForTimeout(600);
+    const oku = () => p.evaluate(() => { const w = document.createTreeWalker(document.getElementById('tabbody'), NodeFilter.SHOW_TEXT), o = []; let n; while ((n = w.nextNode())) if (!n.parentElement.closest('style,[data-dil="yok"]') && n.data.trim()) o.push(n.data.trim()); return o; });
+    const bak = async (yer) => { const k = (await oku()).filter((x) => TR.test(x.replace(izin, ''))); if (dil === 'en') { expect(!k.length, yer + ' Türkçe kaldı: ' + k[0]); const t = await tasma(p); expect(!t.length, yer + ' taşma: ' + t[0]); } else expect(k.length > 3, yer + ' Türkçe değil'); };
+    await bas('mk-ornek'); await bak('hesap'); await bas('mk-v-hareket'); await bas('mk-w-ornek-0'); if (dil === 'en') expect(/Push 40 mm/.test(await p.locator('[data-mkw="metin"]').inputValue()), 'İngilizce örnek yazılmadı');
+    if (await p.locator('[data-act="mk-w-dusun"]').count()) await bas('mk-w-dusun'); await bak('hareket');
+    await bas('mk-v-mek'); await bas('mk-mornek'); await bak('Malta');
+    const indir = async (x) => { const [d] = await Promise.all([p.waitForEvent('download'), bas(x)]); return fs.readFileSync(await d.path(), 'utf8'); };
+    const csv = await indir('mk-mcsv'); expect(/krank_derece/.test(csv) === (dil === 'tr') && /crank_deg/.test(csv) === (dil === 'en'), 'CSV başlığı: ' + csv.split('\n')[0]);
+    await bas('mk-v-plc'); await bas('mk-pornek'); await bas('mk-palt-kod'); await bak('PLC');
+    const st = await indir('mk-pst'); expect(/CASE Adim OF/.test(st) && (dil === 'en' ? /\(\* Push the part \*\)/ : /\(\* Parçayı it \*\)/).test(st), 'ST kodu açıklaması yanlış dilde');
+    await kapat(a);
+  }
+});
+
 await b.close(); srv.close();
 const s = R.summary(); fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'reports/e2e-dil.json'), JSON.stringify(s, null, 1));
 console.log('dil e2e:', JSON.stringify(s.counts)); process.exit(s.counts['başarısız'] ? 1 : 0);

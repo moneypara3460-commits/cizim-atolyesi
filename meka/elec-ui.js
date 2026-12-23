@@ -1,6 +1,7 @@
 // Mekatronik Mühendisliği — 4. aşama elektrik görünümü. Hesaplar meka/elec.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.elek, P.items), changed(), esc, nf, pdfText }
-import { elekSystem, elekSanitize, yukEkle, agactanYukler, bagliDeger, kabloListesi, klemensPlani, kabloCSV, klemensCSV, kabloTip, tekHat, elekRapor, YONTEMLER, TURLER, EGRI } from './elec.js?v=20261118f';
+import { csvDil } from '../dil/cikti.js?v=20261224a';
+import { elekSystem, elekSanitize, yukEkle, agactanYukler, bagliDeger, kabloListesi, klemensPlani, kabloCSV, klemensCSV, kabloTip, tekHat, elekRapor, YONTEMLER, TURLER, EGRI } from './elec.js?v=20261224a';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 const AYAR_ALAN = [
@@ -122,8 +123,8 @@ export function createElekUI(h) {
     if (a === 'mk-eagac') { const n = agactanYukler(E(), items()).length; api.toast(n ? n + ' yük ürün ağacından eklendi; eksik katalog değerlerini gir' : 'Ürün ağacında eklenecek yeni sürücü, valf, sensör ya da frenli motor yok'); h.changed(); return true; }
     if (a === 'mk-ekablo' || a === 'mk-eklemens' || a === 'mk-epdf') {
       const { sys } = hesapla();
-      if (a === 'mk-ekablo') api.saveBlob(new Blob([kabloCSV(kabloListesi(sys))], { type: 'text/csv;charset=utf-8' }), ad() + '_kablo_listesi.csv');
-      else if (a === 'mk-eklemens') api.saveBlob(new Blob([klemensCSV(klemensPlani(sys))], { type: 'text/csv;charset=utf-8' }), ad() + '_klemens_plani.csv');
+      if (a === 'mk-ekablo') api.saveBlob(new Blob([csvDil(kabloCSV(kabloListesi(sys)))], { type: 'text/csv;charset=utf-8' }), ad() + '_kablo_listesi.csv');
+      else if (a === 'mk-eklemens') api.saveBlob(new Blob([csvDil(klemensCSV(klemensPlani(sys)))], { type: 'text/csv;charset=utf-8' }), ad() + '_klemens_plani.csv');
       else api.saveBlob(pdf(sys), ad() + '_elektrik.pdf');
       api.toast('İndirildi'); return true;
     }

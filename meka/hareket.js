@@ -29,10 +29,37 @@ export const ORNEKLER = [
   '120 mm it, 800 N ile bas, 1 sn tut, dakikada 20 çevrim, strok ayarlanabilir olsun',
 ];
 
+export const ORNEKLER_EN = [
+  'Push 40 mm, wait 0.5 s, return, 60 per minute',
+  'Lift a 5 kg box 300 mm, 10 times per minute',
+  'Rotate the table 90 degrees, wait 2 s at each stop, 15 per minute',
+  'Push 120 mm, press with 800 N, hold 1 s, 20 cycles per minute, adjustable stroke',
+];
+// İngilizce yazılan hareket cümlesini çözümleyicinin bildiği sözcüklere çevir (Türkçe cümleye dokunmaz)
+const EN_VAR = /\b(push|pull|wait|dwell|hold|pause|lift|raise|lower|rotate|turn|return|retract|extend|press|move|seconds?|minutes?|hours?|degrees?|per|strokes?)\b/i;
+const EN_SAY = '(?:times|time|cycles?|pieces?|pcs|parts?|products?|strokes?|boxes|bags|packs?|units?)?';
+const carp = (k, b) => (_, v) => String(Math.round(parseFloat(v) * k * 1000) / 1000) + ' ' + b;
+export function ingilizceden(metin) {
+  let t = String(metin || ''); if (!EN_VAR.test(t)) return t;
+  const D = '(\\d+(?:\\.\\d+)?)', r = (d, y) => { t = t.replace(new RegExp(d, 'gi'), y); };
+  t = t.toLowerCase();
+  r('\\b(?:at|in) (?:each|every) (?:stop|station|position)\\b', ' ');
+  r(D + '\\s*' + EN_SAY + '\\s*(?:per|a|an|each|every|/)\\s*(?:minutes?|min)\\b', ' dakikada $1 '); r(D + '\\s*(?:spm|cpm)\\b', ' dakikada $1 ');
+  r(D + '\\s*' + EN_SAY + '\\s*(?:per|a|an|each|/)\\s*(?:hours?|hr)\\b', ' saatte $1 '); r(D + '\\s*' + EN_SAY + '\\s*(?:per|a|each|/)\\s*(?:seconds?|sec|s)\\b', ' saniyede $1 ');
+  r('\\b(?:once )?every ' + D + '\\s*(?:seconds?|secs?|s)\\b', ' her $1 sn bir '); r('\\bcycle time (?:of )?' + D + '\\s*(?:seconds?|secs?|s)\\b', ' cevrim suresi $1 sn ');
+  r(D + '\\s*(?:inches|inch)\\b', carp(25.4, 'mm')); r(D + '\\s*lbf\\b', carp(4.448, 'n')); r(D + '\\s*(?:lbs?|pounds?)\\b', carp(0.4536, 'kg'));
+  r(D + '\\s*(?:seconds?|secs?)\\b', '$1 sn'); r(D + '\\s*(?:degrees?|deg)\\b', '$1 derece');
+  r('\\b(?:wait|dwell|pause|hold|stay)s?\\b(?:\\s*(?:for|there))?', ' bekle '); r('\\btable diameter(?: of)?\\b', ' tabla capi ');
+  r('\\b(?:rotate|turn|index)s?\\b', ' dondur '); r('\\btable\\b', ' tabla ');
+  r('\\b(?:return|retract|(?:go|come|move|pull) back|back)s?\\b', ' geri don '); r('\\b(?:lift|raise|up)s?\\b', ' kaldir '); r('\\b(?:lower|down)s?\\b', ' indir '); r('\\bvertical(?:ly)?\\b', ' dusey ');
+  r('\\b(?:push|extend|advance|move|travel|forward)(?:es|s)?\\b', ' it '); r('\\bpress(?:es)?\\b', ' bas '); r('\\b(?:adjustable|variable|programmable|flexible|different (?:strokes?|products?|sizes?))\\b', ' ayarlanabilir ');
+  return t;
+}
+
 const N = '(\\d+(?:[.,]\\d+)?)';
 /** Hareket cümlesini çözümle. Dönen: { tip, H, aci, n, tUst, tAlt, F, m, dikey, esnek, Dt, beklemeVar, anlasilan[], eksik[] } */
 export function cozumle(metin) {
-  const t0 = katla(metin), out = { tip: 'dogrusal', H: null, aci: null, n: null, tUst: null, tAlt: null, F: 0, m: 0, dikey: false, esnek: false, Dt: null, beklemeVar: false, anlasilan: [], eksik: [] };
+  const t0 = katla(ingilizceden(metin)), out = { tip: 'dogrusal', H: null, aci: null, n: null, tUst: null, tAlt: null, F: 0, m: 0, dikey: false, esnek: false, Dt: null, beklemeVar: false, anlasilan: [], eksik: [] };
   let t = ' ' + t0.replace(/(\d),(\d)/g, '$1.$2') + ' ';
   const al = (re) => { const m = re.exec(t); if (m) t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length); return m; };
   // çevrim sayısı

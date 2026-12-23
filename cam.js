@@ -4,7 +4,7 @@
 // (drop-cutter), delik delme (G81 / G83). Malzeme kaldırma simülasyonu, kalan malzeme ve dalma kontrolü, G-kodu (Fanuc, Mach3/LinuxCNC, GRBL).
 // Makine ekseni: X sağa (dünya X), Y ileri (dünya −Z), Z yukarı (dünya Y). Birim mm, mm/dk.
 
-import { gkodAciklama } from './dil/gkod.js?v=20261223c';
+import { gkodAciklama } from './dil/gkod.js?v=20261224a';
 
 /* ---------- kesme değerleri (karbür parmak freze, başlangıç değeri) ---------- */
 // Vc: kesme hızı (m/dk), fz: diş başı ilerleme (Ø10 için, mm/diş), ap: paso derinliği oranı (× çap) — tipik katalog değerleri
