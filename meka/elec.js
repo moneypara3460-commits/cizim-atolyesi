@@ -19,7 +19,7 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const SQ3 = Math.sqrt(3);
 const tf = (v, d = 2) => v.toFixed(d).replace('.', ',');   // metinde Türkçe ondalık
 
-import { metinDil } from '../dil/cikti.js?v=20261224c';
+import { metinDil } from '../dil/cikti.js?v=20261225a';
 // [S mm², B1, B2, C, E] — A
 export const IZ_TABLO = [
   [0.75, 8.6, 8.5, 9.8, 10.4], [1, 10.3, 10.1, 11.7, 12.4], [1.5, 13.5, 13.1, 15.2, 16.1], [2.5, 18.3, 17.4, 21, 22],

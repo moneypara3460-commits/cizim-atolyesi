@@ -2,7 +2,7 @@
 // Saf modül: tuval çizimi için bir CanvasRenderingContext2D verilir; başka DOM kullanılmaz.
 import * as C from './curve.js?v=20261112u';
 import * as D from './drawing.js?v=20261112u';
-import { pdfDoc, textWidth } from './pdf.js?v=20261224c';
+import { pdfDoc, textWidth } from './pdf.js?v=20261225a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const SCALES = [1, 2, 2.5, 5, 10, 20];

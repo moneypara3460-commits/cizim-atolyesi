@@ -3,10 +3,10 @@
 // Çevrilen: yazılar, title / placeholder / aria-label / alt / label, kanvasa yazılan yazı (teknik resim, raporlar), onay pencereleri.
 // Çevrilmeyen: yazı kutularının içi, [data-dil="yok"] alanlar, dosya içerikleri (DXF, STEP, G-kodu), kayıtlı proje verisi.
 // Çeviri için internete ya da yapay zekâya istek atılmaz. Yeni dil: dil/xx.js sözlüğü + motor.js'teki DILLER.
-import { motor, dilSec, DILLER, NOKTALI } from './motor.js?v=20261224a';
-const ANAHTAR = 'cizim:dil', SURUM = '20261224c';
+import { motor, dilSec, DILLER, NOKTALI } from './motor.js?v=20261225a';
+const ANAHTAR = 'cizim:dil', SURUM = '20261225a';
 const NIT = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
-const SAYFA_SOZLUK = { en: ['tekstil'] };   // dil/en-tekstil.js
+const SAYFA_SOZLUK = { en: ['tekstil', 'ayakkabi'] };   // dil/en-tekstil.js, dil/en-ayakkabi.js
 const oku = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 // Bu güncellemeden önce uygulamayı Türkçe kullanmış kişi (telefonu İngilizce olabilir): ilk açılışta bir kez belirlenir
 const eskiTr = () => { try { let k = oku('cizim:dil-eski'); if (k == null) { k = (oku('cizim:workspace') || oku('cizim:auto')) && Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Istanbul' ? '1' : '0'; localStorage.setItem('cizim:dil-eski', k); } return k === '1'; } catch (e) { return false; } };

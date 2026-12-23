@@ -29,6 +29,8 @@ export const BOLUMLER = {
   yardim: ['yardim/konular.js', 'yardim/konular-makine.js', 'yardim/konular-meka.js', 'yardim/konular-tekstil.js', 'yardim/ui.js', 'yardim/sayfa.js', 'yardim/kilavuz-pdf.js', 'yardim/ara.js', 'kb/help.js', 'kb/keys.js', 'kilavuz/index.html', 'kilavuz/kilavuz.js'],
   // 2. aşama, 4. paket: Tekstil ve Moda
   tekstil: ['tekstil.html', 'tx/app.js', 'tx/curve.js', 'tx/download.js', 'tx/drawing.js', 'tx/export2d.js', 'tx/knit/chart-export.js', 'tx/knit/chart-ui.js', 'tx/knit/chart.js', 'tx/knit/machine.js', 'tx/knit/shape.js', 'tx/materials.js', 'tx/model.js', 'tx/pdf.js', 'tx/production-pdf.js', 'tx/production.js', 'tx/sim3d/drape.js', 'tx/sim3d/fit.js', 'tx/sim3d/view3d.js', 'tx/sketch-ui.js', 'tx/store.js', 'tx/woven/blocks.js', 'tx/woven/dxf-aama.js', 'tx/woven/grade.js', 'tx/woven/marker-ui.js', 'tx/woven/marker.js', 'tx/woven/pattern-export.js', 'tx/woven/pattern-ui.js', 'tx/woven/pattern.js'],
+  // 2. aşama, 5. paket: ayakkabı
+  ayakkabi: ['ayakkabi.html', 'ayk/ai.js', 'ayk/aiparts.js', 'ayk/app.js', 'ayk/auto.js', 'ayk/build.js', 'ayk/editor.js', 'ayk/export.js', 'ayk/geom.js', 'ayk/grade.js', 'ayk/last.js', 'ayk/last3d-worker.js', 'ayk/last3d.js', 'ayk/match.js', 'ayk/model.js', 'ayk/nest.js', 'ayk/sample.js', 'ayk/store.js'],
 };
 const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
 const HARF = /\p{L}{2,}/u;

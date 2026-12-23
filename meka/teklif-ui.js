@@ -1,6 +1,6 @@
 // Mekatronik Mühendisliği — Teklif sekmesi (hesap: meka/teklif.js). Veri: P.teklif; giriş data-mkf, eylem mk-f-*.
 import { teklifSanitize, teklifHesap, teklifRapor, TEKLIF_ORNEK, kalemYeni, agactanEkle, fiyatlariAl, fiyatiYaz, TUR } from './teklif.js?v=20261128b';
-import { pdfDoc } from '../tx/pdf.js?v=20261224c';
+import { pdfDoc } from '../tx/pdf.js?v=20261225a';
 
 export function createTeklifUI(h) {
   const { api, esc } = h;

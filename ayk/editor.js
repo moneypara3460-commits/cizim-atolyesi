@@ -1,6 +1,7 @@
 // Ayakkabı Modelhanesi — 2B stampa editörü (tuval). Birim mm; ekran yakınlaşması ölçüleri değiştirmez.
 // Bağlam (ctx): 'stampa' (yardımcı çizgiler) ya da bir parçanın kimliği. Yalnız etkin bağlamdaki geometri düzenlenir.
 // Bütün değişiklikler api.begin() (geri al noktası) → değişiklik → api.changed() (otomatik kayıt) sırasıyla yapılır.
+import { metinDil } from '../dil/cikti.js?v=20261225a';
 import * as G from './geom.js?v=20261119c';
 import * as M from './model.js?v=20261127a';
 import { pieceItems, sketchItems, lastItems, netPolygon, edgeFrame, markPoint, itemsBox, measure, fmt, checkPiece } from './build.js?v=20261119c';
@@ -475,7 +476,7 @@ export function createEditor(host, api) {
       else if (it.t === 'text') {
         const fs = it.h * 1.35 * S.view.k; if (fs < 5) continue;
         const q = toS(it.p); ctx2.save(); ctx2.translate(q[0], q[1]); if (it.ang) ctx2.rotate(it.ang);
-        ctx2.font = `${Math.min(64, fs)}px system-ui, sans-serif`; ctx2.textAlign = it.align === 'c' ? 'center' : 'left'; ctx2.textBaseline = 'alphabetic'; ctx2.fillText(it.s, 0, 0); ctx2.restore();
+        ctx2.font = `${Math.min(64, fs)}px system-ui, sans-serif`; ctx2.textAlign = it.align === 'c' ? 'center' : 'left'; ctx2.textBaseline = 'alphabetic'; ctx2.fillText(metinDil(it.s), 0, 0); ctx2.restore();
       }
     }
     ctx2.globalAlpha = 1; ctx2.setLineDash([]);

@@ -8,8 +8,8 @@
 //   'icinde' — B yalnız A ilerideyken ileride olsun; B'nin bölgesi A'nın bölgesinin içinde, iki uçta en az `pay`
 //              derece boşlukla kalsın (ör. bıçak çene kapalıyken keser, dozaj çene kapalıyken boşalır).
 // Kural bozuksa B için en küçük geciktirme ve en küçük öne alma (derece) önerilir.
-import { metinDil, dilKodu } from '../dil/cikti.js?v=20261224c';
-import { bolumler, hareket, YASALAR } from './kam.js?v=20261224c';
+import { metinDil, dilKodu } from '../dil/cikti.js?v=20261225a';
+import { bolumler, hareket, YASALAR } from './kam.js?v=20261225a';
 
 export const ADIM = 0.5;                     // derece: örnekleme adımı
 const N = Math.round(360 / ADIM);

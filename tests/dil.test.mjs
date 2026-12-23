@@ -54,7 +54,7 @@ t('motor: birleşik metin, takım numarası, yüzde, kullanıcı adı', () => {
   const t1 = motor({ '{0} parça': '{0} parts' }, { nokta: true, tekil: true });
   assert.equal(t1('1 parça'), '1 part'); assert.equal(t1('11 parça'), '11 parts'); assert.equal(t1('2 parça'), '2 parts');
 });
-const EK = { en: (await import('../dil/en.js')).default, tekstil: (await import('../dil/en-tekstil.js')).default };
+const EK = { en: (await import('../dil/en.js')).default, ayakkabi: (await import('../dil/en-ayakkabi.js')).default, tekstil: (await import('../dil/en-tekstil.js')).default };
 for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
   const kaynak = fs.readFileSync(new URL(`../dil/${d}.js`, import.meta.url), 'utf8');
   const S = (await import(`../dil/${d}.js`)).default;
@@ -73,7 +73,7 @@ for (const d of Object.keys(DILLER).filter((x) => x !== 'tr')) {
     for (const [k, v] of Object.entries(S)) for (const x of k.match(/\b(?:ISO|DIN|EN) \d+(?:-\d+)?/g) || []) assert.ok(v.includes(x), `${x} kayıp: ${k}`);
   });
 }
-for (const ek of ['tekstil']) t(`en-${ek}: bölüm sözlüğü yer tutucuları aynı, Türkçe harf yok`, () => {
+for (const ek of ['tekstil', 'ayakkabi']) t(`en-${ek}: bölüm sözlüğü yer tutucuları aynı, Türkçe harf yok`, () => {
   const S = EK[ek], en = EK.en, yer = (s) => [...new Set(s.match(/\{\d+\}/g) || [])].sort().join();
   for (const [k, v] of Object.entries(S)) { assert.equal(yer(v), yer(k), k); assert.ok(!/[ğışĞİŞçöüÇÖÜ]/.test(v), v); }
 });

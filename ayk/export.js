@@ -1,7 +1,8 @@
 // Ayakkabı Modelhanesi — dışa aktarma: PDF (1:1, sayfalama), SVG (mm), DXF (R12, katmanlı). Saf modül (DOM yok).
 // Hepsi build.js çizim listesinden üretilir; yalnız görünür katmanlar yazılır.
 import * as G from './geom.js?v=20261119c';
-import { pdfDoc, textWidth } from '../tx/pdf.js?v=20261224c';
+import { pdfDoc, textWidth } from '../tx/pdf.js?v=20261225a';
+import { metinDil } from '../dil/cikti.js?v=20261225a';
 import { LAYER, LAYERS, LINE_TYPES, SIDES } from './model.js?v=20261127a';
 import { pieceItems, sketchItems, itemsBox, measure, fmt } from './build.js?v=20261119c';
 
@@ -34,7 +35,7 @@ export function toSVG(project, { pieces = null, sketch = true, margin = 10 } = {
   for (const L of LAYERS) {
     const arr = byLayer.get(L.id); if (!arr) continue;
     const st = layerStyle(project, L.id);
-    s += `<g id="${L.id}" inkscape:groupmode="layer" inkscape:label="${esc(st.name)}" fill="none" stroke="${st.color}" stroke-width="${st.width}" stroke-linejoin="round" stroke-linecap="round"${st.dash.length ? ` stroke-dasharray="${st.dash.join(' ')}"` : ''}>\n`;
+    s += `<g id="${L.id}" inkscape:groupmode="layer" inkscape:label="${esc(metinDil(st.name))}" fill="none" stroke="${st.color}" stroke-width="${st.width}" stroke-linejoin="round" stroke-linecap="round"${st.dash.length ? ` stroke-dasharray="${st.dash.join(' ')}"` : ''}>\n`;
     for (const it of arr) {
       const pa = it.piece ? ` data-piece="${esc(it.piece)}"` : '';
       if (it.t === 'path') s += `<path${pa} d="${C.toSVGd(it.path)}"/>\n`;
@@ -95,7 +96,7 @@ export function toDXF(project, { pieces = null, sketch = true, tol = 0.02 } = {}
     else if (it.t === 'circle') { w(0, 'CIRCLE'); w(8, layer); w(10, f(it.c[0])); w(20, f(Y(it.c[1]))); w(30, 0); w(40, f(it.r)); }
     else if (it.t === 'text') {
       const deg = -(it.ang || 0) * 180 / Math.PI;
-      w(0, 'TEXT'); w(8, layer); w(10, f(it.p[0])); w(20, f(Y(it.p[1]))); w(30, 0); w(40, f(it.h)); w(1, ascii(it.s));
+      w(0, 'TEXT'); w(8, layer); w(10, f(it.p[0])); w(20, f(Y(it.p[1]))); w(30, 0); w(40, f(it.h)); w(1, ascii(metinDil(it.s)));
       if (deg) w(50, f(deg));
       if (it.align === 'c') { w(72, 1); w(11, f(it.p[0])); w(21, f(Y(it.p[1]))); w(31, 0); }
     }
@@ -162,7 +163,7 @@ export function toPDF(project, opts = {}) {
     const caption = (pc, x, y) => {
       const m = measure(pc);
       pg.color(0, 0, 0);
-      pg.text(x, y, 8, `#${pc.no} ${pc.name}${pc.code ? ' (' + pc.code + ')' : ''} · ${SIDES[pc.side]} × ${pc.qty}`);
+      pg.text(x, y, 8, `#${pc.no} ${metinDil(pc.name)}${pc.code ? ' (' + pc.code + ')' : ''} · ${SIDES[pc.side]} × ${pc.qty}`);
       if (m) pg.text(x, y - 3.6, 7, `Net ${fmt(m.width)} × ${fmt(m.height)} mm · net çevre ${fmt(m.netPerimeter)} mm · kesim alanı ${fmt(m.cutArea / 100, 1)} cm²`);
     };
     if (pgDef.kind === 'set') {
@@ -187,7 +188,7 @@ export function toPDF(project, opts = {}) {
         }
       }
       pg.restore();
-      pg.text(margin, H - margin + 2.5, 8, `Parça #${bl.pc.no} ${bl.pc.name} · döşeme ${r * cols + c + 1}/${rows * cols} (satır ${r + 1}, sütun ${c + 1}) · artı işaretlerini üst üste getirip yapıştırın`);
+      pg.text(margin, H - margin + 2.5, 8, `Parça #${bl.pc.no} ${metinDil(bl.pc.name)} · döşeme ${r * cols + c + 1}/${rows * cols} (satır ${r + 1}, sütun ${c + 1}) · artı işaretlerini üst üste getirip yapıştırın`);
       if (r === rows - 1 && c === 0) caption(bl.pc, margin + 2, margin + TITLE_H + 6);
     }
     // başlık bloğu + ölçek kontrolü

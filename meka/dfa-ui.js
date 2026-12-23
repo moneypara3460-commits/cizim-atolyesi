@@ -1,6 +1,6 @@
 // Mekatronik Mühendisliği — Montaj kolaylığı (DFA) sekmesi (hesap: meka/dfa.js). Veri: P.dfa; giriş data-mkd, eylem mk-d-*.
 import { dfaSanitize, dfaHesap, dfaRapor, iyilestirilmis, montajdan, satirYeni, DFA_ORNEK, SIMETRI, BOYUT, YERLESIM, BAGLAMA, YON } from './dfa.js?v=20261128a';
-import { pdfDoc } from '../tx/pdf.js?v=20261224c';
+import { pdfDoc } from '../tx/pdf.js?v=20261225a';
 
 export function createDfaUI(h) {
   const { api, esc } = h;
