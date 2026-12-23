@@ -9,6 +9,7 @@
 //   [IEC 60848]    GRAFCET: adım – geçiş – eylem; buradaki eylemler "N" (adım etkinken açık) niteleyicisiyle çalışır.
 //   [PLCopen TC6]  XML biçimi v2.01 (resmî şemayla doğrulandı: tests/meka-plc.test.mjs, şema yerelde varsa).
 // Güvenlik: acil durdurma ve koruyucu kilitleme bu standart PLC programına bırakılmaz (güvenlik rölesi / güvenlik PLC'si,
+import { metinDil } from '../dil/cikti.js?v=20261224a';
 // 6. aşama). Program bir iskelettir; devreye almadan önce yetkili otomasyon mühendisi tarafından denetlenmeli ve sınanmalıdır.
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -322,7 +323,7 @@ export function gcCSV(rows) {
 export function adimSemasi(P) {
   const A = P.adimlar, byId = new Map(P.sinyaller.map((s) => [s.id, s])), prims = [];
   const L = (x1, y1, x2, y2) => prims.push({ t: 'l', x1, y1, x2, y2 }), R = (x, y, w, h) => prims.push({ t: 'r', x, y, w, h }), T = (x, y, size, str, center = false) => prims.push({ t: 's', x, y, size, str: String(str), center });
-  const kisa = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  const kisa = (s0, n, s = metinDil(s0)) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
   const dy = 26, x = 20;
   A.forEach((st, i) => {
     const y = 6 + i * dy;

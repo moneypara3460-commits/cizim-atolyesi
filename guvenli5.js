@@ -1,8 +1,8 @@
 // 4 / 5 eksen Güvenli Kesim: risk haritası ve kuru çalıştırma (havada deneme). Saf hesap; cam5.js'in CL dizisini kullanır.
 // Kırmızı satırlar zaten G-kodunu engeller (çarpışma / eksen sınırı, coll5.js). Bu dosya sarı satırları ve kuru çalıştırmayı ekler.
 import { inverse, add, mul } from './kin.js?v=20261112u';
-import { stockBox } from './cam5.js?v=20261127a';
-import { checkCollisions } from './coll5.js?v=20261127a';
+import { stockBox } from './cam5.js?v=20261224a';
+import { checkCollisions } from './coll5.js?v=20261224a';
 
 export const ROT_STEP = 15;   // derece: tek ilerlemeli harekette bundan büyük döner eksen değişimi sarı
 export const NEAR_ROT = 2, NEAR_LIN = 2;   // sınıra bu kadar yakın (derece / mm) eksen konumu sarı

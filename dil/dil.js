@@ -3,8 +3,8 @@
 // Çevrilen: yazılar, title / placeholder / aria-label / alt / label, kanvasa yazılan yazı (teknik resim, raporlar), onay pencereleri.
 // Çevrilmeyen: yazı kutularının içi, [data-dil="yok"] alanlar, dosya içerikleri (DXF, STEP, G-kodu), kayıtlı proje verisi.
 // Çeviri için internete ya da yapay zekâya istek atılmaz. Yeni dil: dil/xx.js sözlüğü + motor.js'teki DILLER.
-import { motor, dilSec, DILLER, NOKTALI } from './motor.js?v=20261223b';
-const ANAHTAR = 'cizim:dil', SURUM = '20261223b';
+import { motor, dilSec, DILLER, NOKTALI } from './motor.js?v=20261224a';
+const ANAHTAR = 'cizim:dil', SURUM = '20261224a';
 const NIT = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
 const oku = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 // Bu güncellemeden önce uygulamayı Türkçe kullanmış kişi (telefonu İngilizce olabilir): ilk açılışta bir kez belirlenir

@@ -1,20 +1,21 @@
 // Mekatronik Mühendisliği — sekme arayüzü (1. aşama: hesap ve seçim motoru).
 // api: { render(), toast(m), name(), saveBlob(blob, name) }
 // Girdiler bu cihazda saklanır (cizim:meka). Hesaplar meka/calc.js'te; bu dosya yalnız gösterir.
+import { csvDil, metinDil, dilKodu } from '../dil/cikti.js?v=20261224a';
 import { screwAxis, bearingLife, pneumatic, pickCylinder, reportLines, SCREW_DEFAULTS, BEARING_DEFAULTS, PNEU_DEFAULTS, SCREW_MOUNT, ISO281_A1, CYL_ROD, BASLIK, GIRDI_ADI, beltAxis, rackAxis, rotaryTable, gearbox, shaft, BELT_DEFAULTS, RACK_DEFAULTS, TABLE_DEFAULTS, GEARBOX_DEFAULTS, SHAFT_DEFAULTS, YUZEY, CENTIK, GUV_KE } from './calc.js?v=20261129b';
 import { KINDS, SLOTS, sanitize, addItem, removeItem, itemById, missing, applyLinks, linkChecks, bomRows, bomCSV, libAdd, libSanitize, HESAP_ADI } from './tree.js?v=20261129b';
 import { pdfDoc } from '../tx/pdf.js?v=20261129a';
-import { createElekUI } from './elec-ui.js?v=20261118f';
-import { createPlcUI } from './plc-ui.js?v=20261118g';
-import { plcSanitize } from './plc.js?v=20261118g';
-import { createGuvUI } from './guv-ui.js?v=20261119a';
+import { createElekUI } from './elec-ui.js?v=20261224a';
+import { createPlcUI } from './plc-ui.js?v=20261224a';
+import { plcSanitize } from './plc.js?v=20261224a';
+import { createGuvUI } from './guv-ui.js?v=20261224a';
 import { guvSanitize } from './guv.js?v=20261119a';
-import { createSimUI } from './sim-ui.js?v=20261204a';
-import { createKamUI } from './kam-ui.js?v=20261127c';
-import { createHareketUI, hareketSanitize } from './hareket-ui.js?v=20261210a';
-import { createCevrimUI } from './cevrim-ui.js?v=20261128a';
-import { cevrimSanitize } from './cevrim.js?v=20261128a';
-import { createMekUI, mekSanitize } from './mek-ui.js?v=20261219m';
+import { createSimUI } from './sim-ui.js?v=20261224a';
+import { createKamUI } from './kam-ui.js?v=20261224a';
+import { createHareketUI, hareketSanitize } from './hareket-ui.js?v=20261224a';
+import { createCevrimUI } from './cevrim-ui.js?v=20261224a';
+import { cevrimSanitize } from './cevrim.js?v=20261224a';
+import { createMekUI, mekSanitize } from './mek-ui.js?v=20261224a';
 import { midenRulmana, midenKamaya, uygula, motordanYuk, yukAktar } from './aktarim.js?v=20261128c';
 import { createTeklifUI } from './teklif-ui.js?v=20261128b';
 import { teklifSanitize } from './teklif.js?v=20261128b';
@@ -23,18 +24,18 @@ import { mekaOlayi } from '../motion-link/kurallar.js?v=20261219a';
 import { createDfaUI } from './dfa-ui.js?v=20261128a';
 import { dfaSanitize } from './dfa.js?v=20261128a';
 import { kamSanitize } from './kam.js?v=20261127c';
-import { simSanitize, simule } from './sim.js?v=20261119b';
-import { createIzUI } from './iz-ui.js?v=20261119c';
+import { simSanitize, simule } from './sim.js?v=20261224a';
+import { createIzUI } from './iz-ui.js?v=20261224a';
 import { izSanitize } from './iz.js?v=20261119c';
-import { elekSystem, bagliDeger, yukEkle } from './elec.js?v=20261118f';
-import { plcCheck } from './plc.js?v=20261118g';
+import { elekSystem, bagliDeger, yukEkle } from './elec.js?v=20261224a';
+import { plcCheck } from './plc.js?v=20261224a';
 import { guvOzet } from './guv.js?v=20261119a';
-import { elekSanitize, elekRapor } from './elec.js?v=20261118f';
+import { elekSanitize, elekRapor } from './elec.js?v=20261224a';
 import { kamHesap, kamRapor } from './kam.js?v=20261127c';
-import { cevrimHesap, cevrimRapor } from './cevrim.js?v=20261128a';
-import { plcRapor } from './plc.js?v=20261118g';
+import { cevrimHesap, cevrimRapor } from './cevrim.js?v=20261224a';
+import { plcRapor } from './plc.js?v=20261224a';
 import { guvRapor } from './guv.js?v=20261119a';
-import { simRapor } from './sim.js?v=20261119b';
+import { simRapor } from './sim.js?v=20261224a';
 import { teklifHesap, teklifRapor } from './teklif.js?v=20261128b';
 import { dfaHesap, dfaRapor } from './dfa.js?v=20261128a';
 import { raporPDF } from './proje-rapor.js?v=20261129a';
@@ -474,7 +475,7 @@ export function createMekaUI(api) {
     if (/^mk-f-/.test(a) && teklif.act(a)) return true;
     if (/^mk-d-/.test(a) && dfa.act(a)) return true;
     if (/^mk-h-/.test(a) && bakim.act(a)) return true;
-    if (a === 'mk-g-csv') { api.saveBlob(new Blob([satinCSV(satinVeri())], { type: 'text/csv;charset=utf-8' }), (api.name() || 'proje') + '_satin_alma.csv'); api.toast('Satın alma listesi indirildi'); return true; }
+    if (a === 'mk-g-csv') { api.saveBlob(new Blob([csvDil(satinCSV(satinVeri()))], { type: 'text/csv;charset=utf-8' }), (api.name() || 'proje') + '_satin_alma.csv'); api.toast('Satın alma listesi indirildi'); return true; }
     if (a === 'mk-g-pdf') { api.saveBlob(reportPdf(satinRapor(satinVeri(), api.name() || '')), (api.name() || 'proje') + '_satin_alma.pdf'); api.toast('Satın alma listesi indirildi'); return true; }
     if (a === 'mk-c-pdf') {
       const ad = api.name() || '', k = ceKanit(), K = ceKontrol(P.ce, k), L = bolumListesi(), sec = new Set(P.rapor.secili), B = [];
@@ -532,7 +533,7 @@ export function createMekaUI(api) {
     if ((m = /^mk-lib-(\d+)$/.exec(a))) { const it = itemById(P, Number(m[1])); if (it) { libAdd(lib, it); saveLib(); api.toast('Kütüphaneye kaydedildi (bu cihazda)'); api.render(); } return true; }
     if ((m = /^mk-luse-(\d+)$/.exec(a))) { const x = lib[Number(m[1])]; if (x) { const it = addItem(P, x.kind, x); editId = it.id; view = 'agac'; changed(); } return true; }
     if ((m = /^mk-ldel-(\d+)$/.exec(a))) { lib.splice(Number(m[1]), 1); saveLib(); api.render(); return true; }
-    if (a === 'mk-csv') { api.saveBlob(new Blob([bomCSV(bomRows(P, partName, status()))], { type: 'text/csv;charset=utf-8' }), (api.name() || 'proje') + '_parca_listesi.csv'); api.toast('Parça listesi indirildi'); return true; }
+    if (a === 'mk-csv') { api.saveBlob(new Blob([csvDil(bomCSV(bomRows(P, partName, status())))], { type: 'text/csv;charset=utf-8' }), (api.name() || 'proje') + '_parca_listesi.csv'); api.toast('Parça listesi indirildi'); return true; }
     if (a === 'mk-pdf' || a === 'mk-bompdf') {
       const kinds = a === 'mk-pdf' ? [C().kart] : CARDS.map(([k]) => k).filter((k) => Object.keys(P.bag[k] || {}).length || k === C().kart);
       const lines = [];
@@ -564,8 +565,9 @@ export function createMekaUI(api) {
 }
 
 // PDF'e yazılabilir metin (yerleşik yazı tipinde olmayan işaretler okunur karşılıklarıyla)
-const PDF_MAP = { 'Ω': 'Ohm', 'ρ': 'ro', 'Δ': 'Delta', 'φ': 'fi', 'μ': 'mu', 'η': 'eta', 'λ': 'lambda', 'α': 'alfa', 'θ': 'teta', 'π': 'pi', 'ω': 'omega', 'Σ': 'toplam', '√': 'kok', '≤': '<=', '≥': '>=', '✓': '[OK]', '✗': '[X]', '⚠': '[!]', 'ℹ': '[i]', '→': '->', '←': '<-', '⟂': '<>', '⁻': '^-', '′': "'", '−': '-', '⁰': '^0', '¹': '^1', '⁴': '^4', '⁵': '^5', '⁶': '^6', '⁷': '^7', '⁸': '^8', '⁹': '^9', 'Ø': 'Ø' };
-export const pdfText = (s) => String(s).replace(/[²³·]/g, (c) => ({ '²': '^2', '³': '^3', '·': '*' }[c])).replace(/[^\u0000-\u00ff\u011e\u011f\u0130\u0131\u015e\u015f\u2026\u2014\u2013]/g, (c) => PDF_MAP[c] ?? '?');
+const PDF_MAP = { 'Ω': 'Ohm', 'ρ': 'ro', 'Δ': 'Delta', 'φ': 'fi', 'μ': 'mu', 'η': 'eta', 'λ': 'lambda', 'α': 'alfa', 'θ': 'teta', 'π': 'pi', 'ω': 'omega', 'Σ': 'toplam', '√': 'kok', '≤': '<=', '≥': '>=', '✓': '[OK]', '✗': '[X]', '⚠': '[!]', 'ℹ': '[i]', '→': '->', '←': '<-', '⟂': '<>', '⁻': '^-', '′': "'", '−': '-', '⁰': '^0', '¹': '^1', '⁴': '^4', '⁵': '^5', '⁶': '^6', '⁷': '^7', '⁸': '^8', '⁹': '^9', 'Ø': 'Ø', '↔': '<->', '≈': '~', '₁': '1', '₂': '2' };
+const PDF_EN = { φ: 'phi', α: 'alpha', θ: 'theta', Σ: 'sum', '√': 'sqrt', ρ: 'rho' };
+export const pdfText = (s) => String(metinDil(s)).replace(/[\u202f\u00a0]/g, ' ').replace(/[²³·]/g, (c) => ({ '²': '^2', '³': '^3', '·': '*' }[c])).replace(/[^\u0000-\u00ff\u011e\u011f\u0130\u0131\u015e\u015f\u2026\u2014\u2013]/g, (c) => (dilKodu() !== 'tr' && PDF_EN[c]) || (PDF_MAP[c] ?? '?'));
 export function reportPdf(lines) {
   const doc = pdfDoc(), W = 210, H = 297, X = 14, maxW = W - 2 * X;
   let pg = null, y = 0, no = 0;

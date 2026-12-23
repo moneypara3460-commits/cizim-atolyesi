@@ -1,6 +1,7 @@
 // Mekatronik Mühendisliği — 7. aşama benzetim görünümü. Hesap meka/sim.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.sim, P.calc), changed(), esc, pdfText, kart(k) → eksen kartı hesap sonucu }
-import { simSanitize, simule, tahrikEkle, hareketEkle, karttanTahrik, cizelge, seriCSV, simRapor, simOrnek, TAHRIK_TUR, BASLA } from './sim.js?v=20261119b';
+import { csvDil } from '../dil/cikti.js?v=20261224a';
+import { simSanitize, simule, tahrikEkle, hareketEkle, karttanTahrik, cizelge, seriCSV, simRapor, simOrnek, TAHRIK_TUR, BASLA } from './sim.js?v=20261224a';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
 const KARTLAR = [['vida', 'Vidalı eksen'], ['kayis', 'Kayışlı eksen'], ['kremayer', 'Kremayer'], ['tabla', 'Döner tabla']];
@@ -144,7 +145,7 @@ export function createSimUI(h) {
     if ((m = /^mk-s(up|down)-(\d+)$/.exec(a))) { const i = S.hareketler.findIndex((x) => x.id === Number(m[2])), j = m[1] === 'up' ? i - 1 : i + 1; if (i >= 0 && j >= 0 && j < S.hareketler.length) { [S.hareketler[i], S.hareketler[j]] = [S.hareketler[j], S.hareketler[i]]; h.changed(); } return true; }
     if (a === 'mk-skadd') { const x = Number(kilA), y = Number(kilB); if (!x || !y || x === y) { api.toast('İki farklı hareket seç'); return true; } if (!S.kilitler.some(([p, q]) => (p === x && q === y) || (p === y && q === x))) S.kilitler.push([x, y]); kilA = kilB = ''; h.changed(); return true; }
     if ((m = /^mk-skdel-(\d+)$/.exec(a))) { S.kilitler.splice(Number(m[1]), 1); h.changed(); return true; }
-    if (a === 'mk-scsv') { api.saveBlob(new Blob([seriCSV(simule(S), S)], { type: 'text/csv;charset=utf-8' }), ad() + '_benzetim.csv'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-scsv') { api.saveBlob(new Blob([csvDil(seriCSV(simule(S), S))], { type: 'text/csv;charset=utf-8' }), ad() + '_benzetim.csv'); api.toast('İndirildi'); return true; }
     if (a === 'mk-spdf') { api.saveBlob(pdf(S), ad() + '_benzetim.pdf'); api.toast('İndirildi'); return true; }
     return false;
   }

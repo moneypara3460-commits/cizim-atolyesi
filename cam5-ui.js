@@ -2,9 +2,9 @@
 // Ayarlar projeyle birlikte kaydedilir (getCfg / setCfg). Hesap işçide (cam5-worker.js) yapılır.
 // api: { model() → { tris }, draw(spec), clear(), render(), toast(m), name(), saveBlob(b, n), changed() }
 import { MACHINES, DEFAULT_LIN, validateMachine } from './kin.js?v=20261112u';
-import { STRATS, STRAT_LIMITS } from './cam5.js?v=20261127a';
-import { POSTS5 } from './post5.js?v=20261223c';
-import { COVERAGE } from './coll5.js?v=20261127a';
+import { STRATS, STRAT_LIMITS } from './cam5.js?v=20261224a';
+import { POSTS5 } from './post5.js?v=20261224a';
+import { COVERAGE } from './coll5.js?v=20261224a';
 import { muhendislikOlayi } from './motion-link/olay.js?v=20261219a';
 import { cam5Olaylari } from './motion-link/kurallar.js?v=20261219a';
 

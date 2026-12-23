@@ -9,6 +9,7 @@
 //   Sabit hızda |T| = |T_yük|; hareketsizken |T| = |T_tutma|
 //   T_rms = √( Σ T²·Δt / t_çevrim ), tüm çevrim boyunca (bekleme dahil)
 // Kısa harekette (v·ta ≥ s) profil üçgendir: ulaşılan hız v' = s / ta.
+import { metinDil } from '../dil/cikti.js?v=20261224a';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const PI = Math.PI;
@@ -159,7 +160,7 @@ export function seriCSV(sim, S) {
 export function cizelge(sim, S) {
   const P = [], L = (x1, y1, x2, y2) => P.push({ t: 'l', x1, y1, x2, y2 }), R = (x, y, w, h) => P.push({ t: 'r', x, y, w, h }), Tx = (x, y, size, str, center = false) => P.push({ t: 's', x, y, size, str: String(str), center });
   const W = 170, x0 = 38, gw = W - x0 - 9, tc = sim.tcyc || 1, X = (t) => x0 + (t / tc) * gw;
-  const kisa = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  const kisa = (s0, n, s = metinDil(s0)) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
   let y = 4;
   Tx(2, y + 3, 2.6, 'Çevrim ' + tr(sim.tcyc, 2) + ' s'); y += 6;
   // zaman ekseni

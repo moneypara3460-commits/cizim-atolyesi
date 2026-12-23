@@ -1,5 +1,6 @@
 // Mekatronik Mühendisliği — Eksantrik (kam) tasarımı görünümü. Hesap meka/kam.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.kam), changed(), esc, pdfText }
+import { csvDil, dxfDil, gkodDil } from '../dil/cikti.js?v=20261224a';
 import { kamSanitize, kamHesap, kamDXF, kamCSV, kamGcode, kamRapor, KAM_ORNEK, KAM_ORNEK2, KAM_ORNEK3, KAM_ORNEK4, YASALAR, delikPts, kamaOlcu } from './kam.js?v=20261127c';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -184,12 +185,12 @@ export function createKamUI(h) {
     if ((m = /^mk-qdel-(\d+)$/.exec(a))) { if (K.plan.length > 2) K.plan.splice(Number(m[1]), 1); h.changed(); return true; }
     const r = kamHesap(K);
     if (/^mk-q(dxf|nc|nc2|pdf|csv)$/.test(a) && r.hata) { api.toast(r.hata); return true; }
-    if (a === 'mk-qdxf') { api.saveBlob(new Blob([kamDXF(r, api.name() || 'EKSANTRIK')], { type: 'application/dxf' }), ad() + (r.tambur ? '_acinim' : '') + '.dxf'); api.toast('İndirildi'); return true; }
-    if (a === 'mk-qcsv') { api.saveBlob(new Blob([kamCSV(r)], { type: 'text/csv;charset=utf-8' }), ad() + '.csv'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-qdxf') { api.saveBlob(new Blob([dxfDil(kamDXF(r, api.name() || 'EKSANTRIK'))], { type: 'application/dxf' }), ad() + (r.tambur ? '_acinim' : '') + '.dxf'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-qcsv') { api.saveBlob(new Blob([csvDil(kamCSV(r))], { type: 'text/csv;charset=utf-8' }), ad() + '.csv'); api.toast('İndirildi'); return true; }
     if (a === 'mk-qnc' || a === 'mk-qnc2') {
       const d2 = a === 'mk-qnc2', G = kamGcode(r, d2 ? { disk: 2 } : {});
       if (G.hata) { api.toast(G.hata); return true; }
-      api.saveBlob(new Blob([G.kod], { type: 'text/plain' }), ad() + (r.konj ? (d2 ? '_disk2' : '_disk1') : '') + '.nc');
+      api.saveBlob(new Blob([gkodDil(G.kod)], { type: 'text/plain' }), ad() + (r.konj ? (d2 ? '_disk2' : '_disk1') : '') + '.nc');
       api.toast(r.tambur ? `İndirildi · silindir Ø${g0(G.stok)} × ${g0(G.boy)} mm` : r.kanal ? `İndirildi · disk Ø${g0(G.stok)} mm, her kademede ${G.tur} tur` : `İndirildi · ham parça en az Ø${g0(G.stok)} mm`);
       return true;
     }

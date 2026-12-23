@@ -1,5 +1,6 @@
 // Mekatronik Mühendisliği — Mekanizmalar sekmesi: Malta haçı, krank–biyel, dört çubuk, dişli mukavemeti, basma yayı; makine elemanları: kayış–kasnak, kama, cıvata. Hesaplar meka/*.js.
 // h: { api, getP() → proje (P.mek), changed(), esc, pdfText }
+import { csvDil, dxfDil, metinDil } from '../dil/cikti.js?v=20261224a';
 import { maltaSanitize, maltaHesap, maltaDXF, maltaCSV, maltaRapor, MALTA_ORNEK, beta } from './malta.js?v=20261128a';
 import { krankSanitize, krankHesap, krankCSV, krankRapor, KRANK_ORNEK, konum, stroktanR } from './krank.js?v=20261128a';
 import { dortSanitize, dortHesap, dortCSV, dortRapor, DORT_ORNEK, salinimdanTasarla } from './dortcubuk.js?v=20261128a';
@@ -17,7 +18,7 @@ import { kasnaktanMile, dislidenMile, konveyordenMile, uygula, valflerdenYukler,
 import { konvSanitize, konvHesap, konvRapor, KONV_ORNEK, TABLA } from './konveyor.js?v=20261128a';
 import { cyaySanitize, cyayHesap, cyayRapor, CYAY_ORNEK } from './cekmeyay.js?v=20261129a';
 import { gecmeSanitize, gecmeHesap, gecmeRapor, GECME_ORNEK, durumEkle, MALZ_SEC as GECME_MALZ, MIL_SEC, DELIK_SEC, TUR_AD } from './gecme.js?v=20261210a';
-import { yukEkle, elekSanitize } from './elec.js?v=20261118f';
+import { yukEkle, elekSanitize } from './elec.js?v=20261224a';
 import { gearOutline } from '../mech.js?v=20261112u';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -310,7 +311,7 @@ export function createMekUI(h) {
     let s = '', c = 0;
     H.forEach((h, i) => {
       const y = 10 + i * rowH, x2 = c + h.s * h.N, renk = h.s > 0 ? '#86efac' : '#fca5a5';
-      s += `<line x1="${X(c).toFixed(1)}" y1="${y}" x2="${X(x2).toFixed(1)}" y2="${y}" stroke="${renk}" stroke-width="3"/><path d="M${X(x2).toFixed(1)} ${y}l${h.s > 0 ? -6 : 6} -4v8z" fill="${renk}"/><text x="${Math.min(W - 55, Math.max(55, (X(c) + X(x2)) / 2)).toFixed(1)}" y="${y - 3}" fill="#cbd5e1" font-size="8" text-anchor="middle">${esc(h.ad.slice(0, 22))}</text>`;
+      s += `<line x1="${X(c).toFixed(1)}" y1="${y}" x2="${X(x2).toFixed(1)}" y2="${y}" stroke="${renk}" stroke-width="3"/><path d="M${X(x2).toFixed(1)} ${y}l${h.s > 0 ? -6 : 6} -4v8z" fill="${renk}"/><text x="${Math.min(W - 55, Math.max(55, (X(c) + X(x2)) / 2)).toFixed(1)}" y="${y - 3}" fill="#cbd5e1" font-size="8" text-anchor="middle">${esc(metinDil(h.ad).slice(0, 22))}</text>`;
       c = x2;
     });
     const y = 14 + n * rowH;
@@ -346,7 +347,7 @@ export function createMekUI(h) {
     let s = `<rect x="${X(lo).toFixed(1)}" y="0" width="${(X(0) - X(lo)).toFixed(1)}" height="${n * rowH}" fill="#ef4444" fill-opacity="0.08"/><rect x="${X(0).toFixed(1)}" y="0" width="${(X(hi) - X(0)).toFixed(1)}" height="${n * rowH}" fill="#22c55e" fill-opacity="0.08"/>`;
     S.forEach((q, i) => {
       const y = i * rowH + rowH / 2, renk = q.max <= 0 ? '#f87171' : q.min >= 0 ? '#4ade80' : '#fbbf24';
-      s += `<text x="${L - 4}" y="${y + 3}" fill="#cbd5e1" font-size="8" text-anchor="end">${esc(String(q.ad).slice(0, 20))}</text><rect x="${X(q.min).toFixed(1)}" y="${y - 5}" width="${Math.max(1.5, X(q.max) - X(q.min)).toFixed(1)}" height="10" rx="2" fill="${renk}"/>`;
+      s += `<text x="${L - 4}" y="${y + 3}" fill="#cbd5e1" font-size="8" text-anchor="end">${esc(metinDil(String(q.ad)).slice(0, 20))}</text><rect x="${X(q.min).toFixed(1)}" y="${y - 5}" width="${Math.max(1.5, X(q.max) - X(q.min)).toFixed(1)}" height="10" rx="2" fill="${renk}"/>`;
     });
     s += `<line x1="${X(0).toFixed(1)}" y1="0" x2="${X(0).toFixed(1)}" y2="${n * rowH + 2}" stroke="#e2e8f0" stroke-width="1"/><text x="${X(0).toFixed(1)}" y="${n * rowH + 12}" fill="#e2e8f0" font-size="8" text-anchor="middle">0</text>`
       + `<text x="${(X(lo) + 2).toFixed(1)}" y="${n * rowH + 20}" fill="#fca5a5" font-size="8">← sıkılık</text><text x="${(X(hi) - 2).toFixed(1)}" y="${n * rowH + 20}" fill="#86efac" font-size="8" text-anchor="end">boşluk →</text>`;
@@ -597,21 +598,21 @@ export function createMekUI(h) {
     if (/^mk-md(pdf|csv|dxf)$/.test(a)) {
       const r = dortHesap(M.dort); if (r.hata) { api.toast(r.hata); return true; }
       if (a === 'mk-mdpdf') api.saveBlob(raporPdf(dortRapor(r, api.name() || '')), ad('_dort_cubuk.pdf'));
-      else if (a === 'mk-mdcsv') api.saveBlob(new Blob([dortCSV(r)], { type: 'text/csv;charset=utf-8' }), ad('_dort_cubuk.csv'));
-      else api.saveBlob(new Blob([dortDXF(r)], { type: 'application/dxf' }), ad('_dort_cubuk.dxf'));
+      else if (a === 'mk-mdcsv') api.saveBlob(new Blob([csvDil(dortCSV(r))], { type: 'text/csv;charset=utf-8' }), ad('_dort_cubuk.csv'));
+      else api.saveBlob(new Blob([dxfDil(dortDXF(r))], { type: 'application/dxf' }), ad('_dort_cubuk.dxf'));
       api.toast('İndirildi'); return true;
     }
     if (/^mk-m(dxf|pdf|csv)$/.test(a)) {
       const r = maltaHesap(M.malta); if (r.hata) { api.toast(r.hata); return true; }
-      if (a === 'mk-mdxf') api.saveBlob(new Blob([maltaDXF(r, api.name() || 'MALTA')], { type: 'application/dxf' }), ad('_malta.dxf'));
+      if (a === 'mk-mdxf') api.saveBlob(new Blob([dxfDil(maltaDXF(r, api.name() || 'MALTA'))], { type: 'application/dxf' }), ad('_malta.dxf'));
       if (a === 'mk-mpdf') api.saveBlob(maltaPdf(r), ad('_malta.pdf'));
-      if (a === 'mk-mcsv') api.saveBlob(new Blob([maltaCSV(r)], { type: 'text/csv;charset=utf-8' }), ad('_malta.csv'));
+      if (a === 'mk-mcsv') api.saveBlob(new Blob([csvDil(maltaCSV(r))], { type: 'text/csv;charset=utf-8' }), ad('_malta.csv'));
       api.toast('İndirildi'); return true;
     }
     if (/^mk-mk(pdf|csv)$/.test(a)) {
       const r = krankHesap(M.krank); if (r.hata) { api.toast(r.hata); return true; }
       if (a === 'mk-mkpdf') api.saveBlob(raporPdf(krankRapor(r, api.name() || '')), ad('_krank_biyel.pdf'));
-      else api.saveBlob(new Blob([krankCSV(r)], { type: 'text/csv;charset=utf-8' }), ad('_krank_biyel.csv'));
+      else api.saveBlob(new Blob([csvDil(krankCSV(r))], { type: 'text/csv;charset=utf-8' }), ad('_krank_biyel.csv'));
       api.toast('İndirildi'); return true;
     }
     return false;

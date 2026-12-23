@@ -1,9 +1,9 @@
 // Çok eksenli CAM işçisi: takım yolu + kinematik + çarpışma + talaş simülasyonu ekranı dondurmasın.
-import { plan5, stats5 } from './cam5.js?v=20261127a';
-import { checkCollisions, simulate5 } from './coll5.js?v=20261127a';
-import { gcode5, canPost, POSTS5 } from './post5.js?v=20261223c';
+import { plan5, stats5 } from './cam5.js?v=20261224a';
+import { checkCollisions, simulate5 } from './coll5.js?v=20261224a';
+import { gcode5, canPost, POSTS5 } from './post5.js?v=20261224a';
 import { runPlan, runGcode } from './cam5-run.js?v=20261223c';
-import { risk5, dryShift5 } from './guvenli5.js?v=20261127a';
+import { risk5, dryShift5 } from './guvenli5.js?v=20261224a';
 
 let last = null;
 self.onmessage = (e) => {

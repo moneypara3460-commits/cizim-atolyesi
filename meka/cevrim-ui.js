@@ -1,6 +1,7 @@
 // Mekatronik Mühendisliği — makine çevrim (zamanlama) diyagramı görünümü. Hesap meka/cevrim.js'te.
 // h: { api, getP() → proje (P.cevrim, P.kam), changed(), esc, pdfText, toKam() → eksantrik sekmesini aç }
-import { cevrimSanitize, cevrimHesap, cevrimCSV, cevrimRapor, oneriYazi, CEVRIM_ORNEK, ADIM } from './cevrim.js?v=20261128a';
+import { csvDil, metinDil } from '../dil/cikti.js?v=20261224a';
+import { cevrimSanitize, cevrimHesap, cevrimCSV, cevrimRapor, oneriYazi, CEVRIM_ORNEK, ADIM } from './cevrim.js?v=20261224a';
 import { YASALAR, kamSanitize } from './kam.js?v=20261127c';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -33,7 +34,7 @@ export function createCevrimUI(h) {
       const pts = []; for (let i = 0; i < r.N; i += 4) pts.push(`${xs(i * r.ADIM)},${(yb - (yol.smax > 0 ? yol.y[i] / yol.smax : 0) * hh).toFixed(1)}`);
       pts.push(`${W},${(yb - (yol.smax > 0 ? yol.y[0] / yol.smax : 0) * hh).toFixed(1)}`);
       s += `<line x1="0" y1="${yb}" x2="${W}" y2="${yb}" stroke="#334155"/><polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
-      s += `<text x="-4" y="${yb - hh / 2 + 3}" fill="${col}" text-anchor="end">${esc(st.ad.slice(0, 11))}</text>`;
+      s += `<text x="-4" y="${yb - hh / 2 + 3}" fill="${col}" text-anchor="end">${esc(metinDil(st.ad).slice(0, 11))}</text>`;
     });
     s += `<line x1="${xs(aci)}" y1="${top - 4}" x2="${xs(aci)}" y2="${H - 12}" stroke="#f59e0b" stroke-width="1.2"/>`;
     s += `<text x="${W}" y="${H}" fill="#94a3b8" text-anchor="end">bir çevrim ${tr(r.msTur, 0)} ms</text></svg>`;
@@ -117,7 +118,7 @@ export function createCevrimUI(h) {
       pg.color(cr * 0.75, cg * 0.75, cb * 0.75); pg.lineWidth(0.45);
       let px = null, py = null;
       for (let i = 0; i <= r.N; i += 4) { const ii = i % r.N, x = x0 + i * r.ADIM / 360 * W, y = yb + (yol.smax > 0 ? yol.y[ii] / yol.smax : 0) * hh; if (px != null) pg.line(px, py, x, y); px = x; py = y; }
-      pg.color(0, 0, 0); pg.text(14, yb + hh / 2, 7.5, T(st.ad.slice(0, 18))); pg.text(14, yb + hh / 2 - 3.5, 6, T(`${yol.smax} ${st.birim} · faz ${st.faz}°`));
+      pg.color(0, 0, 0); pg.text(14, yb + hh / 2, 7.5, T(metinDil(st.ad).slice(0, 18))); pg.text(14, yb + hh / 2 - 3.5, 6, T(`${yol.smax} ${st.birim} · faz ${st.faz}°`));
     });
     pg.color(0, 0, 0);
     let p2 = doc.page(210, 297), y = 283;
@@ -160,7 +161,7 @@ export function createCevrimUI(h) {
     }
     if (/^mk-t(pdf|csv)$/.test(a) && r.hata) { api.toast(r.hata); return true; }
     if (a === 'mk-tpdf') { api.saveBlob(pdf(r), dosya() + '.pdf'); api.toast('İndirildi'); return true; }
-    if (a === 'mk-tcsv') { api.saveBlob(new Blob([cevrimCSV(r)], { type: 'text/csv;charset=utf-8' }), dosya() + '.csv'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-tcsv') { api.saveBlob(new Blob([csvDil(cevrimCSV(r))], { type: 'text/csv;charset=utf-8' }), dosya() + '.csv'); api.toast('İndirildi'); return true; }
     return false;
   }
   return { html, input, act };

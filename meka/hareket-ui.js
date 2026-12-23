@@ -1,7 +1,9 @@
 // Mekatronik Mühendisliği — "Hareketi anlat" görünümü. Hesap meka/hareket.js'te; bu dosya yalnız gösterir.
 // h: { api (ekle(tarif) varsa 3B taslak çizilir), getP() → proje (P.hareket), changed(), esc, pdfText, aktar(yer, deger) }
-import { cozumle, oner, taslak, hareketRapor, ORNEKLER } from './hareket.js?v=20261210a';
+import { dilKodu } from '../dil/cikti.js?v=20261224a';
+import { cozumle, oner, taslak, hareketRapor, ORNEKLER as ORN_TR, ORNEKLER_EN } from './hareket.js?v=20261224a';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
+const orn = () => (dilKodu() === 'tr' ? ORN_TR : ORNEKLER_EN);
 
 const ALANLAR = ['tip', 'H', 'aci', 'n', 'tUst', 'tAlt', 'F', 'm', 'Dt', 'dikey', 'esnek', 'beklemeVar'];
 export function hareketSanitize(o) {
@@ -36,7 +38,7 @@ export function createHareketUI(h) {
     let s = '<div class="mk-card"><b>💡 Hareketi anlat, makineyi uygulama düşünsün</b><div class="mk-n">İstediğin hareketi atölyede anlattığın gibi yaz: ne kadar gidecek, ne kadar bekleyecek, dakikada kaç kez, ne kadar kuvvet. Uygulama bu hareketi yapabilen mekanizmaları kendi hesap motorlarıyla boyutlandırır, karşılaştırır ve en uygununu önerir.</div>';
     s += `<textarea data-mkw="metin" rows="3" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:16px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px" placeholder="Örn: 40 mm it, 0,5 sn bekle, geri dön, dakikada 60 adet">${esc(H.metin)}</textarea>`;
     s += '<div class="mk-btns"><button data-act="mk-w-dusun">🧠 Düşün</button></div>';
-    s += '<div class="mk-n">Örnekler:</div><div class="mk-btns">' + ORNEKLER.map((o, i) => `<button data-act="mk-w-ornek-${i}">${esc(o)}</button>`).join('') + '</div></div>';
+    s += '<div class="mk-n">Örnekler:</div><div class="mk-btns">' + orn().map((o, i) => `<button data-act="mk-w-ornek-${i}">${esc(o)}</button>`).join('') + '</div></div>';
     if (!H.s) return s;
     const S = H.s;
     s += '<div class="mk-card"><b>Anladığım</b>';
@@ -96,7 +98,7 @@ export function createHareketUI(h) {
     const H = Q();
     let m;
     if (a === 'mk-w-dusun' || (m = /^mk-w-ornek-(\d+)$/.exec(a))) {
-      if (m) H.metin = ORNEKLER[+m[1]] || '';
+      if (m) H.metin = orn()[+m[1]] || '';
       else { const ta = document.querySelector('[data-mkw="metin"]'); if (ta) H.metin = String(ta.value).slice(0, 500); }
       if (!H.metin.trim()) { api.toast('Önce hareketi yaz'); return true; }
       const c = cozumle(H.metin);

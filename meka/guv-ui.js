@@ -1,5 +1,6 @@
 // Mekatronik Mühendisliği — 6. aşama güvenlik görünümü. Değerlendirme meka/guv.js'te; bu dosya yalnız gösterir.
 // h: { api, getP() → proje (P.guv), changed(), esc, pdfText }
+import { csvDil } from '../dil/cikti.js?v=20261224a';
 import { guvSanitize, guvOzet, tehlikeEkle, fonkEkle, altEkle, plr, fOner, mttfd, riskCSV, guvRapor, guvOrnek, TEHLIKE_TUR, YASAM_FAZ, S_AD, F_AD, P_AD, ROL, DURDURMA, KONTROL, KONTROL_DURUM, PL_SIRA, PL_ARALIK } from './guv.js?v=20261119a';
 import { pdfDoc } from '../tx/pdf.js?v=20261112u';
 
@@ -135,7 +136,7 @@ export function createGuvUI(h) {
     if ((m = /^mk-ydel-f-(\d+)$/.exec(a))) { const id = Number(m[1]); G.fonksiyonlar = G.fonksiyonlar.filter((x) => x.id !== id); for (const t of G.tehlikeler) t.fonk = t.fonk.filter((x) => x !== id); h.changed(); api.toast('Güvenlik işlevi silindi'); return true; }
     if ((m = /^mk-ydel-a-(\d+)-(\d+)$/.exec(a))) { const f = G.fonksiyonlar.find((x) => x.id === Number(m[1])); if (f) { f.altsistemler = f.altsistemler.filter((x) => x.id !== Number(m[2])); h.changed(); } return true; }
     if (a === 'mk-yornek') { if (G.tehlikeler.length || G.fonksiyonlar.length) return true; h.getP().guv = guvOrnek(); h.changed(); api.toast('Örnek yüklendi (temsilî; cihaz PL / PFHD değerleri boş — üreticiden gir)'); return true; }
-    if (a === 'mk-ycsv') { api.saveBlob(new Blob([riskCSV(G)], { type: 'text/csv;charset=utf-8' }), ad() + '_risk_kaydi.csv'); api.toast('İndirildi'); return true; }
+    if (a === 'mk-ycsv') { api.saveBlob(new Blob([csvDil(riskCSV(G))], { type: 'text/csv;charset=utf-8' }), ad() + '_risk_kaydi.csv'); api.toast('İndirildi'); return true; }
     if (a === 'mk-ypdf') { api.saveBlob(pdf(G), ad() + '_guvenlik.pdf'); api.toast('İndirildi'); return true; }
     return false;
   }

@@ -8,6 +8,7 @@
 //   'icinde' — B yalnız A ilerideyken ileride olsun; B'nin bölgesi A'nın bölgesinin içinde, iki uçta en az `pay`
 //              derece boşlukla kalsın (ör. bıçak çene kapalıyken keser, dozaj çene kapalıyken boşalır).
 // Kural bozuksa B için en küçük geciktirme ve en küçük öne alma (derece) önerilir.
+import { metinDil, dilKodu } from '../dil/cikti.js?v=20261224a';
 import { bolumler, hareket, YASALAR } from './kam.js?v=20261127c';
 
 export const ADIM = 0.5;                     // derece: örnekleme adımı
@@ -148,7 +149,7 @@ export function cevrimHesap(c0) {
 }
 
 export function cevrimCSV(r, adim = 1) {
-  const st = Math.max(1, Math.round(adim / ADIM)), L = [['aci_derece', 'zaman_ms', ...r.c.ist.map((s) => (s.ad + '_' + (s.birim === '°' ? 'derece' : 'mm')).replace(/[;\s]+/g, '_'))].join(';')];
+  const st = Math.max(1, Math.round(adim / ADIM)), L = [['aci_derece', 'zaman_ms', ...r.c.ist.map((s) => (metinDil(s.ad) + '_' + (s.birim === '°' ? (dilKodu() === 'tr' ? 'derece' : 'deg') : 'mm')).replace(/[;\s]+/g, '_'))].join(';')];
   for (let i = 0; i < N; i += st) L.push([i * ADIM, i * ADIM * r.msDer, ...r.yol.map((y) => y.y[i])].map((v) => (Math.round(v * 1000) / 1000).toString().replace('.', ',')).join(';'));
   return '﻿' + L.join('\r\n') + '\r\n';
 }

@@ -22,6 +22,8 @@ export const BOLUMLER = {
   uretim: ['cam-ui.js', 'cam.js', 'cam5-ui.js', 'cam5.js', 'cam5-run.js', 'coll5.js', 'kin.js', 'post5.js', 'gcheck.js', 'guvenli5.js', 'lathe-ui.js', 'lathe.js', 'fem-ui.js', 'fem-run.js', 'fea.js', 'fea2.js', 'sim-ui.js',
     'kalip-ui.js', 'kalip.js', 'kalip-csg.js', 'mfg-ui.js', 'mfgcheck.js', 'ustagozu.js', 'weld-ui.js', 'welds.js', 'cost-ui.js', 'cost.js', 'assembly-ui.js', 'assembly.js', 'kitapcik.js', 'pokayoke.js', 'isemri.js', 'cutopt-ui.js', 'cutopt.js',
     'occt-ui.js', 'occt.js', 'occt-ops.js', 'dwg.js', 'sase-ui.js', 'sase.js', 'sac.js', 'sac-delik.js', 'abkant.js', 'boru.js', 'disli-hesap.js', 'disliler.js', 'mech.js', 'part2d.js', 'gozkontrol.js', 'ornek-paketleme.js', 'export3d.js', 'teknik.js'],
+  // 2. aşama, 2. paket: mekatronik
+  meka: ['meka/aktarim.js', 'meka/bakim-ui.js', 'meka/bakim.js', 'meka/calc.js', 'meka/ce.js', 'meka/cekmeyay.js', 'meka/cevrim-ui.js', 'meka/cevrim.js', 'meka/civata.js', 'meka/dfa-ui.js', 'meka/dfa.js', 'meka/disli.js', 'meka/dortcubuk.js', 'meka/elec-ui.js', 'meka/elec.js', 'meka/gecme.js', 'meka/guv-ui.js', 'meka/guv.js', 'meka/hareket-ui.js', 'meka/hareket.js', 'meka/iz-ui.js', 'meka/iz.js', 'meka/kam-ui.js', 'meka/kam.js', 'meka/kama.js', 'meka/kasnak.js', 'meka/kaynak.js', 'meka/konveyor.js', 'meka/krank.js', 'meka/malta.js', 'meka/mek-ui.js', 'meka/plc-ui.js', 'meka/plc.js', 'meka/pnodevre.js', 'meka/proje-rapor.js', 'meka/satinalma.js', 'meka/sim-ui.js', 'meka/sim.js', 'meka/teklif-ui.js', 'meka/teklif.js', 'meka/tolerans.js', 'meka/tree.js', 'meka/ui.js', 'meka/yay.js'],
 };
 const ATTR = /\s(?:title|placeholder|aria-label|alt)="([^"]*)"/g;
 const HARF = /\p{L}{2,}/u;
