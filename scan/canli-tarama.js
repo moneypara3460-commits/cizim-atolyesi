@@ -76,7 +76,7 @@ export async function openCanliTarama(api, secenek = {}) {
       <li><b>Bitir</b>e bas: ağ, tarama penceresinde açılır.</li></ol>
       ${fotoSiluet ? '<div>Fotoğraf modu (deneysel): 10/15 cm kutu, sabit nesne, çevre ve üst görünüş gerekli. ML Kit modeli ilk kez indirilebilir. Siluet dış hacimdir; başarısız olursa derinlik sonucu açıkça etiketlenir. Flaş kullanılmaz.</div>' : ''}
       <div style="color:#9fb3cf;margin-top:8px;font-size:12px">Sonuç telefon derinliğiyle üretilir; ölçü hassasiyeti doğrulanmamıştır. Kesin ölçü için bilinen bir ölçüyle ölçekle, ölçüm kontrolü yap.</div>`,
-    [['Vazgeç'], ['Kamerayı aç', () => baslat(api, ar, kenar, fotoSiluet), true]]);
+    secenek.kucuk === true || fotoSiluet ? [['Vazgeç'], ['Kamerayı aç', () => baslat(api, ar, kenar, fotoSiluet), true]] : [['Vazgeç'], ['Genel tarama (30 cm)', () => baslat(api, ar, 0.3, false)], ['Küçük nesne (15 cm)', () => baslat(api, ar, 0.15, false), true]]);
 }
 
 async function baslat(api, ar, kenar = 0.3, fotoSiluet = false) {
