@@ -1,0 +1,36 @@
+name: LUMEN local assets validation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lumen-local-assets.yml'
+      - 'tools/lumen/depth_assets.py'
+      - 'tools/lumen/mobilesam_assets.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Download and verify existing pinned depth assets
+        run: python3 tools/lumen/depth_assets.py
+      - name: Download and verify existing pinned segmentation assets
+        run: python3 tools/lumen/mobilesam_assets.py "${RUNNER_TEMP}/lumen-mobilesam"
+      - name: Validate local depth tests
+        run: node tests/depth-local.test.mjs
+      - name: Record verified asset inventory
+        run: |
+          mkdir -p lumen-validation
+          sha256sum vendor/depth-anything/model_quantized.onnx "${RUNNER_TEMP}"/lumen-mobilesam/*.onnx > lumen-validation/sha256.txt
+          wc -c vendor/depth-anything/model_quantized.onnx "${RUNNER_TEMP}"/lumen-mobilesam/*.onnx > lumen-validation/sizes.txt
+          cat lumen-validation/*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumen-local-asset-validation
+          path: lumen-validation/
+          if-no-files-found: error
