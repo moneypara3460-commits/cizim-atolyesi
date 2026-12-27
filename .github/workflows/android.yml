@@ -66,7 +66,7 @@ jobs:
           node hazirla.mjs android
           npx cap sync android
       - name: MobileSAM doğrulanmış model çifti (yalnız PR deneme derlemesi)
-        if: github.event_name == 'pull_request' && env.KS_B64 == ''
+        if: github.event_name == 'pull_request' && (env.KS_B64 == '' || github.head_ref == 'feat/lumen-local-assets-validation')
         run: python3 tools/lumen/mobilesam_assets.py mobil/android/app/src/main/assets/mobilesam
       - name: İmzalı AAB + APK
         if: env.KS_B64 != ''
@@ -112,6 +112,23 @@ jobs:
           unzip -p "$a" assets/public/index.html | head -12
           unzip -l "$a" | grep -E "assets/(capacitor|native-bridge)" || true
           for f in cikti/*; do test -s "$f" || { echo "boş çıktı: $f"; exit 1; }; done
+      - name: LUMEN deneme APK model bütünlüğü
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/lumen-local-assets-validation'
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import glob, hashlib, pathlib, zipfile
+          from tools.lumen.mobilesam_assets import MODELS
+          for apk in glob.glob('cikti/*.apk'):
+              with zipfile.ZipFile(apk) as z:
+                  for name, (size, sha) in MODELS.items():
+                      p = 'assets/mobilesam/' + name
+                      assert z.getinfo(p).file_size == size, p
+                      with z.open(p) as src:
+                          assert hashlib.file_digest(src, 'sha256').hexdigest() == sha, p
+                      print('verified APK asset', p)
+          assert glob.glob('cikti/*.apk'), 'APK missing'
+          PY
       - name: Cihaz uyumluluğu (zorunlu donanım özellikleri)
         run: |
           set -eu
