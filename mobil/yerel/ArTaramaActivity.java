@@ -120,6 +120,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
     private float[] sonAnaKarePoz = null;
     private long sonAnaKareZaman = 0;
     private int anaKareSayi = 0;
+    private volatile int fotoKaliteRed = 0;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -499,7 +500,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
     private void sifirla() {
         hacim = null; kapsama = null; yeniNoktalar = null; masaY = Float.NaN; nokSayi = 0; sonNoktaSayisi = 0;
         kareKaynasan = 0; kareAtlanan = 0; kareToplam = 0; takipKaybi = 0; bekletilenKare = 0;
-        anaKareSayi = 0; sonAnaKarePoz = null;
+        anaKareSayi = 0; fotoKaliteRed = 0; sonAnaKarePoz = null; sonAnaKareZaman = 0; sonDerinlikZaman = 0;
         while (kareler.length() > 0) kareler.remove(0);
         runOnUiThread(() -> { kutuBtn.setEnabled(true); bitirBtn.setEnabled(false); });
     }
@@ -634,6 +635,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             s.append(String.format(Locale.ROOT, "Kare %d · kaynaşan %d · yüzey noktası %d · ana kare %d · voksel %.0f mm",
                 kareToplam, kareKaynasan, sonNoktaSayisi, anaKareSayi, hh.voksel * 1000));
             long gec = Math.round(100.0 * hh.pikselGecerli / pt), kul = Math.round(100.0 * hh.pikselKullanilan / pt);
+            if (fotoKaliteRed > 0) s.append("\nFotoğraf kalite reddi: ").append(fotoKaliteRed).append(" · ışığı ve desenli zemini kontrol et.");
             s.append(String.format(Locale.ROOT, "\nDerinlik: piksellerin %%%d'inde veri var, %%%d'i kullanılıyor", gec, kul));
             if (kareKaynasan > 20 && gec < 15) s.append(" ⚠ çok az: yüzey parlak/saydam/desensiz ya da ışık yetersiz");
             if (hh.nesneHedefi != null) s.append(hh.maskePiksel > 0 ? "\nNesne maskesi: " + hh.maskePiksel + " derinlik pikseli" : "\nNesne maskesi yetersiz: bu kare birleştirilmiyor. Nesneyi sabit tut, açı değiştir.");
@@ -687,6 +689,10 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
             im = frame.acquireCameraImage();
             if (im.getFormat() != ImageFormat.YUV_420_888) return;
             final int w = im.getWidth(), h = im.getHeight();
+            Image.Plane yp = im.getPlanes()[0];
+            if (!TaramaProfil.fotoKullanilabilir(yp.getBuffer(), w, h, yp.getRowStride(), yp.getPixelStride())) {
+                fotoKaliteRed++; sonAnaKareZaman = s; return;
+            }
             final byte[] nv21 = nv21(im);
             CameraIntrinsics ii = cam.getImageIntrinsics();
             JSONObject k = new JSONObject();
@@ -753,7 +759,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 boolean fotoModel = foto.ag != null;
                 YuzeyAgi a = fotoModel ? foto.ag : YuzeyAgi.cikar(h, TsdfHacim.AG_MIN_AGIRLIK, true);
                 if (a.ucgenSayisi < 50) {
-                    runOnUiThread(() -> hataylaBitir("Yeterli yüzey taranmadı (" + a.ucgenSayisi + " üçgen). Nesnenin çevresinde daha uzun dolaş; kutunun nesneyi içerdiğinden emin ol.", "AZ"));
+                    runOnUiThread(() -> hataylaBitir("Yeterli yüzey taranmadı (" + a.ucgenSayisi + " üçgen; " + ka + "/" + kt + " derinlik karesi kaynaştı; " + h.maskeRed + " maske reddi; " + fotoKaliteRed + " fotoğraf kalite reddi). Nesneyi sabit tut, ışığı ve kutu boyunu kontrol et.", "AZ"));
                     return;
                 }
                 long plyTahmin = 2048L + 12L * a.koseSayisi + 13L * a.ucgenSayisi;
@@ -805,6 +811,7 @@ public class ArTaramaActivity extends Activity implements GLSurfaceView.Renderer
                 r.put("kose", a.koseSayisi);
                 r.put("ucgen", a.ucgenSayisi);
                 r.put("ana_kare", ab);
+                r.put("foto_kalite_red", fotoKaliteRed);
                 if (kp != null) {
                     r.put("kapsama_yon", kp.tamam(3));
                     r.put("kapsama_toplam", KapsamaHalkasi.YATAY * KapsamaHalkasi.DIKEY);
