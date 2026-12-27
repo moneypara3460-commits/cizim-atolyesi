@@ -32,4 +32,22 @@ public final class TaramaProfil {
         if (gen <= 0 || yuk <= 0) throw new IllegalArgumentException("geçersiz derinlik boyutu");
         return Math.max(1,(int)Math.ceil(Math.sqrt((double)gen*yuk/piksel)));
     }
+
+    /** Conservative RGB keyframe quality gate: sample camera Y plane without copying.
+     *  Only rejects extreme exposure / near-uniform frames, not a focus measurement.
+     *  Strides reflect the real camera buffer; malformed data is rejected.
+     */
+    public static boolean fotoKullanilabilir(java.nio.ByteBuffer y, int gen, int yuk, int satir, int piksel) {
+        if (y == null || gen < 8 || yuk < 8 || satir <= 0 || piksel <= 0 ||
+            (long)(yuk-1)*satir + (long)(gen-1)*piksel >= y.remaining()) return false;
+        int taban=y.position(), adim=Math.max(1, Math.min(gen,yuk)/64);
+        long toplam=0, kare=0; int n=0, karanlik=0, parlak=0;
+        for(int v=0;v<yuk;v+=adim) for(int u=0;u<gen;u+=adim){
+            int a=y.get(taban+v*satir+u*piksel)&255;
+            toplam+=a; kare+=(long)a*a; n++;
+            if(a<=24) karanlik++; if(a>=235) parlak++;
+        }
+        double ort=(double)toplam/n, varyans=(double)kare/n-ort*ort;
+        return karanlik < n*0.98 && parlak < n*0.98 && varyans >= 4;
+    }
 }
