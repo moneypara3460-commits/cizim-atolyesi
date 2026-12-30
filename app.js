@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261226a';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261230a';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -56,7 +56,7 @@ import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261224b';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261218a';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261230a';
 import { createCamUI } from './cam-ui.js?v=20261224a';
 import { createCam5UI } from './cam5-ui.js?v=20261224a';
 import { createLatheUI } from './lathe-ui.js?v=20261224a';
@@ -69,6 +69,7 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
+import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf } from './resim-kagit.js?v=20261230a';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -145,7 +146,7 @@ let simData = null;   // Geleceğimi Göster: onay, test kurulumu, saklanan alte
 let femData = null;   // 📐 Analiz: kurulum (malzeme, ağ, sınır koşulları) ve sonuç özetleri
 let asmAnswers = {};   // Montaj planı: kullanıcının bildirdiği bağlantı türleri { 'a-b': 'kaynak' | 'cıvata' | ... }
 // teknik resim ayarları (projeyle saklanır): genel tolerans ISO 2768-1 sınıfı, genel yüzey pürüzlülüğü Ra (µm), parça listesi, delik tablosu
-const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true };
+const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay' };
 let drawCfg = { ...DRAW_DEF };
 // parametrik model: global değişkenler [{ ad, ifade }] (projeyle saklanır), parça alanları p.eq = { alan: ifade } ile bağlanır.
 // geri sarma: modeli yalnız ilk rollTo adımla göster (yalnız görünüm; null = hepsi)
@@ -158,6 +159,8 @@ const drawSan = (o) => {
     if (o.tol === '' || TK.GENEL_TOL_SINIF[o.tol]) d.tol = o.tol;
     if (o.ra === 0 || TK.RA.includes(+o.ra)) d.ra = +o.ra;
     d.bom = o.bom !== false; d.delik = o.delik !== false;
+    if (Object.hasOwn(KAGITLAR, o.kagit)) d.kagit = o.kagit;
+    if (o.yon === 'dikey') d.yon = 'dikey';
   }
   return d;
 };
@@ -2177,7 +2180,9 @@ function renderPanel() {
     const dsel = (key, label, opts, cur) => `<label class="f w2"><span>${label}</span><select data-dc="${key}">` +
       opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('') + '</select></label>';
     body = btn('📐 Teknik resim oluştur', 'sheet-make') +
-      '<div class="lbl" style="flex:1 0 100%">A4 yatay: ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
+      '<div class="lbl" style="flex:1 0 100%">Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
+      dsel('kagit', 'Kâğıt boyutu', Object.keys(KAGITLAR).reverse().map(k => [k,k]), drawCfg.kagit) +
+      dsel('yon', 'Kâğıt yönü', [['yatay','Yatay'],['dikey','Dikey']], drawCfg.yon) +
       dsel('tol', 'Genel tolerans (ISO 2768-1)', [['', 'yazma'], ...Object.entries(TK.GENEL_TOL_SINIF).map(([k, v]) => [k, 'ISO 2768-' + k + ' · ' + v])], drawCfg.tol) +
       dsel('ra', 'Genel yüzey pürüzlülüğü', [[0, 'yazma'], ...TK.RA.map((r) => [r, 'Ra ' + String(r).replace('.', ',') + ' µm (' + TK.nSinifi(r) + ')'])], drawCfg.ra) +
       btn('Parça listesi: ' + (drawCfg.bom ? 'açık' : 'kapalı'), 'dc-bom', drawCfg.bom) + btn('Delik tablosu: ' + (drawCfg.delik ? 'açık' : 'kapalı'), 'dc-delik', drawCfg.delik) +
@@ -6301,8 +6306,8 @@ function sheetCanvas(cut) {
   if (typeof cut === 'boolean') sheetCut = cut;
   const bb = lastClean.boundingBox;
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
-  const L = sheetLayout(size.x, size.y, size.z);
-  const K = 6; // kağıt mm başına piksel
+  const L = resimYerlesim(size.x, size.y, size.z, drawCfg.kagit, drawCfg.yon);
+  const K = resimPikselOlcegi(L.sheet.w,L.sheet.h); // kâğıt mm başına piksel; büyük pafta sınırı
   // parça listesi ve delik tablosu izometrik alanın altına yerleşir; izometrik görünüş küçülür (en az 35 mm kalır)
   const numT = (v) => fmtNum(toUnit(v, settings.unit), 2).replace('.', ',');
   const matName = (q) => (partMat(q) || {}).name || '';
@@ -6341,6 +6346,7 @@ function sheetCanvas(cut) {
   sheetInfo = { tol: drawCfg.tol, ra: drawCfg.ra, bom: bom.map((r) => ({ ...r })), delik: dtab.map((r) => ({ ...r })), holes: [], tables: tables.map((t) => ({ kind: t.kind, shown: t.shown, rows: t.rows.length })) };
   const cv = document.createElement('canvas');
   cv.width = Math.round(L.sheet.w * K); cv.height = Math.round(L.sheet.h * K);
+  cv.resimKagit = { ...L.sheet };
   const g = cv.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
   const mm = (v) => v * K;
@@ -6438,12 +6444,12 @@ function sheetCanvas(cut) {
   g.strokeRect(mm(tb.x), mm(tb.y), mm(tb.w), mm(tb.h));
   const font = (mmSize, bold) => { g.font = (bold ? 'bold ' : '') + Math.round(mm(mmSize)) + 'px system-ui, Arial, sans-serif'; };
   font(5, true); g.textBaseline = 'middle';
-  g.textAlign = 'left'; g.fillText(projName || 'model', mm(tb.x + 4), mm(tb.y + 7));
+  g.textAlign = 'left'; g.fillText(projName || 'model', mm(tb.x + 4), mm(tb.y + 7), mm(tb.w * 0.36));
   font(3.4, false);
-  g.fillText('Ölçek: ' + scaleLabel(L.scale) + '   Birim: ' + settings.unit + '   Üçüncü açı', mm(tb.x + 4), mm(tb.y + 15));
+  g.fillText('Ölçek: ' + scaleLabel(L.scale) + '   Birim: ' + settings.unit + '   Üçüncü açı', mm(tb.x + 4), mm(tb.y + 15), mm(tb.w * 0.36));
   g.textAlign = 'right';
-  g.fillText(new Date().toLocaleDateString('tr-TR') + '   Çizim Atölyesi', mm(tb.x + tb.w - 4), mm(tb.y + 15));
-  g.fillText('Genel ölçü: ' + num(size.x) + ' × ' + num(size.z) + ' × ' + num(size.y), mm(tb.x + tb.w - 4), mm(tb.y + 7));
+  g.fillText(new Date().toLocaleDateString('tr-TR') + '   Çizim Atölyesi', mm(tb.x + tb.w - 4), mm(tb.y + 15), mm(tb.w * 0.26));
+  g.fillText('Genel ölçü: ' + num(size.x) + ' × ' + num(size.z) + ' × ' + num(size.y), mm(tb.x + tb.w - 4), mm(tb.y + 7), mm(tb.w * 0.26));
   g.lineWidth = 1.2;
   const arrow = (x, y, dx, dy) => {
     const a = mm(2.2), b = mm(0.8);
@@ -6655,14 +6661,15 @@ function drawSheetNotes(g, L, K, tb, tables, tabY, bomAll) {
   const font = (s, b) => { g.font = (b ? 'bold ' : '') + Math.round(mm(s)) + 'px system-ui, Arial, sans-serif'; };
   g.save(); g.fillStyle = '#111'; g.strokeStyle = '#111'; g.textBaseline = 'middle';
   // antet: orta sütun
-  const cx = tb.x + tb.w * 0.4;
+  const dikey = drawCfg.yon === 'dikey', notY = tb.y + (dikey ? 14 : 0);
+  const cx = tb.x + (dikey ? 4 : tb.w * 0.4);
   font(3.4, false); g.textAlign = 'left';
-  if (drawCfg.tol) g.fillText('Genel toleranslar: ISO 2768-' + drawCfg.tol, mm(cx), mm(tb.y + 7));
+  if (drawCfg.tol) g.fillText('Genel toleranslar: ISO 2768-' + drawCfg.tol, mm(cx), mm(notY + 7), mm(tb.w * (dikey ? 0.50 : 0.22)));
   const mats = [...new Set(bomAll.map((r) => r.malzeme).filter(Boolean))];
-  if (mats.length === 1) g.fillText('Malzeme: ' + mats[0], mm(cx), mm(tb.y + 15));
+  if (mats.length === 1) g.fillText('Malzeme: ' + mats[0], mm(cx), mm(notY + 15), mm(tb.w * (dikey ? 0.50 : 0.22)));
   if (drawCfg.ra > 0) {
     // ISO 1302 sembolü (talaş kaldırılarak): kısa sol bacak, iki kat uzun sağ bacak 60°, bacakları kapatan çizgi, üstte yazı
-    const x0 = tb.x + tb.w * 0.63, yb = tb.y + 18.5, h1 = 4.2, dx = h1 / Math.tan(Math.PI / 3);
+    const x0 = tb.x + tb.w * 0.63, yb = notY + 18.5, h1 = 4.2, dx = h1 / Math.tan(Math.PI / 3);
     g.lineWidth = 1.4;
     g.beginPath();
     g.moveTo(mm(x0 - dx), mm(yb - h1)); g.lineTo(mm(x0), mm(yb)); g.lineTo(mm(x0 + 2 * dx), mm(yb - 2 * h1));
@@ -6779,7 +6786,7 @@ function showSheet(cv, cutMode) {
       const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1];
       const bin = atob(b64), u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      save(new Blob([jpegToPdf(u, cv.width, cv.height)], { type: 'application/pdf' }), 'pdf');
+      save(new Blob([resimPdf(u, cv.width, cv.height, cv.resimKagit.w, cv.resimKagit.h)], { type: 'application/pdf' }), 'pdf');
       toast('PDF indirildi');
     }
   });
