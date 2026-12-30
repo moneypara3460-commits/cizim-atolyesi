@@ -2,6 +2,12 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Yarıçap": "Radius",
+  "Temel katı parçayı seç; Resim sekmesinde referans ölçüsünü ekle. Model değişince parantez içindeki nominal ölçü güncellenir.": "Select a basic solid and add a reference dimension in the Drawing tab. The nominal dimension in parentheses updates when the model changes.",
+  "Bazı referans ölçüleri çizilemedi: görünüş veya parça uygun değil": "Some reference dimensions could not be drawn: unsuitable view or part",
+  "Referans ölçüsü sınırına ulaşıldı": "Reference dimension limit reached",
+  "Modelde temel bir katı parça seç, referans ölçüsünü ekle. Parantez içindeki değer nominaldir; imalat kenarı ölçüsü değildir.": "Select a basic solid in the model and add a reference dimension. Values in parentheses are nominal, not manufacturing edge dimensions.",
+  "Referans ölçüleri": "Reference dimensions",
   "A0–A4 kâğıt boyutunu ve yatay/dikey yönü seç; PDF seçilen fiziksel sayfa boyutuyla iner.": "Choose A0–A4 paper size and landscape/portrait orientation; the PDF uses the selected physical page size.",
   "Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.": "Front, side, top and isometric views; scale and overall dimensions.",
   "Kâğıt yönü": "Paper orientation",
