@@ -16,3 +16,6 @@ Kutu genişlik/derinlik/yükseklik; silindir ve boru dış çap/yarıçap/yükse
 
 ## 30.12.2026 üçüncü adım — eksene paralel teknik kesit
 Dal `chatgpt/sw-teknik-kesit`, birleştirilen #262 temelinde. X/Y/Z, %1–99 göreli konum, iki bakış yönü, etkin 3B kesit varsayılanı; pafta A-A çizgisi ve okları, kesit taraması mevcut raster mekanizmayla. Kesit sırasında üç standart görünüş tam model olarak çizilir ve 3B kesit durumu geri yüklenir. Küçük pafta alanına sığmayan kesit reddedilir. Sayısal testler ve iki arayüzde C-Kesit E2E senaryosu eklendi; CI henüz doğrulanmadı. Sınırlar: eğik/kademeli kesit, kesin vektör tarama ve detay görünüşü açık, raster perspektif yaklaşımı korunuyor. Gerçek telefon/görsel doğrulama yapılmadı. Yeni dal main ile birleştirilmedi.
+
+### PR #263 CI ve düzeltme
+İlk CI 52788118808: 10/12 toplam grup başarılı (CodeQL 52788118841 dahil). C-Kesit iki arayüzde kaynak kodda başarılı; yeni resim-kesit.test.mjs sayısal testi kaynak ve derlenmiş kodda başarılı. İki kırmızı grup, yardim.test.mjs içindeki aynı iki İngilizce yardım/PDF çeviri kontrolünden kaynaklandı. A4 yerine A0–A4 yapılan özetin İngilizce tam metin anahtarı eksikti; eklendi ve dil önbellek sürümü yükseltildi. Testlere dokunulmadı. Yeni CI sonucu bekleniyor. PR birleştirilmedi.
