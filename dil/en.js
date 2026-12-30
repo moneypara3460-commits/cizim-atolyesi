@@ -2,6 +2,10 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Kademeli kesit (2 düzlem) seçeneğinde Z boyunca iki farklı kesit konumu ve X boyunca kademe konumu gir; üst görünüşte kesit izi kademeli çizilir.": "For an offset section (2 planes), enter two different section positions along Z and the step position along X; the stepped cutting-plane trace appears in the top view.",
+  "Kademe X konumu (%)": "Step X position (%)",
+  "İkinci kesit konumu (%)": "Second section position (%)",
+  "Kademeli kesit (2 düzlem)": "Offset section (2 planes)",
   "Eğik düşey kesit seçeneğinde X ekseninden Z eksenine doğru 0–180 derece açı gir; kesit izi üst görünüşte gösterilir.": "For an oblique vertical section, enter an angle of 0–180 degrees from the X axis towards the Z axis; the cutting-plane trace is shown in the top view.",
   "Kesit açısı (°)": "Section angle (°)",
   "Eğik düşey kesit": "Oblique vertical section",

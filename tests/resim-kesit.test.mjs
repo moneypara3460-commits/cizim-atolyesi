@@ -16,7 +16,7 @@ for(const [axis,w,h,pos] of [['x',60,40,-20],['y',80,60,20],['z',80,40,-15]]){
 const old=cutPlan(bb,L,{},null);assert.equal(old.axis,'x');near(old.pos,0);
 const live=cutPlan(bb,L,{}, {on:true,axis:'z',pos:12,flip:true});assert.equal(live.axis,'z');near(live.pos,12);assert.equal(live.flip,true);
 near(cutPlan(bb,L,{}, {on:true,axis:'y',pos:999,flip:false}).pos,50);
-assert.deepEqual(cutSan({cutAxis:'invalid',cutPct:'oops',cutDir:'no'}),{cutAxis:'auto',cutPct:50,cutDir:'plus',cutAngle:45});
+assert.deepEqual(cutSan({cutAxis:'invalid',cutPct:'oops',cutDir:'no'}),{cutAxis:'auto',cutPct:50,cutDir:'plus',cutAngle:45,cutPct2:75,cutSplit:50});
 assert.equal(cutSan({cutPct:500}).cutPct,99);
 assert.equal(cutPlan({min:[0,0,0],max:[0,1,1]},L,{}),null);
 assert.equal(cutPlan(bb,{...L,iso:{...L.iso,w:10}},{}),null);
@@ -41,3 +41,21 @@ assert.equal(cutSan({cutAngle:-10}).cutAngle,0);
 assert.equal(cutSan({cutAngle:200}).cutAngle,180);
 assert.equal(cutSan({cutAngle:'bad'}).cutAngle,45);
 console.log('ok   Eğik düşey kesit: açı, düzlem, ters yön, konum, izdüşüm ve kesit izi');
+
+for(const split of [1,35,50,99]){
+  const cfg={cutAxis:'step',cutPct:25,cutPct2:75,cutSplit:split,cutDir:'plus'};
+  const p=cutPlan(bb,L,cfg),q=cutPlan(bb,L,{...cfg,cutDir:'minus'});
+  assert.ok(p&&q);
+  near(p.pos,-15);near(p.pos2,15);near(p.split,split/100);
+  near(p.strips[0].from,0);near(p.strips[0].to,split/100);near(p.strips[1].from,split/100);near(p.strips[1].to,1);
+  near(q.strips[0].to,1-split/100);near(q.strips[1].from,1-split/100);
+  assert.deepEqual(p.strips.map(r=>r.pos),[-15,15]);assert.deepEqual(q.strips.map(r=>r.pos),[15,-15]);
+  assert.deepEqual(p.strips[0].plane,{normal:[0,0,-1],constant:-15});assert.deepEqual(q.strips[0].plane,{normal:[0,0,1],constant:-15});
+  const [a,b,c,d]=p.marker.points;near(a[1],b[1]);near(b[0],c[0]);near(c[1],d[1]);
+  near(b[0],L.top.x+80*split/100*L.scale);
+  near(a[1],L.top.y+15*L.scale);near(d[1],L.top.y+45*L.scale);
+}
+assert.equal(cutPlan(bb,L,{cutAxis:'step',cutPct:50,cutPct2:50}),null);
+assert.equal(cutSan({cutPct2:150,cutSplit:0}).cutPct2,99);
+assert.equal(cutSan({cutPct2:150,cutSplit:0}).cutSplit,1);
+console.log('ok   Kademeli kesit: iki düzlem, iki yön, şerit sınırları ve kesit izi');
