@@ -714,6 +714,31 @@ await T('Teknik resim: nominal referans ölçüsü ekle, model boyutu değişinc
   expect(await page.evaluate(()=>window.__app.drawCfg.refs.length)===0,'referans silindi');
 },{view:PHONE});
 
+/* ---------- C-Kesit: üç eksen, kesit konumu/yönü ve pafta ---------- */
+await T('Teknik resim: X/Y/Z kesit, konum ve bakış yönü, çizilen pafta, 3B görünüm korunur','C-Kesit',async ({page})=>{
+  const initial=await page.evaluate(()=>({section:{...window.__app.section},size:window.__app.lastClean.boundingBox.max.clone().sub(window.__app.lastClean.boundingBox.min).toArray(),min:window.__app.lastClean.boundingBox.min.toArray()}));
+  await tab(page,'sheet');
+  for(const [i,axis] of ['x','y','z'].entries()){
+    await page.selectOption('select[data-dc="cutAxis"]',axis);
+    await page.selectOption('select[data-dc="cutDir"]',i===1?'minus':'plus');
+    const input=page.locator('[data-cutpct]');await input.fill('25');await input.press('Tab');
+    await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+    if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+    await page.waitForSelector('#sheetov canvas');
+    const info=await page.evaluate(()=>window.__app.sheetInfo.cut);
+    expect(info&&info.axis===axis&&info.flip===(i===1),'kesit ekseni/yönü '+JSON.stringify(info));
+    expect(Math.abs(info.pos-(initial.min[i]+initial.size[i]*.25))<1e-6,'kesit konumu');
+    const [w,h]=i===0?[initial.size[2],initial.size[1]]:i===1?[initial.size[0],initial.size[2]]:[initial.size[0],initial.size[1]];
+    expect(Math.abs(info.w-w)<1e-6&&Math.abs(info.h-h)<1e-6,'kesit gerçek ölçüleri');
+    const png=await page.locator('#sheetov canvas').evaluate(c=>c.toDataURL('image/png').length);
+    expect(png>10000,'pafta çizildi');
+    expect(await page.evaluate(s=>JSON.stringify(window.__app.section)===JSON.stringify(s),initial.section),'3B kesit durumu geri yüklendi');
+    await page.locator('[data-sh="close"]').click();
+  }
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);
+  expect(await page.evaluate(()=>window.__app.drawCfg.cutAxis==='z'&&window.__app.drawCfg.cutPct===25&&window.__app.drawCfg.cutDir==='plus'),'kesit ayarları kayıtta kaldı');
+},{view:PHONE});
+
 /* ---------- C-Standart: standart parça kütüphanesi (vida deliğe oturur, somun B-Rep hacmi, parça listesi) ---------- */
 await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır, baş kademede), lokmayla silinir; ISO 4032 somun hacmi kesin (köşe pahlı); parça listesi', 'C-Standart', async ({ page }) => {
   await tab(page, 'face');
