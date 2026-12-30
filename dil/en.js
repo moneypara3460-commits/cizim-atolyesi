@@ -2,6 +2,9 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Eğik düşey kesit seçeneğinde X ekseninden Z eksenine doğru 0–180 derece açı gir; kesit izi üst görünüşte gösterilir.": "For an oblique vertical section, enter an angle of 0–180 degrees from the X axis towards the Z axis; the cutting-plane trace is shown in the top view.",
+  "Kesit açısı (°)": "Section angle (°)",
+  "Eğik düşey kesit": "Oblique vertical section",
   "Resim sekmesi A0–A4 sayfada ön, yan, üst ve izometrik görünüşü ölçüleriyle çizer; PNG ya da PDF iner.": "The Drawing tab draws dimensioned front, side, top and isometric views on A0–A4 sheets; downloads are available as PNG or PDF.",
   "Kesit ekseni X/Y/Z, konum (%), bakış yönünü seç; teknik resimde ✂ Kesit düğmesiyle A-A kesitini göster. Model kesiti / X seçeneği etkin 3B kesiti, yoksa X ortasını kullanır.": "Select X/Y/Z section axis, position (%) and viewing side; use the Section button in the drawing to show section A-A. Model section / X uses the active 3D section or the X midpoint.",
   "Kesit bu modele veya pafta alanına sığmıyor": "Section does not fit this model or drawing area",
