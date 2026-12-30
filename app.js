@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261226a';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261230b';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -56,7 +56,7 @@ import { modelIzi as muhModelIzi } from './muhendis/sohbet.js?v=20261211f';
 import { yukTesti, cozWorker } from './muhendis/yuk.js?v=20261205a';
 import * as KLP from './kalip.js?v=20261205c';
 import { ara as yardimAra, dizinle as yardimDizinle } from './yardim/ara.js?v=20261224b';
-import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261218a';
+import { KONULAR as YARDIM_KONULAR } from './yardim/konular.js?v=20261230b';
 import { createCamUI } from './cam-ui.js?v=20261224a';
 import { createCam5UI } from './cam5-ui.js?v=20261224a';
 import { createLatheUI } from './lathe-ui.js?v=20261224a';
@@ -69,6 +69,8 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
+import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf } from './resim-kagit.js?v=20261230a';
+import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -145,7 +147,7 @@ let simData = null;   // Geleceğimi Göster: onay, test kurulumu, saklanan alte
 let femData = null;   // 📐 Analiz: kurulum (malzeme, ağ, sınır koşulları) ve sonuç özetleri
 let asmAnswers = {};   // Montaj planı: kullanıcının bildirdiği bağlantı türleri { 'a-b': 'kaynak' | 'cıvata' | ... }
 // teknik resim ayarları (projeyle saklanır): genel tolerans ISO 2768-1 sınıfı, genel yüzey pürüzlülüğü Ra (µm), parça listesi, delik tablosu
-const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true };
+const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [] };
 let drawCfg = { ...DRAW_DEF };
 // parametrik model: global değişkenler [{ ad, ifade }] (projeyle saklanır), parça alanları p.eq = { alan: ifade } ile bağlanır.
 // geri sarma: modeli yalnız ilk rollTo adımla göster (yalnız görünüm; null = hepsi)
@@ -158,6 +160,9 @@ const drawSan = (o) => {
     if (o.tol === '' || TK.GENEL_TOL_SINIF[o.tol]) d.tol = o.tol;
     if (o.ra === 0 || TK.RA.includes(+o.ra)) d.ra = +o.ra;
     d.bom = o.bom !== false; d.delik = o.delik !== false;
+    if (Object.hasOwn(KAGITLAR, o.kagit)) d.kagit = o.kagit;
+    if (o.yon === 'dikey') d.yon = 'dikey';
+    d.refs = refSan(o.refs);
   }
   return d;
 };
@@ -2177,10 +2182,16 @@ function renderPanel() {
     const dsel = (key, label, opts, cur) => `<label class="f w2"><span>${label}</span><select data-dc="${key}">` +
       opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('') + '</select></label>';
     body = btn('📐 Teknik resim oluştur', 'sheet-make') +
-      '<div class="lbl" style="flex:1 0 100%">A4 yatay: ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
+      '<div class="lbl" style="flex:1 0 100%">Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
+      dsel('kagit', 'Kâğıt boyutu', Object.keys(KAGITLAR).reverse().map(k => [k,k]), drawCfg.kagit) +
+      dsel('yon', 'Kâğıt yönü', [['yatay','Yatay'],['dikey','Dikey']], drawCfg.yon) +
       dsel('tol', 'Genel tolerans (ISO 2768-1)', [['', 'yazma'], ...Object.entries(TK.GENEL_TOL_SINIF).map(([k, v]) => [k, 'ISO 2768-' + k + ' · ' + v])], drawCfg.tol) +
       dsel('ra', 'Genel yüzey pürüzlülüğü', [[0, 'yazma'], ...TK.RA.map((r) => [r, 'Ra ' + String(r).replace('.', ',') + ' µm (' + TK.nSinifi(r) + ')'])], drawCfg.ra) +
       btn('Parça listesi: ' + (drawCfg.bom ? 'açık' : 'kapalı'), 'dc-bom', drawCfg.bom) + btn('Delik tablosu: ' + (drawCfg.delik ? 'açık' : 'kapalı'), 'dc-delik', drawCfg.delik) +
+      '<div class="lbl h">Referans ölçüleri</div>' +
+      '<div class="lbl" style="flex:1 0 100%">Modelde temel bir katı parça seç, referans ölçüsünü ekle. Parantez içindeki değer nominaldir; imalat kenarı ölçüsü değildir.</div>' +
+      (hasSel() ? refKeys(p).map(k => btn(refLabel(k), 'dc-ref-add-' + k, drawCfg.refs.some(r => r.id === p.id && r.type === p.type && r.kind === k))).join('') : '') +
+      drawCfg.refs.map((r,i) => '<div style="flex:1 0 100%;display:flex;align-items:center;gap:6px"><span style="flex:1">#' + r.id + ' · ' + refLabel(r.kind) + '</span>' + btn('Sil', 'dc-ref-del-' + i) + '</div>').join('') +
       '<div class="lbl" style="flex:1 0 100%">Deliğe geçme toleransı (ör. H7) vermek için deliği seç → Ölçü sekmesi. Delik sihirbazıyla açılan deliklerde diş, kademe ve havşa resme yazılır.</div>' +
       (weldPlan && (weldPlan.welds || []).some((w) => w.status === 'approved') ? btn('Kaynak sembolleri: ' + (weldPlan.symbols !== false ? 'açık' : 'kapalı'), 'wd-sym', weldPlan.symbols !== false) + '<div class="lbl" style="flex:1 0 100%">Onaylı kaynaklar (Kaynak sekmesi) resimde ISO 2553 sembolüyle gösterilir: a = boğaz kalınlığı (girilmediyse a?), uzunluk, ○ çepeçevre, kuyrukta yöntem no ve kaynak harfi.</div>' : '');
     hint = 'Resim PNG ya da PDF olarak indirilir. Birim: ' + settings.unit + ' (Görünüm sekmesinden değiştirilir).';
@@ -6301,8 +6312,8 @@ function sheetCanvas(cut) {
   if (typeof cut === 'boolean') sheetCut = cut;
   const bb = lastClean.boundingBox;
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
-  const L = sheetLayout(size.x, size.y, size.z);
-  const K = 6; // kağıt mm başına piksel
+  const L = resimYerlesim(size.x, size.y, size.z, drawCfg.kagit, drawCfg.yon);
+  const K = resimPikselOlcegi(L.sheet.w,L.sheet.h); // kâğıt mm başına piksel; büyük pafta sınırı
   // parça listesi ve delik tablosu izometrik alanın altına yerleşir; izometrik görünüş küçülür (en az 35 mm kalır)
   const numT = (v) => fmtNum(toUnit(v, settings.unit), 2).replace('.', ',');
   const matName = (q) => (partMat(q) || {}).name || '';
@@ -6341,6 +6352,7 @@ function sheetCanvas(cut) {
   sheetInfo = { tol: drawCfg.tol, ra: drawCfg.ra, bom: bom.map((r) => ({ ...r })), delik: dtab.map((r) => ({ ...r })), holes: [], tables: tables.map((t) => ({ kind: t.kind, shown: t.shown, rows: t.rows.length })) };
   const cv = document.createElement('canvas');
   cv.width = Math.round(L.sheet.w * K); cv.height = Math.round(L.sheet.h * K);
+  cv.resimKagit = { ...L.sheet };
   const g = cv.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
   const mm = (v) => v * K;
@@ -6438,12 +6450,12 @@ function sheetCanvas(cut) {
   g.strokeRect(mm(tb.x), mm(tb.y), mm(tb.w), mm(tb.h));
   const font = (mmSize, bold) => { g.font = (bold ? 'bold ' : '') + Math.round(mm(mmSize)) + 'px system-ui, Arial, sans-serif'; };
   font(5, true); g.textBaseline = 'middle';
-  g.textAlign = 'left'; g.fillText(projName || 'model', mm(tb.x + 4), mm(tb.y + 7));
+  g.textAlign = 'left'; g.fillText(projName || 'model', mm(tb.x + 4), mm(tb.y + 7), mm(tb.w * 0.36));
   font(3.4, false);
-  g.fillText('Ölçek: ' + scaleLabel(L.scale) + '   Birim: ' + settings.unit + '   Üçüncü açı', mm(tb.x + 4), mm(tb.y + 15));
+  g.fillText('Ölçek: ' + scaleLabel(L.scale) + '   Birim: ' + settings.unit + '   Üçüncü açı', mm(tb.x + 4), mm(tb.y + 15), mm(tb.w * 0.36));
   g.textAlign = 'right';
-  g.fillText(new Date().toLocaleDateString('tr-TR') + '   Çizim Atölyesi', mm(tb.x + tb.w - 4), mm(tb.y + 15));
-  g.fillText('Genel ölçü: ' + num(size.x) + ' × ' + num(size.z) + ' × ' + num(size.y), mm(tb.x + tb.w - 4), mm(tb.y + 7));
+  g.fillText(new Date().toLocaleDateString('tr-TR') + '   Çizim Atölyesi', mm(tb.x + tb.w - 4), mm(tb.y + 15), mm(tb.w * 0.26));
+  g.fillText('Genel ölçü: ' + num(size.x) + ' × ' + num(size.z) + ' × ' + num(size.y), mm(tb.x + tb.w - 4), mm(tb.y + 7), mm(tb.w * 0.26));
   g.lineWidth = 1.2;
   const arrow = (x, y, dx, dy) => {
     const a = mm(2.2), b = mm(0.8);
@@ -6582,7 +6594,54 @@ function sheetCanvas(cut) {
   try { drawSheetWelds(g, views, bb, L, K); } catch (err) { /* kaynak sembolü çizilemezse resim yine de gösterilir */ }
   try { drawSheetThreads(g, views, bb, L, K); } catch (err) { sheetInfo.thErr = String(err && err.message || err); }
   try { drawSheetNotes(g, L, K, tb, tables, tabY, bomAll); } catch (err) { sheetInfo.err = String(err && err.message || err); /* not ve tablolar çizilemezse resim yine de gösterilir */ }
+  drawSheetRefs(g,L,K,bb,num,arrow);
   return cv;
+}
+// Kullanıcının seçtiği nominal referans ölçüleri; model yeniden çizildiğinde yeniden hesaplanır.
+function drawSheetRefs(g,L,K,bb,num,arrow) {
+  const mm=v=>v*K, bbo=bboxObj(bb), visible=modelParts(), occupied=[];
+  const inside=(x,y)=>x>=11&&y>=11&&x<=L.sheet.w-11&&y<L.titleBlock.y-1;
+  sheetInfo.refs=[];
+  g.save();
+  try {
+    g.strokeStyle='#111';g.fillStyle='#111';g.lineWidth=1.1;g.setLineDash([]);
+    g.textAlign='center';g.textBaseline='middle';g.font=Math.round(mm(3.4))+'px system-ui, Arial, sans-serif';
+    for(const ref of drawCfg.refs){
+      const part=visible.find(p=>p.id===ref.id), p=refProject(refGeometry(part,ref),bbo,L);
+      const row={...ref,drawn:false};
+      sheetInfo.refs.push(row);
+      if(!p)continue;
+      const [ax,ay]=p.a,[bx,by]=p.b,dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);
+      if(!(len>1e-6)||!inside(ax,ay)||!inside(bx,by))continue;
+      const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+      const label='('+p.mark+num(p.value)+')', half=g.measureText(label).width/(2*K)+1;
+      const radial=!!p.mark;
+      // Komşu görünüşlerin üstüne ya da başka referans etiketinin üstüne yeni etiket koyma.
+      const others=['front','side','top'].filter(v=>v!==p.view).map(v=>L[v]).concat([L.iso]);
+      const overlaps=(r,o)=>r.x<o.x+o.w&&r.x+r.w>o.x&&r.y<o.y+o.h&&r.y+r.h>o.y;
+      let chosen=null;
+      for(const offset of [5,-5,9,-9,13,-13,17,-17,21,-21]){
+        const sx=ax+(radial?0:nx*offset),sy=ay+(radial?0:ny*offset),ex=bx+(radial?0:nx*offset),ey=by+(radial?0:ny*offset);
+        const textOffset=radial?offset:offset+Math.sign(offset)*3;
+        const tx=(ax+bx)/2+nx*textOffset,ty=(ay+by)/2+ny*textOffset;
+        const rect={x:tx-half,y:ty-2,w:2*half,h:4};
+        if(!inside(rect.x,rect.y)||!inside(rect.x+rect.w,rect.y+rect.h)||!inside(sx,sy)||!inside(ex,ey))continue;
+        if([...occupied,...others].some(o=>overlaps(rect,o)))continue;
+        chosen={sx,sy,ex,ey,tx,ty,rect};break;
+      }
+      if(!chosen)continue;
+      const {sx,sy,ex,ey,tx,ty,rect}=chosen;
+      g.beginPath();
+      if(!radial){g.moveTo(mm(ax),mm(ay));g.lineTo(mm(sx),mm(sy));g.moveTo(mm(bx),mm(by));g.lineTo(mm(ex),mm(ey));}
+      else if(Math.hypot(tx-(ax+bx)/2,ty-(ay+by)/2)>3){g.moveTo(mm((ax+bx)/2),mm((ay+by)/2));g.lineTo(mm(tx),mm(ty));}
+      g.moveTo(mm(sx),mm(sy));g.lineTo(mm(ex),mm(ey));g.stroke();
+      if(len>=4.5){if(p.mark!=='R')arrow(mm(sx),mm(sy),-ux,-uy);arrow(mm(ex),mm(ey),ux,uy);}
+      g.save();g.fillStyle='#fff';g.fillRect(mm(rect.x),mm(rect.y),mm(rect.w),mm(rect.h));g.restore();
+      g.fillText(label,mm(tx),mm(ty));
+      occupied.push(rect);Object.assign(row,{drawn:true,value:p.value,view:p.view,label});
+    }
+  } finally {g.restore();}
+  if(sheetInfo.refs.some(r=>!r.drawn))toast('Bazı referans ölçüleri çizilemedi: görünüş veya parça uygun değil');
 }
 let sheetInfo = null;   // son çizilen resmin yazıları (test ve hata ayıklama)
 // teknik resim: kozmetik dişler ISO 6410'a göre — dış diş: küçük çapta ince çizgi, diş sonunda kalın sınır çizgisi, uçtan bakışta
@@ -6655,14 +6714,15 @@ function drawSheetNotes(g, L, K, tb, tables, tabY, bomAll) {
   const font = (s, b) => { g.font = (b ? 'bold ' : '') + Math.round(mm(s)) + 'px system-ui, Arial, sans-serif'; };
   g.save(); g.fillStyle = '#111'; g.strokeStyle = '#111'; g.textBaseline = 'middle';
   // antet: orta sütun
-  const cx = tb.x + tb.w * 0.4;
+  const dikey = drawCfg.yon === 'dikey', notY = tb.y + (dikey ? 14 : 0);
+  const cx = tb.x + (dikey ? 4 : tb.w * 0.4);
   font(3.4, false); g.textAlign = 'left';
-  if (drawCfg.tol) g.fillText('Genel toleranslar: ISO 2768-' + drawCfg.tol, mm(cx), mm(tb.y + 7));
+  if (drawCfg.tol) g.fillText('Genel toleranslar: ISO 2768-' + drawCfg.tol, mm(cx), mm(notY + 7), mm(tb.w * (dikey ? 0.50 : 0.22)));
   const mats = [...new Set(bomAll.map((r) => r.malzeme).filter(Boolean))];
-  if (mats.length === 1) g.fillText('Malzeme: ' + mats[0], mm(cx), mm(tb.y + 15));
+  if (mats.length === 1) g.fillText('Malzeme: ' + mats[0], mm(cx), mm(notY + 15), mm(tb.w * (dikey ? 0.50 : 0.22)));
   if (drawCfg.ra > 0) {
     // ISO 1302 sembolü (talaş kaldırılarak): kısa sol bacak, iki kat uzun sağ bacak 60°, bacakları kapatan çizgi, üstte yazı
-    const x0 = tb.x + tb.w * 0.63, yb = tb.y + 18.5, h1 = 4.2, dx = h1 / Math.tan(Math.PI / 3);
+    const x0 = tb.x + tb.w * 0.63, yb = notY + 18.5, h1 = 4.2, dx = h1 / Math.tan(Math.PI / 3);
     g.lineWidth = 1.4;
     g.beginPath();
     g.moveTo(mm(x0 - dx), mm(yb - h1)); g.lineTo(mm(x0), mm(yb)); g.lineTo(mm(x0 + 2 * dx), mm(yb - 2 * h1));
@@ -6779,7 +6839,7 @@ function showSheet(cv, cutMode) {
       const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1];
       const bin = atob(b64), u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      save(new Blob([jpegToPdf(u, cv.width, cv.height)], { type: 'application/pdf' }), 'pdf');
+      save(new Blob([resimPdf(u, cv.width, cv.height, cv.resimKagit.w, cv.resimKagit.h)], { type: 'application/pdf' }), 'pdf');
       toast('PDF indirildi');
     }
   });
@@ -6953,6 +7013,18 @@ document.addEventListener('click', (e) => {
   if (act === 'bake') { bakeAll(); return; }
   if (act === 'sheet-make') { makeSheet(false); return; }
   if (act === 'dc-bom' || act === 'dc-delik') { commit(); const k = act.slice(3); drawCfg[k] = !drawCfg[k]; renderPanel(); scheduleSave(); return; }
+  if (act.startsWith('dc-ref-add-')) {
+    const p = cur(), kind = act.slice('dc-ref-add-'.length);
+    if (!hasSel() || !refKeys(p).includes(kind)) return;
+    if (drawCfg.refs.some(r => r.id === p.id && r.type === p.type && r.kind === kind)) return;
+    if (drawCfg.refs.length >= REF_LIMIT) { toast('Referans ölçüsü sınırına ulaşıldı'); return; }
+    commit(); drawCfg.refs = refSan([...drawCfg.refs, {id:p.id,type:p.type,kind}]); renderPanel(); scheduleSave(); return;
+  }
+  if (act.startsWith('dc-ref-del-')) {
+    const i = Number(act.slice('dc-ref-del-'.length));
+    if (!Number.isInteger(i) || i < 0 || i >= drawCfg.refs.length) return;
+    commit(); drawCfg.refs = drawCfg.refs.filter((_,j)=>j!==i); renderPanel(); scheduleSave(); return;
+  }
   if (act === 'edges') { settings.edges = settings.edges === false; afterSettings(); return; }
   if (act === 'ao') { settings.ao = settings.ao === false; afterSettings(); return; }
   if (act === 'hq-resim') { hqResim(); return; }

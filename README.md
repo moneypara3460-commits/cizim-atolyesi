@@ -60,7 +60,8 @@ Geliştirirken uygulama yerelde `index.html` ile açılır.
 - Önce hareket edecek parçanın yüzüne, sonra yapışacağı başka parçanın yüzüne dokun; "Yüzü yüze birleştir" parçayı döndürür ve oturtur (boşluk ve yüz çevresinde döndürme ayarı; yüz merkezlerini hizalama açılıp kapanır). Geri al ile döner. Gerçek bir bağlantı (mate) çözücüsü değildir: tek seferlik yerleştirmedir, sonradan parça oynatılırsa bağlı kalmaz
 
 **Teknik resim (Resim sekmesi)**
-- A4 yatay sayfada ön, sağ yan, üst ve izometrik görünüş (üçüncü açı), standart ölçek (1:2, 1:5...), genel ölçü çizgileri, başlık kutusu. **PNG** ya da **PDF** olarak indirilir
+- A0–A4 kâğıt boyutu ve yatay/dikey yön (eski projelerde A4 yatay); ön, sağ yan, üst ve izometrik görünüş (üçüncü açı), standart ölçek (1:2, 1:5...), genel ölçü çizgileri, başlık kutusu. **PNG** ya da seçilen fiziksel sayfa ölçüsünde raster **PDF** olarak indirilir. Büyük paftalarda telefon için çözünürlük sınırlanır; bu henüz vektör PDF veya ISO 5457 antet uyumluluğu değildir.
+- **Referans ölçüleri**: modelde kutu, silindir, boru veya küreyi seç; Resim sekmesinde mevcut boyutlardan genişlik, derinlik, yükseklik, çap veya yarıçapı ekle. Parça kimliğine bağlı nominal değer ve görünüş her çizimde yeniden hesaplanır; parantezli ölçüler imalat kenarı doğrulaması değildir. Tam ölçekli ortografik görünüş bulunmazsa veya parça gizlenir/silinirse ölçü çizilmez ve uyarı verilir. Kayıt, geri al ve silme desteklenir.
 - **Gizli çizgiler** kesik çizgiyle gösterilir (başka yüzün arkasında kalan kenarlar ve silindir siluetleri)
 - **Delik ölçüleri**: eksene paralel yuvarlak delikler için `Ø10`, kare delikler için `□ 8 × 6` yazısı ve eksen çizgileri; delik, eksenine bakan görünüşte gösterilir
 - Sayfadaki **✂ Kesit** düğmesi sağ alttaki izometriği A-A kesitiyle değiştirir: X ekseninde kesilir (Kesit sekmesi açık ve X seçiliyse onun konumunda, değilse ortada), kesilen yüzey 45° taranır, önden görünüşte kesit düzlemi işaretlenir

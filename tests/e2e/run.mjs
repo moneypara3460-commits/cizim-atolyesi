@@ -674,6 +674,46 @@ await T('Teknik resim: kılavuz deliğin diş yazısı, Ø10 H7 geçme, ISO 2768
   expect(fit === 'H7', 'geçme toleransı parçada kaldı');
 });
 
+/* ---------- C-Kagit: sayfa boyutu, yön, PDF fiziksel ölçüsü, eski proje ---------- */
+await T('Teknik resim: A3 dikey, gerçek PDF sayfa boyutu ve ayarların saklanması','C-Kagit',async ({page})=>{
+  await tab(page,'sheet');
+  expect(await page.locator('select[data-dc="kagit"]').inputValue()==='A4','eski projede A4');
+  expect(await page.locator('select[data-dc="yon"]').inputValue()==='yatay','eski projede yatay');
+  await page.selectOption('select[data-dc="kagit"]','A3');
+  await page.selectOption('select[data-dc="yon"]','dikey');
+  await act(page,'sheet-make');
+  await page.waitForSelector('#sheetov canvas');
+  const dims=await page.locator('#sheetov canvas').evaluate(c=>[c.width,c.height]);
+  expect(dims[0]===1782&&dims[1]===2520,'A3 dikey tuval: '+dims);
+  const pdf=await download(page,()=>page.locator('#sheetov [data-sh="pdf"]').click());
+  const m=pdf.text.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+  expect(!!m&&Math.abs(+m[1]*25.4/72-297)<1e-5&&Math.abs(+m[2]*25.4/72-420)<1e-5,'A3 fiziksel PDF ölçüsü');
+  await page.locator('[data-sh="close"]').click();
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);
+  const cfg=await page.evaluate(()=>window.__app.drawCfg);
+  expect(cfg.kagit==='A3'&&cfg.yon==='dikey','kâğıt ayarları kayıtta korundu');
+},{view:PHONE});
+
+/* ---------- C-Ref: modele bağlı referans ölçüleri ---------- */
+await T('Teknik resim: nominal referans ölçüsü ekle, model boyutu değişince güncelle, kaydet ve sil','C-Ref',async ({page})=>{
+  await tab(page,'sheet');
+  await act(page,'dc-ref-add-w');
+  await act(page,'sheet-make');
+  await page.waitForSelector('#sheetov canvas');
+  let refs=await page.evaluate(()=>window.__app.sheetInfo.refs);
+  expect(refs.length===1&&refs[0].drawn&&refs[0].value===80&&refs[0].label==='(80)','başlangıç referansı: '+JSON.stringify(refs));
+  await page.locator('[data-sh="close"]').click();
+  await tab(page,'dims');await setK(page,'w',120);
+  await tab(page,'sheet');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  refs=await page.evaluate(()=>window.__app.sheetInfo.refs);
+  expect(refs[0].drawn&&refs[0].value===120&&refs[0].label==='(120)','modelle güncellendi: '+JSON.stringify(refs));
+  await page.locator('[data-sh="close"]').click();
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);
+  expect(await page.evaluate(()=>window.__app.drawCfg.refs.length)===1,'referans kayıtta kaldı');
+  await tab(page,'sheet');await act(page,'dc-ref-del-0');
+  expect(await page.evaluate(()=>window.__app.drawCfg.refs.length)===0,'referans silindi');
+},{view:PHONE});
+
 /* ---------- C-Standart: standart parça kütüphanesi (vida deliğe oturur, somun B-Rep hacmi, parça listesi) ---------- */
 await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır, baş kademede), lokmayla silinir; ISO 4032 somun hacmi kesin (köşe pahlı); parça listesi', 'C-Standart', async ({ page }) => {
   await tab(page, 'face');
