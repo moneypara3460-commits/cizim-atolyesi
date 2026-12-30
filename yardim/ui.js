@@ -2,7 +2,7 @@
 // openYardim({ bolum: 'makine' | 'tekstil' | 'ayakkabi' | null, sorgu?, git?: (konu.git) => void })
 import { ara, dizinle } from './ara.js?v=20261224b';
 import { metinDil, dilKodu } from '../dil/cikti.js?v=20261226a';
-import { KONULAR } from './konular.js?v=20261230b';
+import { KONULAR } from './konular.js?v=20261230c';
 
 // renkler yeni arayüzün değişkenlerinden (yoksa aynı değerler): uygulamanın geri kalanıyla tek görsel dil
 const STIL = `#yardim{position:fixed;inset:0;z-index:70;background:var(--bg,#0a1120);color:var(--text,#e6ecf5);display:flex;flex-direction:column;font:15px/1.45 var(--font,system-ui,sans-serif)}
