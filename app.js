@@ -71,7 +71,7 @@ import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf } from './resim-kagit.js?v=20261230a';
 import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
-import { cutSan, cutPlan } from './resim-kesit.js?v=20261230c';
+import { cutSan, cutPlan } from './resim-kesit.js?v=20261230e';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -1369,8 +1369,8 @@ function applySectionTo(m) {
   m.clippingPlanes = section.on ? [secPlane] : [];
   m.needsUpdate = true;
 }
-function applySection() {
-  const s = sectionPlane(section.axis, section.pos, section.flip);
+function applySection(override = null) {
+  const s = override || sectionPlane(section.axis, section.pos, section.flip);
   secPlane = new THREE.Plane(new THREE.Vector3(...s.normal), s.constant);
   for (const m of matCache.values()) applySectionTo(m);
   for (const m of [ghostMat, ghostSelMat, selMat, selAgMat, normalMat, kapakArkaMat, kapakOnMat, ...kapakRenkCache.values()]) applySectionTo(m);
@@ -2187,9 +2187,10 @@ function renderPanel() {
       '<div class="lbl" style="flex:1 0 100%">Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
       dsel('kagit', 'Kâğıt boyutu', Object.keys(KAGITLAR).reverse().map(k => [k,k]), drawCfg.kagit) +
       dsel('yon', 'Kâğıt yönü', [['yatay','Yatay'],['dikey','Dikey']], drawCfg.yon) +
-      dsel('cutAxis', 'Kesit ekseni', [['auto','Model kesiti / X'],['x','X ekseni'],['y','Y ekseni'],['z','Z ekseni']], drawCfg.cutAxis) +
+      dsel('cutAxis', 'Kesit ekseni', [['auto','Model kesiti / X'],['x','X ekseni'],['y','Y ekseni'],['z','Z ekseni'],['oblique','Eğik düşey kesit']], drawCfg.cutAxis) +
       (drawCfg.cutAxis !== 'auto' ? dsel('cutDir', 'Kesite bakış', [['plus','Pozitif taraftan'],['minus','Negatif taraftan']], drawCfg.cutDir) +
       '<label class="f w2"><span>Kesit konumu (%)</span><input type="number" min="1" max="99" step="1" data-cutpct="1" value="' + drawCfg.cutPct + '"></label>' : '') +
+      (drawCfg.cutAxis === 'oblique' ? '<label class="f w2"><span>Kesit açısı (°)</span><input type="number" min="0" max="180" step="1" data-cutangle="1" value="' + drawCfg.cutAngle + '"></label>' : '') +
       dsel('tol', 'Genel tolerans (ISO 2768-1)', [['', 'yazma'], ...Object.entries(TK.GENEL_TOL_SINIF).map(([k, v]) => [k, 'ISO 2768-' + k + ' · ' + v])], drawCfg.tol) +
       dsel('ra', 'Genel yüzey pürüzlülüğü', [[0, 'yazma'], ...TK.RA.map((r) => [r, 'Ra ' + String(r).replace('.', ',') + ' µm (' + TK.nSinifi(r) + ')'])], drawCfg.ra) +
       btn('Parça listesi: ' + (drawCfg.bom ? 'açık' : 'kapalı'), 'dc-bom', drawCfg.bom) + btn('Delik tablosu: ' + (drawCfg.delik ? 'açık' : 'kapalı'), 'dc-delik', drawCfg.delik) +
@@ -5372,10 +5373,10 @@ function linkTap(cx, cy) {
   toast('Eksen noktası belirlendi.');
 }
 document.addEventListener('change', (e) => {
-  if (e.target.dataset?.cutpct) {
-    const n=e.target.valueAsNumber;
-    if (Number.isFinite(n)) { commit(); drawCfg=drawSan({...drawCfg,cutPct:n}); scheduleSave(); }
-    e.target.value=drawCfg.cutPct; return;
+  if (e.target.dataset?.cutpct || e.target.dataset?.cutangle) {
+    const n=e.target.valueAsNumber,key=e.target.dataset.cutangle?'cutAngle':'cutPct';
+    if (Number.isFinite(n)) { commit(); drawCfg=drawSan({...drawCfg,[key]:n}); scheduleSave(); }
+    e.target.value=drawCfg[key]; return;
   }
   if (canliZaman) rebuild(false);   // yazma bitti (Enter / alan değişti): bekleyen canlı çizimi hemen yap
   const el = e.target;
@@ -6369,7 +6370,7 @@ function sheetCanvas(cut) {
 
   // Kesit seçimi pafta ayarından veya etkin model kesitinden; diğer görünüşler tam modeldir.
   const sec = sheetCut ? cutPlan(bboxObj(bb), L, drawCfg, section) : null;
-  sheetInfo.cut = sec ? {axis:sec.axis,pos:sec.pos,flip:sec.flip,w:sec.w,h:sec.h,scale:sec.scale,marker:sec.marker} : null;
+  sheetInfo.cut = sec ? {axis:sec.axis,pos:sec.pos,flip:sec.flip,w:sec.w,h:sec.h,scale:sec.scale,marker:sec.marker,angle:sec.angle,plane:sec.plane} : null;
   if (sheetCut && !sec) toast('Kesit bu modele veya pafta alanına sığmıyor');
   const keepSec = { on: section.on, axis: section.axis, pos: section.pos, flip: section.flip };
 
@@ -6436,7 +6437,7 @@ function sheetCanvas(cut) {
     shot(L.top, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), ppm);
     if (sec) {
       section.on = true; section.axis = sec.axis; section.pos = sec.pos; section.flip = sec.flip;
-      applySection();
+      applySection(sec.plane);
       shot(sec.box, new THREE.Vector3(...sec.dir), new THREE.Vector3(...sec.up), sec.scale * K, true);
     } else {
       const ippm = Math.min(L.iso.w, L.iso.h) * K / (2 * R * 1.15);
@@ -6498,8 +6499,11 @@ function sheetCanvas(cut) {
   if (sec) {
     const sb = sec.box;
     g.fillText('A-A kesiti (ölçek ' + scaleLabel(sec.scale) + ')', mm(sb.x), mm(L.iso.y - 1));
-    hdim(sb.x, sb.x + sb.w, sb.y + sb.h, 7, sec.w);
-    vdim(sb.y, sb.y + sb.h, sb.x, -7, sec.h);
+    // Eğik görünüş kutusu tüm modelin izdüşümüdür; kesit yüzeyinin gerçek genişliği olarak ölçülendirme.
+    if (sec.axis !== 'oblique') {
+      hdim(sb.x, sb.x + sb.w, sb.y + sb.h, 7, sec.w);
+      vdim(sb.y, sb.y + sb.h, sb.x, -7, sec.h);
+    }
     const m = sec.marker, [dx,dy] = m.arrow;
     g.save();
     g.lineWidth = 1.6; g.setLineDash([mm(8), mm(1.5), mm(1.5), mm(1.5)]);
@@ -6510,7 +6514,8 @@ function sheetCanvas(cut) {
       g.beginPath();g.moveTo(mm(x),mm(y));g.lineTo(mm(ex),mm(ey));g.stroke();
       arrow(mm(ex),mm(ey),dx,dy);
       font(4,true);g.textAlign='center';
-      g.fillText('A',mm(x+(m.vertical?0:sign*3)),mm(y+(m.vertical?sign*3:0)));
+      const tangent=m.tangent||(m.vertical?[0,1]:[1,0]);
+      g.fillText('A',mm(x+sign*3*tangent[0]),mm(y+sign*3*tangent[1]));
     }
     g.restore();
   } else {
@@ -7397,7 +7402,7 @@ document.addEventListener('input', (e) => {
   if (d.abrm !== undefined) return;   // Enter / alan değişince (change) işlenir: yazarken panel yeniden çizilmesin
   if (d.pmat) { commit(); cur().mat = el.value; refreshAll(); return; }
   if (d.pf) { commit(); cur().pf = el.value; refreshAll(); return; }
-  if (d.cutpct) return; // konum change ile kaydedilir
+  if (d.cutpct || d.cutangle) return; // kesit sayıları change ile kaydedilir
   if (d.dc) { commit(); drawCfg = drawSan({ ...drawCfg, [d.dc]: d.dc === 'ra' ? +el.value : el.value }); renderPanel(); scheduleSave(); return; }
   if (d.pfit) { const c = cur(); commit(); if (el.value) c.fit = el.value; else delete c.fit; renderPanel(); scheduleSave(); return; }
   if (d.hw) {
