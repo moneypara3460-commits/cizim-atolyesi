@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261230g';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231a';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -73,6 +73,7 @@ import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf } from './resim-ka
 import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
 import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
+import { auxSan, auxPlan, auxProject } from './resim-yardimci.js?v=20261231a';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -149,7 +150,7 @@ let simData = null;   // Geleceğimi Göster: onay, test kurulumu, saklanan alte
 let femData = null;   // 📐 Analiz: kurulum (malzeme, ağ, sınır koşulları) ve sonuç özetleri
 let asmAnswers = {};   // Montaj planı: kullanıcının bildirdiği bağlantı türleri { 'a-b': 'kaynak' | 'cıvata' | ... }
 // teknik resim ayarları (projeyle saklanır): genel tolerans ISO 2768-1 sınıfı, genel yüzey pürüzlülüğü Ra (µm), parça listesi, delik tablosu
-const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], ...cutSan(null), ...detailSan(null) };
+const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], ...cutSan(null), ...detailSan(null), ...auxSan(null) };
 let drawCfg = { ...DRAW_DEF };
 // parametrik model: global değişkenler [{ ad, ifade }] (projeyle saklanır), parça alanları p.eq = { alan: ifade } ile bağlanır.
 // geri sarma: modeli yalnız ilk rollTo adımla göster (yalnız görünüm; null = hepsi)
@@ -165,7 +166,7 @@ const drawSan = (o) => {
     if (Object.hasOwn(KAGITLAR, o.kagit)) d.kagit = o.kagit;
     if (o.yon === 'dikey') d.yon = 'dikey';
     d.refs = refSan(o.refs);
-    Object.assign(d, cutSan(o), detailSan(o));
+    Object.assign(d, cutSan(o), detailSan(o), auxSan(o));
   }
   return d;
 };
@@ -2201,6 +2202,10 @@ function renderPanel() {
       '<label class="f w2"><span>Detay yarıçapı (%)</span><input type="number" min="5" max="40" step="1" data-detailnum="detailR" value="' + drawCfg.detailR + '"></label>' +
       dsel('detailFactor','Detay büyütme', [2,3,4,5].map(n=>[n,n+'×']),drawCfg.detailFactor) +
       '<div class="lbl" style="flex:1 0 100%">Detay merkezi görünüşün sol üstünden yüzdeyle, yarıçapı kısa kenarın yüzdesiyle belirlenir. Detay, izometrik görünüş yerine çizilir.</div>' : '') +
+      dsel('auxOn','Yardımcı görünüş', [['off','Kapalı'],['on','Açık']],drawCfg.auxOn?'on':'off') +
+      (drawCfg.auxOn ? '<label class="f w2"><span>Yardımcı yatay açı (°)</span><input type="number" min="0" max="360" step="1" data-auxnum="auxAz" value="' + drawCfg.auxAz + '"></label>' +
+      '<label class="f w2"><span>Yardımcı düşey açı (°)</span><input type="number" min="-90" max="90" step="1" data-auxnum="auxEl" value="' + drawCfg.auxEl + '"></label>' +
+      '<div class="lbl" style="flex:1 0 100%">Yardımcı görünüş +Z yönünden +X yönüne yatay açı ve +Y yönüne yükselme açısıyla dik izdüşüm oluşturur. Kesit veya detay önceliklidir.</div>' : '') +
       dsel('tol', 'Genel tolerans (ISO 2768-1)', [['', 'yazma'], ...Object.entries(TK.GENEL_TOL_SINIF).map(([k, v]) => [k, 'ISO 2768-' + k + ' · ' + v])], drawCfg.tol) +
       dsel('ra', 'Genel yüzey pürüzlülüğü', [[0, 'yazma'], ...TK.RA.map((r) => [r, 'Ra ' + String(r).replace('.', ',') + ' µm (' + TK.nSinifi(r) + ')'])], drawCfg.ra) +
       btn('Parça listesi: ' + (drawCfg.bom ? 'açık' : 'kapalı'), 'dc-bom', drawCfg.bom) + btn('Delik tablosu: ' + (drawCfg.delik ? 'açık' : 'kapalı'), 'dc-delik', drawCfg.delik) +
@@ -5383,6 +5388,11 @@ function linkTap(cx, cy) {
   toast('Eksen noktası belirlendi.');
 }
 document.addEventListener('change', (e) => {
+  if (['auxAz','auxEl'].includes(e.target.dataset?.auxnum)) {
+    const key=e.target.dataset.auxnum,n=e.target.valueAsNumber;
+    if(Number.isFinite(n)){commit();drawCfg=drawSan({...drawCfg,[key]:n});scheduleSave();}
+    e.target.value=drawCfg[key];return;
+  }
   if (['detailX','detailY','detailR'].includes(e.target.dataset?.detailnum)) {
     const key=e.target.dataset.detailnum,n=e.target.valueAsNumber;
     if(Number.isFinite(n)){commit();drawCfg=drawSan({...drawCfg,[key]:n});scheduleSave();}
@@ -6279,8 +6289,8 @@ function mateApply() {
 let sheetCut = false; // sağ alttaki kutuda izometrik yerine kesit görünüşü
 // Görünüş çizgileri: modelin keskin + siluet kenarları, bakan gözden ışın atılarak görünen / gizli diye ayrılır.
 // Dönüş: { vis:[[x1,y1,x2,y2],...], hid:[...] } (kağıt koordinatı) ya da çok ayrıntılıysa null
-function viewLines(bvh, view, bbo, box, s, eps, piece = 3) {
-  const dir = VIEW_TO_VIEWER[view];
+function viewLines(bvh, view, bbo, box, s, eps, piece = 3, aux = null) {
+  const dir = aux ? aux.dir : VIEW_TO_VIEWER[view];
   const segs = viewEdges(lastClean.attributes.position.array, dir);
   const dv = new THREE.Vector3(...dir).normalize();
   let pieces = 0;
@@ -6290,7 +6300,7 @@ function viewLines(bvh, view, bbo, box, s, eps, piece = 3) {
   const vis = [], hid = [];
   segs.forEach((e, i) => {
     const n = cnt[i];
-    const at = (t) => sheetProject(view, [e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t, e[2] + (e[5] - e[2]) * t], bbo, box, s);
+    const at = (t) => {const p=[e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t, e[2] + (e[5] - e[2]) * t];return aux?auxProject(p,aux):sheetProject(view,p,bbo,box,s);};
     let run = -1, start = 0;
     const flush = (k0, k1, h) => { const A = at(k0 / n), B = at(k1 / n); (h ? hid : vis).push([A[0], A[1], B[0], B[1]]); };
     for (let k = 0; k < n; k++) {
@@ -6389,6 +6399,9 @@ function sheetCanvas(cut) {
   if (sheetCut && !sec) toast('Kesit bu modele veya pafta alanına sığmıyor');
   const detail=!sheetCut&&drawCfg.detailView!=='off'?detailPlan(L,drawCfg):null;
   sheetInfo.detail=detail?{...detail,drawn:false,visibleCount:0,hiddenCount:0}:null;
+  const aux=!sheetCut&&drawCfg.detailView==='off'&&drawCfg.auxOn?auxPlan(bboxObj(bb),L,drawCfg):null;
+  sheetInfo.aux=aux?{...aux,drawn:false,visibleCount:0,hiddenCount:0}:null;
+  if(!sheetCut&&drawCfg.detailView==='off'&&drawCfg.auxOn&&!aux)toast('Yardımcı görünüş paftaya sığmıyor');
   if(!sheetCut&&drawCfg.detailView!=='off'&&!detail)toast('Detay paftaya sığmıyor; yarıçapı, merkezi veya büyütmeyi değiştir');
   const keepSec = { on: section.on, axis: section.axis, pos: section.pos, flip: section.flip };
 
@@ -6474,7 +6487,7 @@ function sheetCanvas(cut) {
         applySection(sec.plane);
         shot(sec.box, new THREE.Vector3(...sec.dir), new THREE.Vector3(...sec.up), sec.scale * K, true);
       }
-    } else if (!detail) {
+    } else if (!detail && !aux) {
       const ippm = Math.min(L.iso.w, L.iso.h) * K / (2 * R * 1.15);
       shot(L.iso, new THREE.Vector3(1, 0.8, 1), new THREE.Vector3(0, 1, 0), ippm);
     }
@@ -6553,7 +6566,7 @@ function sheetCanvas(cut) {
       g.fillText('A',mm(x+sign*3*tangent[0]),mm(y+sign*3*tangent[1]));
     }
     g.restore();
-  } else if (!detail) {
+  } else if (!detail && !aux) {
     g.fillText('İzometrik (ölçeksiz)', mm(L.iso.x), mm(L.iso.y - 1));
   }
 
@@ -6583,6 +6596,7 @@ function sheetCanvas(cut) {
     }
     g.restore();
     if (detail) drawDetailGeometry(g,K,detail,bvh,bboxObj(bb),eps);
+    if (aux) drawAuxGeometry(g,K,aux,bvh,bboxObj(bb),eps);
     if (tooMany) toast('Model çok ayrıntılı: bazı görünüşlerde gizli çizgi çizilmedi');
   } catch (err) {
     toast('Gizli çizgiler çizilemedi');
@@ -6650,7 +6664,39 @@ function sheetCanvas(cut) {
   try { drawSheetNotes(g, L, K, tb, tables, tabY, bomAll); } catch (err) { sheetInfo.err = String(err && err.message || err); /* not ve tablolar çizilemezse resim yine de gösterilir */ }
   drawSheetRefs(g,L,K,bb,num,arrow);
   if(detail)drawDetailMarker(g,K,L,detail,sheetInfo.detail);
+  if(aux)drawAuxMarker(g,K,L,aux,sheetInfo.aux);
   return cv;
+}
+// Açılı dik izdüşüm: modelin kenarlarından yeniden hesaplanır, perspektif kamera kullanılmaz.
+function drawAuxGeometry(g,K,p,bvh,bbo,eps){
+  const raw=viewLines(bvh,null,bbo,p.box,p.scale,eps,3,p);
+  if(!raw){toast('Yardımcı görünüş çizilemedi: model çok ayrıntılı');return;}
+  const mm=v=>v*K;
+  g.save();
+  try{
+    g.beginPath();g.rect(mm(p.box.x)-2,mm(p.box.y)-2,mm(p.box.w)+4,mm(p.box.h)+4);g.clip();
+    const draw=(lines,dashed)=>{
+      g.strokeStyle=dashed?'#333':'#111';g.lineWidth=dashed?1.5:2.2;
+      g.setLineDash(dashed?[mm(2),mm(1)]:[]);g.lineCap=dashed?'butt':'round';
+      g.beginPath();for(const l of lines){g.moveTo(mm(l[0]),mm(l[1]));g.lineTo(mm(l[2]),mm(l[3]));}g.stroke();
+    };
+    draw(raw.hid,true);draw(raw.vis,false);
+    sheetInfo.aux.drawn=true;sheetInfo.aux.visibleCount=raw.vis.length;sheetInfo.aux.hiddenCount=raw.hid.length;sheetInfo.aux.sample=raw.vis.slice(0,32);
+  }finally{g.restore();}
+}
+function drawAuxMarker(g,K,L,p,info){
+  const mm=v=>v*K;g.save();
+  try{
+    g.strokeStyle='#111';g.fillStyle='#111';g.lineWidth=1.6;g.setLineDash([]);
+    g.font='bold '+Math.round(mm(3.2))+'px system-ui, Arial, sans-serif';g.textAlign='left';
+    g.fillText('C · '+detailScaleLabel(p.scale)+' · '+p.az+'° / '+p.el+'°',mm(L.iso.x),mm(L.iso.y-1),mm(L.iso.w));
+    // Üst görünüşün sağ üst boşluğunda bakış yönünün yatay bileşeni; düşey bakışta ok yerine C.
+    const b=L.top,x=b.x+b.w+8,y=b.y-7,dx=-p.dir[0],dy=-p.dir[2],len=Math.hypot(dx,dy);
+    if(len>1e-8){const u=dx/len,v=dy/len,ex=x+5*u,ey=y+5*v;
+      g.beginPath();g.moveTo(mm(x-3*u),mm(y-3*v));g.lineTo(mm(ex),mm(ey));g.lineTo(mm(ex-2*u+v),mm(ey-2*v-u));g.moveTo(mm(ex),mm(ey));g.lineTo(mm(ex-2*u-v),mm(ey-2*v+u));g.stroke();}
+    g.fillText('C',mm(x+2),mm(y-3));
+    if(!info.drawn){g.textAlign='center';g.fillText('Yardımcı görünüş çizilemedi',mm(L.iso.x+L.iso.w/2),mm(L.iso.y+L.iso.h/2),mm(L.iso.w-4));}
+  }finally{g.restore();}
 }
 // Detay görünüşü: aynı model BVH'sinden büyütülmüş ölçekte yeniden hesaplanan görünür/gizli kenarlar.
 function drawDetailGeometry(g,K,p,bvh,bbo,eps){
@@ -7475,7 +7521,7 @@ document.addEventListener('input', (e) => {
   if (d.abrm !== undefined) return;   // Enter / alan değişince (change) işlenir: yazarken panel yeniden çizilmesin
   if (d.pmat) { commit(); cur().mat = el.value; refreshAll(); return; }
   if (d.pf) { commit(); cur().pf = el.value; refreshAll(); return; }
-  if (d.cutpct || d.cutangle || d.cutpct2 || d.cutsplit || d.detailnum) return; // kesit sayıları change ile kaydedilir
+  if (d.cutpct || d.cutangle || d.cutpct2 || d.cutsplit || d.detailnum || d.auxnum) return; // kesit sayıları change ile kaydedilir
   if (d.dc) { commit(); drawCfg = drawSan({ ...drawCfg, [d.dc]: d.dc === 'ra' ? +el.value : el.value }); renderPanel(); scheduleSave(); return; }
   if (d.pfit) { const c = cur(); commit(); if (el.value) c.fit = el.value; else delete c.fit; renderPanel(); scheduleSave(); return; }
   if (d.hw) {
