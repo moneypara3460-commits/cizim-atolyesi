@@ -2,6 +2,14 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Kesit ekseni X/Y/Z, konum (%), bakış yönünü seç; teknik resimde ✂ Kesit düğmesiyle A-A kesitini göster. Model kesiti / X seçeneği etkin 3B kesiti, yoksa X ortasını kullanır.": "Select X/Y/Z section axis, position (%) and viewing side; use the Section button in the drawing to show section A-A. Model section / X uses the active 3D section or the X midpoint.",
+  "Kesit bu modele veya pafta alanına sığmıyor": "Section does not fit this model or drawing area",
+  "Kesit konumu (%)": "Section position (%)",
+  "Negatif taraftan": "From negative side",
+  "Pozitif taraftan": "From positive side",
+  "Kesite bakış": "Section viewing side",
+  "Model kesiti / X": "Model section / X",
+  "Kesit ekseni": "Section axis",
   "Yarıçap": "Radius",
   "Temel katı parçayı seç; Resim sekmesinde referans ölçüsünü ekle. Model değişince parantez içindeki nominal ölçü güncellenir.": "Select a basic solid and add a reference dimension in the Drawing tab. The nominal dimension in parentheses updates when the model changes.",
   "Bazı referans ölçüleri çizilemedi: görünüş veya parça uygun değil": "Some reference dimensions could not be drawn: unsuitable view or part",
