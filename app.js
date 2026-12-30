@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261230b';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261230c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -71,6 +71,7 @@ import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf } from './resim-kagit.js?v=20261230a';
 import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
+import { cutSan, cutPlan } from './resim-kesit.js?v=20261230c';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -147,7 +148,7 @@ let simData = null;   // Geleceğimi Göster: onay, test kurulumu, saklanan alte
 let femData = null;   // 📐 Analiz: kurulum (malzeme, ağ, sınır koşulları) ve sonuç özetleri
 let asmAnswers = {};   // Montaj planı: kullanıcının bildirdiği bağlantı türleri { 'a-b': 'kaynak' | 'cıvata' | ... }
 // teknik resim ayarları (projeyle saklanır): genel tolerans ISO 2768-1 sınıfı, genel yüzey pürüzlülüğü Ra (µm), parça listesi, delik tablosu
-const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [] };
+const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], ...cutSan(null) };
 let drawCfg = { ...DRAW_DEF };
 // parametrik model: global değişkenler [{ ad, ifade }] (projeyle saklanır), parça alanları p.eq = { alan: ifade } ile bağlanır.
 // geri sarma: modeli yalnız ilk rollTo adımla göster (yalnız görünüm; null = hepsi)
@@ -163,6 +164,7 @@ const drawSan = (o) => {
     if (Object.hasOwn(KAGITLAR, o.kagit)) d.kagit = o.kagit;
     if (o.yon === 'dikey') d.yon = 'dikey';
     d.refs = refSan(o.refs);
+    Object.assign(d, cutSan(o));
   }
   return d;
 };
@@ -2185,6 +2187,9 @@ function renderPanel() {
       '<div class="lbl" style="flex:1 0 100%">Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
       dsel('kagit', 'Kâğıt boyutu', Object.keys(KAGITLAR).reverse().map(k => [k,k]), drawCfg.kagit) +
       dsel('yon', 'Kâğıt yönü', [['yatay','Yatay'],['dikey','Dikey']], drawCfg.yon) +
+      dsel('cutAxis', 'Kesit ekseni', [['auto','Model kesiti / X'],['x','X ekseni'],['y','Y ekseni'],['z','Z ekseni']], drawCfg.cutAxis) +
+      (drawCfg.cutAxis !== 'auto' ? dsel('cutDir', 'Kesite bakış', [['plus','Pozitif taraftan'],['minus','Negatif taraftan']], drawCfg.cutDir) +
+      '<label class="f w2"><span>Kesit konumu (%)</span><input type="number" min="1" max="99" step="1" data-cutpct="1" value="' + drawCfg.cutPct + '"></label>' : '') +
       dsel('tol', 'Genel tolerans (ISO 2768-1)', [['', 'yazma'], ...Object.entries(TK.GENEL_TOL_SINIF).map(([k, v]) => [k, 'ISO 2768-' + k + ' · ' + v])], drawCfg.tol) +
       dsel('ra', 'Genel yüzey pürüzlülüğü', [[0, 'yazma'], ...TK.RA.map((r) => [r, 'Ra ' + String(r).replace('.', ',') + ' µm (' + TK.nSinifi(r) + ')'])], drawCfg.ra) +
       btn('Parça listesi: ' + (drawCfg.bom ? 'açık' : 'kapalı'), 'dc-bom', drawCfg.bom) + btn('Delik tablosu: ' + (drawCfg.delik ? 'açık' : 'kapalı'), 'dc-delik', drawCfg.delik) +
@@ -5367,6 +5372,11 @@ function linkTap(cx, cy) {
   toast('Eksen noktası belirlendi.');
 }
 document.addEventListener('change', (e) => {
+  if (e.target.dataset?.cutpct) {
+    const n=e.target.valueAsNumber;
+    if (Number.isFinite(n)) { commit(); drawCfg=drawSan({...drawCfg,cutPct:n}); scheduleSave(); }
+    e.target.value=drawCfg.cutPct; return;
+  }
   if (canliZaman) rebuild(false);   // yazma bitti (Enter / alan değişti): bekleyen canlı çizimi hemen yap
   const el = e.target;
   if (el.dataset && el.dataset.abrm !== undefined) { const c = cur(); commit(); const v = el.valueAsNumber; if (v > 0) c.abRm = v; else delete c.abRm; renderPanel(); scheduleSave(); return; }
@@ -6357,9 +6367,10 @@ function sheetCanvas(cut) {
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
   const mm = (v) => v * K;
 
-  // kesit: X ekseninde, kullanıcı kesit açıksa onun konumunda, yoksa ortada; sağdan bakılır (x ≤ konum kalır)
-  const sec = sheetCut ? sectionFit(L.iso, size.z, size.y) : null;
-  const secX = Math.min(Math.max(section.on && section.axis === 'x' ? section.pos : ctr.x, bb.min.x), bb.max.x);
+  // Kesit seçimi pafta ayarından veya etkin model kesitinden; diğer görünüşler tam modeldir.
+  const sec = sheetCut ? cutPlan(bboxObj(bb), L, drawCfg, section) : null;
+  sheetInfo.cut = sec ? {axis:sec.axis,pos:sec.pos,flip:sec.flip,w:sec.w,h:sec.h,scale:sec.scale,marker:sec.marker} : null;
+  if (sheetCut && !sec) toast('Kesit bu modele veya pafta alanına sığmıyor');
   const keepSec = { on: section.on, axis: section.axis, pos: section.pos, flip: section.flip };
 
   const saved = {
@@ -6419,13 +6430,14 @@ function sheetCanvas(cut) {
   try {
     edgeMat.uniforms.uColor.value.set(0x111111);
     const ppm = L.scale * K;
+    if (section.on) { section.on = false; applySection(); }
     shot(L.front, new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), ppm);
     shot(L.side, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), ppm);
     shot(L.top, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), ppm);
     if (sec) {
-      section.on = true; section.axis = 'x'; section.pos = secX; section.flip = false;
+      section.on = true; section.axis = sec.axis; section.pos = sec.pos; section.flip = sec.flip;
       applySection();
-      shot(sec.box, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), sec.scale * K, true);
+      shot(sec.box, new THREE.Vector3(...sec.dir), new THREE.Vector3(...sec.up), sec.scale * K, true);
     } else {
       const ippm = Math.min(L.iso.w, L.iso.h) * K / (2 * R * 1.15);
       shot(L.iso, new THREE.Vector3(1, 0.8, 1), new THREE.Vector3(0, 1, 0), ippm);
@@ -6433,7 +6445,7 @@ function sheetCanvas(cut) {
   } finally {
     if (threadLines) threadLines.visible = thVis;
     if (threadShells) threadShells.visible = tsVis;
-    if (sec) { section.on = keepSec.on; section.axis = keepSec.axis; section.pos = keepSec.pos; section.flip = keepSec.flip; applySection(); }
+    if (sec || keepSec.on) { section.on = keepSec.on; section.axis = keepSec.axis; section.pos = keepSec.pos; section.flip = keepSec.flip; applySection(); }
     edgeMat.uniforms.uColor.value.copy(saved.color);
     camera.position.copy(saved.pos); camera.up.copy(saved.up); camera.quaternion.copy(saved.quat);
     camera.fov = saved.fov; camera.near = saved.near; camera.far = saved.far; camera.aspect = saved.aspect;
@@ -6486,18 +6498,19 @@ function sheetCanvas(cut) {
   if (sec) {
     const sb = sec.box;
     g.fillText('A-A kesiti (ölçek ' + scaleLabel(sec.scale) + ')', mm(sb.x), mm(L.iso.y - 1));
-    hdim(sb.x, sb.x + sb.w, sb.y + sb.h, 7, size.z);
-    vdim(sb.y, sb.y + sb.h, sb.x, -7, size.y);
-    // kesit düzlemi işareti (önden görünüşte)
-    const cx = f.x + (secX - bb.min.x) * L.scale;
+    hdim(sb.x, sb.x + sb.w, sb.y + sb.h, 7, sec.w);
+    vdim(sb.y, sb.y + sb.h, sb.x, -7, sec.h);
+    const m = sec.marker, [dx,dy] = m.arrow;
     g.save();
     g.lineWidth = 1.6; g.setLineDash([mm(8), mm(1.5), mm(1.5), mm(1.5)]);
-    g.beginPath(); g.moveTo(mm(cx), mm(f.y - 4)); g.lineTo(mm(cx), mm(f.y + f.h + 4)); g.stroke();
+    g.beginPath(); g.moveTo(mm(m.a[0]),mm(m.a[1])); g.lineTo(mm(m.b[0]),mm(m.b[1])); g.stroke();
     g.setLineDash([]); g.lineWidth = 2.4;
-    for (const [yy, up] of [[f.y - 4, -1], [f.y + f.h + 4, 1]]) {   // ucu sağa (bakış yönüne) dönük kısa ok
-      g.beginPath(); g.moveTo(mm(cx), mm(yy)); g.lineTo(mm(cx + 5), mm(yy)); g.stroke();
-      arrow(mm(cx + 5), mm(yy), 1, 0);
-      font(4, true); g.textAlign = 'center'; g.fillText('A', mm(cx), mm(yy + up * 3));
+    for (const [pt, sign] of [[m.a,-1],[m.b,1]]) {
+      const [x,y]=pt, ex=x+5*dx, ey=y+5*dy;
+      g.beginPath();g.moveTo(mm(x),mm(y));g.lineTo(mm(ex),mm(ey));g.stroke();
+      arrow(mm(ex),mm(ey),dx,dy);
+      font(4,true);g.textAlign='center';
+      g.fillText('A',mm(x+(m.vertical?0:sign*3)),mm(y+(m.vertical?sign*3:0)));
     }
     g.restore();
   } else {
@@ -7384,6 +7397,7 @@ document.addEventListener('input', (e) => {
   if (d.abrm !== undefined) return;   // Enter / alan değişince (change) işlenir: yazarken panel yeniden çizilmesin
   if (d.pmat) { commit(); cur().mat = el.value; refreshAll(); return; }
   if (d.pf) { commit(); cur().pf = el.value; refreshAll(); return; }
+  if (d.cutpct) return; // konum change ile kaydedilir
   if (d.dc) { commit(); drawCfg = drawSan({ ...drawCfg, [d.dc]: d.dc === 'ra' ? +el.value : el.value }); renderPanel(); scheduleSave(); return; }
   if (d.pfit) { const c = cur(); commit(); if (el.value) c.fit = el.value; else delete c.fit; renderPanel(); scheduleSave(); return; }
   if (d.hw) {
