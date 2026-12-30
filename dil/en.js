@@ -2,6 +2,17 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Detay görünüşünü seç, merkezi görünüşün sol üstünden yüzdeyle ve yarıçapı kısa kenarın yüzdesiyle belirle; 2–5 kat büyütülmüş dairesel kenar çizimi izometrik alanında gösterilir.": "Select the detail view, set its center in percent from the top-left of the view and its radius as a percentage of the shorter side; the circular edge drawing is magnified 2–5 times in the isometric area.",
+  "Bu bölgede kenar yok": "No edges in this region",
+  "Detay çizilemedi": "Detail could not be drawn",
+  "Detay çizilemedi: model çok ayrıntılı": "Detail could not be drawn: model is too complex",
+  "Detay paftaya sığmıyor; yarıçapı, merkezi veya büyütmeyi değiştir": "Detail does not fit the sheet; change the radius, center or magnification",
+  "Detay merkezi görünüşün sol üstünden yüzdeyle, yarıçapı kısa kenarın yüzdesiyle belirlenir. Detay, izometrik görünüş yerine çizilir.": "The detail center is measured from the top-left of the view in percent, and the radius as a percentage of its shorter side. The detail replaces the isometric view.",
+  "Detay büyütme": "Detail magnification",
+  "Detay yarıçapı (%)": "Detail radius (%)",
+  "Detay dikey merkez (%)": "Detail vertical center (%)",
+  "Detay yatay merkez (%)": "Detail horizontal center (%)",
+  "Detay görünüşü": "Detail view",
   "Kademeli kesit (2 düzlem) seçeneğinde Z boyunca iki farklı kesit konumu ve X boyunca kademe konumu gir; üst görünüşte kesit izi kademeli çizilir.": "For an offset section (2 planes), enter two different section positions along Z and the step position along X; the stepped cutting-plane trace appears in the top view.",
   "Kademe X konumu (%)": "Step X position (%)",
   "İkinci kesit konumu (%)": "Second section position (%)",
