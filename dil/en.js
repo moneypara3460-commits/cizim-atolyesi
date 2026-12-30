@@ -2,6 +2,10 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "A0–A4 kâğıt boyutunu ve yatay/dikey yönü seç; PDF seçilen fiziksel sayfa boyutuyla iner.": "Choose A0–A4 paper size and landscape/portrait orientation; the PDF uses the selected physical page size.",
+  "Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.": "Front, side, top and isometric views; scale and overall dimensions.",
+  "Kâğıt yönü": "Paper orientation",
+  "Kâğıt boyutu": "Paper size",
   // index.html
   "Çizim Atölyesi açılıyor": "Çizim Atölyesi is opening",
   "Başka bölüm seç": "Choose another section",
