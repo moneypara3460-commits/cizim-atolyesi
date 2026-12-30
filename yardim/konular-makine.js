@@ -343,7 +343,7 @@ export const KONULAR_MAKINE = [
     sor: ['teknik resim çıkarmak', 'pafta almak', 'atölyeye resim vermek', 'pdf çizim', 'görünüşler'],
     anahtar: ['teknik resim', 'pafta', 'antet', 'pdf', 'görünüş', 'kesit'],
     ozet: 'Resim sekmesi A4 sayfada ön, yan, üst ve izometrik görünüşü ölçüleriyle çizer; PNG ya da PDF iner.',
-    adimlar: ['Resim sekmesini aç.', 'Ölçek ve başlık kutusu bilgilerini gir.', '✂ Kesit ile izometrik yerine A-A kesiti; gizli çizgiler kesik çizgiyle.', 'Delik ölçüleri (Ø, □, kılavuz) kendiliğinden yazılır; onaylı kaynaklar ISO 2553 sembolüyle.', 'PNG ya da PDF indir.'],
+    adimlar: ['Resim sekmesini aç.', 'A0–A4 kâğıt boyutunu ve yatay/dikey yönü seç; PDF seçilen fiziksel sayfa boyutuyla iner.', 'Ölçek ve başlık kutusu bilgilerini gir.', '✂ Kesit ile izometrik yerine A-A kesiti; gizli çizgiler kesik çizgiyle.', 'Delik ölçüleri (Ø, □, kılavuz) kendiliğinden yazılır; onaylı kaynaklar ISO 2553 sembolüyle.', 'PNG ya da PDF indir.'],
     git: { tab: 'sheet' } },
   { id: 'm-tolerans', bolum: M, baslik: 'Genel tolerans ve delik geçme toleransı (H7)',
     sor: ['tolerans vermek', 'H7 delik', 'iso 2768', 'sıkı geçme'],
