@@ -25,7 +25,8 @@ const pos=v=>Number.isFinite(v)?v:0;
 const views=[['front',2],['side',0],['top',1]];
 const viewForLine=(v,preferred)=>{
   const n=Math.hypot(...v);
-  return [...views].sort((a,b)=>(Math.abs(v[a[1]])-Math.abs(v[b[1]]))||((a[0]===preferred?-1:0)-(b[0]===preferred?-1:0))).find(([,i])=>Math.abs(v[i])<=n*1e-7)?.[0]||null;
+  const valid=views.filter(([,i])=>Math.abs(v[i])<=n*1e-7);
+  return valid.find(([name])=>name===preferred)?.[0]||valid[0]?.[0]||null;
 };
 const viewForCircle=v=>views.find(([,i])=>Math.abs(v[i])>=1-1e-8)?.[0]||null;
 // Veriler modele bağlıdır. Parça silinir/gizlenir/türü değişirse ya da doğru ölçekli görünüş yoksa null.
