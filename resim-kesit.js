@@ -17,7 +17,9 @@ export function cutPlan(bb,L,cfg,active){
   const dir=[0,0,0];dir[i]=flip?-1:1;
   const up=axis==='y'?[0,0,-1]:[0,1,0];
   const [w,h]=axis==='x'?[size[2],size[1]]:axis==='y'?[size[0],size[2]]:[size[0],size[1]];
+  if (L.iso.w<=14 || L.iso.h<=14) return null;
   const fit=sectionFit(L.iso,w,h);
+  if (fit.box.w>L.iso.w-14+1e-7 || fit.box.h>L.iso.h-14+1e-7) return null;
   const view=axis==='z'?'top':'front', b=L[view], s=L.scale;
   const vertical=axis==='x';
   const coord=axis==='x'?b.x+(pos-min)*s:axis==='y'?b.y+(max-pos)*s:b.y+(pos-min)*s;
