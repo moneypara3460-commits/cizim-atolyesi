@@ -2,6 +2,14 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Yardımcı görünüşü aç, +Z yönünden +X yönüne yatay açı ve +Y yönüne yükselme açısını gir; model kenarları dik izdüşümle izometrik alanında çizilir.": "Enable the auxiliary view, enter azimuth from +Z towards +X and elevation towards +Y; model edges are orthographically projected in the isometric area.",
+  "Yardımcı görünüş çizilemedi": "Auxiliary view could not be drawn",
+  "Yardımcı görünüş çizilemedi: model çok ayrıntılı": "Auxiliary view could not be drawn: model is too complex",
+  "Yardımcı görünüş paftaya sığmıyor": "Auxiliary view does not fit the sheet",
+  "Yardımcı görünüş +Z yönünden +X yönüne yatay açı ve +Y yönüne yükselme açısıyla dik izdüşüm oluşturur. Kesit veya detay önceliklidir.": "The auxiliary view uses orthographic projection with azimuth from +Z towards +X and elevation towards +Y. Section or detail takes precedence.",
+  "Yardımcı düşey açı (°)": "Auxiliary elevation (°)",
+  "Yardımcı yatay açı (°)": "Auxiliary azimuth (°)",
+  "Yardımcı görünüş": "Auxiliary view",
   "Detay görünüşünü seç, merkezi görünüşün sol üstünden yüzdeyle ve yarıçapı kısa kenarın yüzdesiyle belirle; 2–5 kat büyütülmüş dairesel kenar çizimi izometrik alanında gösterilir.": "Select the detail view, set its center in percent from the top-left of the view and its radius as a percentage of the shorter side; the circular edge drawing is magnified 2–5 times in the isometric area.",
   "Bu bölgede kenar yok": "No edges in this region",
   "Detay çizilemedi": "Detail could not be drawn",
