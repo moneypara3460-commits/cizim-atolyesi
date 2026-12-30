@@ -16,8 +16,28 @@ for(const [axis,w,h,pos] of [['x',60,40,-20],['y',80,60,20],['z',80,40,-15]]){
 const old=cutPlan(bb,L,{},null);assert.equal(old.axis,'x');near(old.pos,0);
 const live=cutPlan(bb,L,{}, {on:true,axis:'z',pos:12,flip:true});assert.equal(live.axis,'z');near(live.pos,12);assert.equal(live.flip,true);
 near(cutPlan(bb,L,{}, {on:true,axis:'y',pos:999,flip:false}).pos,50);
-assert.deepEqual(cutSan({cutAxis:'invalid',cutPct:'oops',cutDir:'no'}),{cutAxis:'auto',cutPct:50,cutDir:'plus'});
+assert.deepEqual(cutSan({cutAxis:'invalid',cutPct:'oops',cutDir:'no'}),{cutAxis:'auto',cutPct:50,cutDir:'plus',cutAngle:45});
 assert.equal(cutSan({cutPct:500}).cutPct,99);
 assert.equal(cutPlan({min:[0,0,0],max:[0,1,1]},L,{}),null);
 assert.equal(cutPlan(bb,{...L,iso:{...L.iso,w:10}},{}),null);
 console.log('ok   Kesit X/Y/Z, konum, yön, ölçü, işaret ve eski kayıt');
+
+for(const angle of [0,15,45,90,135,180])for(const pct of [1,25,50,75,99]){
+  const cfg={cutAxis:'oblique',cutAngle:angle,cutPct:pct,cutDir:'plus'};
+  const p=cutPlan(bb,L,cfg),q=cutPlan(bb,L,{...cfg,cutDir:'minus'});
+  assert.ok(p&&q,'eğik kesit '+angle+' '+pct);
+  near(Math.hypot(...p.dir),1);
+  near(p.dir[0],Math.cos(angle*Math.PI/180));near(p.dir[2],Math.sin(angle*Math.PI/180));
+  near(p.w,Math.abs(p.dir[2])*80+Math.abs(p.dir[0])*60);near(p.h,40);
+  near(p.plane.constant,p.pos);near(q.plane.constant,-p.pos);
+  for(let i=0;i<3;i++)near(q.plane.normal[i],-p.plane.normal[i]);
+  for(const pt of [p.marker.a,p.marker.b]){
+    const x=bb.min[0]+(pt[0]-L.top.x)/L.scale,z=bb.min[2]+(pt[1]-L.top.y)/L.scale;
+    near(p.dir[0]*x+p.dir[2]*z,p.pos);
+  }
+  near(p.marker.arrow[0]*p.marker.tangent[0]+p.marker.arrow[1]*p.marker.tangent[1],0);
+}
+assert.equal(cutSan({cutAngle:-10}).cutAngle,0);
+assert.equal(cutSan({cutAngle:200}).cutAngle,180);
+assert.equal(cutSan({cutAngle:'bad'}).cutAngle,45);
+console.log('ok   Eğik düşey kesit: açı, düzlem, ters yön, konum, izdüşüm ve kesit izi');
