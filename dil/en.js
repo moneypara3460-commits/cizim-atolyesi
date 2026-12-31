@@ -2,6 +2,13 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Kesitsiz paftada Vektör PDF düğmesiyle görünüşleri, ölçüleri ve notları gerçek vektör çizgi ve metin olarak indir; kesitlerde PDF (raster) seçeneğini kullan.": "On a sheet without a section, use Vector PDF to download views, dimensions and notes as vector paths and text; for sections, use PDF (raster).",
+  "Vektörel PDF üretilemedi; raster PDF seçeneği kullanılabilir": "Vector PDF could not be generated; the raster PDF option is available",
+  "Vektörel PDF indirildi": "Vector PDF downloaded",
+  "PDF (raster)": "PDF (raster)",
+  "⬇ PDF (raster)": "⬇ PDF (raster)",
+  "Vektör PDF": "Vector PDF",
+  "⬇ Vektör PDF": "⬇ Vector PDF",
   "Yardımcı görünüşü aç, +Z yönünden +X yönüne yatay açı ve +Y yönüne yükselme açısını gir; model kenarları dik izdüşümle izometrik alanında çizilir.": "Enable the auxiliary view, enter azimuth from +Z towards +X and elevation towards +Y; model edges are orthographically projected in the isometric area.",
   "Yardımcı görünüş çizilemedi": "Auxiliary view could not be drawn",
   "Yardımcı görünüş çizilemedi: model çok ayrıntılı": "Auxiliary view could not be drawn: model is too complex",
