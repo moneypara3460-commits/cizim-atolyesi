@@ -53,3 +53,15 @@ assert.equal(edgeRefForPart(tube,ring(21,30)),null);
 assert.equal(edgeRefForPart(tube,{...ring(20,30),pts:ring(20,30).pts.slice(0,17)}),null);
 assert.equal(edgeRefEligible({...tube,di:50}),false);
 console.log('ok   B-Rep kenar kimliği: uçlar, çevre, dönüş, parametrik güncelleme, geçersiz topoloji ve kayıt');
+
+// dairesel kenar ölçüsü yarıçap olarak da gösterilebilir; kutu kenarında yok sayılır
+{
+  const boru={id:1,type:'tube',d:40,di:20,h:30,x:5,y:0,z:0};
+  const ref={id:1,type:'tube',kind:'edge',edge:0,rad:true};
+  assert.deepEqual(refSan([ref]),[ref]);
+  const cap=refGeometry(boru,{...ref,rad:false}),yaricap=refGeometry(boru,ref);
+  assert.equal(yaricap.mark,'R');assert.equal(yaricap.value,cap.value/2);
+  assert.deepEqual(yaricap.a,[5,0,0]);assert.deepEqual(yaricap.b,cap.b);
+  assert.equal('rad' in refSan([{id:2,type:'box',kind:'edge',edge:0,rad:true}])[0],false);
+  console.log('ok    kenar ölçüsü: çap / yarıçap seçimi');
+}

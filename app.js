@@ -70,7 +70,7 @@ import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf, antetSan, antetCells, PAFTA_LIMIT, paftaSan, paftaGuncelle, paftaIslem } from './resim-kagit.js?v=20261231g';
-import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject, edgeRefEligible, edgeRefForPart, refEntryLabel } from './resim-ref.js?v=20261231h';
+import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject, edgeRefEligible, edgeRefForPart, refEntryLabel, edgeRadiusOption } from './resim-ref.js?v=20270101a';
 import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
 import { auxSan, auxPlan, auxProject } from './resim-yardimci.js?v=20261231a';
@@ -2228,7 +2228,7 @@ function renderPanel() {
       '<div class="lbl h">Referans ölçüleri</div>' +
       '<div class="lbl" style="flex:1 0 100%">Temel parça için nominal referans seç. Kenar sekmesinden tek düz kutu, silindir veya boruda gerçek kenar ölçüsünü ekleyebilirsin. Parantez içindeki ölçüler referanstır.</div>' +
       (hasSel() ? refKeys(p).map(k => btn(refLabel(k), 'dc-ref-add-' + k, drawCfg.refs.some(r => r.id === p.id && r.type === p.type && r.kind === k))).join('') : '') +
-      drawCfg.refs.map((r,i) => '<div style="flex:1 0 100%;display:flex;align-items:center;gap:6px"><span style="flex:1">#' + r.id + ' · ' + refEntryLabel(r) + '</span>' + btn('Sil', 'dc-ref-del-' + i) + '</div>').join('') +
+      drawCfg.refs.map((r,i) => '<div style="flex:1 0 100%;display:flex;align-items:center;gap:6px"><span style="flex:1">#' + r.id + ' · ' + refEntryLabel(r) + '</span>' + (edgeRadiusOption(r) ? btn(r.rad ? 'R → Ø' : 'Ø → R', 'dc-ref-rad-' + i) : '') + btn('Sil', 'dc-ref-del-' + i) + '</div>').join('') +
       '<div class="lbl" style="flex:1 0 100%">Deliğe geçme toleransı (ör. H7) vermek için deliği seç → Ölçü sekmesi. Delik sihirbazıyla açılan deliklerde diş, kademe ve havşa resme yazılır.</div>' +
       (weldPlan && (weldPlan.welds || []).some((w) => w.status === 'approved') ? btn('Kaynak sembolleri: ' + (weldPlan.symbols !== false ? 'açık' : 'kapalı'), 'wd-sym', weldPlan.symbols !== false) + '<div class="lbl" style="flex:1 0 100%">Onaylı kaynaklar (Kaynak sekmesi) resimde ISO 2553 sembolüyle gösterilir: a = boğaz kalınlığı (girilmediyse a?), uzunluk, ○ çepeçevre, kuyrukta yöntem no ve kaynak harfi.</div>' : '');
     hint = 'Resim PNG ya da PDF olarak indirilir. Birim: ' + settings.unit + ' (Görünüm sekmesinden değiştirilir).';
@@ -7280,6 +7280,11 @@ document.addEventListener('click', (e) => {
     drawCfg=drawSan(drawBook.pages[drawBook.active]);renderPanel();scheduleSave();return;
   }
   if (act === 'dc-bom' || act === 'dc-delik') { commit(); const k = act.slice(3); drawCfg[k] = !drawCfg[k]; renderPanel(); scheduleSave(); return; }
+  if (act.startsWith('dc-ref-rad-')) {
+    const i = +act.slice('dc-ref-rad-'.length), r = drawCfg.refs[i];
+    if (!edgeRadiusOption(r)) return;
+    commit(); drawCfg.refs = refSan(drawCfg.refs.map((x, n) => n === i ? { ...x, rad: !x.rad } : x)); renderPanel(); scheduleSave(); return;
+  }
   if (act.startsWith('dc-ref-add-')) {
     const p = cur(), kind = act.slice('dc-ref-add-'.length);
     if (!hasSel() || !refKeys(p).includes(kind)) return;

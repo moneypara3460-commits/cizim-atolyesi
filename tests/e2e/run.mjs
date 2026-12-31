@@ -355,6 +355,14 @@ await T('Teknik resim: OCCT kenarına dokun, paftaya ekle, boyutu güncelle ve t
   expect(await page.evaluate(()=>window.__app.drawCfg.refs.length)===0,'kenar referansı silindi');
 });
 
+await T('Teknik resim: dairesel kenar ölçüsü çaptan yarıçapa çevrilir','C-KenarYaricap',async({page})=>{
+  await page.evaluate(()=>{const A=window.__app,p=A.parts[0];Object.assign(p,{type:'cylinder',d:40,h:30,r:0,c:0});A.refreshAll(true);A.drawCfg.refs=[{id:p.id,type:'cylinder',kind:'edge',edge:0}];});
+  await tab(page,'sheet');await act(page,'dc-ref-rad-0');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const info=await page.evaluate(()=>window.__app.sheetInfo.refs);
+  expect(info.length===1&&info[0].drawn&&info[0].rad&&Math.abs(info[0].value-20)<1e-6&&info[0].label.startsWith('(R'),'yarıçap ölçüsü '+JSON.stringify(info));
+});
+
 /* ---------- C-Kanal: kanal / slot açma ---------- */
 await T('Kanal / slot: üst yüze kör kanal (yuvarlak uç), uzun delik (M8, ISO 273), mile kama kanalı (DIN 6885-1, dokunulan yerde)', 'C-Kanal', async ({ page }) => {
   await tab(page, 'face');

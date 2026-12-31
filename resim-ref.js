@@ -6,6 +6,8 @@ const TYPES=Object.freeze({box:['w','l','h'],cylinder:['d','r','h'],tube:['d','r
 const EDGE_COUNTS=Object.freeze({box:12,cylinder:2,tube:4});
 const edgeIndex=(type,e)=>Object.hasOwn(EDGE_COUNTS,type)&&Number.isInteger(e)&&e>=0&&e<EDGE_COUNTS[type];
 export const refEntryLabel=r=>r.kind==='edge'?'B-Rep #'+(r.edge+1):refLabel(r.kind);
+// Dairesel kenar (silindir / boru) ölçüsü çap (Ø) ya da yarıçap (R) olarak gösterilebilir.
+export const edgeRadiusOption=r=>r?.kind==='edge'&&(r.type==='cylinder'||r.type==='tube');
 export const REF_LIMIT=24;
 export const refLabel=k=>Object.hasOwn(LABELS,k)?LABELS[k]:'';
 export function refKeys(p){
@@ -20,7 +22,7 @@ export function refSan(input){
     if(edge?!edgeIndex(x.type,x.edge):!TYPES[x.type].includes(x.kind))continue;
     const key=x.id+':'+x.type+':'+x.kind+(edge?':'+x.edge:'');
     if(seen.has(key))continue;
-    seen.add(key);out.push({id:x.id,type:x.type,kind:x.kind,...(edge?{edge:x.edge}:{})});
+    seen.add(key);out.push({id:x.id,type:x.type,kind:x.kind,...(edge?{edge:x.edge}:{}),...(x.rad===true&&edgeRadiusOption(x)?{rad:true}:{})});
     if(out.length===REF_LIMIT)break;
   }
   return out;
@@ -98,7 +100,9 @@ export function refGeometry(p,ref){
   if(!p||!ref||p.id!==ref.id||p.type!==ref.type)return null;
   if(ref.kind==='edge'){
     const c=edgeIndex(ref.type,ref.edge)&&edgeCandidates(p).find(q=>q.edge===ref.edge);
-    return c&&c.view?{a:c.a,b:c.b,view:c.view,value:c.value,mark:c.mark,exact:true}:null;
+    if(!c||!c.view)return null;
+    if(ref.rad===true&&edgeRadiusOption(ref))return {a:c.center,b:c.b,view:c.view,value:c.value/2,mark:'R',exact:true};
+    return {a:c.a,b:c.b,view:c.view,value:c.value,mark:c.mark,exact:true};
   }
   if(!refKeys(p).includes(ref.kind))return null;
   const w=dim(p.w),l=dim(p.l),h=dim(p.h),d=dim(p.d);
