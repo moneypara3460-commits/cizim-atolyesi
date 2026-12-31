@@ -2,7 +2,10 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
-  "Kesitsiz paftada Vektör PDF düğmesiyle görünüşleri, ölçüleri ve notları gerçek vektör çizgi ve metin olarak indir; kesitlerde PDF (raster) seçeneğini kullan.": "On a sheet without a section, use Vector PDF to download views, dimensions and notes as vector paths and text; for sections, use PDF (raster).",
+  "Kesitsiz paftada Vektör PDF düğmesiyle görünüşleri, ölçüleri ve notları gerçek vektör çizgi ve metin olarak indir.": "On a sheet without a section, use Vector PDF to download views, dimensions and notes as vector paths and text.",
+  "X/Y/Z veya eğik düzlemde Vektör kesit yüzeyi PDF düğmesi gerçek kesilen malzeme konturlarını ve 45 derece taramayı indirir; kesit arkasındaki görünüşü veya kademeli kesiti istiyorsan PDF (raster) seçeneğini kullan.": "For X/Y/Z or oblique planes, Vector section surface PDF exports actual cut material contours and 45-degree hatch lines; use PDF (raster) for geometry behind the cut or stepped sections.",
+  "⬇ Vektör kesit yüzeyi PDF": "⬇ Vector section surface PDF",
+  "Vektör kesit yüzeyi PDF": "Vector section surface PDF",
   "Vektörel PDF üretilemedi; raster PDF seçeneği kullanılabilir": "Vector PDF could not be generated; the raster PDF option is available",
   "Vektörel PDF indirildi": "Vector PDF downloaded",
   "PDF (raster)": "PDF (raster)",
