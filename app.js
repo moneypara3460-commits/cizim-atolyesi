@@ -6352,7 +6352,7 @@ function sheetCanvas(cut, vectorOnly = false) {
   const bb = lastClean.boundingBox;
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
   const L = resimYerlesim(size.x, size.y, size.z, drawCfg.kagit, drawCfg.yon);
-  const K = resimPikselOlcegi(L.sheet.w,L.sheet.h); // kâğıt mm başına piksel; büyük pafta sınırı
+  const K = vectorOnly ? 6 : resimPikselOlcegi(L.sheet.w,L.sheet.h); // vektörde fiziksel çizgi kalınlığı sabit; rasterde tuval sınırı
   // parça listesi ve delik tablosu izometrik alanın altına yerleşir; izometrik görünüş küçülür (en az 35 mm kalır)
   const numT = (v) => fmtNum(toUnit(v, settings.unit), 2).replace('.', ',');
   const matName = (q) => (partMat(q) || {}).name || '';
