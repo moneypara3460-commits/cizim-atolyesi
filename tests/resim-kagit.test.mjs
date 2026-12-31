@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { kagitBoyutu,resimYerlesim,resimPikselOlcegi,resimPdf,antetSan,antetCells } from '../resim-kagit.js';
+import { kagitBoyutu,resimYerlesim,resimPikselOlcegi,resimPdf,antetSan,antetCells,PAFTA_LIMIT,paftaSan,paftaGuncelle,paftaIslem } from '../resim-kagit.js';
 import { sheetLayout } from '../logic.js';
 const expected={A0:[841,1189],A1:[594,841],A2:[420,594],A3:[297,420],A4:[210,297]};
 for(const [f,[a,b]] of Object.entries(expected)) for(const yon of ['yatay','dikey']){
@@ -39,3 +39,21 @@ for(const f of Object.keys(expected))for(const yon of ['yatay','dikey']){
   assert.ok(l.top.y+l.top.h<=l.titleBlock.y+1e-7);
 }
 console.log('ok Kimlik anteti: eski kayıt, temizleme, 10 sayfada ayrık hücre ve yerleşim');
+
+const sanitizePage=p=>({kagit:p?.kagit==='A3'?'A3':'A4',sheetMode:p?.sheetMode==='cut'?'cut':'normal',refs:Array.isArray(p?.refs)?p.refs.map(x=>({...x})):[]});
+const legacy={kagit:'A3',refs:[{id:1}]};
+let book=paftaSan(null,legacy,sanitizePage);
+assert.deepEqual(book,{active:0,pages:[{kagit:'A3',sheetMode:'normal',refs:[{id:1}]}]});
+book=paftaIslem(book,book.pages[0],'add',sanitizePage);
+assert.equal(book.active,1);assert.notEqual(book.pages[0].refs,book.pages[1].refs);
+book=paftaGuncelle(book,{kagit:'A4',sheetMode:'cut',refs:[]},sanitizePage);
+assert.equal(book.pages[0].kagit,'A3');assert.equal(book.pages[1].sheetMode,'cut');
+book=paftaIslem(book,book.pages[1],0,sanitizePage);assert.equal(book.active,0);assert.equal(book.pages[1].kagit,'A4');
+book=paftaSan(JSON.parse(JSON.stringify(book)),null,sanitizePage);assert.equal(book.pages.length,2);
+book=paftaIslem(book,book.pages[0],'delete',sanitizePage);assert.equal(book.pages[0].sheetMode,'cut');
+book=paftaIslem(book,book.pages[0],'delete',sanitizePage);assert.equal(book.pages.length,1);
+book=paftaSan({active:999,pages:Array(99).fill(null)},null,sanitizePage);
+assert.equal(book.pages.length,PAFTA_LIMIT);assert.equal(book.active,PAFTA_LIMIT-1);
+assert.equal(paftaIslem(book,book.pages[book.active],'add',sanitizePage).pages.length,PAFTA_LIMIT);
+assert.equal(paftaSan({active:-1,pages:[null]},null,sanitizePage).active,0);
+console.log('ok Pafta kitabı: eski kayıt, bağımsız ayarlar, sınır, silme ve kayıt göçü');

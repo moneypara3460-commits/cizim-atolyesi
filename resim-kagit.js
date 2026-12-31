@@ -55,3 +55,26 @@ export function resimPdf(jpeg,wPx,hPx,wMm,hMm) {
   push(x+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
   const out=new Uint8Array(len);let off=0;for(const c of chunks){out.set(c,off);off+=c.length;}return out;
 }
+
+ // Proje başına en çok sekiz pafta; eski draw kaydı tek paftaya göç eder.
+export const PAFTA_LIMIT=8;
+export function paftaSan(book,legacy,san){
+  const raw=Array.isArray(book?.pages)?book.pages.slice(0,PAFTA_LIMIT):[];
+  const pages=(raw.length?raw:[legacy]).map(p=>san(p));
+  const active=Number.isInteger(book?.active)?Math.max(0,Math.min(pages.length-1,book.active)):0;
+  return {active,pages};
+}
+export function paftaGuncelle(book,current,san){
+  const b=paftaSan(book,current,san);
+  b.pages[b.active]=san(current);
+  return b;
+}
+export function paftaIslem(book,current,action,san){
+  const b=paftaGuncelle(book,current,san);
+  if(action==='add'&&b.pages.length<PAFTA_LIMIT){
+    b.pages.push(san(current));b.active=b.pages.length-1;
+  }else if(action==='delete'&&b.pages.length>1){
+    b.pages.splice(b.active,1);b.active=Math.min(b.active,b.pages.length-1);
+  }else if(Number.isInteger(action)&&action>=0&&action<b.pages.length){b.active=action;}
+  return b;
+}

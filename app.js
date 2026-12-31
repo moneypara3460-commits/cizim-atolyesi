@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231e';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231g';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -69,7 +69,7 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf, antetSan, antetCells } from './resim-kagit.js?v=20261231e';
+import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf, antetSan, antetCells, PAFTA_LIMIT, paftaSan, paftaGuncelle, paftaIslem } from './resim-kagit.js?v=20261231g';
 import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
 import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
@@ -153,8 +153,8 @@ let simData = null;   // Geleceğimi Göster: onay, test kurulumu, saklanan alte
 let femData = null;   // 📐 Analiz: kurulum (malzeme, ağ, sınır koşulları) ve sonuç özetleri
 let asmAnswers = {};   // Montaj planı: kullanıcının bildirdiği bağlantı türleri { 'a-b': 'kaynak' | 'cıvata' | ... }
 // teknik resim ayarları (projeyle saklanır): genel tolerans ISO 2768-1 sınıfı, genel yüzey pürüzlülüğü Ra (µm), parça listesi, delik tablosu
-const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], ...antetSan(null), ...cutSan(null), ...detailSan(null), ...auxSan(null) };
-let drawCfg = { ...DRAW_DEF };
+const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], sheetMode:'normal', ...antetSan(null), ...cutSan(null), ...detailSan(null), ...auxSan(null) };
+let drawCfg = { ...DRAW_DEF }, drawBook = {active:0,pages:[]};
 // parametrik model: global değişkenler [{ ad, ifade }] (projeyle saklanır), parça alanları p.eq = { alan: ifade } ile bağlanır.
 // geri sarma: modeli yalnız ilk rollTo adımla göster (yalnız görünüm; null = hepsi)
 let paramVars = [], paramState = { deger: {}, hata: {}, satir: [] }, paramErr = {}, rollTo = null;
@@ -169,16 +169,18 @@ const drawSan = (o) => {
     if (Object.hasOwn(KAGITLAR, o.kagit)) d.kagit = o.kagit;
     if (o.yon === 'dikey') d.yon = 'dikey';
     d.refs = refSan(o.refs);
+    d.sheetMode=o.sheetMode==='cut'?'cut':'normal';
     Object.assign(d, antetSan(o), cutSan(o), detailSan(o), auxSan(o));
   }
   return d;
 };
-const snapshot = () => JSON.stringify({ parts, sel, nextId, welds: weldPlan, asm: asmAnswers, sim: simData, mech: mechData, fem: femData, cam5: typeof cam5UI !== 'undefined' ? cam5UI.getCfg() : undefined, draw: drawCfg, vars: paramVars, cfg: paramCfg });
+const savedBook=()=>paftaGuncelle(drawBook,drawCfg,drawSan);
+const snapshot = () => JSON.stringify({ parts, sel, nextId, welds: weldPlan, asm: asmAnswers, sim: simData, mech: mechData, fem: femData, cam5: typeof cam5UI !== 'undefined' ? cam5UI.getCfg() : undefined, draw: drawCfg, drawBook:savedBook(), vars: paramVars, cfg: paramCfg });
 // "Tek parça" ağları (üçgen verisi) geri al geçmişine girmesin diye parçada yalnızca anahtar (mk) durur, veri burada tutulur.
 // Kaydederken (otomatik kayıt, proje) veri de dosyaya yazılır.
 const meshStore = new Map();
 function snapshotSave() {
-  const o = { parts, sel, nextId, welds: weldPlan, asm: asmAnswers, sim: simData, mech: mechData, fem: femData, cam5: typeof cam5UI !== 'undefined' ? cam5UI.getCfg() : undefined, meka: mekaReady ? mekaUI.getProject() : mekaPending, draw: drawCfg, vars: paramVars, cfg: paramCfg };   // cam5: 4/5 eksen CNC ayarları; meka: Mekatronik ürün ağacı ve hesaplar
+  const o = { parts, sel, nextId, welds: weldPlan, asm: asmAnswers, sim: simData, mech: mechData, fem: femData, cam5: typeof cam5UI !== 'undefined' ? cam5UI.getCfg() : undefined, meka: mekaReady ? mekaUI.getProject() : mekaPending, draw: drawCfg, drawBook:savedBook(), vars: paramVars, cfg: paramCfg };   // cam5: 4/5 eksen CNC ayarları; meka: Mekatronik ürün ağacı ve hesaplar
   const ks = [...new Set(parts.flatMap((q) => [q.mk, q.bk]).filter((k) => k && meshStore.has(k)))];   // bk: OCCT B-Rep metni
   if (ks.length) { o.meshes = {}; ks.forEach((k) => { o.meshes[k] = meshStore.get(k); }); }
   return JSON.stringify(o);
@@ -190,7 +192,8 @@ function restore(s) {
   cleanLinks(parts);
   if (typeof cam5UI !== 'undefined') cam5UI.setCfg(o.cam5);
   femData = o.fem && typeof o.fem === 'object' ? o.fem : null;   // eski projelerde yok: varsayılan (3 eksen)
-  drawCfg = drawSan(o.draw);   // eski projelerde yok: varsayılan (ISO 2768-m, Ra 3,2)
+  drawBook=paftaSan(o.drawBook,o.draw,drawSan); // eski projelerde tek pafta
+  drawCfg=drawSan(drawBook.pages[drawBook.active]);
   paramVars = PRM.degiskenSan(o.vars); paramCfg = PRM.varyantSan(o.cfg); rollTo = null; paramState = PRM.degiskenleriCoz(etkinVars());   // eski projelerde yok: boş
   // Mekatronik: yalnız proje kaydında var (geri al anlık görüntüsünde yok → dokunulmaz); 'meka' anahtarı olmayan eski proje boş ağaçla açılır
   if ('meka' in o) { if (mekaReady) mekaUI.setProject(o.meka || null); else mekaPending = o.meka || null; }
@@ -2188,7 +2191,13 @@ function renderPanel() {
   } else if (tab === 'sheet') {
     const dsel = (key, label, opts, cur) => `<label class="f w2"><span>${label}</span><select data-dc="${key}">` +
       opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('') + '</select></label>';
-    body = btn('📐 Teknik resim oluştur', 'sheet-make') +
+    const book=savedBook();
+    body = '<div class="lbl h">Paftalar</div>' +
+      book.pages.map((_,i)=>btn(String(i+1),'sheet-page-'+i,i===book.active)).join('') +
+      (book.pages.length<PAFTA_LIMIT?btn('Pafta ekle','sheet-add'):'') +
+      (book.pages.length>1?btn('Seçili paftayı sil','sheet-delete'):'') +
+      dsel('sheetMode','Pafta görünüşü',[['normal','Genel görünüş'],['cut','Kesit görünüşü']],drawCfg.sheetMode) +
+      btn('📐 Teknik resim oluştur', 'sheet-make') +
       '<div class="lbl" style="flex:1 0 100%">Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
       dsel('kagit', 'Kâğıt boyutu', Object.keys(KAGITLAR).reverse().map(k => [k,k]), drawCfg.kagit) +
       dsel('yon', 'Kâğıt yönü', [['yatay','Yatay'],['dikey','Dikey']], drawCfg.yon) +
@@ -7006,7 +7015,9 @@ function showSheet(cv, cutMode) {
   o.style.cssText = 'position:fixed;inset:0;z-index:40;background:#0f172a;display:flex;flex-direction:column;font-family:system-ui,sans-serif';
   o.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px"><button data-sh="close" style="flex:1;background:#7f1d1d">✕ Kapat</button>' +
     '<button data-sh="png" style="flex:1">⬇ PNG</button><button data-sh="pdf" style="flex:1">⬇ PDF (raster)</button>' +
-    (cutMode?(sheetInfo.cut?'<button data-sh="vector-section-full" style="flex:1 0 130px">⬇ Vektör kesit görünüşü PDF</button>'+(sheetInfo.cut.axis!=='step'?'<button data-sh="vector-section" style="flex:1 0 130px">⬇ Vektör kesit yüzeyi PDF</button>':''):''):'<button data-sh="vector" style="flex:1 0 90px">⬇ Vektör PDF</button>') + '<button data-sh="vector-pair" style="flex:1 0 130px">⬇ Vektör PDF (2 pafta)</button><button data-sh="zoom" style="flex:1">🔍 Büyüt</button>' +
+    (cutMode?(sheetInfo.cut?'<button data-sh="vector-section-full" style="flex:1 0 130px">⬇ Vektör kesit görünüşü PDF</button>'+(sheetInfo.cut.axis!=='step'?'<button data-sh="vector-section" style="flex:1 0 130px">⬇ Vektör kesit yüzeyi PDF</button>':''):''):'<button data-sh="vector" style="flex:1 0 90px">⬇ Vektör PDF</button>') + '<button data-sh="vector-pair" style="flex:1 0 130px">⬇ Vektör PDF (2 pafta)</button>' +
+    (savedBook().pages.length>1?'<button data-sh="vector-all" style="flex:1 0 130px">⬇ Tüm paftalar PDF</button>':'') +
+    '<button data-sh="zoom" style="flex:1">🔍 Büyüt</button>' +
     '<button data-sh="mode" style="flex:1">' + (cutMode ? '🧊 İzometrik' : '✂ Kesit') + '</button></div>' +
     '<div id="sheetsc" style="flex:1;overflow:auto;background:#1e293b;touch-action:pan-x pan-y pinch-zoom"></div>';
   o.querySelectorAll('button').forEach((b) => { b.style.cssText += ';font:inherit;font-weight:600;color:#fff;border:0;border-radius:8px;padding:10px 4px;background:' + (b.style.background || '#1e293b') + ';background-color:' + (b.dataset.sh === 'close' ? '#7f1d1d' : '#0369a1'); });
@@ -7031,6 +7042,22 @@ function showSheet(cv, cutMode) {
     else if (a === 'mode') { o.remove(); makeSheet(!cutMode); }
     else if (a === 'zoom') { big = !big; cv.style.width = big ? '250%' : '100%'; b.textContent = big ? '🔍 Küçült' : '🔍 Büyüt'; }
     else if (a === 'png') cv.toBlob((bl) => { if (bl) { save(bl, 'png'); toast('PNG indirildi'); } }, 'image/png');
+    else if (a === 'vector-all') {
+      const previous=sheetInfo,original=drawCfg,book=savedBook(),pages=[];
+      try {
+        for(const cfg of book.pages){
+          drawCfg=drawSan(cfg);
+          const cut=drawCfg.sheetMode==='cut',record=sheetCanvas(cut,true,cut,true);
+          if(!record)throw new Error('Önce bir model olmalı');
+          pages.push(record);
+        }
+        save(new Blob([vectorDocument(pages)],{type:'application/pdf'}),'tum-pafta.vector.pdf');
+        toast('Tüm paftalar PDF olarak indirildi');
+      }catch(err){
+        console.warn('Drawing book PDF:',err);
+        toast('Paftalardan biri üretilemedi; tek pafta seçeneklerini kullan');
+      }finally{drawCfg=original;sheetInfo=previous;}
+    }
     else if (a === 'vector-pair') {
       const previous=sheetInfo;
       try {
@@ -7233,7 +7260,15 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'bake') { bakeAll(); return; }
-  if (act === 'sheet-make') { makeSheet(false); return; }
+  if (act === 'sheet-make') { makeSheet(drawCfg.sheetMode==='cut'); return; }
+  if (act==='sheet-add'||act==='sheet-delete'||act.startsWith('sheet-page-')){
+    const action=act==='sheet-add'?'add':act==='sheet-delete'?'delete':Number(act.slice(11));
+    const current=savedBook();
+    if((action==='add'&&current.pages.length>=PAFTA_LIMIT)||(action==='delete'&&current.pages.length<=1)||
+      (typeof action==='number'&&(!Number.isInteger(action)||action<0||action>=current.pages.length||action===current.active)))return;
+    commit();drawBook=paftaIslem(current,drawCfg,action,drawSan);
+    drawCfg=drawSan(drawBook.pages[drawBook.active]);renderPanel();scheduleSave();return;
+  }
   if (act === 'dc-bom' || act === 'dc-delik') { commit(); const k = act.slice(3); drawCfg[k] = !drawCfg[k]; renderPanel(); scheduleSave(); return; }
   if (act.startsWith('dc-ref-add-')) {
     const p = cur(), kind = act.slice('dc-ref-add-'.length);
@@ -8494,7 +8529,7 @@ try {
 } catch (e) { /* bozuk kayıt: varsayılanla devam */ }
 
 // test / hata ayıklama için küçük kanca (arayüzü etkilemez)
-window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => tarifEkle(t), get disKabuk() { return threadShells ? threadShells.children.length : 0; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { kurulumTamam(); return lastClean; }, get surukOnz() { return !!surukOnz; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
+window.__app = { get rebuildCount() { return rebuildCount; }, tarifEkle: (t) => tarifEkle(t), get disKabuk() { return threadShells ? threadShells.children.length : 0; }, get muhOnizleme() { return !!muhOnizleme; }, get histLen() { return hist.undoStack.length; }, elemanEkle, controls, get sunum() { return { on: settings.gorunum === 'sunum', shadow: renderer.shadowMap.enabled, env: !!scene.environment, bgTex: !!(scene.background && scene.background.isTexture), edge: edgeMat.uniforms.uColor.value.getHexString(), grid: gridMesh.visible, izgara: settings.izgara === true, yans: zeminGrp.visible && yansimaGrp.visible, golge: golgeZemini.visible, arka: settings.arka === 'koyu' ? 'koyu' : 'acik', zemin: golgeZemin.visible, cast: !!(modelMesh && modelMesh.castShadow), mats: modelMesh ? (Array.isArray(modelMesh.material) ? modelMesh.material : [modelMesh.material]).map((m) => m.type + ':' + m.color.getHexString() + ':' + m.metalness) : [] }; }, get param() { return { vars: paramVars, cfg: paramCfg, deger: paramState.deger, satir: paramState.satir, err: paramErr, rollTo }; }, get sheetInfo() { return sheetInfo; }, get drawCfg() { return drawCfg; }, get drawBook(){return savedBook();}, get lathe() { return latheUI; }, get edgeSel() { return { n: edgeSels.length, g: edgeG ? edgeG.edges.length : 0, busy: edgeBusy, sel: edgeSels.map((e) => ({ type: e.type, mid: e.mid.map((v) => Math.round(v * 100) / 100) })) }; }, edgeMat, selfTestEdges, get edgesBroken() { return edgesBroken; }, applyCommands, parseVoice, get parts() { return parts; }, get lastClean() { kurulumTamam(); return lastClean; }, get surukOnz() { return !!surukOnz; }, get modelMesh() { return modelMesh; }, get weightMarkerCount() { return wgtGroup.children.length; }, get kalip() { return kalipUI; }, get kalipGroup() { return kalipGroup; }, get asmGroup() { return asmGroup; }, kalipParcalar: () => kalipParcalar().map((x) => ({ op: x.op, tris: Array.from(x.tris) })), get tab() { return tab; }, get hasSel() { return hasSel(); }, get sel() { return sel; }, settings, section, measure, rebuild, refreshAll, THREE, camera, frameCalc };
 window.__app.hqResimCanvas = hqResimCanvas;   // e2e: resmin boyutu ve dolu olduğu sınanır
 window.__app.kapakDurum = () => ({ kurulu: !!kapak, acik: kapakAcik() });
 window.__app.ustaModel = () => ustaModel();

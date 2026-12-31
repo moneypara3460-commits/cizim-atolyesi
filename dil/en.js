@@ -2,6 +2,15 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Paftalar": "Drawing sheets",
+  "Pafta ekle": "Add sheet",
+  "Seçili paftayı sil": "Delete selected sheet",
+  "Pafta görünüşü": "Sheet view",
+  "Genel görünüş": "General view",
+  "⬇ Tüm paftalar PDF": "⬇ All sheets PDF",
+  "Tüm paftalar PDF olarak indirildi": "All sheets downloaded as PDF",
+  "Paftalardan biri üretilemedi; tek pafta seçeneklerini kullan": "A sheet could not be generated; use the single-sheet options",
+  "Pafta ekle ile en çok sekiz pafta oluştur; numaraya dokunarak bağımsız kâğıt, antet ve görünüş ayarlarını düzenle. Tüm paftalar PDF ile sıralı vektör PDF indir.": "Add up to eight sheets; tap a number to edit independent paper, title block and view settings. Use All sheets PDF for an ordered vector PDF.",
   "Antet şablonu": "Title block template",
   "Temel antet": "Basic title block",
   "Kimlik anteti": "Identification title block",

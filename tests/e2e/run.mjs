@@ -716,6 +716,32 @@ await T('Teknik resim: antet şablonu, kimlik alanları, gerçek PDF ve kayıt',
   await page.locator('[data-sh="close"]').click();
 },{view:PHONE});
 
+/* ---------- C-Pafta: bağımsız proje paftaları ---------- */
+await T('Teknik resim: pafta ekle, farklı ayarlar, tek çok sayfalı PDF, kaydet ve sil','C-Pafta',async ({page})=>{
+  await tab(page,'sheet');
+  await page.selectOption('select[data-dc="kagit"]','A3');
+  await act(page,'sheet-add');
+  await page.selectOption('select[data-dc="kagit"]','A4');
+  await page.selectOption('select[data-dc="yon"]','dikey');
+  await page.selectOption('select[data-dc="sheetMode"]','cut');
+  await page.selectOption('select[data-dc="cutAxis"]','z');
+  await act(page,'sheet-page-0');
+  expect(await page.locator('select[data-dc="kagit"]').inputValue()==='A3','ilk pafta bağımsız');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const before=await page.evaluate(()=>JSON.stringify({book:window.__app.drawBook,section:window.__app.section,info:window.__app.sheetInfo}));
+  const pdf=(await download(page,()=>page.locator('[data-sh="vector-all"]').click())).text;
+  expect(/\/Count 2\b/.test(pdf)&&!(/\/Subtype\s*\/Image/.test(pdf)),'iki gerçek vektör sayfa');
+  const media=[...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  expect(media.length===2&&Math.abs(+media[0][1]*25.4/72-420)<1e-5&&Math.abs(+media[1][1]*25.4/72-210)<1e-5&&Math.abs(+media[1][2]*25.4/72-297)<1e-5,'bağımsız fiziksel boyutlar');
+  expect(await page.evaluate(()=>JSON.stringify({book:window.__app.drawBook,section:window.__app.section,info:window.__app.sheetInfo}))===before,'dışa aktarım etkin durumu korudu');
+  await page.locator('[data-sh="close"]').click();
+  await act(page,'sheet-page-1');
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);await tab(page,'sheet');
+  expect(await page.locator('select[data-dc="yon"]').inputValue()==='dikey'&&await page.locator('select[data-dc="sheetMode"]').inputValue()==='cut','etkin pafta kaydedildi');
+  await act(page,'sheet-delete');
+  expect(await page.evaluate(()=>window.__app.drawBook.pages.length)===1&&await page.locator('select[data-dc="kagit"]').inputValue()==='A3','silme diğer paftayı korudu');
+},{view:PHONE});
+
 /* ---------- C-Ref: modele bağlı referans ölçüleri ---------- */
 await T('Teknik resim: nominal referans ölçüsü ekle, model boyutu değişince güncelle, kaydet ve sil','C-Ref',async ({page})=>{
   await tab(page,'sheet');
