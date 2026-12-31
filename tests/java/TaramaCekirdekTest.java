@@ -203,6 +203,19 @@ public final class TaramaCekirdekTest {
             ok(TaramaProfil.beklet(3) && !TaramaProfil.beklet(2) && u.adim(640,480)==2, "termal durdurma ve piksel üst bütçesi", "");
         }
 
+        // RGB quality gate: extreme exposure, uniform image, textured padded buffer.
+        {
+            byte[] y = new byte[16*12];
+            java.nio.ByteBuffer buf = java.nio.ByteBuffer.wrap(y);
+            ok(!TaramaProfil.fotoKullanilabilir(buf,12,12,16,1), "RGB: karanlık kare reddedilir", "");
+            java.util.Arrays.fill(y,(byte)255);
+            ok(!TaramaProfil.fotoKullanilabilir(buf,12,12,16,1), "RGB: aşırı pozlama reddedilir", "");
+            java.util.Arrays.fill(y,(byte)120);
+            ok(!TaramaProfil.fotoKullanilabilir(buf,12,12,16,1), "RGB: tekdüze kare reddedilir", "");
+            for(int v=0;v<12;v++) for(int u=0;u<12;u++) y[v*16+u]=(byte)((u+v)%2==0?70:180);
+            ok(TaramaProfil.fotoKullanilabilir(buf,12,12,16,1), "RGB: desenli kare kabul edilir", "");
+            ok(!TaramaProfil.fotoKullanilabilir(java.nio.ByteBuffer.allocate(10),12,12,16,1), "RGB: eksik tampon reddedilir", "");
+        }
         FotoSiluetTest.run();
         MobileSAMMaskeTest.run();
         // 5. geçersiz girdiler
