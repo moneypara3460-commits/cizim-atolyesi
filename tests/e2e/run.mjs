@@ -835,6 +835,47 @@ await T('Teknik resim: yardımcı dik izdüşüm, açılar, geometrik kenarlar v
   expect(await page.evaluate(()=>window.__app.drawCfg.auxOn===true&&window.__app.drawCfg.auxAz===45&&window.__app.drawCfg.auxEl===30),'proje kaydı');
 },{view:PHONE});
 
+/* ---------- C-Vektor: görüntüsüz, gerçek pafta PDF ---------- */
+await T('Teknik resim: gerçek vektör PDF, ölçü, geometrik kenarlar, detay/yardımcı ve raster kesit sınırı','C-Vektor',async ({page})=>{
+  await tab(page,'sheet');await page.selectOption('select[data-dc="kagit"]','A3');
+  await act(page,'dc-ref-add-w');
+  const verify=(pdf)=>{
+    const s=pdf.text,m=s.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+    expect(s.startsWith('%PDF-1.4\n%CAD-vector'),'vektör PDF başlığı');
+    expect(!!m&&Math.abs(+m[1]*25.4/72-420)<1e-5&&Math.abs(+m[2]*25.4/72-297)<1e-5,'A3 yatay fiziksel boyut');
+    expect(!/\/Subtype\s*\/Image|\/XObject|\/DCTDecode/.test(s),'JPEG veya resim yok');
+    expect(/\bBT \/F[12] /.test(s)&&/\bTm <3830> Tj ET/.test(s),'gerçek PDF yazısı ve 80 mm ölçü');
+    expect(/<28383029> Tj ET/.test(s),'model bağlı (80) ölçüsü');
+    expect((s.match(/ l\n/g)||[]).length>25&&/\nS\n/.test(s),'geometrik çizgiler');
+    const xref=s.match(/startxref\n(\d+)\n%%EOF/);
+    expect(!!xref&&s.slice(+xref[1],+xref[1]+4)==='xref','xref');
+    return s;
+  };
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const state=await page.evaluate(()=>JSON.stringify(window.__app.section));
+  const p=verify(await download(page,()=>page.locator('[data-sh="vector"]').click()));
+  expect(p.includes('DD7A6F6D657472696B')||p.includes('7F7A6F6D657472696B'),'izometrik vektör etiketi');
+  expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===state,'3B kesit durumu korundu');
+  await page.locator('[data-sh="mode"]').click();await page.waitForSelector('#sheetov canvas');
+  expect(await page.locator('[data-sh="vector"]').count()===0,'raster kesit vektör olarak sunulmaz');
+  const raster=await download(page,()=>page.locator('[data-sh="pdf"]').click());
+  expect(/\/Subtype \/Image/.test(raster.text),'kesit raster PDF korunuyor');
+  await page.locator('[data-sh="close"]').click();await tab(page,'sheet');
+  await page.selectOption('select[data-dc="detailView"]','front');
+  for(const [key,value] of [['detailX','5'],['detailY','50'],['detailR','15']]){
+    const el=page.locator('[data-detailnum="'+key+'"]');await el.fill(value);await el.press('Tab');
+  }
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const detail=verify(await download(page,()=>page.locator('[data-sh="vector"]').click()));
+  expect(/\nW n\n/.test(detail)&&/ c\n/.test(detail),'dairesel vektör detay');
+  await page.locator('[data-sh="close"]').click();
+  await page.selectOption('select[data-dc="detailView"]','off');await page.selectOption('select[data-dc="auxOn"]','on');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const aux=verify(await download(page,()=>page.locator('[data-sh="vector"]').click()));
+  expect(aux.includes('4320B720'),'yardımcı görünüş C etiketi');
+  await page.locator('[data-sh="close"]').click();
+},{view:PHONE});
+
 /* ---------- C-Standart: standart parça kütüphanesi (vida deliğe oturur, somun B-Rep hacmi, parça listesi) ---------- */
 await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır, baş kademede), lokmayla silinir; ISO 4032 somun hacmi kesin (köşe pahlı); parça listesi', 'C-Standart', async ({ page }) => {
   await tab(page, 'face');
