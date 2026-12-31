@@ -2,6 +2,13 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Kesit görünüşü çok ayrıntılı": "Section view is too complex",
+  "Temel parça için nominal referans seç. Kenar sekmesinden tek düz kutu, silindir veya boruda gerçek kenar ölçüsünü ekleyebilirsin. Parantez içindeki ölçüler referanstır.": "Select a nominal reference for a basic solid. In the Edge tab, add an actual edge dimension for a single plain box, cylinder or tube. Dimensions in parentheses are reference dimensions.",
+  "Kenar ölçüsünü resme ekle": "Add edge dimension to drawing",
+  "Tek parçada bir kenar seç ve yeniden dene": "Select one edge on a single part and try again",
+  "Bu kenar ölçüye bağlanamadı": "This edge could not be linked to a dimension",
+  "Bu kenar zaten paftada": "This edge is already on the sheet",
+  "Kenar ölçüsü etkin paftaya eklendi": "Edge dimension added to the active sheet",
   "Paftalar": "Drawing sheets",
   "Pafta ekle": "Add sheet",
   "Seçili paftayı sil": "Delete selected sheet",
