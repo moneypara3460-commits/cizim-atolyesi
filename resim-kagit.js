@@ -9,9 +9,19 @@ export function kagitBoyutu(format = 'A4', yon = 'yatay') {
   const [a,b] = Object.hasOwn(KAGITLAR,format) ? KAGITLAR[format] : KAGITLAR.A4;
   return yon === 'dikey' ? { w:a,h:b } : { w:b,h:a };
 }
+// Kimlik anteti uygulamaya özel şablondur; ISO uygunluğu iddiası yoktur.
+const ANTET_KEYS=Object.freeze(['cizimNo','revizyon','cizen']);
+export function antetSan(o){
+  const a={antet:o?.antet==='kimlik'?'kimlik':'temel'};
+  for(const k of ANTET_KEYS)a[k]=typeof o?.[k]==='string'?o[k].replace(/[\x00-\x1f\x7f-\x9f]/g,' ').trim().slice(0,48):'';
+  return a;
+}
+export function antetCells(tb,mode){
+  return mode==='kimlik'?ANTET_KEYS.map((key,i)=>({key,x:tb.x+tb.w*i/3,y:tb.y+tb.h-12,w:tb.w/3,h:12})):[];
+}
 // Mevcut üçüncü açı yerleşimini koru; dikey antette notlara iki ayrı satır ayır.
-export function resimYerlesim(W,H,D,format,yon) {
-  const {w:SW,h:SH}=kagitBoyutu(format,yon), M=10, TB=yon==='dikey'?36:22, DM=14, GAP=26;
+export function resimYerlesim(W,H,D,format,yon,antet) {
+  const {w:SW,h:SH}=kagitBoyutu(format,yon), M=10, TB=(yon==='dikey'?36:22)+(antet==='kimlik'?12:0), DM=14, GAP=26;
   const area={x:M,y:M+7,w:SW-2*M,h:SH-2*M-TB-7};
   W=Math.max(W,0.001); H=Math.max(H,0.001); D=Math.max(D,0.001);
   const scale=pickScale(Math.min((area.w-DM-GAP)/(W+D),(area.h-GAP)/(H+D)));

@@ -2,6 +2,12 @@
 // Teknik terimler uluslararası CAD / makine mühendisliği karşılıklarıyladır. Yeni metin ekleyince: node tools/dil-topla.mjs --eksik ana
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
+  "Antet şablonu": "Title block template",
+  "Temel antet": "Basic title block",
+  "Kimlik anteti": "Identification title block",
+  "Çizim numarası": "Drawing number",
+  "Çizen": "Drawn by",
+  "Kimlik antetini seçerek çizim numarası, revizyon ve çizen bilgilerini ekle.": "Choose the identification title block to add drawing number, revision and drawn-by information.",
   "Kesitsiz paftada Vektör PDF düğmesiyle görünüşleri, ölçüleri ve notları gerçek vektör çizgi ve metin olarak indir.": "On a sheet without a section, use Vector PDF to download views, dimensions and notes as vector paths and text.",
   "Vektör kesit görünüşü PDF düğmesi X/Y/Z, eğik ve iki düzlemli kademeli kesitte kesit konturlarını, taramayı ve arkada görünen ağ kenarlarını indirir. Kesin B-Rep eğrileri değildir; raster PDF de kullanılabilir.": "Vector section view PDF exports cut contours, hatch lines and visible mesh edges behind X/Y/Z, oblique and two-plane stepped sections. These are not exact B-Rep curves; raster PDF remains available.",
   "⬇ Vektör kesit görünüşü PDF": "⬇ Vector section view PDF",

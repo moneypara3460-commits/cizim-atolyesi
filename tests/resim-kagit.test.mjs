@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { kagitBoyutu,resimYerlesim,resimPikselOlcegi,resimPdf } from '../resim-kagit.js';
+import { kagitBoyutu,resimYerlesim,resimPikselOlcegi,resimPdf,antetSan,antetCells } from '../resim-kagit.js';
 import { sheetLayout } from '../logic.js';
 const expected={A0:[841,1189],A1:[594,841],A2:[420,594],A3:[297,420],A4:[210,297]};
 for(const [f,[a,b]] of Object.entries(expected)) for(const yon of ['yatay','dikey']){
@@ -21,3 +21,21 @@ assert.deepEqual(resimYerlesim(80,40,60,'A4','yatay'),sheetLayout(80,40,60));
 assert.deepEqual(kagitBoyutu('__proto__','invalid'),{w:297,h:210});
 assert.throws(()=>resimPdf(new Uint8Array(),1,1,210,297),RangeError);
 console.log('A0–A4 / iki yön: 10 boyut, yerleşim, PDF MediaBox, xref, eski A4 ve geçersiz girdi geçti');
+
+assert.deepEqual(antetSan(null),{antet:'temel',cizimNo:'',revizyon:'',cizen:''});
+assert.deepEqual(antetSan({antet:'kimlik',cizimNo:'  CA-01 ',revizyon:'B',cizen:'Deniz\nK'}),{antet:'kimlik',cizimNo:'CA-01',revizyon:'B',cizen:'Deniz K'});
+assert.equal(antetSan({antet:'__proto__',cizen:123}).antet,'temel');
+assert.equal(antetSan({cizen:'x'.repeat(100)}).cizen.length,48);
+for(const f of Object.keys(expected))for(const yon of ['yatay','dikey']){
+  const base=resimYerlesim(80,40,60,f,yon),l=resimYerlesim(80,40,60,f,yon,'kimlik');
+  assert.equal(l.titleBlock.h,base.titleBlock.h+12);assert.equal(l.area.h,base.area.h-12);assert.deepEqual(l.sheet,base.sheet);
+  const cells=antetCells(l.titleBlock,'kimlik');assert.equal(cells.length,3);
+  for(const [i,c] of cells.entries()){
+    assert.ok(Math.abs(c.x-(l.titleBlock.x+i*l.titleBlock.w/3))<1e-7);
+    assert.ok(Math.abs(c.y+c.h-(l.titleBlock.y+l.titleBlock.h))<1e-7);
+    assert.ok(c.y>=l.titleBlock.y+base.titleBlock.h&&c.x+c.w<=l.sheet.w-10+1e-7);assert.equal(c.h,12);
+  }
+  assert.deepEqual(antetCells(base.titleBlock,'temel'),[]);
+  assert.ok(l.top.y+l.top.h<=l.titleBlock.y+1e-7);
+}
+console.log('ok Kimlik anteti: eski kayıt, temizleme, 10 sayfada ayrık hücre ve yerleşim');

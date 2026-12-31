@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231d';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231e';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -69,14 +69,14 @@ import { kesitKontur } from './kesit.js?v=20261204a';
 import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
-import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf } from './resim-kagit.js?v=20261230a';
+import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf, antetSan, antetCells } from './resim-kagit.js?v=20261231e';
 import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
 import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
 import { auxSan, auxPlan, auxProject } from './resim-yardimci.js?v=20261231a';
 import { vectorSheet } from './resim-vektor.js?v=20261231b';
 import { sectionSurface } from './resim-kesit-vektor.js?v=20261231c';
-import { sectionVectorView } from './resim-kesit-gorunus.js?v=20261231d';
+import { sectionVectorView } from './resim-kesit-gorunus.js?v=20261231e';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -153,7 +153,7 @@ let simData = null;   // Geleceğimi Göster: onay, test kurulumu, saklanan alte
 let femData = null;   // 📐 Analiz: kurulum (malzeme, ağ, sınır koşulları) ve sonuç özetleri
 let asmAnswers = {};   // Montaj planı: kullanıcının bildirdiği bağlantı türleri { 'a-b': 'kaynak' | 'cıvata' | ... }
 // teknik resim ayarları (projeyle saklanır): genel tolerans ISO 2768-1 sınıfı, genel yüzey pürüzlülüğü Ra (µm), parça listesi, delik tablosu
-const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], ...cutSan(null), ...detailSan(null), ...auxSan(null) };
+const DRAW_DEF = { tol: 'm', ra: 3.2, bom: true, delik: true, kagit: 'A4', yon: 'yatay', refs: [], ...antetSan(null), ...cutSan(null), ...detailSan(null), ...auxSan(null) };
 let drawCfg = { ...DRAW_DEF };
 // parametrik model: global değişkenler [{ ad, ifade }] (projeyle saklanır), parça alanları p.eq = { alan: ifade } ile bağlanır.
 // geri sarma: modeli yalnız ilk rollTo adımla göster (yalnız görünüm; null = hepsi)
@@ -169,7 +169,7 @@ const drawSan = (o) => {
     if (Object.hasOwn(KAGITLAR, o.kagit)) d.kagit = o.kagit;
     if (o.yon === 'dikey') d.yon = 'dikey';
     d.refs = refSan(o.refs);
-    Object.assign(d, cutSan(o), detailSan(o), auxSan(o));
+    Object.assign(d, antetSan(o), cutSan(o), detailSan(o), auxSan(o));
   }
   return d;
 };
@@ -2192,6 +2192,9 @@ function renderPanel() {
       '<div class="lbl" style="flex:1 0 100%">Ön, yan, üst ve izometrik görünüş; ölçek ve genel ölçüler.</div>' +
       dsel('kagit', 'Kâğıt boyutu', Object.keys(KAGITLAR).reverse().map(k => [k,k]), drawCfg.kagit) +
       dsel('yon', 'Kâğıt yönü', [['yatay','Yatay'],['dikey','Dikey']], drawCfg.yon) +
+      dsel('antet','Antet şablonu',[['temel','Temel antet'],['kimlik','Kimlik anteti']],drawCfg.antet) +
+      (drawCfg.antet==='kimlik'? [['cizimNo','Çizim numarası'],['revizyon','Revizyon'],['cizen','Çizen']].map(([k,label])=>
+        '<label class="f w2"><span>'+label+'</span><input type="text" maxlength="48" data-antet="'+k+'" value="'+esc(drawCfg[k])+'"></label>').join('') : '') +
       dsel('cutAxis', 'Kesit ekseni', [['auto','Model kesiti / X'],['x','X ekseni'],['y','Y ekseni'],['z','Z ekseni'],['oblique','Eğik düşey kesit'],['step','Kademeli kesit (2 düzlem)']], drawCfg.cutAxis) +
       (drawCfg.cutAxis !== 'auto' ? dsel('cutDir', 'Kesite bakış', [['plus','Pozitif taraftan'],['minus','Negatif taraftan']], drawCfg.cutDir) +
       '<label class="f w2"><span>Kesit konumu (%)</span><input type="number" min="1" max="99" step="1" data-cutpct="1" value="' + drawCfg.cutPct + '"></label>' : '') +
@@ -5391,6 +5394,9 @@ function linkTap(cx, cy) {
   toast('Eksen noktası belirlendi.');
 }
 document.addEventListener('change', (e) => {
+  if (['cizimNo','revizyon','cizen'].includes(e.target.dataset?.antet)) {
+    const key=e.target.dataset.antet;commit();drawCfg=drawSan({...drawCfg,[key]:e.target.value});e.target.value=drawCfg[key];scheduleSave();return;
+  }
   if (['auxAz','auxEl'].includes(e.target.dataset?.auxnum)) {
     const key=e.target.dataset.auxnum,n=e.target.valueAsNumber;
     if(Number.isFinite(n)){commit();drawCfg=drawSan({...drawCfg,[key]:n});scheduleSave();}
@@ -6353,7 +6359,7 @@ function sheetCanvas(cut, vectorOnly = false, sectionFull = false) {
   const cutMode = vectorOnly ? cut : sheetCut;
   const bb = lastClean.boundingBox;
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
-  const L = resimYerlesim(size.x, size.y, size.z, drawCfg.kagit, drawCfg.yon);
+  const L = resimYerlesim(size.x, size.y, size.z, drawCfg.kagit, drawCfg.yon, drawCfg.antet);
   const K = vectorOnly ? 6 : resimPikselOlcegi(L.sheet.w,L.sheet.h); // vektörde fiziksel çizgi kalınlığı sabit; rasterde tuval sınırı
   // parça listesi ve delik tablosu izometrik alanın altına yerleşir; izometrik görünüş küçülür (en az 35 mm kalır)
   const numT = (v) => fmtNum(toUnit(v, settings.unit), 2).replace('.', ',');
@@ -6915,6 +6921,13 @@ function drawSheetNotes(g, L, K, tb, tables, tabY, bomAll) {
     g.fillText('Ra ' + String(drawCfg.ra).replace('.', ','), mm(x0 + 2 * dx + 1), mm(yb - 2 * h1 - 2.2));
     font(2.6, false);
     g.fillText('genel yüzey', mm(x0 + 2 * dx + 1), mm(yb - h1 + 0.4));
+  }
+  const cells=antetCells(tb,drawCfg.antet),labels={cizimNo:'Çizim numarası',revizyon:'Revizyon',cizen:'Çizen'};
+  sheetInfo.antet={mode:drawCfg.antet,cells:cells.map(c=>({...c,value:drawCfg[c.key]}))};
+  for(const c of cells){
+    g.lineWidth=1;g.strokeRect(mm(c.x),mm(c.y),mm(c.w),mm(c.h));g.textAlign='left';
+    font(2.8,false);g.fillText(labels[c.key],mm(c.x+2),mm(c.y+3),mm(c.w-4));
+    font(3.8,true);g.fillText(drawCfg[c.key],mm(c.x+2),mm(c.y+8),mm(c.w-4));
   }
   // tablolar
   const clip = (t, maxW) => { if (g.measureText(t).width <= maxW) return t; while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; };
@@ -7579,7 +7592,7 @@ document.addEventListener('input', (e) => {
   if (d.abrm !== undefined) return;   // Enter / alan değişince (change) işlenir: yazarken panel yeniden çizilmesin
   if (d.pmat) { commit(); cur().mat = el.value; refreshAll(); return; }
   if (d.pf) { commit(); cur().pf = el.value; refreshAll(); return; }
-  if (d.cutpct || d.cutangle || d.cutpct2 || d.cutsplit || d.detailnum || d.auxnum) return; // kesit sayıları change ile kaydedilir
+  if (d.antet || d.cutpct || d.cutangle || d.cutpct2 || d.cutsplit || d.detailnum || d.auxnum) return; // kesit sayıları change ile kaydedilir
   if (d.dc) { commit(); drawCfg = drawSan({ ...drawCfg, [d.dc]: d.dc === 'ra' ? +el.value : el.value }); renderPanel(); scheduleSave(); return; }
   if (d.pfit) { const c = cur(); commit(); if (el.value) c.fit = el.value; else delete c.fit; renderPanel(); scheduleSave(); return; }
   if (d.hw) {

@@ -694,6 +694,28 @@ await T('Teknik resim: A3 dikey, gerçek PDF sayfa boyutu ve ayarların saklanma
   expect(cfg.kagit==='A3'&&cfg.yon==='dikey','kâğıt ayarları kayıtta korundu');
 },{view:PHONE});
 
+/* ---------- C-Antet: düzenlenebilir kimlik anteti ---------- */
+await T('Teknik resim: antet şablonu, kimlik alanları, gerçek PDF ve kayıt','C-Antet',async ({page})=>{
+  await tab(page,'sheet');
+  expect(await page.locator('select[data-dc="antet"]').inputValue()==='temel','eski proje temel antet');
+  await page.selectOption('select[data-dc="antet"]','kimlik');
+  for(const [k,v] of [['cizimNo','CA-0123'],['revizyon','B07'],['cizen','Deniz K']]){
+    const el=page.locator('[data-antet="'+k+'"]');await el.fill(v);await el.press('Tab');
+  }
+  await page.selectOption('select[data-dc="yon"]','dikey');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const info=await page.evaluate(()=>window.__app.sheetInfo.antet);
+  expect(info.mode==='kimlik'&&info.cells.length===3&&info.cells.map(c=>c.value).join('|')==='CA-0123|B07|Deniz K','çizilen kimlik hücreleri');
+  const pdf=await download(page,()=>page.locator('[data-sh="vector"]').click());
+  expect(/<43412D30313233> Tj ET/.test(pdf.text)&&/<423037> Tj ET/.test(pdf.text)&&/<44656E697A204B> Tj ET/.test(pdf.text),'üç alan PDF metni olarak çıktı');
+  await page.locator('[data-sh="close"]').click();
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);await tab(page,'sheet');
+  expect(await page.locator('[data-antet="cizimNo"]').inputValue()==='CA-0123','antet kayıtta kaldı');
+  await page.selectOption('select[data-dc="antet"]','temel');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  expect(await page.evaluate(()=>window.__app.sheetInfo.antet.cells.length)===0,'temel antet kimlik satırı çizmez');
+  await page.locator('[data-sh="close"]').click();
+},{view:PHONE});
+
 /* ---------- C-Ref: modele bağlı referans ölçüleri ---------- */
 await T('Teknik resim: nominal referans ölçüsü ekle, model boyutu değişince güncelle, kaydet ve sil','C-Ref',async ({page})=>{
   await tab(page,'sheet');
