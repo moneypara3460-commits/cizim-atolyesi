@@ -112,6 +112,27 @@ jobs:
           unzip -p "$a" assets/public/index.html | head -12
           unzip -l "$a" | grep -E "assets/(capacitor|native-bridge)" || true
           for f in cikti/*; do test -s "$f" || { echo "boş çıktı: $f"; exit 1; }; done
+      - name: Çökme çözümleme dosyaları (R8 eşlemesi + yerel simgeler)
+        if: env.KS_B64 != ''
+        run: |
+          set -eu
+          b=$(ls cikti/*.aab | head -1)
+          unzip -l "$b" | grep "BUNDLE-METADATA" || true
+          unzip -l "$b" | grep -q "obfuscation/proguard.map" || { echo "::error::AAB içinde R8 eşleme dosyası yok"; exit 1; }
+          n=$(unzip -l "$b" | grep -c "debugsymbols/" || true)
+          if [ "$n" = 0 ]; then echo "::warning::AAB içinde yerel hata ayıklama simgesi yok (hazır kitaplıklar üreticisi tarafından soyulmuş olabilir)"; else echo "yerel simge dosyası: $n"; fi
+          mkdir -p eslesme && cp mobil/android/app/build/outputs/mapping/release/mapping.txt eslesme/
+          if [ -f mobil/android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip ]; then cp mobil/android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip eslesme/; fi
+          # eklentiler R8'den sonra da adlarıyla duruyor mu
+          a=$(ls cikti/*.apk | head -1); mkdir -p "$RUNNER_TEMP/dex" && unzip -qo "$a" 'classes*.dex' -d "$RUNNER_TEMP/dex"
+          for f in $(grep -l "@CapacitorPlugin" mobil/yerel/*.java); do c=$(basename "$f" .java); grep -aq "/$c;" "$RUNNER_TEMP"/dex/*.dex || { echo "::error::R8 eklentiyi attı: $c"; exit 1; }; done
+      - name: Eşleme dosyaları yükle
+        if: env.KS_B64 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cokme-cozumleme
+          path: eslesme/*
+          retention-days: 90
       - name: Cihaz uyumluluğu (zorunlu donanım özellikleri)
         run: |
           set -eu
