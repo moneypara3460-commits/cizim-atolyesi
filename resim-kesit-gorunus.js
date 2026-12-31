@@ -74,7 +74,7 @@ export function sectionBehindEdges(triangles,edges,bb,plan,loops){
     faces.push({p,bary,minX:Math.min(...p.map(x=>x[0])),maxX:Math.max(...p.map(x=>x[0])),minY:Math.min(...p.map(x=>x[1])),maxY:Math.max(...p.map(x=>x[1]))});
   }
   const output=[];let budget=0;
-  if(faces.length*edges.length>12000000)fail('visibility complexity limit');
+  if(faces.length*edges.length>12000000||loops.reduce((n,p)=>n+p.length,0)*edges.length>12000000)fail('visibility complexity limit');
   for(const e of edges){
     if(e.length!==6||!e.every(Number.isFinite))fail('invalid edge');
     let a=project(e.slice(0,3)),b=project(e.slice(3,6));
