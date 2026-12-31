@@ -333,6 +333,28 @@ await T('Kenar: kutunun tek kenarı (B-Rep) yuvarlanır, hacim kesin; silindirin
   expect(/Geçerlikatı/.test(tx2) && /58[.,]59/.test(tx2), 'silindir pah hacmi 58,599 cm³: ' + tx2.slice(0, 300));
 }, { allowErr: [/OCCT/] });
 
+/* ---------- C-KenarOlcu: gerçek seçilen kenar paftada ---------- */
+await T('Teknik resim: OCCT kenarına dokun, paftaya ekle, boyutu güncelle ve topoloji değişince eski ölçüyü reddet','C-KenarOlcu',async({page})=>{
+  await tab(page,'edge');
+  const [x,y]=await scrOf(page,[0,39.6,29.2]);await page.mouse.click(x,y);
+  await page.waitForFunction(()=>window.__app.edgeSel.n===1,null,{timeout:120000});
+  await act(page,'edge-sheet-ref');await tab(page,'sheet');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  let info=await page.evaluate(()=>window.__app.sheetInfo.refs);
+  expect(info.length===1&&info[0].drawn&&info[0].exact&&Math.abs(info[0].value-80)<1e-6,'gerçek kenar ölçüsü '+JSON.stringify(info));
+  await page.locator('[data-sh="close"]').click();
+  await tab(page,'dims');await setK(page,'w',120);await tab(page,'sheet');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  info=await page.evaluate(()=>window.__app.sheetInfo.refs);expect(info[0].drawn&&info[0].exact&&Math.abs(info[0].value-120)<1e-6,'boyut güncellendi');
+  await page.locator('[data-sh="close"]').click();
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);
+  expect(await page.evaluate(()=>window.__app.drawCfg.refs[0]?.kind==='edge'),'kenar kimliği kaydedildi');
+  await page.evaluate(()=>{const A=window.__app;A.parts[0].r=2;A.refreshAll(true);});
+  await tab(page,'sheet');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  info=await page.evaluate(()=>window.__app.sheetInfo.refs);expect(info.length===1&&!info[0].drawn,'değişen topolojide eski ölçü çizilmez');
+  await page.locator('[data-sh="close"]').click();await act(page,'dc-ref-del-0');
+  expect(await page.evaluate(()=>window.__app.drawCfg.refs.length)===0,'kenar referansı silindi');
+});
+
 /* ---------- C-Kanal: kanal / slot açma ---------- */
 await T('Kanal / slot: üst yüze kör kanal (yuvarlak uç), uzun delik (M8, ISO 273), mile kama kanalı (DIN 6885-1, dokunulan yerde)', 'C-Kanal', async ({ page }) => {
   await tab(page, 'face');
