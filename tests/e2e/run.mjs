@@ -876,6 +876,38 @@ await T('Teknik resim: gerçek vektör PDF, ölçü, geometrik kenarlar, detay/y
   await page.locator('[data-sh="close"]').click();
 },{view:PHONE});
 
+/* ---------- C-VektorKesit: gerçek düzlem-ağ kesişimi ve vektör taraması ---------- */
+await T('Teknik resim: eksen/eğik kesit yüzeyi PDF, gerçek tarama çizgileri, kademeli raster korunur','C-VektorKesit',async ({page})=>{
+  const initial=await page.evaluate(()=>JSON.stringify(window.__app.section));
+  await tab(page,'sheet');await page.selectOption('select[data-dc="kagit"]','A3');
+  for(const axis of ['z','oblique']){
+    await page.selectOption('select[data-dc="cutAxis"]',axis);
+    await page.selectOption('select[data-dc="cutDir"]',axis==='z'?'plus':'minus');
+    const pct=page.locator('[data-cutpct]');await pct.fill('35');await pct.press('Tab');
+    if(axis==='oblique'){const angle=page.locator('[data-cutangle]');await angle.fill('30');await angle.press('Tab');}
+    await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+    if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+    await page.waitForSelector('#sheetov [data-sh="vector-section"]');
+    const pdf=await download(page,()=>page.locator('[data-sh="vector-section"]').click()),s=pdf.text;
+    expect(s.startsWith('%PDF-1.4\n%CAD-vector')&&!/\/Subtype\s*\/Image|\/XObject|\/DCTDecode/.test(s),'kesit PDF tamamen vektör');
+    const media=s.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+    expect(!!media&&Math.abs(+media[1]*25.4/72-420)<1e-5&&Math.abs(+media[2]*25.4/72-297)<1e-5,'fiziksel A3');
+    expect(s.includes('412D41206B657369742079FC7A657969'),'A-A kesit yüzeyi etiketi');
+    const hatch=s.match(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n([\s\S]*?)\nS\n/);
+    expect(!!hatch&&(hatch[1].match(/ l\n?/g)||[]).length>=4,'gerçek tarama çizgileri');
+    expect(/\nh\nS\n/.test(s),'kapalı kontur');
+    expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'3B kesit durumu korundu');
+    await page.locator('[data-sh="close"]').click();
+  }
+  await page.selectOption('select[data-dc="cutAxis"]','step');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+  expect(await page.locator('[data-sh="vector-section"]').count()===0,'kademeli kesit için yanlış vektör vaadi yok');
+  const raster=await download(page,()=>page.locator('[data-sh="pdf"]').click());
+  expect(/\/Subtype \/Image/.test(raster.text),'kademeli raster PDF korunur');
+  await page.locator('[data-sh="close"]').click();
+},{view:PHONE});
+
 /* ---------- C-Standart: standart parça kütüphanesi (vida deliğe oturur, somun B-Rep hacmi, parça listesi) ---------- */
 await T('Standart parça: M8 kademeli deliğe ISO 4762 M8×30 (eksene ortalanır, baş kademede), lokmayla silinir; ISO 4032 somun hacmi kesin (köşe pahlı); parça listesi', 'C-Standart', async ({ page }) => {
   await tab(page, 'face');
