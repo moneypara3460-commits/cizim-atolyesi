@@ -922,6 +922,20 @@ await T('Teknik resim: eksen/eğik/kademeli kesit vektör PDF, gerçek tarama, r
   const raster=await download(page,()=>page.locator('[data-sh="pdf"]').click());
   expect(/\/Subtype \/Image/.test(raster.text),'kademeli raster PDF korunur');
   await page.locator('[data-sh="close"]').click();
+  // Test modeline kesilen kutunun arkasında, ondan daha büyük ve ayrık plaka ekle.
+  await page.evaluate(()=>{
+    const a=window.__app,P=a.parts;
+    const base={...P[0],type:'box',op:'add',w:80,h:40,l:60,x:0,y:0,z:0,rx:0,ry:0,rz:0,r:0,c:0};
+    P.splice(0,P.length,base,{...base,id:9001,w:120,h:60,l:20,z:-70});a.rebuild();
+  });
+  await page.waitForFunction(()=>window.__app.lastClean?.boundingBox?.min.z< -60);
+  await page.selectOption('select[data-dc="cutAxis"]','z');
+  const pct=page.locator('[data-cutpct]');await pct.fill('70');await pct.press('Tab');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+  const behind=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
+  expect(/0\.133333 0\.133333 0\.133333 RG 1\.6 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(behind),'ayrık arka plakanın görünür kenarı PDF içine çizildi');
+  await page.locator('[data-sh="close"]').click();
 },{view:PHONE});
 
 /* ---------- C-Standart: standart parça kütüphanesi (vida deliğe oturur, somun B-Rep hacmi, parça listesi) ---------- */
