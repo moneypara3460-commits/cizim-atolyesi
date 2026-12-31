@@ -921,6 +921,14 @@ await T('Teknik resim: eksen/eğik/kademeli kesit vektör PDF, gerçek tarama, r
     const full=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
     expect(full.startsWith('%PDF-1.4\n%CAD-vector')&&!/\/Subtype\s*\/Image|\/XObject/.test(full),'kesit görünüşü gerçek vektör');
     expect(full.includes('412D41206B6573697469'),'A-A kesiti etiketi');
+    if(axis==='z'){
+      const multi=(await download(page,()=>page.locator('[data-sh="vector-pair"]').click())).text;
+      expect(/\/Count 2\b/.test(multi)&&(multi.match(/\/Type \/Page \/Parent /g)||[]).length===2,'iki gerçek PDF paftası');
+      expect((multi.match(/\/MediaBox \[0 0 /g)||[]).length===2&&!/\/Subtype\s*\/Image|\/XObject/.test(multi),'iki vektör pafta');
+      const ordinary=multi.indexOf('7A6F6D657472696B'),sectionLabel=multi.indexOf('412D41206B6573697469');
+      expect(ordinary>=0&&sectionLabel>ordinary,'önce genel görünüş sonra kesit');
+      expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'çoklu pafta 3B durumunu korudu');
+    }
     expect(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(full),'kesit görünüşü taraması');
 
     expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'3B kesit durumu korundu');

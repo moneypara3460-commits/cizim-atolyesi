@@ -74,7 +74,7 @@ import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from '.
 import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
 import { auxSan, auxPlan, auxProject } from './resim-yardimci.js?v=20261231a';
-import { vectorSheet } from './resim-vektor.js?v=20261231b';
+import { vectorSheet, vectorDocument } from './resim-vektor.js?v=20261231f';
 import { sectionSurface } from './resim-kesit-vektor.js?v=20261231c';
 import { sectionVectorView } from './resim-kesit-gorunus.js?v=20261231e';
 import * as STD from './stdparca.js?v=20261216j';
@@ -6352,7 +6352,7 @@ function makeSheet(cut) {
   if (cv) showSheet(cv, sheetCut);
 }
 // teknik resim tuvali (ekranda göstermeden; proje raporu da kullanır)
-function sheetCanvas(cut, vectorOnly = false, sectionFull = false) {
+function sheetCanvas(cut, vectorOnly = false, sectionFull = false, pageOnly = false) {
   if (!lastClean || !lastClean.boundingBox) return null;
   if (vectorOnly && typeof cut!=='boolean') throw new Error('Kesit modu belirtilmeli');
   if (typeof cut === 'boolean' && !vectorOnly) sheetCut = cut;
@@ -6691,7 +6691,7 @@ function sheetCanvas(cut, vectorOnly = false, sectionFull = false) {
   drawSheetRefs(g,L,K,bb,num,arrow);
   if(detail)drawDetailMarker(g,K,L,detail,sheetInfo.detail);
   if(aux)drawAuxMarker(g,K,L,aux,sheetInfo.aux);
-  if(vectorOnly){if(sheetInfo.refs.some(r=>!r.drawn))g.fail('Bazı referans ölçüleri çizilemedi');return g.build();}
+  if(vectorOnly){if(sheetInfo.refs.some(r=>!r.drawn))g.fail('Bazı referans ölçüleri çizilemedi');return pageOnly?g.page():g.build();}
   return cv;
 }
 // Kesit görünüşü: gerçek ağ kenarları, kesit konturları ve tarama; kamera değişmez.
@@ -7006,7 +7006,7 @@ function showSheet(cv, cutMode) {
   o.style.cssText = 'position:fixed;inset:0;z-index:40;background:#0f172a;display:flex;flex-direction:column;font-family:system-ui,sans-serif';
   o.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px"><button data-sh="close" style="flex:1;background:#7f1d1d">✕ Kapat</button>' +
     '<button data-sh="png" style="flex:1">⬇ PNG</button><button data-sh="pdf" style="flex:1">⬇ PDF (raster)</button>' +
-    (cutMode?(sheetInfo.cut?'<button data-sh="vector-section-full" style="flex:1 0 130px">⬇ Vektör kesit görünüşü PDF</button>'+(sheetInfo.cut.axis!=='step'?'<button data-sh="vector-section" style="flex:1 0 130px">⬇ Vektör kesit yüzeyi PDF</button>':''):''):'<button data-sh="vector" style="flex:1 0 90px">⬇ Vektör PDF</button>') + '<button data-sh="zoom" style="flex:1">🔍 Büyüt</button>' +
+    (cutMode?(sheetInfo.cut?'<button data-sh="vector-section-full" style="flex:1 0 130px">⬇ Vektör kesit görünüşü PDF</button>'+(sheetInfo.cut.axis!=='step'?'<button data-sh="vector-section" style="flex:1 0 130px">⬇ Vektör kesit yüzeyi PDF</button>':''):''):'<button data-sh="vector" style="flex:1 0 90px">⬇ Vektör PDF</button>') + '<button data-sh="vector-pair" style="flex:1 0 130px">⬇ Vektör PDF (2 pafta)</button><button data-sh="zoom" style="flex:1">🔍 Büyüt</button>' +
     '<button data-sh="mode" style="flex:1">' + (cutMode ? '🧊 İzometrik' : '✂ Kesit') + '</button></div>' +
     '<div id="sheetsc" style="flex:1;overflow:auto;background:#1e293b;touch-action:pan-x pan-y pinch-zoom"></div>';
   o.querySelectorAll('button').forEach((b) => { b.style.cssText += ';font:inherit;font-weight:600;color:#fff;border:0;border-radius:8px;padding:10px 4px;background:' + (b.style.background || '#1e293b') + ';background-color:' + (b.dataset.sh === 'close' ? '#7f1d1d' : '#0369a1'); });
@@ -7031,6 +7031,20 @@ function showSheet(cv, cutMode) {
     else if (a === 'mode') { o.remove(); makeSheet(!cutMode); }
     else if (a === 'zoom') { big = !big; cv.style.width = big ? '250%' : '100%'; b.textContent = big ? '🔍 Küçült' : '🔍 Büyüt'; }
     else if (a === 'png') cv.toBlob((bl) => { if (bl) { save(bl, 'png'); toast('PNG indirildi'); } }, 'image/png');
+    else if (a === 'vector-pair') {
+      const previous=sheetInfo;
+      try {
+        const overview=sheetCanvas(false,true,false,true);
+        const sectionPage=sheetCanvas(true,true,true,true);
+        if(!overview||!sectionPage)throw new Error('Önce bir model olmalı');
+        const bytes=vectorDocument([overview,sectionPage]);
+        save(new Blob([bytes],{type:'application/pdf'}),'2-pafta.vector.pdf');
+        toast('İki paftalı vektör PDF indirildi');
+      } catch(err) {
+        console.warn('Multi-page vector PDF:',err);
+        toast('İki paftalı PDF üretilemedi; tek pafta seçeneklerini kullan');
+      } finally {sheetInfo=previous;}
+    }
     else if (a === 'vector' || a === 'vector-section' || a === 'vector-section-full') {
       const previous=sheetInfo;
       try {
