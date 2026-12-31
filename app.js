@@ -7472,6 +7472,7 @@ document.addEventListener('click', (e) => {
   if (act === 'dlg-new') {
     commit();
     parts = freshParts(); selOff = null; sel = 0; nextId = 1; projName = 'model'; weldPlan = null; asmAnswers = {}; simData = null; femData = null; mechData = { cs: [], motor: null };
+    drawBook = {active:0,pages:[]}; drawCfg = drawSan(null);   // yeni projeye önceki projenin paftaları ve referans ölçüleri taşınmasın
     closeDialog(); refreshAll(true);
     return;
   }
@@ -7821,6 +7822,7 @@ function loadExample(key) {
   if (!ex) return;
   commit();
   parts = ex.parts; nextId = ex.nextId; selOff = null; sel = ex.sel; projName = ex.name; weldPlan = null; asmAnswers = {}; simData = null; femData = null; mechData = { cs: [], motor: null };
+  drawBook = {active:0,pages:[]}; drawCfg = drawSan(null);
   cleanLinks(parts);
   if (ex.anim) Object.assign(anim.cfg, ex.anim);
   if (ex.elemanlar) for (const { o, yer, ad } of ex.elemanlar) { const m = elemanEkle(o, yer, true); if (m && ad) m.name = ad; }

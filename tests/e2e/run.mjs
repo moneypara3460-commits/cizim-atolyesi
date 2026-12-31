@@ -767,6 +767,10 @@ await T('Teknik resim: pafta ekle, farklı ayarlar, tek çok sayfalı PDF, kayde
   expect(await page.locator('select[data-dc="yon"]').inputValue()==='dikey'&&await page.locator('select[data-dc="sheetMode"]').inputValue()==='cut','etkin pafta kaydedildi');
   await act(page,'sheet-delete');
   expect(await page.evaluate(()=>window.__app.drawBook.pages.length)===1&&await page.locator('select[data-dc="kagit"]').inputValue()==='A3','silme diğer paftayı korudu');
+  // yeni projeye önceki projenin paftaları taşınmaz
+  await act(page,'sheet-add');
+  await page.evaluate(()=>document.querySelector('[data-act="projects"]').click());await page.locator('[data-act="dlg-new"]').click();   // yeni arayüzde düğme menüde olabilir
+  expect(await page.evaluate(()=>window.__app.drawBook.pages.length===1&&window.__app.drawCfg.kagit==='A4'&&window.__app.drawCfg.refs.length===0),'yeni proje temiz paftayla açılır');
 },{view:PHONE});
 
 /* ---------- C-Ref: modele bağlı referans ölçüleri ---------- */
