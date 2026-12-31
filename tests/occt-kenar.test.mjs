@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import Module from '../vendor/occt/replicad_single.js';
 import { initOCCT } from '../occt.js';
 import { runOp } from '../occt-ops.js';
+import {edgeRefForPart,refGeometry} from '../resim-ref.js';
 
 const K = await initOCCT(Module, { print: () => {}, printErr: () => {} });
 const op = async (name, args) => { try { return await runOp(K, name, args, {}); } finally { K.free(); } };
@@ -155,6 +156,16 @@ await t('9) hatalar: büyük ölçü, değişmiş model, sıfır ölçü, boş s
 await t('10) katıya çevrilemeyen parça varsa işlem yapılmaz', async () => {
   const bad = { type: 'tris', pos: new Array(9 * 5).fill(0), name: 'bozuk ağ' };
   await assert.rejects(sel([box(10, 10, 10), bad], [{ mid: [0, 10, 5], type: 'Line' }], 'fillet', 1), /katıya çevrilemedi|katı/);
+});
+
+await t('11) Teknik resim: gerçek OCCT düz/daire kenar kimlikleri boyut değişiminde korunur',async()=>{
+  for(const p of [{id:1,...box(80,40,60,{x:100,y:5,z:-20,ry:90})},{id:2,...cyl(50,30,{rx:90})},{id:3,type:'tube',d:50,di:20,h:30}]){
+    const a=await op('edges',{descs:[p]});assert.equal(a.skipped.length,0);
+    const refs=a.edges.map(e=>edgeRefForPart(p,e));assert.ok(refs.every(Boolean));assert.equal(new Set(refs.map(r=>r.edge)).size,a.edges.length);
+    const q=p.type==='box'?{...p,w:120}:p.type==='cylinder'?{...p,d:70}:{...p,di:26};
+    const b=await op('edges',{descs:[q]});
+    for(const ref of refs){const match=b.edges.find(e=>edgeRefForPart(q,e)?.edge===ref.edge);assert.ok(match);const g=refGeometry(q,ref);assert.ok(g);near(g.value,match.type==='Circle'?match.len/PI:match.len,1e-6);}
+  }
 });
 
 console.log(fail ? `\n${fail} test başarısız` : '\nhepsi geçti');
