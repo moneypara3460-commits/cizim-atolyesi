@@ -37,7 +37,7 @@ for(const l of hollow.hatch)for(const t of [.001,.25,.5,.75,.999]){
 }
 const separated=[...box([0,0,0],[20,40,20]),...box([60,0,0],[80,40,20])];
 const dis=sectionSurface(separated,bb,p);assert.equal(dis.loops.length,2);near(dis.areaMm2,800);
-assert.throws(()=>sectionSurface(mesh.slice(9),bb,cutPlan(bb,L,{cutAxis:'z',cutPct:50})),/open|branching|contour/);
+assert.throws(()=>sectionSurface([...mesh.slice(0,36),...mesh.slice(45)],bb,cutPlan(bb,L,{cutAxis:'z',cutPct:50})),/open|branching|contour/);
 assert.throws(()=>sectionSurface([...mesh,...box([20,5,5],[60,35,15])],bb,p),/nested solid/);
 assert.throws(()=>sectionSurface([...mesh,...box([10,5,5],[90,35,15])],bb,p),/intersecting|branching/);
 assert.throws(()=>sectionSurface(mesh,bb,{...p,pos:0}),/coplanar/);
