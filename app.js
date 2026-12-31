@@ -70,7 +70,7 @@ import * as KNL from './kanal.js?v=20261129k';
 import * as DH from './disli-hesap.js?v=20261202h';
 import * as TK from './teknik.js?v=20261119f';
 import { KAGITLAR, resimYerlesim, resimPikselOlcegi, resimPdf, antetSan, antetCells, PAFTA_LIMIT, paftaSan, paftaGuncelle, paftaIslem } from './resim-kagit.js?v=20261231g';
-import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject } from './resim-ref.js?v=20261230b';
+import { REF_LIMIT, refLabel, refKeys, refSan, refGeometry, refProject, edgeRefEligible, edgeRefForPart, refEntryLabel } from './resim-ref.js?v=20261231h';
 import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
 import { auxSan, auxPlan, auxProject } from './resim-yardimci.js?v=20261231a';
@@ -2133,7 +2133,8 @@ function renderPanel() {
       body = '<div class="lbl" style="flex:1 0 100%">' + (edgeG && edgeG.rev === rebuildCount ? edgeG.edges.length + ' kenar gösteriliyor (mavi). İşlenecek kenara dokun.' : 'Herhangi bir parçanın kenarına dokun (birden çok kenar seçebilirsin).') + '</div>';
     } else {
       body = '<div class="lbl" style="flex:1 0 100%">' + edgeSels.length + ' kenar seçili (aynı kenara tekrar dokunursan kalkar)</div>' +
-        cfield('Ölçü (pah boyu / yarıçap)', 'es') + btn('◣ Pah kır', 'edge-chamfer') + btn('◜ Yuvarla', 'edge-fillet') + btn('Seçimi temizle', 'edge-clear');
+        cfield('Ölçü (pah boyu / yarıçap)', 'es') + btn('◣ Pah kır', 'edge-chamfer') + btn('◜ Yuvarla', 'edge-fillet') + btn('Seçimi temizle', 'edge-clear') +
+        (edgeSels.length===1 && edgeG && edgeG.rev===rebuildCount && modelParts().length===1 && edgeRefEligible(modelParts()[0]) ? btn('Kenar ölçüsünü resme ekle', 'edge-sheet-ref') : '');
     }
     hint = 'Her şekilde çalışır: kutu, silindir, koni, boru, kroki, iskelet, sac, içe aktarılan katı. Dokunduğun parça ve ona değen parçalar (oyuklar dahil) gerçek katı olarak işlenir; delik ağzı gibi oyukla oluşan kenarlar da seçilebilir. Sonuç bu parçaların yerine tek parça olur (Geri al ile döner). Eğri yüzü üçgen ağdan gelen parçada (süpürme, loft) kenar küçük parçalara bölünmüş olabilir.';
   } else if (tab === 'shell') {
@@ -2225,9 +2226,9 @@ function renderPanel() {
       dsel('ra', 'Genel yüzey pürüzlülüğü', [[0, 'yazma'], ...TK.RA.map((r) => [r, 'Ra ' + String(r).replace('.', ',') + ' µm (' + TK.nSinifi(r) + ')'])], drawCfg.ra) +
       btn('Parça listesi: ' + (drawCfg.bom ? 'açık' : 'kapalı'), 'dc-bom', drawCfg.bom) + btn('Delik tablosu: ' + (drawCfg.delik ? 'açık' : 'kapalı'), 'dc-delik', drawCfg.delik) +
       '<div class="lbl h">Referans ölçüleri</div>' +
-      '<div class="lbl" style="flex:1 0 100%">Modelde temel bir katı parça seç, referans ölçüsünü ekle. Parantez içindeki değer nominaldir; imalat kenarı ölçüsü değildir.</div>' +
+      '<div class="lbl" style="flex:1 0 100%">Temel parça için nominal referans seç. Kenar sekmesinden tek düz kutu, silindir veya boruda gerçek kenar ölçüsünü ekleyebilirsin. Parantez içindeki ölçüler referanstır.</div>' +
       (hasSel() ? refKeys(p).map(k => btn(refLabel(k), 'dc-ref-add-' + k, drawCfg.refs.some(r => r.id === p.id && r.type === p.type && r.kind === k))).join('') : '') +
-      drawCfg.refs.map((r,i) => '<div style="flex:1 0 100%;display:flex;align-items:center;gap:6px"><span style="flex:1">#' + r.id + ' · ' + refLabel(r.kind) + '</span>' + btn('Sil', 'dc-ref-del-' + i) + '</div>').join('') +
+      drawCfg.refs.map((r,i) => '<div style="flex:1 0 100%;display:flex;align-items:center;gap:6px"><span style="flex:1">#' + r.id + ' · ' + refEntryLabel(r) + '</span>' + btn('Sil', 'dc-ref-del-' + i) + '</div>').join('') +
       '<div class="lbl" style="flex:1 0 100%">Deliğe geçme toleransı (ör. H7) vermek için deliği seç → Ölçü sekmesi. Delik sihirbazıyla açılan deliklerde diş, kademe ve havşa resme yazılır.</div>' +
       (weldPlan && (weldPlan.welds || []).some((w) => w.status === 'approved') ? btn('Kaynak sembolleri: ' + (weldPlan.symbols !== false ? 'açık' : 'kapalı'), 'wd-sym', weldPlan.symbols !== false) + '<div class="lbl" style="flex:1 0 100%">Onaylı kaynaklar (Kaynak sekmesi) resimde ISO 2553 sembolüyle gösterilir: a = boğaz kalınlığı (girilmediyse a?), uzunluk, ○ çepeçevre, kuyrukta yöntem no ve kaynak harfi.</div>' : '');
     hint = 'Resim PNG ya da PDF olarak indirilir. Birim: ' + settings.unit + ' (Görünüm sekmesinden değiştirilir).';
@@ -6804,7 +6805,7 @@ function drawSheetRefs(g,L,K,bb,num,arrow) {
     g.strokeStyle='#111';g.fillStyle='#111';g.lineWidth=1.1;g.setLineDash([]);
     g.textAlign='center';g.textBaseline='middle';g.font=Math.round(mm(3.4))+'px system-ui, Arial, sans-serif';
     for(const ref of drawCfg.refs){
-      const part=visible.find(p=>p.id===ref.id), p=refProject(refGeometry(part,ref),bbo,L);
+      const part=visible.find(p=>p.id===ref.id), p=ref.kind==='edge'&&visible.length!==1?null:refProject(refGeometry(part,ref),bbo,L);
       const row={...ref,drawn:false};
       sheetInfo.refs.push(row);
       if(!p)continue;
@@ -6835,7 +6836,7 @@ function drawSheetRefs(g,L,K,bb,num,arrow) {
       if(len>=4.5){if(p.mark!=='R')arrow(mm(sx),mm(sy),-ux,-uy);arrow(mm(ex),mm(ey),ux,uy);}
       g.save();g.fillStyle='#fff';g.fillRect(mm(rect.x),mm(rect.y),mm(rect.w),mm(rect.h));g.restore();
       g.fillText(label,mm(tx),mm(ty));
-      occupied.push(rect);Object.assign(row,{drawn:true,value:p.value,view:p.view,label});
+      occupied.push(rect);Object.assign(row,{drawn:true,value:p.value,view:p.view,label,...(p.exact?{exact:true}:{})});
     }
   } finally {g.restore();}
   if(sheetInfo.refs.some(r=>!r.drawn))toast('Bazı referans ölçüleri çizilemedi: görünüş veya parça uygun değil');
@@ -7216,6 +7217,15 @@ document.addEventListener('click', (e) => {
     if (tab !== 'mate') { mate.a = null; mate.b = null; }
     if (tab !== 'edge') edgeSels = []; renderPanel(); return; }
   if (act === 'edge-clear') { edgeSels = []; drawEdgeSelection(); renderPanel(); return; }
+  if (act === 'edge-sheet-ref') {
+    const visible=modelParts();
+    if(edgeBusy||!edgeG||edgeG.rev!==rebuildCount||edgeSels.length!==1||visible.length!==1||edgeG.ids.length!==1||edgeG.ids[0]!==visible[0].id){toast('Tek parçada bir kenar seç ve yeniden dene');return;}
+    const ref=edgeRefForPart(visible[0],edgeSels[0]);
+    if(!ref){toast('Bu kenar ölçüye bağlanamadı');return;}
+    if(drawCfg.refs.some(r=>r.id===ref.id&&r.type===ref.type&&r.kind===ref.kind&&r.edge===ref.edge)){toast('Bu kenar zaten paftada');return;}
+    if(drawCfg.refs.length>=REF_LIMIT){toast('Referans ölçüsü sınırına ulaşıldı');return;}
+    commit();drawCfg.refs=refSan([...drawCfg.refs,ref]);scheduleSave();renderPanel();toast('Kenar ölçüsü etkin paftaya eklendi');return;
+  }
   if (act === 'edge-chamfer') { edgeFeature('chamfer'); return; }
   if (act === 'edge-fillet') { edgeFeature('fillet'); return; }
   if (act.startsWith('fshape-')) { cp.shape = act.slice(7); renderPanel(); return; }
