@@ -3,7 +3,9 @@
 // Çevrilmeyen metin ekranda Türkçe kalır. ISO / DIN kodları, G-kodu ve dosya biçimi adları çevrilmez.
 export default {
   "Kesitsiz paftada Vektör PDF düğmesiyle görünüşleri, ölçüleri ve notları gerçek vektör çizgi ve metin olarak indir.": "On a sheet without a section, use Vector PDF to download views, dimensions and notes as vector paths and text.",
-  "X/Y/Z veya eğik düzlemde Vektör kesit yüzeyi PDF düğmesi gerçek kesilen malzeme konturlarını ve 45 derece taramayı indirir; kesit arkasındaki görünüşü veya kademeli kesiti istiyorsan PDF (raster) seçeneğini kullan.": "For X/Y/Z or oblique planes, Vector section surface PDF exports actual cut material contours and 45-degree hatch lines; use PDF (raster) for geometry behind the cut or stepped sections.",
+  "Vektör kesit görünüşü PDF düğmesi X/Y/Z, eğik ve iki düzlemli kademeli kesitte kesit konturlarını, taramayı ve arkada görünen ağ kenarlarını indirir. Kesin B-Rep eğrileri değildir; raster PDF de kullanılabilir.": "Vector section view PDF exports cut contours, hatch lines and visible mesh edges behind X/Y/Z, oblique and two-plane stepped sections. These are not exact B-Rep curves; raster PDF remains available.",
+  "⬇ Vektör kesit görünüşü PDF": "⬇ Vector section view PDF",
+  "Vektör kesit görünüşü PDF": "Vector section view PDF",
   "⬇ Vektör kesit yüzeyi PDF": "⬇ Vector section surface PDF",
   "Vektör kesit yüzeyi PDF": "Vector section surface PDF",
   "Vektörel PDF üretilemedi; raster PDF seçeneği kullanılabilir": "Vector PDF could not be generated; the raster PDF option is available",
