@@ -90,10 +90,15 @@ await T('2B: DWG aç (AutoCAD 2000): katman ve renk gelir, yaylı çoklu çizgi 
   expect(r.n === 8 && r.t === 'arc,arc,circle,line,line,line,line,text' && r.ly && r.ly.aci === 1, 'DWG içe aktarıldı: ' + JSON.stringify({ n: r.n, t: r.t, ly: r.ly }));
   expect(/8 varlık açıldı \(DWG AutoCAD 2000\)/.test(r.hint), 'bilgi: ' + r.hint.slice(0, 300));
   const v = Buffer.from(u); v.write('AC1021', 0, 'latin1');
+  const onceki = await page.evaluate(() => JSON.stringify({ ents: window.__cad2d.doc.ents, layers: window.__cad2d.doc.layers }));
   await choose(page, () => A('f-open'), tmp('yeni.dwg', v));
-  await page.waitForTimeout(600);
-  const h2 = await page.evaluate(() => document.querySelector('#cad').innerText);
-  expect(/AutoCAD 2007 biçiminde/.test(h2) && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, çizim bozulmaz');
+  // File.arrayBuffer ve dinamik DWG importu eşzamansız: sabit süre yerine gerçek hata durumunu bekle.
+  await page.waitForFunction(() => {
+    const h = document.querySelector('#cad-hint');
+    return h && h.classList.contains('err') && /AutoCAD 2007 biçiminde/.test(h.textContent);
+  }, null, { timeout: 15000 });
+  const sonraki = await page.evaluate(() => JSON.stringify({ ents: window.__cad2d.doc.ents, layers: window.__cad2d.doc.layers }));
+  expect(sonraki === onceki && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, varlıklar ve katmanlar değişmez');
 });
 
 await T('2B: dikdörtgen + daire + ölçü çiz, geri al / ileri al, kalıcılık, DXF dışa ve geri içe aktar', 'A-2B', async ({ page }) => {
