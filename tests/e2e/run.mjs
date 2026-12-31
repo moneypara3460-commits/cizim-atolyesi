@@ -877,7 +877,7 @@ await T('Teknik resim: gerçek vektör PDF, ölçü, geometrik kenarlar, detay/y
 },{view:PHONE});
 
 /* ---------- C-VektorKesit: gerçek düzlem-ağ kesişimi ve vektör taraması ---------- */
-await T('Teknik resim: eksen/eğik kesit yüzeyi PDF, gerçek tarama çizgileri, kademeli raster korunur','C-VektorKesit',async ({page})=>{
+await T('Teknik resim: eksen/eğik/kademeli kesit vektör PDF, gerçek tarama, raster korunur','C-VektorKesit',async ({page})=>{
   const initial=await page.evaluate(()=>JSON.stringify(window.__app.section));
   await tab(page,'sheet');await page.selectOption('select[data-dc="kagit"]','A3');
   for(const axis of ['z','oblique']){
@@ -896,13 +896,29 @@ await T('Teknik resim: eksen/eğik kesit yüzeyi PDF, gerçek tarama çizgileri,
     const hatch=s.match(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n([\s\S]*?)\nS\n/);
     expect(!!hatch&&(hatch[1].match(/ l\n?/g)||[]).length>=4,'gerçek tarama çizgileri');
     expect(/\nh\nS\n/.test(s),'kapalı kontur');
+    const full=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
+    expect(full.startsWith('%PDF-1.4\n%CAD-vector')&&!/\/Subtype\s*\/Image|\/XObject/.test(full),'kesit görünüşü gerçek vektör');
+    expect(full.includes('412D41206B6573697469'),'A-A kesiti etiketi');
+    expect(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(full),'kesit görünüşü taraması');
+
     expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'3B kesit durumu korundu');
     await page.locator('[data-sh="close"]').click();
   }
   await page.selectOption('select[data-dc="cutAxis"]','step');
   await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
   if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
-  expect(await page.locator('[data-sh="vector-section"]').count()===0,'kademeli kesit için yanlış vektör vaadi yok');
+  expect(await page.locator('[data-sh="vector-section"]').count()===0,'tek düzlemli yüzey seçeneği kademede yok');
+  for(const dir of ['minus','plus']){
+    if(dir==='plus'){
+      await page.locator('[data-sh="close"]').click();await page.selectOption('select[data-dc="cutDir"]','plus');
+      await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+      if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+    }
+    const full=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
+    expect(full.startsWith('%PDF-1.4\n%CAD-vector')&&!/\/Subtype\s*\/Image|\/XObject/.test(full),'kademeli kesit vektör '+dir);
+    expect(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(full),'kademeli tarama');
+    expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'3B durum korundu');
+  }
   const raster=await download(page,()=>page.locator('[data-sh="pdf"]').click());
   expect(/\/Subtype \/Image/.test(raster.text),'kademeli raster PDF korunur');
   await page.locator('[data-sh="close"]').click();
