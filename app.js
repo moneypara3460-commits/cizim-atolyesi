@@ -26,7 +26,7 @@ import { openHelp, installHelpKey } from './kb/help.js?v=20261123a';
 import { openCutOpt } from './cutopt-ui.js?v=20261226a';
 import { createMfg } from './mfg-ui.js?v=20261219m';
 import { ustaGozu } from './ustagozu.js?v=20261205c';
-import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231b';
+import { openYardim, adrestenYardim } from './yardim/ui.js?v=20261231c';
 import { openSase } from './sase-ui.js?v=20261204a';
 import { SASE_HAZIR } from './sase.js?v=20261204a';
 import { saseAIozeti } from './muhendis/sase-ozet.js?v=20261209a';
@@ -75,6 +75,7 @@ import { cutSan, cutPlan } from './resim-kesit.js?v=20261230f';
 import { detailSan, detailPlan, clipDetailLine, detailScaleLabel } from './resim-detay.js?v=20261230g';
 import { auxSan, auxPlan, auxProject } from './resim-yardimci.js?v=20261231a';
 import { vectorSheet } from './resim-vektor.js?v=20261231b';
+import { sectionSurface } from './resim-kesit-vektor.js?v=20261231c';
 import * as STD from './stdparca.js?v=20261216j';
 import * as DIS from './dis.js?v=20261213c';
 import * as PRM from './degisken.js?v=20261120h';
@@ -6346,9 +6347,9 @@ function makeSheet(cut) {
 // teknik resim tuvali (ekranda göstermeden; proje raporu da kullanır)
 function sheetCanvas(cut, vectorOnly = false) {
   if (!lastClean || !lastClean.boundingBox) return null;
-  if (vectorOnly && cut !== false) throw new Error('Kesitte vektörel PDF henüz desteklenmiyor');
+  if (vectorOnly && typeof cut!=='boolean') throw new Error('Kesit modu belirtilmeli');
   if (typeof cut === 'boolean' && !vectorOnly) sheetCut = cut;
-  const cutMode = vectorOnly ? false : sheetCut;
+  const cutMode = vectorOnly ? cut : sheetCut;
   const bb = lastClean.boundingBox;
   const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
   const L = resimYerlesim(size.x, size.y, size.z, drawCfg.kagit, drawCfg.yon);
@@ -6405,9 +6406,11 @@ function sheetCanvas(cut, vectorOnly = false) {
   sheetInfo.aux=aux?{...aux,drawn:false,visibleCount:0,hiddenCount:0}:null;
   if(!cutMode&&drawCfg.detailView==='off'&&drawCfg.auxOn&&!aux)toast('Yardımcı görünüş paftaya sığmıyor');
   if(!cutMode&&drawCfg.detailView!=='off'&&!detail)toast('Detay paftaya sığmıyor; yarıçapı, merkezi veya büyütmeyi değiştir');
-  const isoVector=vectorOnly&&!detail&&!aux?auxPlan(bboxObj(bb),L,{auxOn:true,auxAz:45,auxEl:35.264389682754654}):null;
+  const isoVector=vectorOnly&&!cutMode&&!detail&&!aux?auxPlan(bboxObj(bb),L,{auxOn:true,auxAz:45,auxEl:35.264389682754654}):null;
   const isoInfo={drawn:false,visibleCount:0,hiddenCount:0};
-  if(vectorOnly){
+  if(vectorOnly&&cutMode){
+    if(!sec||sec.axis==='step')throw new Error('Bu kesit yüzeyi vektör olarak desteklenmiyor');
+  }else if(vectorOnly){
     if(drawCfg.detailView!=='off'&&!detail)throw new Error('Detay paftaya sığmıyor');
     if(drawCfg.detailView==='off'&&drawCfg.auxOn&&!aux)throw new Error('Yardımcı görünüş paftaya sığmıyor');
     if(!detail&&!aux&&!isoVector)throw new Error('İzometrik görünüş paftaya sığmıyor');
@@ -6558,9 +6561,9 @@ function sheetCanvas(cut, vectorOnly = false) {
   g.fillText('Üstten', mm(tp.x), mm(tp.y - 1));
   if (sec) {
     const sb = sec.box;
-    g.fillText('A-A kesiti (ölçek ' + scaleLabel(sec.scale) + ')', mm(sb.x), mm(L.iso.y - 1));
+    g.fillText((vectorOnly?'A-A kesit yüzeyi (ölçek ':'A-A kesiti (ölçek ') + scaleLabel(sec.scale) + ')', mm(sb.x), mm(L.iso.y - 1), mm(L.iso.w));
     // Eğik görünüş kutusu tüm modelin izdüşümüdür; kesit yüzeyinin gerçek genişliği olarak ölçülendirme.
-    if (sec.axis !== 'oblique') {
+    if (!vectorOnly && sec.axis !== 'oblique') {
       hdim(sb.x, sb.x + sb.w, sb.y + sb.h, 7, sec.w);
       vdim(sb.y, sb.y + sb.h, sb.x, -7, sec.h);
     }
@@ -6610,6 +6613,7 @@ function sheetCanvas(cut, vectorOnly = false) {
     if (detail) drawDetailGeometry(g,K,detail,bvh,bboxObj(bb),eps);
     if (aux) drawAuxGeometry(g,K,aux,bvh,bboxObj(bb),eps);
     if (isoVector) drawAuxGeometry(g,K,isoVector,bvh,bboxObj(bb),eps,isoInfo);
+    if(vectorOnly&&sec)drawVectorSectionSurface(g,K,sec,bboxObj(bb));
     if(vectorOnly&&(tooMany||(detail&&!sheetInfo.detail.drawn)||(aux&&!sheetInfo.aux.drawn)||(isoVector&&!isoInfo.drawn)))g.fail('Vektörel görünüş hesaplanamadı');
     if (tooMany) toast('Model çok ayrıntılı: bazı görünüşlerde gizli çizgi çizilmedi');
   } catch (err) {
@@ -6682,6 +6686,18 @@ function sheetCanvas(cut, vectorOnly = false) {
   if(aux)drawAuxMarker(g,K,L,aux,sheetInfo.aux);
   if(vectorOnly){if(sheetInfo.refs.some(r=>!r.drawn))g.fail('Bazı referans ölçüleri çizilemedi');return g.build();}
   return cv;
+}
+// Düzlemdeki gerçek ağ kesiti: yalnız kesilen malzeme yüzeyi, arkadaki görünüş değil.
+function drawVectorSectionSurface(g,K,sec,bb){
+  const data=sectionSurface(lastClean.attributes.position.array,bb,sec);
+  const mm=v=>v*K;
+  g.save();try{
+    g.strokeStyle='#555';g.lineWidth=1.1;g.setLineDash([]);g.lineCap='butt';
+    g.beginPath();for(const l of data.hatch){g.moveTo(mm(l[0]),mm(l[1]));g.lineTo(mm(l[2]),mm(l[3]));}g.stroke();
+    g.strokeStyle='#111';g.lineWidth=2.2;g.lineJoin='round';
+    g.beginPath();for(const loop of data.loops){g.moveTo(mm(loop[0][0]),mm(loop[0][1]));for(const p of loop.slice(1))g.lineTo(mm(p[0]),mm(p[1]));g.closePath();}g.stroke();
+  }finally{g.restore();}
+  sheetInfo.cut.surface={areaMm2:data.areaMm2,contours:data.loops.length,hatchCount:data.hatch.length};
 }
 // Açılı dik izdüşüm: modelin kenarlarından yeniden hesaplanır, perspektif kamera kullanılmaz.
 function drawAuxGeometry(g,K,p,bvh,bbo,eps,info=sheetInfo.aux){
@@ -6964,7 +6980,7 @@ function showSheet(cv, cutMode) {
   o.style.cssText = 'position:fixed;inset:0;z-index:40;background:#0f172a;display:flex;flex-direction:column;font-family:system-ui,sans-serif';
   o.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px"><button data-sh="close" style="flex:1;background:#7f1d1d">✕ Kapat</button>' +
     '<button data-sh="png" style="flex:1">⬇ PNG</button><button data-sh="pdf" style="flex:1">⬇ PDF (raster)</button>' +
-    (cutMode?'':'<button data-sh="vector" style="flex:1 0 90px">⬇ Vektör PDF</button>') + '<button data-sh="zoom" style="flex:1">🔍 Büyüt</button>' +
+    (cutMode?(sheetInfo.cut&&sheetInfo.cut.axis!=='step'?'<button data-sh="vector-section" style="flex:1 0 130px">⬇ Vektör kesit yüzeyi PDF</button>':''):'<button data-sh="vector" style="flex:1 0 90px">⬇ Vektör PDF</button>') + '<button data-sh="zoom" style="flex:1">🔍 Büyüt</button>' +
     '<button data-sh="mode" style="flex:1">' + (cutMode ? '🧊 İzometrik' : '✂ Kesit') + '</button></div>' +
     '<div id="sheetsc" style="flex:1;overflow:auto;background:#1e293b;touch-action:pan-x pan-y pinch-zoom"></div>';
   o.querySelectorAll('button').forEach((b) => { b.style.cssText += ';font:inherit;font-weight:600;color:#fff;border:0;border-radius:8px;padding:10px 4px;background:' + (b.style.background || '#1e293b') + ';background-color:' + (b.dataset.sh === 'close' ? '#7f1d1d' : '#0369a1'); });
@@ -6989,12 +7005,12 @@ function showSheet(cv, cutMode) {
     else if (a === 'mode') { o.remove(); makeSheet(!cutMode); }
     else if (a === 'zoom') { big = !big; cv.style.width = big ? '250%' : '100%'; b.textContent = big ? '🔍 Küçült' : '🔍 Büyüt'; }
     else if (a === 'png') cv.toBlob((bl) => { if (bl) { save(bl, 'png'); toast('PNG indirildi'); } }, 'image/png');
-    else if (a === 'vector') {
+    else if (a === 'vector' || a === 'vector-section') {
       const previous=sheetInfo;
       try {
-        const bytes=sheetCanvas(false,true);
+        const bytes=sheetCanvas(a==='vector-section',true);
         if(!bytes)throw new Error('Önce bir model olmalı');
-        save(new Blob([bytes],{type:'application/pdf'}),'vector.pdf');
+        save(new Blob([bytes],{type:'application/pdf'}),a==='vector-section'?'section-surface.vector.pdf':'vector.pdf');
         toast('Vektörel PDF indirildi');
       } catch(err) {
         console.warn('Vector PDF:',err);
