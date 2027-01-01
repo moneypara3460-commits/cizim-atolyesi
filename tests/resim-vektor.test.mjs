@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {vectorSheet} from '../resim-vektor.js';
+import {vectorSheet,vectorDocument} from '../resim-vektor.js';
 const decode=b=>new TextDecoder().decode(b);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
 function checkPDF(s,w,h){
@@ -44,3 +44,23 @@ const bad=vectorSheet(210,297,6);bad.save();assert.throws(()=>bad.build(),/graph
 const partial=vectorSheet(210,297,6);partial.fail('geometry incomplete');assert.throws(()=>partial.build(),/geometry incomplete/);
 assert.throws(()=>vectorSheet(0,297,6),/size/);
 console.log('ok   Vektör PDF: A4/A3/A0 fiziksel boyut, xref, akış uzunluğu, geometrik yollar, metin, teknik işaret ve hata sınırları');
+
+const firstPage=vectorSheet(420,297,6),secondPage=vectorSheet(210,297,3);
+firstPage.fillText('FIRST',12,12);secondPage.fillText('SECOND',24,24);
+const pages=[firstPage.page(),secondPage.page()],multi=decode(vectorDocument(pages));
+checkPDF(multi,420,297);
+assert.match(multi,/\/Count 2\b/);
+const media=[...multi.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+assert.equal(media.length,2);
+near(+media[1][1]*25.4/72,210);near(+media[1][2]*25.4/72,297);
+const parent=multi.match(/(\d+) 0 obj\n<< \/Type \/Pages \/Kids \[(\d+) 0 R (\d+) 0 R\] \/Count 2 >>/);
+assert.ok(parent);for(const id of parent.slice(2))assert.ok(multi.includes(id+' 0 obj\n<< /Type /Page /Parent '+parent[1]+' 0 R'));
+assert.ok(multi.indexOf('<4649525354> Tj ET')<multi.indexOf('<5345434F4E44> Tj ET'));
+assert.ok(multi.includes('<4649525354> Tj ET')&&multi.includes('<5345434F4E44> Tj ET'));
+assert.throws(()=>vectorDocument([]),/pages/);
+assert.throws(()=>vectorDocument([...pages,...pages,...pages,...pages,pages[0]]),/pages/);
+assert.throws(()=>vectorDocument([{w:1,h:1,ops:'invalid'}]),/pages/);
+assert.throws(()=>bad.page(),/graphics state/);
+assert.throws(()=>partial.page(),/geometry incomplete/);
+assert.ok(Object.isFrozen(pages[0]));
+console.log('ok Çok sayfalı vektör PDF: ayrı MediaBox, sıralama, ortak fontlar, sayfa ağacı, xref ve geçersiz giriş');

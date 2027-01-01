@@ -90,10 +90,15 @@ await T('2B: DWG aç (AutoCAD 2000): katman ve renk gelir, yaylı çoklu çizgi 
   expect(r.n === 8 && r.t === 'arc,arc,circle,line,line,line,line,text' && r.ly && r.ly.aci === 1, 'DWG içe aktarıldı: ' + JSON.stringify({ n: r.n, t: r.t, ly: r.ly }));
   expect(/8 varlık açıldı \(DWG AutoCAD 2000\)/.test(r.hint), 'bilgi: ' + r.hint.slice(0, 300));
   const v = Buffer.from(u); v.write('AC1021', 0, 'latin1');
+  const onceki = await page.evaluate(() => JSON.stringify({ ents: window.__cad2d.doc.ents, layers: window.__cad2d.doc.layers }));
   await choose(page, () => A('f-open'), tmp('yeni.dwg', v));
-  await page.waitForTimeout(600);
-  const h2 = await page.evaluate(() => document.querySelector('#cad').innerText);
-  expect(/AutoCAD 2007 biçiminde/.test(h2) && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, çizim bozulmaz');
+  // File.arrayBuffer ve dinamik DWG importu eşzamansız: sabit süre yerine gerçek hata durumunu bekle.
+  await page.waitForFunction(() => {
+    const h = document.querySelector('#cad-hint');
+    return h && h.classList.contains('err') && /AutoCAD 2007 biçiminde/.test(h.textContent);
+  }, null, { timeout: 15000 });
+  const sonraki = await page.evaluate(() => JSON.stringify({ ents: window.__cad2d.doc.ents, layers: window.__cad2d.doc.layers }));
+  expect(sonraki === onceki && await page.evaluate(() => window.__cad2d.doc.ents.length) === 8, 'yeni sürüm: anlaşılır hata, varlıklar ve katmanlar değişmez');
 });
 
 await T('2B: dikdörtgen + daire + ölçü çiz, geri al / ileri al, kalıcılık, DXF dışa ve geri içe aktar', 'A-2B', async ({ page }) => {
@@ -327,6 +332,36 @@ await T('Kenar: kutunun tek kenarı (B-Rep) yuvarlanır, hacim kesin; silindirin
   const tx2 = (await body(page)).replace(/\s/g, '');
   expect(/Geçerlikatı/.test(tx2) && /58[.,]59/.test(tx2), 'silindir pah hacmi 58,599 cm³: ' + tx2.slice(0, 300));
 }, { allowErr: [/OCCT/] });
+
+/* ---------- C-KenarOlcu: gerçek seçilen kenar paftada ---------- */
+await T('Teknik resim: OCCT kenarına dokun, paftaya ekle, boyutu güncelle ve topoloji değişince eski ölçüyü reddet','C-KenarOlcu',async({page})=>{
+  await tab(page,'edge');
+  const [x,y]=await scrOf(page,[0,39.6,29.2]);await page.mouse.click(x,y);
+  await page.waitForFunction(()=>window.__app.edgeSel.n===1,null,{timeout:120000});
+  await act(page,'edge-sheet-ref');await tab(page,'sheet');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  let info=await page.evaluate(()=>window.__app.sheetInfo.refs);
+  expect(info.length===1&&info[0].drawn&&info[0].exact&&Math.abs(info[0].value-80)<1e-6,'gerçek kenar ölçüsü '+JSON.stringify(info));
+  await page.locator('[data-sh="close"]').click();
+  await tab(page,'dims');await setK(page,'w',120);await tab(page,'sheet');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  info=await page.evaluate(()=>window.__app.sheetInfo.refs);expect(info[0].drawn&&info[0].exact&&Math.abs(info[0].value-120)<1e-6,'boyut güncellendi');
+  await page.locator('[data-sh="close"]').click();
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);
+  expect(await page.evaluate(()=>window.__app.drawCfg.refs[0]?.kind==='edge'),'kenar kimliği kaydedildi');
+  await page.evaluate(()=>{const A=window.__app;A.parts[0].r=2;A.refreshAll(true);});
+  await tab(page,'sheet');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  info=await page.evaluate(()=>window.__app.sheetInfo.refs);expect(info.length===1&&!info[0].drawn,'değişen topolojide eski ölçü çizilmez');
+  await page.locator('[data-sh="close"]').click();await act(page,'dc-ref-del-0');
+  expect(await page.evaluate(()=>window.__app.drawCfg.refs.length)===0,'kenar referansı silindi');
+});
+
+await T('Teknik resim: dairesel kenar ölçüsü çaptan yarıçapa çevrilir','C-KenarYaricap',async({page})=>{
+  await page.evaluate(()=>{const A=window.__app,p=A.parts[0];Object.assign(p,{type:'cylinder',d:40,h:30,r:0,c:0});A.refreshAll(true);A.drawCfg.refs=[{id:p.id,type:'cylinder',kind:'edge',edge:0}];});
+  await tab(page,'sheet');await act(page,'dc-ref-rad-0');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const info=await page.evaluate(()=>window.__app.sheetInfo.refs);
+  expect(info.length===1&&info[0].drawn&&info[0].rad&&Math.abs(info[0].value-20)<1e-6&&info[0].label.startsWith('(R'),'yarıçap ölçüsü '+JSON.stringify(info));
+});
 
 /* ---------- C-Kanal: kanal / slot açma ---------- */
 await T('Kanal / slot: üst yüze kör kanal (yuvarlak uç), uzun delik (M8, ISO 273), mile kama kanalı (DIN 6885-1, dokunulan yerde)', 'C-Kanal', async ({ page }) => {
@@ -694,6 +729,58 @@ await T('Teknik resim: A3 dikey, gerçek PDF sayfa boyutu ve ayarların saklanma
   expect(cfg.kagit==='A3'&&cfg.yon==='dikey','kâğıt ayarları kayıtta korundu');
 },{view:PHONE});
 
+/* ---------- C-Antet: düzenlenebilir kimlik anteti ---------- */
+await T('Teknik resim: antet şablonu, kimlik alanları, gerçek PDF ve kayıt','C-Antet',async ({page})=>{
+  await tab(page,'sheet');
+  expect(await page.locator('select[data-dc="antet"]').inputValue()==='temel','eski proje temel antet');
+  await page.selectOption('select[data-dc="antet"]','kimlik');
+  for(const [k,v] of [['cizimNo','CA-0123'],['revizyon','B07'],['cizen','Deniz K']]){
+    const el=page.locator('[data-antet="'+k+'"]');await el.fill(v);await el.press('Tab');
+  }
+  await page.selectOption('select[data-dc="yon"]','dikey');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const info=await page.evaluate(()=>window.__app.sheetInfo.antet);
+  expect(info.mode==='kimlik'&&info.cells.length===3&&info.cells.map(c=>c.value).join('|')==='CA-0123|B07|Deniz K','çizilen kimlik hücreleri');
+  const pdf=await download(page,()=>page.locator('[data-sh="vector"]').click());
+  expect(/<43412D30313233> Tj ET/.test(pdf.text)&&/<423037> Tj ET/.test(pdf.text)&&/<44656E697A204B> Tj ET/.test(pdf.text),'üç alan PDF metni olarak çıktı');
+  await page.locator('[data-sh="close"]').click();
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);await tab(page,'sheet');
+  expect(await page.locator('[data-antet="cizimNo"]').inputValue()==='CA-0123','antet kayıtta kaldı');
+  await page.selectOption('select[data-dc="antet"]','temel');await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  expect(await page.evaluate(()=>window.__app.sheetInfo.antet.cells.length)===0,'temel antet kimlik satırı çizmez');
+  await page.locator('[data-sh="close"]').click();
+},{view:PHONE});
+
+/* ---------- C-Pafta: bağımsız proje paftaları ---------- */
+await T('Teknik resim: pafta ekle, farklı ayarlar, tek çok sayfalı PDF, kaydet ve sil','C-Pafta',async ({page})=>{
+  await tab(page,'sheet');
+  await page.selectOption('select[data-dc="kagit"]','A3');
+  await act(page,'sheet-add');
+  await page.selectOption('select[data-dc="kagit"]','A4');
+  await page.selectOption('select[data-dc="yon"]','dikey');
+  await page.selectOption('select[data-dc="sheetMode"]','cut');
+  await page.selectOption('select[data-dc="cutAxis"]','z');
+  await act(page,'sheet-page-0');
+  expect(await page.locator('select[data-dc="kagit"]').inputValue()==='A3','ilk pafta bağımsız');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  const before=await page.evaluate(()=>JSON.stringify({book:window.__app.drawBook,section:window.__app.section,info:window.__app.sheetInfo}));
+  const pdf=(await download(page,()=>page.locator('[data-sh="vector-all"]').click())).text;
+  expect(/\/Count 2\b/.test(pdf)&&!(/\/Subtype\s*\/Image/.test(pdf)),'iki gerçek vektör sayfa');
+  const media=[...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  expect(media.length===2&&Math.abs(+media[0][1]*25.4/72-420)<1e-5&&Math.abs(+media[1][1]*25.4/72-210)<1e-5&&Math.abs(+media[1][2]*25.4/72-297)<1e-5,'bağımsız fiziksel boyutlar');
+  expect(await page.evaluate(()=>JSON.stringify({book:window.__app.drawBook,section:window.__app.section,info:window.__app.sheetInfo}))===before,'dışa aktarım etkin durumu korudu');
+  await page.locator('[data-sh="close"]').click();
+  await act(page,'sheet-page-1');
+  await page.waitForTimeout(1500);await page.reload();await waitReady(page);await tab(page,'sheet');
+  expect(await page.locator('select[data-dc="yon"]').inputValue()==='dikey'&&await page.locator('select[data-dc="sheetMode"]').inputValue()==='cut','etkin pafta kaydedildi');
+  await act(page,'sheet-delete');
+  expect(await page.evaluate(()=>window.__app.drawBook.pages.length)===1&&await page.locator('select[data-dc="kagit"]').inputValue()==='A3','silme diğer paftayı korudu');
+  // yeni projeye önceki projenin paftaları taşınmaz
+  await act(page,'sheet-add');
+  await page.evaluate(()=>document.querySelector('[data-act="projects"]').click());await page.locator('[data-act="dlg-new"]').click();   // yeni arayüzde düğme menüde olabilir
+  expect(await page.evaluate(()=>window.__app.drawBook.pages.length===1&&window.__app.drawCfg.kagit==='A4'&&window.__app.drawCfg.refs.length===0),'yeni proje temiz paftayla açılır');
+},{view:PHONE});
+
 /* ---------- C-Ref: modele bağlı referans ölçüleri ---------- */
 await T('Teknik resim: nominal referans ölçüsü ekle, model boyutu değişince güncelle, kaydet ve sil','C-Ref',async ({page})=>{
   await tab(page,'sheet');
@@ -877,7 +964,7 @@ await T('Teknik resim: gerçek vektör PDF, ölçü, geometrik kenarlar, detay/y
 },{view:PHONE});
 
 /* ---------- C-VektorKesit: gerçek düzlem-ağ kesişimi ve vektör taraması ---------- */
-await T('Teknik resim: eksen/eğik kesit yüzeyi PDF, gerçek tarama çizgileri, kademeli raster korunur','C-VektorKesit',async ({page})=>{
+await T('Teknik resim: eksen/eğik/kademeli kesit vektör PDF, gerçek tarama, raster korunur','C-VektorKesit',async ({page})=>{
   const initial=await page.evaluate(()=>JSON.stringify(window.__app.section));
   await tab(page,'sheet');await page.selectOption('select[data-dc="kagit"]','A3');
   for(const axis of ['z','oblique']){
@@ -896,15 +983,53 @@ await T('Teknik resim: eksen/eğik kesit yüzeyi PDF, gerçek tarama çizgileri,
     const hatch=s.match(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n([\s\S]*?)\nS\n/);
     expect(!!hatch&&(hatch[1].match(/ l\n?/g)||[]).length>=4,'gerçek tarama çizgileri');
     expect(/\nh\nS\n/.test(s),'kapalı kontur');
+    const full=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
+    expect(full.startsWith('%PDF-1.4\n%CAD-vector')&&!/\/Subtype\s*\/Image|\/XObject/.test(full),'kesit görünüşü gerçek vektör');
+    expect(full.includes('412D41206B6573697469'),'A-A kesiti etiketi');
+    if(axis==='z'){
+      const multi=(await download(page,()=>page.locator('[data-sh="vector-pair"]').click())).text;
+      expect(/\/Count 2\b/.test(multi)&&(multi.match(/\/Type \/Page \/Parent /g)||[]).length===2,'iki gerçek PDF paftası');
+      expect((multi.match(/\/MediaBox \[0 0 /g)||[]).length===2&&!/\/Subtype\s*\/Image|\/XObject/.test(multi),'iki vektör pafta');
+      const ordinary=multi.indexOf('7A6F6D657472696B'),sectionLabel=multi.indexOf('412D41206B6573697469');
+      expect(ordinary>=0&&sectionLabel>ordinary,'önce genel görünüş sonra kesit');
+      expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'çoklu pafta 3B durumunu korudu');
+    }
+    expect(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(full),'kesit görünüşü taraması');
+
     expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'3B kesit durumu korundu');
     await page.locator('[data-sh="close"]').click();
   }
   await page.selectOption('select[data-dc="cutAxis"]','step');
   await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
   if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
-  expect(await page.locator('[data-sh="vector-section"]').count()===0,'kademeli kesit için yanlış vektör vaadi yok');
+  expect(await page.locator('[data-sh="vector-section"]').count()===0,'tek düzlemli yüzey seçeneği kademede yok');
+  for(const dir of ['minus','plus']){
+    if(dir==='plus'){
+      await page.locator('[data-sh="close"]').click();await page.selectOption('select[data-dc="cutDir"]','plus');
+      await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+      if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+    }
+    const full=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
+    expect(full.startsWith('%PDF-1.4\n%CAD-vector')&&!/\/Subtype\s*\/Image|\/XObject/.test(full),'kademeli kesit vektör '+dir);
+    expect(/0\.333333 0\.333333 0\.333333 RG 1\.1 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(full),'kademeli tarama');
+    expect(await page.evaluate(()=>JSON.stringify(window.__app.section))===initial,'3B durum korundu');
+  }
   const raster=await download(page,()=>page.locator('[data-sh="pdf"]').click());
   expect(/\/Subtype \/Image/.test(raster.text),'kademeli raster PDF korunur');
+  await page.locator('[data-sh="close"]').click();
+  // Test modeline kesilen kutunun arkasında, ondan daha büyük ve ayrık plaka ekle.
+  await page.evaluate(()=>{
+    const a=window.__app,P=a.parts;
+    const base={...P[0],type:'box',op:'add',w:80,h:40,l:60,x:0,y:0,z:0,rx:0,ry:0,rz:0,r:0,c:0};
+    P.splice(0,P.length,base,{...base,id:9001,w:120,h:60,l:20,z:-70});a.rebuild();
+  });
+  await page.waitForFunction(()=>window.__app.lastClean?.boundingBox?.min.z< -60);
+  await page.selectOption('select[data-dc="cutAxis"]','z');
+  const pct=page.locator('[data-cutpct]');await pct.fill('70');await pct.press('Tab');
+  await act(page,'sheet-make');await page.waitForSelector('#sheetov canvas');
+  if(!(await page.evaluate(()=>window.__app.sheetInfo.cut)))await page.locator('[data-sh="mode"]').click();
+  const behind=(await download(page,()=>page.locator('[data-sh="vector-section-full"]').click())).text;
+  expect(/0\.133333 0\.133333 0\.133333 RG 1\.6 w [^\n]+\n[\s\S]*? l\n[\s\S]*?\nS\n/.test(behind),'ayrık arka plakanın görünür kenarı PDF içine çizildi');
   await page.locator('[data-sh="close"]').click();
 },{view:PHONE});
 

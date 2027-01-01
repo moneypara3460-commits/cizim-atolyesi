@@ -44,7 +44,14 @@ function cmap(entries,name){
   return '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /'+name+' def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n'+chunks.join('\n')+'\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend';
 }
 const fontEntries=()=>[...Array.from({length:95},(_,i)=>[i+32,String.fromCharCode(i+32)]),...Array.from({length:96},(_,i)=>[i+160,String.fromCharCode(i+160)]),...Object.entries(TR).map(([c,v])=>[v[0],c]),...Object.entries(WIN).map(([c,v])=>[v[0],c])];
-function documentPDF(w,h,ops){
+// Sayfa kayıtları yalnızca başarılı çizim bağlamından üretilebilir; ham PDF işlemleri dışarıdan alınmaz.
+const pageRecords=new WeakSet();
+export function vectorDocument(pages){
+  if(!Array.isArray(pages)||pages.length<1||pages.length>8||pages.some(p=>!pageRecords.has(p)))throw new RangeError('PDF pages');
+  if(pages.reduce((n,p)=>n+p.ops.length,0)>48e6)throw new RangeError('PDF document size limit');
+  return documentPDF(pages);
+}
+function documentPDF(sheets){
   const objects=[],add=s=>(objects.push(s),objects.length),stream=s=>'<< /Length '+s.length+' >>\nstream\n'+s+'\nendstream';
   const unicode=add(stream(cmap(fontEntries(),'CADLatin')));
   const diffs=Object.values(TR).map(([code,name])=>code+' /'+name).join(' ');
@@ -56,8 +63,12 @@ function documentPDF(w,h,ops){
   const su=add(stream(cmap(SYMBOL.map((s,i)=>[i+32,s[0]]),'CADSymbols')));
   const ids=SYMBOL.map((s)=>add(stream(s[1]+' 0 0 -200 '+s[1]+' 800 d1\n55 w 1 J 1 j\n'+s[2])));
   fonts.push(add('<< /Type /Font /Subtype /Type3 /Name /CADSymbols /FontBBox [0 -200 1000 800] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << '+ids.map((id,i)=>'/S'+i+' '+id+' 0 R').join(' ')+' >> /Encoding << /Type /Encoding /Differences [32 '+ids.map((_,i)=>'/S'+i).join(' ')+'] >> /FirstChar 32 /LastChar '+(31+ids.length)+' /Widths ['+SYMBOL.map(s=>s[1]).join(' ')+'] /Resources << >> /ToUnicode '+su+' 0 R >>'));
-  const cs=add(stream(ops)),pid=objects.length+1,pg=add('<< /Type /Page /Parent '+(pid+1)+' 0 R /MediaBox [0 0 '+F(w*PT,h*PT)+'] /Resources << /Font << '+fonts.map((id,i)=>'/F'+(i+1)+' '+id+' 0 R').join(' ')+' >> >> /Contents '+cs+' 0 R >>');
-  const pages=add('<< /Type /Pages /Kids ['+pg+' 0 R] /Count 1 >>'),root=add('<< /Type /Catalog /Pages '+pages+' 0 R >>');
+  const parent=objects.length+2*sheets.length+1;
+  const kids=sheets.map(({w,h,ops})=>{
+    const cs=add(stream(ops));
+    return add('<< /Type /Page /Parent '+parent+' 0 R /MediaBox [0 0 '+F(w*PT,h*PT)+'] /Resources << /Font << '+fonts.map((id,i)=>'/F'+(i+1)+' '+id+' 0 R').join(' ')+' >> >> /Contents '+cs+' 0 R >>');
+  });
+  const pages=add('<< /Type /Pages /Kids ['+kids.map(id=>id+' 0 R').join(' ')+'] /Count '+kids.length+' >>'),root=add('<< /Type /Catalog /Pages '+pages+' 0 R >>');
   let out='%PDF-1.4\n%CAD-vector\n';const offsets=[];
   objects.forEach((s,i)=>{offsets.push(out.length);out+=(i+1)+' 0 obj\n'+s+'\nendobj\n';});
   const xref=out.length;
@@ -135,10 +146,13 @@ export function vectorSheet(w,h,K){
       }
     },
     fail(reason){failure=String(reason||'PDF incomplete');},
-    build(){
+    page(){
       if(failure||stack.length||missing.size)throw new Error(failure||(stack.length?'PDF graphics state':'PDF unsupported characters: '+[...missing].join(', ')));
-      return documentPDF(w,h,ops.join('\n')+'\nQ');
-    }
+      const page=Object.freeze({w,h,ops:ops.join('\n')+'\nQ'});
+      pageRecords.add(page);
+      return page;
+    },
+    build(){return vectorDocument([g.page()]);}
   };
   for(const key of ['fillStyle','strokeStyle','lineWidth','lineCap','lineJoin','font','textAlign','textBaseline'])Object.defineProperty(g,key,{get:()=>state[key],set:v=>{state[key]=v;},enumerable:true});
   return g;
